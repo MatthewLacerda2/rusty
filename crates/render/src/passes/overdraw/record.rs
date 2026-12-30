@@ -12,7 +12,7 @@ use crate::{RenderView, Renderer};
 use rusty_scene::view_mode::ViewMode;
 
 fn make(device: &wgpu::Device, size: (u32, u32)) -> OverdrawTarget {
-    let depth = device.counted_texture(&wgpu::TextureDescriptor {
+    let depth = device.counted_target(&wgpu::TextureDescriptor {
         label: Some("Overdraw Depth"),
         size: wgpu::Extent3d {
             width: size.0,
@@ -29,7 +29,7 @@ fn make(device: &wgpu::Device, size: (u32, u32)) -> OverdrawTarget {
     OverdrawTarget {
         size,
         counts: PostFx::target(device, size.0, size.1, "Overdraw Count", FORMAT),
-        depth: depth.create_view(&wgpu::TextureViewDescriptor::default()),
+        depth: depth.into_view(),
     }
 }
 
@@ -74,7 +74,7 @@ impl Renderer {
         };
         let (depth, ops, kind) = match primed {
             true => (&view.depth_view, None, Count::Primed),
-            false => (&target.depth, Some(crate::gpu::depth::CLEAR), Count::Drawn),
+            false => (&*target.depth, Some(crate::gpu::depth::CLEAR), Count::Drawn),
         };
         self.count_pass(
             encoder,

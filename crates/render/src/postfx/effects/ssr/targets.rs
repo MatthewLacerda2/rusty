@@ -8,7 +8,7 @@ pub(super) type Inputs = [wgpu::TextureView; 3];
 
 pub(crate) struct SsrTargets {
     pub(super) size: (u32, u32),
-    pub(super) colour: wgpu::Texture,
+    pub(super) colour: crate::gpu::memory::TargetTexture,
     colour_view: wgpu::TextureView,
     pub(super) traced: HitPyramids,
     pub(super) params: wgpu::Buffer,

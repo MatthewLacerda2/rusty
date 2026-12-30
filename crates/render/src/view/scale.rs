@@ -47,9 +47,9 @@ pub(super) fn upscale_source(
     format: wgpu::TextureFormat,
     output: PixelSize,
     scene: PixelSize,
-) -> Option<wgpu::Texture> {
+) -> Option<crate::gpu::memory::TargetTexture> {
     (output != scene).then(|| {
-        device.counted_texture(&wgpu::TextureDescriptor {
+        device.counted_target(&wgpu::TextureDescriptor {
             label: Some("View Scaled Scene"),
             size: wgpu::Extent3d {
                 width: scene.width,

@@ -4,6 +4,7 @@
 use super::cascades::MAX_CASCADES;
 use super::ShadowRenderer;
 use crate::clusters::PREVIEWS_UNBAKED;
+use crate::gpu::textures::compressed::gpu_bytes;
 use crate::Renderer;
 use rusty_components::{LightComponent, LightType};
 use rusty_core::settings::quality::ShadowQuality;
@@ -64,6 +65,17 @@ impl ShadowRenderer {
             sun: self.active_texture.width() != STAND_IN[0],
             lamps: self.atlas.is_made(),
         }
+    }
+
+    /// Of the sun's maps and of the lamps' atlas; 0 for a stand-in.
+    pub(crate) fn map_bytes(&self) -> [u64; 2] {
+        let made = self.made();
+        let sun = gpu_bytes(&self.static_texture) + gpu_bytes(&self.active_texture);
+        let lamps = super::atlas::bytes(self.atlas.texture.width());
+        [
+            if made.sun { sun } else { 0 },
+            if made.lamps { lamps } else { 0 },
+        ]
     }
 
     pub(crate) fn views(&self) -> [wgpu::TextureView; 2] {

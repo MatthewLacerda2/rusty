@@ -185,6 +185,7 @@ impl Renderer {
         let grass = crate::grass::Grass::new(&device);
         let grass_cull = crate::grass::cull::GrassCull::new(&device);
         let hiz = crate::passes::hiz::HiZ::new(&device);
+        let memory = crate::gpu::memory::MemoryWatch::new(&device);
         let windowed = surface.is_some();
         Self {
             device,
@@ -282,6 +283,7 @@ impl Renderer {
             draw_poses: Default::default(),
             frame_counters: Default::default(),
             occlusion_cameras: Vec::new(),
+            memory,
             uploads: Default::default(),
             gpu_timer,
             render_texture_ids: Default::default(),

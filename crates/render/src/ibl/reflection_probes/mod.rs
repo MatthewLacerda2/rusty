@@ -8,6 +8,7 @@ mod gpu;
 mod pack;
 pub(crate) mod slots;
 pub(crate) mod uniform;
+mod wanted;
 
 use std::collections::{HashMap, HashSet};
 

@@ -39,6 +39,45 @@ fn gpu_a_budget_below_the_scenes_need_holds_texture_memory_under_it() {
 }
 
 #[test]
+fn gpu_a_budget_too_small_wants_the_levels_the_screen_can_show() {
+    let Some(mut r) = crate::test_gpu::headless_or_skip(RES, RES) else {
+        return;
+    };
+    r.stream_textures(true);
+    r.ask_video_memory(true);
+    let maps: Vec<_> = (0..4)
+        .map(|i| gradient(&format!("wanted_{i}"), 512))
+        .collect();
+    let placed: Vec<_> = maps.iter().map(|m| (m, 4.0)).collect();
+    let (scene, all) = (boxes(&placed), maps.iter().collect::<Vec<_>>());
+    let row = |r: &crate::Renderer| r.video_memory().expect("drawn").parts[0];
+    r.quality.texture_streaming.budget_mb = 64;
+    settle(&mut r, &scene, RES, &all);
+    let roomy = row(&r);
+    assert_eq!((roomy.name, roomy.limit), ("textures", Some(64 << 20)));
+    assert_eq!(roomy.wanted, Some(roomy.held));
+    r.quality.texture_streaming.budget_mb = 1;
+    settle(&mut r, &scene, RES, &all);
+    let short = row(&r);
+    let wanted = short.wanted.expect("asked");
+    assert!(short.held <= 1 << 20 && wanted > 1 << 20, "{short:?}");
+    // Each box spans under half the texture: the top level shows nothing the next does not.
+    let top = 4 * 512 * 512 * 4;
+    assert_eq!(wanted, roomy.held - top);
+    r.quality.texture_streaming.budget_mb = 64;
+    settle(&mut r, &scene, RES, &all);
+    assert_eq!(
+        row(&r).held,
+        wanted,
+        "and a raised budget brings back just those"
+    );
+    r.stream_textures(false);
+    draw(&mut r, &scene, RES);
+    let free = row(&r);
+    assert_eq!((free.limit, free.wanted), (None, Some(roomy.held)));
+}
+
+#[test]
 fn gpu_a_group_index_taken_by_another_map_is_that_maps_sight() {
     let Some(mut r) = crate::test_gpu::headless_or_skip(RES, RES) else {
         return;

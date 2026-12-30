@@ -1,7 +1,7 @@
 use std::path::Path;
 use std::time::Instant;
 
-use rusty_core::frame_stats::OcclusionCamera;
+use rusty_core::frame_stats::{OcclusionCamera, VideoMemory};
 use rusty_core::settings::render_scale::RenderScale;
 use rusty_render::{
     gpu_required, readback, GpuTimes, RenderCounters, RenderView, Renderer, ADAPTER_ENV,
@@ -24,6 +24,7 @@ pub fn no_adapter(what: &str) -> Result<(), String> {
 pub struct RenderedFrame {
     pub counters: RenderCounters,
     pub occlusion_cameras: Vec<OcclusionCamera>,
+    pub video_memory: Option<VideoMemory>,
     pub cpu_ms: f64,
     pub stages: Vec<(&'static str, f64)>,
     pub gpu: Option<GpuTimes>,
@@ -42,6 +43,8 @@ pub struct CaptureHost {
     pub exposure: Option<f32>,
     pub idle_at: Option<Instant>,
     pub gizmos: bool,
+    /// `FrameStats::is_asked`.
+    pub asked: bool,
 }
 
 impl CaptureHost {
@@ -101,7 +104,7 @@ impl CaptureHost {
         recorded: impl FnOnce(),
     ) -> Result<Option<RenderedFrame>, String> {
         let scale = self.renderer(width, height).map(|r| r.render_scale(false));
-        let gizmos = self.gizmos;
+        let (gizmos, asked) = (self.gizmos, self.asked);
         let Some((renderer, view)) = self.frame(width, height, scale.unwrap_or_default()) else {
             no_adapter("draw a capture")?;
             return Ok(None);
@@ -110,6 +113,7 @@ impl CaptureHost {
         let target = view
             .color_target_view()
             .ok_or_else(|| "capture view owns no colour target".to_string())?;
+        renderer.ask_video_memory(asked);
         renderer.render(view, scene, camera, &target, false);
         recorded();
         let cost = renderer.frame_cost();
@@ -119,6 +123,7 @@ impl CaptureHost {
         let frame = RenderedFrame {
             counters: renderer.frame_counters,
             occlusion_cameras: renderer.occlusion_cameras.clone(),
+            video_memory: renderer.video_memory(),
             cpu_ms: cost.cpu_ms,
             level_change: cost.level_change,
             stages: renderer.frame_stages().to_vec(),

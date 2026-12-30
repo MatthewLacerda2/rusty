@@ -117,6 +117,11 @@ impl ClusterPool {
         ROW_BYTES * u64::from(ledger.table.used()) + 4 * u64::from(ledger.indices.used())
     }
 
+    /// The whole buffers, leased or not.
+    pub(crate) fn bytes(&self) -> u64 {
+        self.table.buffer().size() + self.indices.buffer().size()
+    }
+
     #[cfg(test)]
     pub(crate) fn held(&self) -> ((u32, u32), (u64, u64)) {
         let ledger = self.ledger.lock().unwrap_or_else(PoisonError::into_inner);

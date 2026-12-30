@@ -10,9 +10,9 @@ use crate::postfx::HDR_FORMAT;
 pub(crate) struct RayTargets {
     pub(super) size: (u32, u32),
     pub(super) divisor: u32,
-    pub(crate) march: [wgpu::TextureView; 2],
+    pub(crate) march: [crate::gpu::memory::TargetView; 2],
     pub(super) march_group: wgpu::BindGroup,
-    pub(super) rays: wgpu::TextureView,
+    pub(super) rays: crate::gpu::memory::TargetView,
     pub(super) merge_group: wgpu::BindGroup,
     /// In `march_group`'s place while the surface cache lights the hits, on a frame's clone.
     pub(super) cached: Option<wgpu::BindGroup>,
