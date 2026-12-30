@@ -5,7 +5,6 @@ use super::material_range::push_range;
 use super::mesh_data::{ImportedAsset, MaterialData, SubMesh, Vertex};
 use super::tangents::Missing;
 use super::ImportError;
-use crate::MapRef;
 use std::path::Path;
 
 pub fn import(path: &Path) -> Result<ImportedAsset, ImportError> {
@@ -23,21 +22,12 @@ pub fn import_as(path: &Path, missing: Missing) -> Result<ImportedAsset, ImportE
     // A missing `.mtl` leaves the geometry usable: empty material table, not an error.
     let materials = materials.unwrap_or_default();
 
-    // Only `Kd` and `map_Kd` are read; the rest takes `Default`.
-    let base_dir = path.parent().unwrap_or_else(|| Path::new(""));
+    // Of a `.mtl` only the names are read.
     let materials: Vec<MaterialData> = materials
         .into_iter()
-        .map(|m| {
-            let base = m.diffuse.unwrap_or([1.0, 1.0, 1.0]);
-            let base_color_map = m
-                .diffuse_texture
-                .map(|t| MapRef::from(base_dir.join(t).to_string_lossy().into_owned()));
-            MaterialData {
-                name: m.name,
-                base_color: [base[0], base[1], base[2], 1.0],
-                base_color_map,
-                ..Default::default()
-            }
+        .map(|m| MaterialData {
+            name: m.name,
+            ..Default::default()
         })
         .collect();
 

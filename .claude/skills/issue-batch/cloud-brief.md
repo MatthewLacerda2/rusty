@@ -73,12 +73,13 @@ nothing to wait for.
   green. **Never add the `queue` label yourself**: it is the orchestrator's
   go-ahead after reading your diff.
 - **A hook holds the gates' half of that claim** (`ready_gate.py`): readying is
-  refused unless the gates are stamped at the PR's head on a clean checkout, and
-  the refusal names each missing gate and its command. A gate stamps only the
-  commit it ran on, so **commit before the gates, not after**: a gate run on
-  uncommitted edits stamps nothing usable. A merge of `main` with no hand edit
-  keeps the stamps (*Update once, last*). A refusal is never a reason to stand
-  down: run each gate it names, one call apiece, and ready again.
+  refused unless the gates' stamps hold at the PR's head on a clean checkout, and
+  the refusal names each missing gate and its command. **Commit before the gates**:
+  a gate run on uncommitted edits stamps nothing usable. A later commit voids only
+  what it can break, and the command then ends in `ARGS=--since=<sha>` (for the
+  `dev` test parts, all eight); a merge of
+  `main` with no hand edit voids nothing (*Update once, last*). A refusal is never a
+  reason to stand down: run each command it prints, one call apiece, and ready again.
 - For a proof run on a draft, dispatch the workflow on the branch instead of
   readying: `gh workflow run ci.yml --ref <branch>` (without `gh`, the GitHub MCP
   `actions_run_trigger` does the same). It runs the gates and nothing else.
@@ -333,11 +334,11 @@ Beyond what changed, why, the effect and the decisions:
 - Green gates and a branch that holds the latest `main` → mark the PR **ready for
   review**, and end.
 - **Do NOT merge, and do not review your own PR**, nor write its
-  `Independent review` or `No review:` comment: the queue reads those as the
-  orchestrator's decision. The independent review is the orchestrator's
-  (`independent-review`): it dispatches a reviewer that never saw your
-  reasoning, which one you spawn cannot be. A brief that says the PR "gets an
-  independent review" means the orchestrator will run one.
+  `Independent review` or `No review:` comment: that is the orchestrator's, from a
+  reviewer that never saw your reasoning (`independent-review`).
+- **A `Round: review` brief has two parts**: the blockers, which you must fix, and
+  `Improvements`, which you may: fix, leave, file (CLAUDE.md's bar) or raise under
+  *For a human*. A `wrong doc` among them is always fixed.
 - A decision that is genuinely the user's: leave the PR as draft with the reason in its description, comment on the
   issue, its first line preferably `Standing down` (a draft that stays a draft
   raises no event, so the comment is what `make queue-events` passes to the

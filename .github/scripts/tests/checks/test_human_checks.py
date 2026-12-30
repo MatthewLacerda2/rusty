@@ -42,8 +42,9 @@ def pull(number: int, merged: str | None, updated: str, body: str = "") -> dict:
 
 
 class FakeGh:
-    def __init__(self, pages: list[list[dict]], issues: list[dict] | None = None):
-        self.pages, self.issues, self.paths = pages, issues or [], []
+    def __init__(self, pages: list[list[dict]], issues: list[dict] | None = None,
+                 threads: dict[int, list[dict]] | None = None):
+        self.pages, self.issues, self.threads, self.paths = pages, issues or [], threads or {}, []
 
     def __call__(self, argv, **_):
         path = argv[2]
@@ -51,6 +52,8 @@ class FakeGh:
         if "/pulls?" in path:
             page = int(path.rsplit("page=", 1)[1])
             out = self.pages[page - 1] if page <= len(self.pages) else []
+        elif "/comments?" in path:
+            out = self.threads.get(int(path.split("/")[-2]), [])
         else:
             out = self.issues
         return subprocess.CompletedProcess(argv, 0, json.dumps(out), "")
@@ -77,6 +80,26 @@ class HumanChecks(unittest.TestCase):
 
     def test_a_sentence_under_the_heading_is_not_an_item(self):
         self.assertEqual(checks.human_checks("## For a human\nNothing needs one.\n"), [])
+
+
+def record(items: str, when: str, who: str = "OWNER") -> dict:
+    return {"body": f"Independent review\n\nImprovements:\n{items}\nVerdict: queue on abc1234",
+            "created_at": when, "author_association": who}
+
+
+class Improvements(unittest.TestCase):
+    def test_lists_the_newest_trusted_records_items(self):
+        thread = [record("- low: a.py, f: stale", "1"), record("- high: b.py, g: wrong doc: gone", "2"),
+                  record("- low: c.py, h: from a stranger", "3", "NONE")]
+        fake = FakeGh([[pull(9, "2026-10-16T19:00:00Z", "2026-10-16T19:00:00Z")]], threads={9: thread})
+        out = run("1d", fake)
+        self.assertIn("### #9 t9\n\n- high: b.py, g: wrong doc: gone", out)
+        self.assertNotIn("a.py", out)
+        self.assertNotIn("c.py", out)
+
+    def test_a_record_that_says_none_lists_nothing(self):
+        self.assertEqual(checks.improvements([record("- none", "1")]), [])
+        self.assertEqual(checks.improvements([]), [])
 
 
 class Since(unittest.TestCase):

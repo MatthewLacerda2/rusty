@@ -80,19 +80,18 @@ fn a_written_source_is_parsed_again_and_its_sidecar_is_not_followed() {
 fn an_edited_mtl_is_parsed_again() {
     let path = model("mtl");
     let mtl = path.with_file_name("quad.mtl");
-    std::fs::write(&mtl, "newmtl Red\nKd 1 0 0\n").unwrap();
+    std::fs::write(&mtl, "newmtl Red\n").unwrap();
     let obj = format!("mtllib quad.mtl\n{TRIANGLE_OBJ}");
     std::fs::write(&path, obj).unwrap();
-    let red = imported(&path).unwrap();
-    assert_eq!(red.materials[0].base_color[1], 0.0);
+    let name = || imported(&path).unwrap().materials[0].name.clone();
+    assert_eq!(name(), "Red");
     // Noted by the engine: the write log alone evicts it.
-    std::fs::write(&mtl, "newmtl Red\nKd 1 1 0\n").unwrap();
+    std::fs::write(&mtl, "newmtl Tan\n").unwrap();
     rusty_core::fs::written::note_written(&mtl.to_string_lossy());
-    let yellow = imported(&path).unwrap();
-    assert_eq!(yellow.materials[0].base_color[1], 1.0);
+    assert_eq!(name(), "Tan");
     // Re-written by another process to another length: its stamp does.
-    std::fs::write(&mtl, "newmtl Red\nKd 1 0.5 0\n").unwrap();
-    assert_eq!(imported(&path).unwrap().materials[0].base_color[1], 0.5);
+    std::fs::write(&mtl, "newmtl Yellow\n").unwrap();
+    assert_eq!(name(), "Yellow");
 }
 
 #[test]

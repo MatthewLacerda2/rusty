@@ -20,12 +20,11 @@ Code and moves with every new model, so this skill only says when to run it,
 how to dispatch it without bias, and what to do with what it finds; it never
 restates how to review.
 
-**The reviewer answers two questions: was the job done (does the PR deliver what
-its issue asks), and did it produce a new problem.** It does not propose
-improvements, and it does not look for defects in code the PR left alone: a
-finding there is reported only when this PR makes it reachable or worse. The
-prompt carries the steering lists below and nothing that sends it hunting
-further.
+**The reviewer gives two answers, kept apart: can this merge as it is, yes or
+no, and what could be improved**, a list graded `low`, `medium` or `high` that
+never changes the answer. It does not look for defects in code the PR left alone:
+one is reported only when this PR makes it reachable or worse. The prompt carries
+the steering lists below and nothing that sends it hunting further.
 
 **Who runs it.** The `shepherd` agent runs this loop for every pull request that
 turns ready (`shepherd.md`, beside this file, has its steps; `make shepherd PR=<n>`
@@ -83,11 +82,6 @@ And on demand: when the user asks for a PR to be reviewed, open or merged
   sweep removes a running reviewer's checkout and loses its report): the lock
   makes a plain `git worktree remove` refuse, so `git worktree remove -f -f
   <its path>`.
-- **Read-only, and no build.** It reads the PR, the repository and the issue,
-  and runs read-only commands (`gh pr view`, `gh pr diff`, `gh issue view`,
-  `git show`). It makes no edits, commits, pushes or comments, and it does not
-  compile: the gates and CI already prove the build, and a review costs this
-  machine nothing.
 - **The prompt carries only what an outsider would get:** the PR number, the
   issue it closes, the steering for the PR's nature, and the template below.
   **Not** the brief, a summary of the change, the coder's rationale, what was
@@ -151,34 +145,54 @@ compiles or a test passes is not your question: spend the read on what the
 tests cannot see (a case no test covers, a doc that now says the wrong thing,
 an interaction with a system the diff does not name).
 
-Your job is two questions: does this PR deliver what its issue asks, and does
-it produce a new problem? Propose no improvement, and report a defect in code
-the PR left alone only when this PR makes it reachable or worse.
+Give two answers, kept apart.
+1. Can this merge as it is: yes or no. Yes when the job the issue asks for is
+done, it all works, what it costs in performance is acceptable and there is no
+relevant bug; in doubt, yes. No when one of those fails: the job is not done,
+the cost is not acceptable, it crashes or has a big bug, or something that worked
+no longer does. A break of determinism, of the script sandbox or of the merge
+path's checks is a big bug. An edge case is a no only if something reaches it
+today (a test game, a game made on the engine, or, for tooling, the work
+itself): name which; one nothing has hit goes on the list. A wrong doc or
+comment is never a no.
+2. What could be improved in what this PR changed: each item `low`, `medium` or
+`high` by how much it matters, a wrong doc marked `wrong doc`. The list never
+changes the answer: a yes can carry a `high`. Report a defect in code the PR
+left alone only when this PR makes it reachable or worse.
 
 Look especially for: <the steering lists for the PR's nature, pasted whole>.
 
-Start your answer with the level you ran at and why, in one line. Then answer
-with one entry per finding: path and symbol, the defect in one sentence,
-a concrete failure scenario (inputs or state → wrong result or crash), and
-whether it must be fixed before merge. Verify each one against the code before
-reporting it. An empty list is a valid answer.
+Start your answer with the level you ran at and why, in one line, then `Merge: yes`
+or `Merge: no`. Under `Blockers:`, what made it a no, each with its path, symbol,
+defect and failure scenario (inputs or state → wrong result or crash). Under
+`Improvements:`, one line each, `- medium: <path>, <symbol>: <what>`, or `- none`.
+Verify each item against the code before reporting it.
 ```
 
 ### Reread
 
 A round's re-read reads the round, not the pull request again. The prompt
-above, with these lines in place of its *Read `gh pr diff <n>` first* through
-*Your job is two questions*:
+above, with these lines in place of everything from its *Read `gh pr diff <n>`
+first* up to *Look especially for*:
 
 ```
-This PR was reviewed at <verdict sha> and sent back with these findings,
-pasted from the record: <the must-fix findings, whole>. Read only what came
-after: `git diff <verdict sha>..<head> -- . ':!*.lock'` (a merge of `main` in
-it is not this PR's: read `git log --no-merges <verdict sha>..<head>` for its
-own commits). Your job is two questions: does each finding above stand fixed,
-and did these commits make a new problem? A defect in code older than
-<verdict sha> is reported only when these commits make it reachable or worse;
-one the first read passed or dropped is not raised again.
+This PR was reviewed at <verdict sha> and the answer was no, for these blockers,
+pasted from the record: <the blockers, whole>. Read only what came after: `git
+diff <verdict sha>..<head> -- . ':!*.lock'` (a merge of `main` in it is not this
+PR's: read `git log --no-merges <verdict sha>..<head>` for its own commits).
+Ask only: does each blocker above stand fixed, and did these commits make a new
+problem? Do not judge the rest of the job again: what the first read passed or
+listed is not raised again, an improvement left undone is never a reason for a
+second no, and a defect in older code counts only when they make it reachable or
+worse. A new problem is a blocker only if it crashes, is a big bug (determinism,
+the script sandbox and the merge path's checks included), breaks what worked,
+undoes the job or costs unacceptably; an edge case only if something reaches it
+today (name which); a wrong doc never; in doubt, no blocker.
+
+Answer `Merge: yes` or `Merge: no`, then `Blockers:` (path, symbol, defect,
+failure scenario) and `Improvements:` for what these commits added, one
+`- low|medium|high: <path>, <symbol>: <what>` line each (`wrong doc:` where it
+is one), or `- none`.
 ```
 
 The paths are the first read's: run `make review-level` again only when the
@@ -239,34 +253,40 @@ template asks it to wait; if an addendum lands anyway after a re-brief whose
 routine hasn't fired, disable that routine (`RemoteTrigger` `update` with
 `{"enabled": false}`) and post one combined `Brief`.
 
-The reviewer can be wrong, so the orchestrator checks every finding against the
+The reviewer can be wrong, so the orchestrator checks every item against the
 code first, then:
 
-0. **Sort them first** (CLAUDE.md, *An agent files what someone hit*). A finding is
-   **must-fix** when it is a failure someone will hit on a real path: a wrong
-   result, data loss, a crash, a regression, a doc that now says the wrong thing,
-   a structural or tooling crack. A finding nobody would hit, a hypothetical edge,
-   a test that could be stronger, a style nit: fold it in only when it costs a line,
-   otherwise drop it, and don't file it. A reviewer told to look hard always finds
-   more; most of it is noise for this project. A defect outside the PR becomes
-   an `agent` issue only when it is a crash, data loss, an escape from the sandbox
-   or a break of determinism that someone can reach; anything else is dropped.
-1. **Must-fix** findings go back to the coder, never to the orchestrator's own
-   hands: a local coder is resumed with `SendMessage`; a cloud coder gets a new
-   `Brief` comment listing them and a fresh routine (`issue-batch`, *The brief
-   is a comment on the issue*). Anything declined gets its reason. A finding that
-   needs a decision no rule settles goes to the user on the `Decisions for the
-   operator` issue, with a recommendation: one that can be undone is sent back to
-   the coder as the decision taken; one that cannot sends the PR to draft, naming it.
-2. **One PR comment, headed `Independent review`**, lists every finding and what
-   became of it: fixed (with the commit), dropped (in a word), sent to the user,
-   or filed as an `agent` issue (with its number) when it lies outside the branch
-   and passes that bar. No findings is said too. It is the record that the review
-   happened. **A review record also carries one machine line classifying its must-fix
-   findings**, `Findings: bug <n>, edge <n>, tests <n>, paperwork <n>, scope <n>, perf <n>`
-   (`bug`: a case the issue asked for and the code missed; `edge`: one it did not spell out;
-   all zeros when there are none; a `No review:` waiver needs none), which `stage.record`
-   requires and `make model-report` counts. **The merge queue reads it**
+0. **Sort them by the prompt template's two answers**: a **blocker** is what makes
+   it a no; everything else true is an **improvement**. A defect outside the PR
+   becomes an `agent` issue only when it is a crash, data loss, an escape from the
+   sandbox or a break of determinism that someone can reach (CLAUDE.md, *An agent
+   files what someone hit*); anything less is dropped.
+1. **A no goes back to the coder**, never to the orchestrator's own hands: a
+   local coder is resumed with `SendMessage`; a cloud coder gets a new `Brief`
+   comment and a fresh routine (`issue-batch`, *The brief is a comment on the
+   issue*). It carries the blockers, which the coder must fix, and apart from them
+   the improvements, which it may (a wrong doc aside): fix, leave, file (by the
+   root `CLAUDE.md`'s bar) or tell the operator. A blocker declined gets its
+   reason. One that needs a decision no rule settles goes to the user on the
+   `Decisions for the operator` issue, with a recommendation: one that can be
+   undone is sent back to the coder as the decision taken; one that cannot sends
+   the PR to draft, naming it.
+   **On a yes it merges right away**, since a new commit would void the verdict:
+   the orchestrator makes the coder's choice on the improvements when it reads
+   the record. A wrong doc is always fixed: in the round when there is one, else
+   after the merge in a documentation PR, which needs no issue and may collect
+   several.
+2. **One PR comment, headed `Independent review`**, is the record that the review
+   happened: each blocker and what became of it (fixed with its commit, sent back,
+   sent to the user, or filed as an `agent` issue with its number), one machine
+   line counting them by kind,
+   `Findings: bug <n>, edge <n>, tests <n>, paperwork <n>, scope <n>, perf <n>`
+   (`bug`: a case the issue asked for and the code missed; `edge`: one it did not
+   spell out), then `Improvements:` with one line each,
+   `- medium: <path>, <symbol>: <what>`, or `- none`. `Findings:` counts only what
+   made it a no, so a `queue` is all zeros and a `round` is not (a `hold` is
+   either); `stage.record` refuses anything else, `make model-report` counts it,
+   and a `No review:` waiver needs none. **The merge queue reads it**
    (`.github/scripts/merging/verdict/reviewed.py`): it hands back, before any
    push, a code PR with no comment whose first line is `Independent review…`
    or `No review: <why>` (the written exemption for a PR under *No review*,
@@ -274,9 +294,8 @@ code first, then:
    a PR of non-agent Markdown that CI counts as non-code, and Dependabot's cargo bumps
    (`dependabot/cargo/…`), need neither; its Actions bumps edit workflows and
    do. **The queue does not read the outcomes, it reads the verdict**: the
-   record ends with one line of its own, `Verdict: queue on <sha>` (findings
-   answered, the head reviewed), `Verdict: round on <sha>` (must-fix findings
-   sent back) or `Verdict: hold on <sha>` (a decision for the user), and a
+   record ends with one line of its own, `Verdict: queue on <sha>` (yes, the
+   head reviewed), `Verdict: round on <sha>` (no, sent back) or `Verdict: hold on <sha>` (a decision for the user), and a
    `queue` takes the PR with no label while its head is that sha or only merges
    followed it (`ci-merge`, *The merge, one tested tree at a time*). The
    outcomes of a later round are a new comment headed `Independent review`
@@ -303,9 +322,8 @@ code first, then:
    issue goes **on that issue**, as a comment, never into a new one.
 3. When the fixes rework the logic substantially, one more reviewer reads the
    new diff. Otherwise one round is the review.
-4. Then the go-ahead: the `Verdict: queue` line, on a record of the answered
-   findings. The review does not replace the gates or CI; it runs before the
-   queue, never inside it.
+4. Then the go-ahead: the `Verdict: queue` line, with no blocker open. The
+   review does not replace the gates or CI; it runs before the queue.
 
 ## Catching up on a merged PR
 
@@ -316,19 +334,11 @@ links the fix.
 
 ## Common mistakes
 
-- Dispatching a `fork`: it is the orchestrator again, with its blind spots.
 - Dispatching `general-purpose`, or passing `model`: the reviewer then runs on
   whatever model orchestrates, not Opus; so does a
   `subagent_type` other than the one `make review-level` printed.
-- Pasting the `Brief` or a summary "to save it time"; it then reviews the
-  summary, not the code.
-- Letting the reviewer push its own fixes. It reports; the coder fixes.
-- Passing a level other than `medium`, or leaving `make review-level`'s paths
-  out of the prompt.
-- Letting `code-review` run without the PR number: it then reviews the
-  checkout's local diff, some other change entirely.
-- Writing `Verdict: queue` (or labelling `queue`) before the outcomes are
-  answered: the queue reads the verdict line (step 2), never the findings; a
+- Writing `Verdict: queue` (or labelling `queue`) while a blocker is open:
+  the queue reads the verdict line (step 2), never the findings; a
   record posted while the coder still fixes says `Verdict: round`.
 - A verdict line with anything else on it (`**Verdict: queue on abc1234**`, a
   trailing note): the queue reads only the bare line, so it counts as none.

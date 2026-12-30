@@ -16,8 +16,7 @@ fn bounced(asks: bool, lightmapper: Lightmapper) -> Vec3 {
     let reference = format!("{}::Cube", super::cube(true));
     let cube = instantiate_asset(&mut scene, &reference, None, Vec3::ZERO).unwrap();
     let key = mat_ops::keys(&scene.world, cube).remove(0);
-    let imported = &scene.materials[&key];
-    assert!(!imported.vertex_colors, "an import asks for none");
+    assert!(!MaterialAsset::default().vertex_colors, "off unless asked");
     let material = MaterialAsset {
         base_color: [1.0; 3],
         vertex_colors: asks,

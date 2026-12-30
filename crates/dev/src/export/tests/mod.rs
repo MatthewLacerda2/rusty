@@ -31,10 +31,6 @@ fn project(root: &Path) {
         ("assets/generated/theme.mp3", "audio's source".into()),
         (&cached("soldier.fbx.glb"), "cache".into()),
         (&cached("soldier.fbx.glb.source"), "stamp".into()),
-        (
-            &cached("soldier.fbx.glb.0123456789abcdef.textures/skin.png"),
-            "texture".into(),
-        ),
         (&cached("gone.fbx.glb"), "an orphan cache".into()),
         (&cached("rock.obj.hulls"), "a model's hulls".into()),
         (
@@ -75,7 +71,6 @@ fn the_runtime_files_are_copied_in_order_and_the_sources_left_behind() {
             "assets/scripts/b.lua",
             "assets/textures/bread.bake/x.png",
             &cached("soldier.fbx.glb"),
-            &cached("soldier.fbx.glb.0123456789abcdef.textures/skin.png"),
             &cached("soldier.fbx.glb.source"),
             &cached("rock.obj.hulls"),
             &cached("soldier.fbx.hulls"),

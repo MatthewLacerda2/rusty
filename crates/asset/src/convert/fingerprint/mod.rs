@@ -66,30 +66,13 @@ fn deterministic(converter: &Converter, source: &Path, name: &str) -> u64 {
 fn convert(converter: &Converter, source: &Path, name: &str, run: &str) -> Vec<u8> {
     let dir = rusty_test_support::temp::dir().join(format!("{name}.{run}"));
     std::fs::create_dir_all(&dir).expect("a conversion folder");
-    // Outside the cache (no stamp, no tagged folder), `out` beside the fixture: an
-    // on-disk texture's URI is then the same on every machine.
+    // Outside the cache (no stamp).
     let to = Staging {
         glb: dir.join(format!("{name}.glb")),
-        textures: dir.join(format!("{name}.textures")),
         out: source.with_file_name(format!("{name}.glb")),
     };
     (converter.convert)(source, &to).unwrap_or_else(|e| panic!("{name} converts: {e}"));
-    let mut bytes = std::fs::read(&to.glb).expect("the converter wrote its .glb");
-    let mut files: Vec<PathBuf> = std::fs::read_dir(&to.textures)
-        .map(|entries| {
-            entries
-                .map(|e| e.expect("a textures entry").path())
-                .collect()
-        })
-        .unwrap_or_default();
-    files.sort();
-    for file in files {
-        let content = std::fs::read(&file).expect("a written texture");
-        bytes.extend(file_name(&file).as_bytes());
-        bytes.extend((content.len() as u64).to_le_bytes());
-        bytes.extend(content);
-    }
-    bytes
+    std::fs::read(&to.glb).expect("the converter wrote its .glb")
 }
 
 fn fixtures(extension: &str) -> Vec<PathBuf> {

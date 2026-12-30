@@ -1,7 +1,6 @@
 use glam::Vec3;
 
 use crate::{readback, RenderView, Renderer, OFFSCREEN_FORMAT};
-use rusty_asset::convert::texture_ref::is_written;
 use rusty_components::{MaterialAsset, MaterialComponent, Tonemap};
 use rusty_core::fs::freshness::MISS_RETRY_FRAMES;
 use rusty_scene::{Camera, MeshComponent, Scene};
@@ -113,12 +112,4 @@ fn gpu_a_missing_map_written_outside_the_engine_appears_within_the_retry_window(
         is_green(found),
         "the retry must load the new file, got {found:?}"
     );
-}
-
-#[test]
-fn a_texture_reference_goes_stale_with_its_source() {
-    let stale = rusty_core::fs::written::Stale::new(vec!["assets/quad.fbx".into()]);
-    assert!(is_written(&stale, "assets/quad.fbx#tex/Skin"));
-    assert!(!is_written(&stale, "assets/other.fbx#tex/Skin"));
-    assert!(!is_written(&stale, "assets/skin.png"));
 }

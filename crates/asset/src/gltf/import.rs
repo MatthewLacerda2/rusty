@@ -9,13 +9,12 @@ use crate::tangents::Missing;
 use crate::ImportError;
 use std::path::Path;
 
-/// Images are never decoded here, so an undecodable one (a TGA) never fails the model.
+/// Images are never read, so a missing or undecodable one never fails the model.
 pub fn import(path: &Path) -> Result<ImportedAsset, ImportError> {
     import_from(path, None)
 }
 
-/// A texture the conversion extracted comes back as a reference to it in `source`,
-/// never as its path in the cache.
+/// `source` names the file the glTF was converted from, in warnings.
 pub fn import_from(path: &Path, source: Option<&str>) -> Result<ImportedAsset, ImportError> {
     import_as(path, source, Missing::Generate)
 }
@@ -70,10 +69,9 @@ fn import_gltf(
 ) -> Result<ImportedAsset, ImportError> {
     let gltf::Gltf { document, blob } = gltf;
     let buffers = gltf::import_buffers(&document, base_dir, blob).map_err(parse)?;
-    let images_dir = base_dir.unwrap_or_else(|| Path::new(""));
     let materials = document
         .materials()
-        .map(|m| material::material_data(m, images_dir, source, name))
+        .map(|m| material::material_data(m, source.unwrap_or(name)))
         .collect();
     let file = File {
         name,

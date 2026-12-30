@@ -11,9 +11,9 @@ orchestrator) runs this check in place of the review.
 2. **Read every changed comment against the code it sits on**, and ask one
    question of each: does it now say what the code does? A doc comment that names a
    symbol, path or `make` verb that does not exist, a claim the code contradicts, or
-   an absolute ("never", "always", "every") the code does not hold is a must-fix
-   finding.
+   an absolute ("never", "always", "every") the code does not hold is a wrong doc.
 3. **The record** is `No review: comment-only (make comment-only passed on <sha>)`,
-   then the findings, if any, and the verdict as `shepherd.md`, step 4, decides it.
+   then `Improvements:`, one `- low: <path>, <symbol>: wrong doc: <what>` line each
+   or `- none`: a wrong doc never holds the merge, so `Verdict: queue`, as `shepherd.md`, step 4, posts it.
 
 Propose no rewording: a comment that is true and clumsy is not a finding.

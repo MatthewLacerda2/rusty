@@ -1,5 +1,5 @@
 use super::*;
-use rusty_test_support::models::{SKINNED_GLTF, TEXTURED_GLTF, TRIANGLE_GLTF, TRIANGLE_OBJ};
+use rusty_test_support::models::{SKINNED_GLTF, TRIANGLE_GLTF, TRIANGLE_OBJ};
 use std::path::PathBuf;
 
 fn tmp(name: &str) -> PathBuf {
@@ -37,46 +37,6 @@ fn gltf_imports_mesh_and_material() {
     assert_eq!(tri.vertices[1].position, [1.0, 0.0, 0.0]);
     assert_eq!(tri.first_material(), Some(0));
     assert_eq!(asset.materials[0].name, "Red");
-    assert_eq!(asset.materials[0].base_color, [1.0, 0.0, 0.0, 1.0]);
-}
-
-#[test]
-fn gltf_reads_full_metallic_roughness_material() {
-    // Own dir so the resolved texture path is predictable; the importer never reads the file, so
-    // none is written.
-    let dir = rusty_test_support::temp::dir().join("rusty_textured_fixture");
-    std::fs::create_dir_all(&dir).unwrap();
-    let gltf_path = dir.join("model.gltf");
-    std::fs::write(&gltf_path, TEXTURED_GLTF).unwrap();
-
-    let asset = import_file(&gltf_path).unwrap();
-    let mat = &asset.materials[0];
-    assert_eq!(mat.name, "Bricks");
-    assert_eq!(mat.base_color, [0.8, 0.4, 0.2, 1.0]);
-    assert_eq!(mat.metallic, 0.25);
-    assert_eq!(mat.roughness, 0.75);
-    assert_eq!(mat.emissive, [0.1, 0.2, 0.3]);
-    let expected = dir
-        .join("tex")
-        .join("brick wall.png")
-        .to_string_lossy()
-        .into_owned();
-    assert_eq!(mat.base_color_map, Some(expected.into()));
-    assert!(mat.metallic_roughness_map.is_none());
-    assert!(mat.normal_map.is_none());
-    assert!(mat.emissive_map.is_none());
-}
-
-#[test]
-fn gltf_embedded_material_uses_spec_defaults() {
-    // Only a baseColorFactor: metallic/roughness fall to the glTF defaults (1.0).
-    let path = tmp("defaults.gltf");
-    std::fs::write(&path, TRIANGLE_GLTF).unwrap();
-    let mat = &import_file(&path).unwrap().materials[0];
-    assert_eq!(mat.metallic, 1.0);
-    assert_eq!(mat.roughness, 1.0);
-    assert!(mat.base_color_map.is_none());
-    assert!(mat.metallic_roughness_map.is_none());
 }
 
 #[test]

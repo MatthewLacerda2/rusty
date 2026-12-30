@@ -3,7 +3,6 @@ use std::path::{Path, PathBuf};
 use super::encode::{self, Cores};
 use super::TextureKind;
 use super::{cache, cache_file, fit, format_of, hdr, keeps_deep, open, reader, shrink};
-use crate::convert::texture_ref::extracted;
 use crate::convert::{self, Seen};
 use crate::lightmap_page::is_baked;
 use crate::sidecar::TextureSettings;
@@ -121,18 +120,7 @@ pub(super) fn refresh_on(source: &Path, progress: &str, cores: Cores) -> Result<
 }
 
 pub fn images(root: &Path) -> Vec<PathBuf> {
-    let mut found = Vec::new();
-    crate::manifest::walk(root, &mut |path| {
-        if is_compressible(path) {
-            found.push(path.to_path_buf());
-        } else if convert::converter_for(path).is_some() {
-            if let Ok(glb) = convert::cache_location(path) {
-                found.extend(extracted::images(&glb).into_iter().filter(|i| !is_baked(i)));
-            }
-        }
-    });
-    found.sort();
-    found
+    files(root)
 }
 
 pub(super) fn files(root: &Path) -> Vec<PathBuf> {
@@ -151,16 +139,7 @@ pub(super) fn files(root: &Path) -> Vec<PathBuf> {
 pub fn imports(root: &Path, file: &Path) -> bool {
     let absolute = |p: &Path| std::path::absolute(p).unwrap_or_else(|_| p.to_path_buf());
     let under = |p: &Path| absolute(p).starts_with(absolute(root));
-    let visited = match extracted::glb_of(file) {
-        Some(glb) => match extracted::model_source(file) {
-            Some(model) => under(&model) && model.is_file(),
-            None => convert::convertible_sources(root).iter().any(|model| {
-                convert::cache_location(model).is_ok_and(|g| absolute(&g) == absolute(&glb))
-            }),
-        },
-        None => under(file) && !convert::is_import_cache(file),
-    };
-    visited && is_compressible(file)
+    under(file) && !convert::is_import_cache(file) && is_compressible(file)
 }
 
 fn is_compressible(path: &Path) -> bool {
