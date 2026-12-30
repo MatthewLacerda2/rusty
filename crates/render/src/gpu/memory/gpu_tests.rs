@@ -105,9 +105,17 @@ fn gpu_each_row_is_what_the_allocator_holds_of_it_and_none_is_counted_twice() {
     everything(&mut scene);
     let mut view = RenderView::offscreen(&r.device, OFFSCREEN_FORMAT, 512, 512);
     draw(&mut r, &mut view, &scene);
+    r.ask_video_memory(true);
     let memory = draw(&mut r, &mut view, &scene);
+    let (tree, c) = (part(&memory, "ray_structures").held, r.frame_counters);
+    let in_hardware = c.ray_tree_hardware > 0;
+    assert_eq!(
+        tree > c.ray_tree_bytes,
+        in_hardware,
+        "{tree}, {}",
+        c.ray_tree_bytes
+    );
     let report = crate::gpu_memory(&r.device).expect("Vulkan reports");
-    eprintln!("{memory:#?}\n{:#?}", report.held);
     let sum = |names: &[&str]| names.iter().map(|n| part(&memory, n).held).sum::<u64>();
     for (names, row) in [
         (&["targets"][..], "screen"),

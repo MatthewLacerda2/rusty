@@ -26,7 +26,8 @@ fn says(memory: VideoMemory, claim: &str) -> bool {
     };
     record_render(&mut stats, &frame);
     let lua = mlua::Lua::new();
-    [&stats, &stats.window(60)].into_iter().all(|stats| {
+    let window = stats.window(60);
+    [stats, window].iter().all(|stats| {
         let table = super::super::to_lua(&lua, stats).unwrap();
         lua.globals()
             .set("m", table.get::<mlua::Table>("video_memory").unwrap())
@@ -66,4 +67,23 @@ fn a_run_s_results_leave_the_card_out() {
     stats.video_memory = Some(table(None, None));
     assert!(stats.to_json(true).get("video_memory").is_some());
     assert!(stats.to_json(false).get("video_memory").is_none());
+}
+
+#[test]
+fn gpu_a_script_that_asks_has_what_each_part_wants_from_the_next_frame_on() {
+    let out = rusty_test_support::temp::dir().join("video_memory_asked");
+    let mut h = crate::harness::Harness::new(&out, "");
+    h.step(1);
+    if h.render_frame().is_none() {
+        return;
+    }
+    let ask = |h: &crate::harness::Harness| {
+        let world = h.world.borrow();
+        let atlas = "local a = Debug.Stats().video_memory.parts.lamp_atlas
+            return a.limit == nil and 'no limit' or a.wanted == nil and 'unasked' or 'worked out'";
+        world.script_manager().eval(atlas).unwrap()
+    };
+    assert_eq!(ask(&h), "unasked");
+    h.render_frame().unwrap();
+    assert_eq!(ask(&h), "worked out");
 }

@@ -32,6 +32,7 @@ fn gpu_a_window_frame_carries_what_the_renderer_drew() {
         render.counters.draw_calls > 0 && render.cpu_ms > 0.0,
         "{render:?}"
     );
+    assert!(render.video_memory.is_some(), "{render:?}");
     assert!(
         (drew.last_wall_ms - 16.0).abs() < 0.5,
         "{}",
