@@ -110,7 +110,7 @@ pub(super) struct Need {
 
 impl Need {
     /// With room for what may join.
-    pub fn of(meshes: impl Iterator<Item = Extent>, tops: [&[Placed]; 2]) -> Self {
+    pub fn of<'a>(meshes: impl Iterator<Item = &'a Extent>, tops: [&[Placed]; 2]) -> Self {
         let faces = |placed: &[Placed]| placed.iter().map(|p| p.faces.len() as u32).sum::<u32>();
         let [statics, moving] = tops.map(|placed| placed.len() as u32);
         let all = statics + moving;
@@ -234,7 +234,7 @@ impl GpuTree {
             self.tri_space.give((root.tri, root.tris));
         }
         if let Some(held) = &mut self.hardware {
-            held.blases.remove(&mesh);
+            held.blases.retain(|worn, _| worn.mesh != mesh);
         }
     }
 

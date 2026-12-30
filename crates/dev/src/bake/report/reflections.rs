@@ -4,17 +4,20 @@ use std::time::Duration;
 use serde_json::{json, Value};
 
 use super::{bytes_under, entity_name, point, secs, Kind, Report, Stages};
+use rusty_lighting::placement::FitScene;
 use rusty_render::ibl::reflection_bake::cube_file;
 use rusty_scene::lighting::reflection_probe::clamp_resolution;
 use rusty_scene::{ProbeShape, ReflectionProbe, ReflectionProbeSet, Scene};
 
 pub fn report(
     scene: &Scene,
-    (stages, times): (&Stages, &[Duration]),
+    (stages, times): (&mut Stages, &[Duration]),
     dir: &Path,
     scene_print: u64,
+    level: &FitScene,
 ) -> Report {
     let set = &scene.reflection_probes;
+    let fit = stages.time(super::fit::FIT, || level.reflections(set));
     let settings = scene.lighting_settings.reflections;
     let fingerprint = super::probes::keyed(scene_print, &probe_keys(set));
     let output = bytes_under(dir);
@@ -44,6 +47,7 @@ pub fn report(
         "count": set.len(),
         "probes": probes,
         "picks": picks(scene, set),
+        "fit": super::fit::reflections(&fit),
     }))
 }
 
@@ -63,7 +67,12 @@ fn probe_keys(set: &ReflectionProbeSet) -> String {
     let key = |p: &ReflectionProbe| {
         let clip = (p.near_clip, p.far_clip, p.shadows);
         let volume = (p.box_min, p.box_max, p.rotation, p.shape, p.radius);
-        format!("{:?}{volume:?}{:?}{clip:?}", p.position, p.resolution)
+        // What the blend and `fit` read beside the volume.
+        let drawn = (p.box_projection, p.fallback, p.blend_distance, p.importance);
+        format!(
+            "{:?}{volume:?}{:?}{clip:?}{drawn:?}",
+            p.position, p.resolution
+        )
     };
     set.probes.iter().map(key).collect()
 }

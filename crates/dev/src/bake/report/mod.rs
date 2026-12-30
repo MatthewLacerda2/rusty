@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 use serde_json::{json, Map, Value};
 
+pub mod fit;
 pub mod lightmaps;
 pub mod navmesh;
 pub mod occlusion;

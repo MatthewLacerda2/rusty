@@ -32,7 +32,7 @@ impl GpuTree {
         let new = |(&h, k): (&_, &Kept)| (!k.is_placed()).then_some(h);
         let joined: Vec<MeshHandle> = meshes.iter().filter_map(new).collect();
         for mesh in &joined {
-            let extent = meshes.get(mesh)?.extent;
+            let extent = meshes.get(mesh)?.extent.clone();
             let node = self.node_space.take(extent.nodes);
             let tri = self.tri_space.take(extent.tris);
             self.roots.insert(*mesh, Root::of(extent, node, tri));
@@ -65,7 +65,7 @@ impl GpuTree {
         write(queue, &self.instances, at.instance, &top.instances);
         write(queue, &self.faces, at.face, &top.faces);
         self.head(queue, which, (top.root, end));
-        self.build(gpu, &joined, (which, &top.places))?;
+        self.build(gpu, (which, &top.places))?;
         Some(grown)
     }
 
@@ -108,7 +108,7 @@ impl GpuTree {
         let mut copies = None;
         for mesh in joined {
             let from = std::mem::replace(&mut meshes.get_mut(mesh)?.at, Where::Placed);
-            let Some(root) = self.roots.get(mesh).copied().flatten() else {
+            let Some(root) = self.roots.get(mesh).and_then(Option::as_ref) else {
                 continue;
             };
             match from {
@@ -122,7 +122,7 @@ impl GpuTree {
                 }
                 Where::Copy(scene) => {
                     let other = others(scene)?;
-                    let first = other.roots.get(mesh).copied().flatten()?.tri;
+                    let first = other.roots.get(mesh)?.as_ref()?.tri;
                     let copies = copies.get_or_insert_with(|| {
                         device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default())
                     });
@@ -148,7 +148,7 @@ impl GpuTree {
         let Some(mut held) = self.hardware.take() else {
             return Some(());
         };
-        let stepped = held.compact((gpu.0, gpu.1), &self.roots);
+        let stepped = held.compact((gpu.0, gpu.1));
         gpu.2.held(stepped)?;
         self.hardware = Some(held);
         Some(())
@@ -156,14 +156,13 @@ impl GpuTree {
 
     /// The hardware's structures after the buffers; `None` once they fail, as the shader's
     /// walk has no nodes here.
-    fn build(&mut self, gpu: Gpu, joined: &[MeshHandle], top: (Top, &[Place])) -> Option<()> {
+    fn build(&mut self, gpu: Gpu, top: (Top, &[Place])) -> Option<()> {
         let Some(mut held) = self.hardware.take() else {
             return Some(());
         };
         let geometry = Geometry {
             tris: &self.tris,
             roots: &self.roots,
-            joined,
         };
         // A group binds both.
         let tops = match std::mem::replace(&mut self.built, true) {

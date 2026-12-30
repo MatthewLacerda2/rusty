@@ -209,8 +209,8 @@ models that should match. For an older model, map its material names in the styl
 console after: it names each surface the style lacks, drawn plain white (`docs/api/Material.md`).
 
 For a sky, the library also ships four (morning, afternoon, evening, night) under
-`engine/textures/library/skies/`: bake one, set it with `Lighting.SetSkybox`, and
-give the scene's sun and ambient that sky's row (`docs/api/Texture.md`, *Skies*;
+`engine/textures/library/skies/`: bake one to a `.hdr`, set it with `Lighting.SetSkybox`, and
+give the scene's sun that sky's row (the ambient comes from the sky) (`docs/api/Texture.md`, *Skies*;
 `docs/api/Lighting.md`, *Skies from the library*).
 
 ## Look at a material before it goes into a level

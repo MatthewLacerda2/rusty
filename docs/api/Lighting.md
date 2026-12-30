@@ -1358,7 +1358,7 @@ Every report opens with the same fields:
 | `threads` | what the bake ran on: the CPU workers it used for `lightmaps` and `occlusion` (every core; `"gpu"` for lightmaps traced on one) and for `probes`, `1` for `navmesh` (one thread), `"gpu"` for `reflections` (a GPU capture) |
 | `stages` | `{ name, seconds }` per stage, in order; `wallSeconds` is their total |
 | `settings` | the settings the bake used |
-| `inputFingerprint` | a hash of every input the bake read, hex: the same scene and settings give the same one, and a change to anything the bake reads (for the probes and reflections: the static geometry, its vertex colours, its materials' colours, emission and textures, the lights, ambient, sky, skybox, fog, the lightmaps and the lighting settings) gives another |
+| `inputFingerprint` | a hash of every input the bake read, hex: the same scene and settings give the same one, and a change to anything the bake reads (for the probes and reflections: the static geometry, its vertex colours, its materials' colours, emission and textures, the lights, ambient, sky, skybox, fog, the lightmaps and the lighting settings, and where each probe stands; for the reflections, also each probe's volume, blend, importance, projection, fallback flag and capture settings) gives another |
 | `outputBytes` | the bytes it wrote (for the light probes, the SH they carry: their sidecar is written with the scene's lighting) |
 
 Then each kind's own:
@@ -1380,10 +1380,11 @@ Then each kind's own:
   `invalidTexels` (the backface texels the bake filled) is `nil`: only the tracer knows it.
 - **`probes`:** `count`, `manual`, `bounds` (`{ min, max }`), `settings.samples` (the rays
   each probe traced), `sampling` (`"grid"`, trilinear, or `"nearest"`, the four nearest
-  blended: there is no tetrahedral mesh, so no tetrahedra to count) and `farObjects`
+  blended: there is no tetrahedral mesh, so no tetrahedra to count), `farObjects`
   (`{ count, list }`: the active dynamic drawn objects whose centre (as the renderer takes
   it: the mesh's local bounds under its world matrix, halved) is over
-  8 m from the nearest probe, farthest first, each `{ entity, name, centre, nearest }`).
+  8 m from the nearest probe, farthest first, each `{ entity, name, centre, nearest }`)
+  and `fit` (*How well the probes fit*, below).
 - **`reflections`:** `count`, `probes` (`{ index, position, shape, boxMin, boxMax,
   rotation, radius, resolution, importance, manual, bytes, seconds, overlaps }`, `shape`
   `"Box"` or `"Sphere"`, a box carrying `boxMin`, `boxMax` and `rotation` (a quaternion,
@@ -1394,6 +1395,7 @@ Then each kind's own:
   it (the mesh's local bounds under its world matrix) (`{ entity, name, centre, probe, weight,
   second, secondWeight }`, `probe` `nil` for the sky). The picks rank the scene's whole
   set: a probe the memory budget leaves out at runtime is not skipped here.
+  `fit` says how well they stand (*How well the probes fit*, below).
 - **`occlusion`:** `cells`, `bakedCells` and `unbakedCells` (of them, the cells
   sampled and the cells left seeing every object), `floorSource` (`"navmesh"` or
   `"everywhere"`: where the bake found the floor, *Occlusion culling*),
@@ -1422,6 +1424,45 @@ Then each kind's own:
   same PVS as an untimed one. All three are `nil` when no PVS was kept, or when the bake was
   not timed cell by cell, as for a PVS Generate Lighting kept unchanged, whose
   bake stage is `skipped: unchanged`.
+
+**How well the probes fit.** The `probes` and `reflections` reports carry `fit`: numbers that
+judge a level's probe placement, manual probes included, without looking at a picture. **Lower is
+better in every one.** They come from the static drawn geometry and the probes alone, by the ray
+tracing the CPU bakes use, with no seed, so the same scene gives the same numbers. What they
+cost is the report's `fit level` stage (tracing the level and laying the points) and its `fit`
+stage (judging the probes).
+
+The probes are judged at fixed points, one a square metre of surface up to 8,192 surface points:
+on the surfaces that face open air, and over each floor point two in the air, one at an actor's
+eyes (1.6 m) and one somewhere up the air to the ceiling (under the sky, to 3 m over the level's
+top). Open air is the air joined to a floor an actor could start on: the inside of a solid, the
+space under the ground and the roof of a sealed building are left out. A mesh's closed surface is
+a solid even where its material draws both faces (`"Both"`, a glTF's `doubleSided`); an open
+`"Both"` sheet is judged on both its sides.
+
+| Field | What it holds |
+|---|---|
+| `reach` | `{ points, unreached, surfaces, air }`: how many points, the share of them (0 to 1) that **no fitting probe serves**, and that share of the surface points and of the air ones; `nil` with no such points. A **reflection** probe fits a point inside its volume (the turned box or the sphere, 0.1 m of slack). The **light** probes fit where at least half of the light blended there comes from probes that see the point and stand within 8 m |
+| `error` | `{ median, p95, worst }` in metres, **over the points reached**; `nil` when none is |
+| `throughWalls` | `reflections` only: `{ median, p95, worst }`, metres **a projected box's face passes a wall** that stands before it; `nil` with no projected box |
+
+- **A reflection's `error`:** four mirrored rays a point. Each is traced from the point, and
+  again from the probe's capture point in the direction the shader samples its cube (box
+  projection, its fade and the blend of two probes included): the error is the distance between
+  the two places met, so it counts the box, its turn and the capture point together. A probe with
+  **no box projection**, and the scene's fallback probe (`Reflection.SetFallback`), which is drawn
+  without it whatever its setting, samples the ray's own direction and is judged by the same
+  distance: near zero for a far wall or the sky, metres in a room. No ray counts for more than 50 m; one
+  where only one of the two meets the sky counts 50.
+- **The light probes' `error`:** the distance to the nearest probe that sees the point.
+- **Read `error` beside `unreached`:** a probe taken away can lower the error, since its points
+  leave it. A box wrong on one side alone moves `p95` and `worst`, not the median.
+- **Where they mislead:** a drawn object picks its probes once, at its bounds' centre, while the
+  points pick each their own, so a large floor under several probes looks worse than `error` says.
+  A pillar from floor to ceiling reads as a wall in `throughWalls` (a crate does not). A mapped
+  Cutout stands solid. A room made of one closed box whose faces look outward, seen from inside
+  through `"Both"`, reads as a solid and is not judged. Air sealed off from every floor with 1 m of room is never judged. Over a
+  city the points are tens of metres apart: a small room's fault can fall between them.
 
 A stage baked in the editor a step a frame (the reflection probes) counts the frames between its
 steps too. Lists of "heaviest first" keep the top 20; the counts hold them all.
@@ -1570,15 +1611,21 @@ during Play goes back on Stop, as every scene edit does.
 
 ### Skies from the library
 
-The engine ships four skies to bake and set (`Texture.md`, *Skies*). The sun or moon
-drawn in one agrees with a directional light rotated
+The engine ships four skies to bake to `.hdr` and set (`Texture.md`, *Skies*). The sun or
+moon drawn in one agrees with a directional light rotated
 `Transform.SetRotation(light, -height, azimuth, 0)`, with the `sun_height` /
-`sun_azimuth` (`moon_…` at night) the sky was baked with. At the defaults, with
-`SetAmbientMode("Gradient")` and ambient intensity 1:
+`sun_azimuth` (`moon_…` at night) the sky was baked with. The light is the scene's to set;
+the ambient is the sky's own, in the default `"Skybox"` mode. At the sky's defaults, the
+panorama's look at its defaults and ambient intensity 1:
 
-| Sky | Light rotation | Light colour | Intensity | Ambient sky | Ambient equator | Ambient ground |
+| Sky | Light rotation | Light colour | Intensity | Ambient up | Ambient sideways | Ambient down |
 |---|---|---|---|---|---|---|
-| `sky_morning` | `-12, 110, 0` | `1.00, 0.72, 0.45` | 1.0 | `0.22, 0.30, 0.45` | `0.30, 0.27, 0.24` | `0.10, 0.09, 0.08` |
-| `sky_afternoon` | `-55, 220, 0` | `1.00, 0.95, 0.88` | 1.4 | `0.25, 0.38, 0.62` | `0.30, 0.33, 0.38` | `0.12, 0.11, 0.09` |
-| `sky_evening` | `-4, 250, 0` | `1.00, 0.45, 0.18` | 0.9 | `0.14, 0.12, 0.28` | `0.35, 0.18, 0.14` | `0.05, 0.035, 0.04` |
-| `sky_night` | `-32, 160, 0` | `0.55, 0.66, 0.90` | 0.12 | `0.014, 0.020, 0.045` | `0.012, 0.016, 0.032` | `0.004, 0.004, 0.006` |
+| `sky_morning` | `-12, 110, 0` | `1.00, 0.72, 0.45` | 1.0 | `0.23, 0.31, 0.49` | `0.26, 0.28, 0.32` | `0.096, 0.084, 0.071` |
+| `sky_afternoon` | `-55, 220, 0` | `1.00, 0.95, 0.88` | 1.4 | `0.22, 0.31, 0.55` | `0.17, 0.24, 0.37` | `0.100, 0.096, 0.087` |
+| `sky_evening` | `-4, 250, 0` | `1.00, 0.45, 0.18` | 0.9 | `0.27, 0.097, 0.14` | `0.22, 0.079, 0.098` | `0.036, 0.017, 0.019` |
+| `sky_night` | `-32, 160, 0` | `0.55, 0.66, 0.90` | 0.12 | `0.007, 0.010, 0.027` | `0.006, 0.009, 0.021` | `0.002, 0.003, 0.004` |
+
+The three ambient columns are what a surface facing that way takes (sideways: the mean of the
+four); a `"Gradient"` scene can set them as its sky, equator and ground colours. They are
+darker than an 8-bit bake of the same sky lights, which the ambient takes with no sRGB decode
+(*Environment*): these are the sky as drawn. Each disc counts for `AMBIENT_TEXEL_CAP` at most.

@@ -77,7 +77,7 @@ coder *changing* it must know.
   picks a changed `.rs`'s tests by folder and holds the smoke set and the crates told apart,
   `gate_names.py` finds who names a file, `gate_shaders.py` who builds a shader,
   `gate_readers.py` who reads a page or guards a path (a test's `//! guards:` line),
-  `gate_content.py` who plays a test game, and `gate_suite.py` which root tests
+  `gate_content.py` who plays a test game and who reads a content file of `engine/`, and `gate_suite.py` which root tests
   use a changed one. A new rule about a path goes in `gate_plan.py`; what it cannot place, or a plan that failed, runs everything.
 - **`.github/scripts/deps/` reads what an issue body says about its dependencies**
   for `make blockers` (`blockers.py`, the command line and the audit): `prose.stated`

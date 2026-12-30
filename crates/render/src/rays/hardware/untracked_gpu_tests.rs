@@ -86,7 +86,7 @@ fn gpu_an_unsound_ray_is_never_asked() {
         let mut source = std::fs::read_to_string(format!("{base}/{name}")).unwrap();
         if name == "rt/query.wgsl" {
             let asked = ", t_max, o, d));";
-            assert_eq!(source.matches(asked).count(), 2, "both passes' rays");
+            assert_eq!(source.matches(asked).count(), 1, "every ray");
             let hits = ", 10.0, vec3<f32>(-0.75, 5.0, -0.75), vec3<f32>(0.0, -1.0, 0.0)));";
             source = source.replace(asked, hits);
         }
