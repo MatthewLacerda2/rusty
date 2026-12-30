@@ -18,12 +18,15 @@ fn gpu_a_huge_exposure_draws_no_infinity() {
     (scene.skybox.exposure, scene.skybox.rotation) = (f32::MAX, 180.0);
     let mut view = RenderView::offscreen(&r.device, OFFSCREEN_FORMAT, SIDE, SIDE);
     bakes(&mut r, &mut view, &scene);
-    let bytes = mirror_face(&r, 5);
-    let finite = |h: &[u8]| u16::from_le_bytes([h[0], h[1]]) & 0x7c00 != 0x7c00;
-    assert!(bytes.chunks_exact(2).all(finite));
+    let cube = mirror_face(&r, 5);
     let hdr = &view.post_fx.scene_hdr.texture;
     let sky = crate::readback::read_texture_bytes(&r.device, &r.queue, hdr, (SIDE, SIDE), 8);
-    assert!(sky.chunks_exact(2).all(finite));
+    for (name, bytes) in [("cube", cube), ("sky", sky)] {
+        let halves = bytes.chunks_exact(2);
+        let brightest = halves.map(|h| u16::from_le_bytes([h[0], h[1]])).max();
+        eprintln!("[huge] {name}: {brightest:x?}");
+        assert_eq!(brightest, Some(0x7bff), "{name}: 65504, not infinity");
+    }
 }
 
 #[test]

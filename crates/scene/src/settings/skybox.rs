@@ -61,10 +61,13 @@ mod tests {
 
     #[test]
     fn the_defaults_change_no_bit() {
-        let mut sh = Sh9::zero();
-        sh.add_sample(Vec3::new(0.3, 0.5, -0.7), Vec3::new(0.1, 7.0, 900.0), 0.37);
         let s = SkyboxSettings::default();
-        assert_eq!((s.gain(), s.turn(), s.lit(&sh)), (Vec3::ONE, 0.0, sh));
+        assert_eq!((s.gain(), s.turn()), (Vec3::ONE, 0.0));
+        for dir in crate::lighting::probe_fill::fibonacci_sphere(64) {
+            let mut sh = Sh9::zero();
+            sh.add_sample(dir, Vec3::new(0.1, 7.0, 900.0), 0.37);
+            assert_eq!(s.lit(&sh), sh);
+        }
     }
 
     #[test]
