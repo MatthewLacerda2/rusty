@@ -144,7 +144,6 @@ def naming(path: str, files: dict[str, str]):
     """A source (as `gate_readers.code` gives it) → where its literals name the content file."""
     parts = path.removeprefix("engine/").removesuffix(".meta").split("/")
     name = re.escape(parts[-1])
-    stem = parts[-1].removesuffix(".graph.json") if parts[-1].endswith(".graph.json") else None
     exists = {f.removeprefix("engine/") for f in files if f.startswith(CONTENT)}
     exists |= {f[:at] for f in exists for at in range(len(f)) if f[at] == "/"}
     # A path of two parts or more that ends the file's own: `skies/sky_night.graph.json`.
@@ -165,11 +164,10 @@ def naming(path: str, files: dict[str, str]):
     def reads(source: str) -> list[int]:
         literals = [(at, re.sub(r"""^b?r?#*["']|["']#*$""", "", text)) for at, text in gate_readers.literals(source)]
         of_engine = OF_THE_ENGINE.search(source) is not None
-        folder = [at for at, body in literals if over(body, of_engine)]
-        out = folder + [at for at, body in literals if tail.search(body)]
-        if out or of_engine or parts[0] in SEEDED:
+        out = [at for at, body in literals if over(body, of_engine) or tail.search(body)]
+        if of_engine or parts[0] in SEEDED:  # a source that joins the name onto the engine's folder
             out += [at for at, body in literals if re.search(rf"(?<![\w.-]){name}(?![\w.-])", body)]
-        return out + [at for at, body in literals if folder and body == stem]
+        return out
 
     return reads
 

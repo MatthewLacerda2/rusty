@@ -58,6 +58,11 @@ class Readers(unittest.TestCase):
         p = plan("engine/icon/new.png", files='pub fn f() { "engine/icon/new.png"; }', other=test("files::g()"))
         self.assertNotIn("other", ran(p))
 
+    def test_a_name_alone_counts_where_the_engines_folder_is_asked_for_or_the_file_is_seeded(self):
+        p = plan("engine/icon/new.png", asks=test('engine_dir().join("new.png")'), theirs=test('"new.png"'))
+        self.assertEqual(ran(p), {"asks"})
+        self.assertEqual(ran(plan("engine/scripts/ui/axis.lua", named=test('"axis.lua"'))), {"named"})
+
     def test_a_file_nothing_names_runs_the_smoke_set(self):
         p = plan("engine/icon/new.png", scene_roundtrip=test(""))
         self.assertIsNone(p.fallback)
