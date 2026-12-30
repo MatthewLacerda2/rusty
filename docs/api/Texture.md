@@ -1206,40 +1206,6 @@ checkout (the sphere, the plane with `repeats = 3`, and the plane at its real si
 0.3 and 1);
 `ONLY=<name>` renders one.
 
-#### Skies — `engine/textures/library/skies/`
-
-Four skies as graphs, each a 2:1 equirectangular panorama in linear radiance for
-`Lighting.SetSkybox`: clouds lie on a flat layer overhead, stars are spread by direction, and
-the sun or moon is a disc 0.53° across, far above 1. Instance one at `size = {4096, 2048}` and
-bake it to a `.hdr` (or `.exr`) with the `base_color` slot; an 8-bit file clamps it at 1. The
-light to put in the scene with each is in `Lighting.md`, *Skies from the library*.
-
-At 4096 × 2048 the disc is 6 texels across. At 2048 × 1024 it is 3: it shows blocky, and how
-bright it comes out depends on where it falls between texels. At 1024 × 512 it is one or two
-texels. At its real size the moon is a small bright disc whose seas show only zoomed in.
-
-| Graph | Reads as | Params (default) |
-|---|---|---|
-| `sky_morning` | low warm sun, pale haze at the horizon, thin high clouds | `sun_height` 12, `sun_azimuth` 110, `cloud_cover` 0.12, `high_cloud` 0.65, `haze` 0.65, `sun_brightness` 8000 |
-| `sky_afternoon` | clear blue, scattered white clouds, a high sun | `sun_height` 55, `sun_azimuth` 220, `cloud_cover` 0.4, `high_cloud` 0.25, `haze` 0.3, `sun_brightness` 20000 |
-| `sky_evening` | a sunset, lit clouds, orange to violet to blue | `sun_height` 4, `sun_azimuth` 250, `cloud_cover` 0.45, `high_cloud` 0.55, `haze` 0.4, `sun_brightness` 3000 |
-| `sky_night` | a moon, stars, a faint Milky Way, a few dark clouds | `moon_height` 32, `moon_azimuth` 160, `cloud_cover` 0.42, `haze` 0.3, `moon_brightness` 6 |
-
-Heights and azimuths are degrees; cover and haze run 0 to 1; the brightnesses are the disc's
-radiance, 0 to 65504, where the plain sky is near 1. The instance `seed`
-reshuffles the clouds, and at night the stars, which are the same at every bake size. The day skies keep their colours at
-any sun height: moving `sun_height` moves the sun, so pick the sky for the time of
-day first. A 4096 × 2048 bake takes a release build tens of seconds and about
-1.5 GB of memory.
-
-```lua no-run
-local path = Texture.Bake({ size = {4096, 2048}, nodes = {
-    { id = "sky", op = "graph", path = "engine/textures/library/skies/sky_evening.graph.json",
-      params = { cloud_cover = 0.6 }, seed = 3 } } },
-  "assets/textures/sky_evening.hdr", "base_color")
-Lighting.SetSkybox(path)
-```
-
 ### A sky from a place and a moment — `Texture.BakeSky`
 
 `Texture.BakeSky(options, path)` writes the sky over a place at a moment, by day or
@@ -1260,6 +1226,7 @@ names it. A sky with no option has a few clouds (`fair`); `weather = "clear"` ha
 
 | Option | Meaning | Default |
 |---|---|---|
+| `sky` | one of the engine's four, `morning`, `afternoon`, `evening` or `night`: a preset of the options below (*The engine's four skies*) | none |
 | `latitude`, `longitude` | degrees, north and east positive | `45`, `0` |
 | `altitude` | metres above the sea, `-500` to `20000` | `0` |
 | `datetime` | an ISO 8601 moment **with its offset** from UTC, 1800 to 2200 (`2026-06-21T18:30:00-03:00`, or `Z`); time zones and daylight saving are not looked up | `"2026-06-21T12:00:00Z"`, a summer noon, never the machine's clock |
@@ -1275,6 +1242,27 @@ names it. A sky with no option has a few clouds (`fair`); `weather = "clear"` ha
 | `gain` | what the whole bake is multiplied by, over `0` and up to `1e8`; `1` is true to scale (*Night*, below) | follows the light there is |
 | `size` | `{width, height}`, always 2:1, from `{1440, 720}` to `{8192, 4096}`; any other is refused | `{8192, 4096}` |
 | `seed` | as any bake's: it moves the clouds, the stars and the Milky Way's clouds, and nothing else | `0` |
+
+#### The engine's four skies
+
+`sky = "morning"`, `"afternoon"`, `"evening"` or `"night"` is a preset of the options above,
+for a game that wants a time of day and not a place. All four stand at `latitude = 35, longitude = 0`
+on one date, so swapping them by the hour keeps one sun path and one light on the land. **An option
+given by hand wins over the preset's**; a `weather` given by hand takes the four cloud and haze values
+with it.
+
+| `sky` | `datetime` | `clouds` | `cloud_type` | `cloud_darkness` | `haze` | `seed` | Reads as |
+|---|---|--:|---|--:|--:|--:|---|
+| `morning` | `2026-04-02T06:48:00Z` | 0.25 | `cirrus` | 0.3 | 2 | 50 | a sun 12° up in the east, thin high clouds, haze |
+| `afternoon` | `2026-04-02T13:20:00Z` | 0.3 | `cumulus` | 0.3 | 1 | 2 | a sun 55° up, scattered white clouds |
+| `evening` | `2026-04-02T18:00:00Z` | 0.3 | `cirrus` | 0.1 | 1.5 | 154 | a sunset, the sun 4° up in the west, lit clouds |
+| `night` | `2026-04-02T23:00:00Z` | 0.2 | `cumulus` | 0.8 | 1 | 1 | a full moon 37° up, a few dark clouds, stars |
+
+The seeds keep the clouds off the sun and the moon; another `seed` may put one over them.
+
+```lua no-run
+Lighting.ApplySky(Texture.BakeSky({ sky = "evening" }, "assets/textures/evening.hdr"))
+```
 
 **The compass:** north is **-Z**, east **+X**. A scene that wants another north turns the
 sky with `Lighting.SetSkyboxRotation` and adds the same degrees to the light's yaw.

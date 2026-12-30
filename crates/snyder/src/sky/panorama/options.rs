@@ -1,14 +1,16 @@
 use glam::Vec3;
-use serde::Deserialize;
+use serde::de::Error;
+use serde::{Deserialize, Deserializer};
+use serde_json::{Map, Value};
 
 use crate::image_buf::Size;
 use crate::sky::weather::Values;
-use crate::sky::{night, CloudType, Moment, Place, Weather};
+use crate::sky::{night, CloudType, Moment, Place, TimeOfDay, Weather};
 
 /// `docs/api/Texture.md`'s table: change the two together. An option it does not know is refused
-/// by name.
+/// by name. `sky` ([`TimeOfDay`]) is read too, under the rest.
 #[derive(Clone, Debug, Deserialize)]
-#[serde(default, deny_unknown_fields)]
+#[serde(default, deny_unknown_fields, remote = "Self")]
 pub struct Options {
     pub latitude: f64,
     pub longitude: f64,
@@ -56,6 +58,19 @@ impl Default for Options {
             size: [8192, 4096],
             seed: 0,
         }
+    }
+}
+
+impl<'de> Deserialize<'de> for Options {
+    fn deserialize<D: Deserializer<'de>>(from: D) -> Result<Self, D::Error> {
+        let mut given = Map::deserialize(from)?;
+        let all = match given.remove("sky") {
+            Some(sky) => TimeOfDay::deserialize(sky)
+                .map_err(D::Error::custom)?
+                .under(given),
+            None => Value::Object(given),
+        };
+        Options::deserialize(all).map_err(D::Error::custom)
     }
 }
 

@@ -148,7 +148,7 @@ def naming(path: str, files: dict[str, str]):
     name = re.escape(parts[-1])
     exists = {f.removeprefix("engine/") for f in files if f.startswith(CONTENT)}
     exists |= {f[:at] for f in exists for at in range(len(f)) if f[at] == "/"}
-    # A path of two parts or more that ends the file's own: `skies/sky_night.graph.json`.
+    # A path of two parts or more that ends the file's own: `parts/joints.graph.json`.
     tail = re.compile("|".join(rf"(?<![\w-]){re.escape('/'.join(parts[at:]))}(?![\w.-])"
                                for at in range(len(parts) - 1)))
     folders = ["/".join(parts[:end]) for end in range(len(parts) - 1, 0, -1)]
