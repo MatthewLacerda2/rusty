@@ -355,9 +355,11 @@ budgets* in `docs/testing.md`.
 ```lua
 Debug.Stats()                              -- asks; draw a frame, then read
 local m = Debug.Stats().video_memory
-print(m.total, m.free, m.used)             -- the card's
-local atlas = m.parts.lamp_atlas
-print(atlas.held, atlas.limit, atlas.wanted)
+if m then                                  -- nil before a frame was drawn
+  print(m.total, m.free, m.used)           -- the card's
+  local atlas = m.parts.lamp_atlas
+  print(atlas.held, atlas.limit, atlas.wanted)
+end
 ```
 
 - `total` is the card's memory, `free` what this process can still take beside every other, and
