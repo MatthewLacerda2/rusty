@@ -149,6 +149,11 @@ impl Air {
         self.marks(cell) & MOST
     }
 
+    /// In steps, level to where its space ends, once `clearance::across` has run.
+    pub fn across(&self, cell: usize) -> u16 {
+        self.marks(cell) & !OPEN
+    }
+
     pub fn is_open(&self, cell: usize) -> bool {
         self.marks(cell) & OPEN != 0
     }

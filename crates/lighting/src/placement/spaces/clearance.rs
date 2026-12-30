@@ -1,6 +1,7 @@
 use std::sync::atomic::Ordering::Relaxed;
 
 use super::air::{Air, CELLS, MOST, OPEN, SIDE, STEPS};
+use super::cut::NONE;
 use super::NEAR;
 
 const FAR: f32 = 1.0e12;
@@ -57,6 +58,69 @@ fn layer(air: &Air, by: usize, tall: f32) {
                 _ => 0,
             };
             air.clear[cell].store(mark, Relaxed);
+        }
+    }
+}
+
+/// Writes over each cell's clearance its distance, level, to the nearest cell not of its space.
+pub(super) fn across(air: &Air, label: &[u32]) {
+    super::share((0..air.layers()).collect(), |by| level(air, by, label));
+}
+
+fn level(air: &Air, by: usize, label: &[u32]) {
+    let [nx, ny, nz] = air.columns.frame.dims;
+    let cells = |y: usize| {
+        let row = y % SIDE * SIDE * SIDE;
+        (air.layer(by)).flat_map(move |b| (0..SIDE * SIDE).map(move |k| b * CELLS + row + k))
+    };
+    if air.layer(by).is_empty() {
+        return;
+    }
+    let (mut own, mut far) = (vec![NONE; nx * nz], vec![0.0f32; nx * nz]);
+    let (mut hull, mut line) = (Hull::default(), Vec::new());
+    for y in by * SIDE..((by + 1) * SIDE).min(ny) {
+        own.fill(NONE);
+        for cell in cells(y).filter(|&c| label[c] != NONE) {
+            let [x, _, z] = air.place(cell);
+            own[x * nz + z] = label[cell];
+        }
+        for z in 0..nz {
+            let mut from = 0;
+            for x in 1..=nx {
+                if x == nx || own[x * nz + z] != own[from * nz + z] {
+                    for k in from..x {
+                        far[k * nz + z] = ((k + 1 - from).min(x - k) as f32).powi(2);
+                    }
+                    from = x;
+                }
+            }
+        }
+        for (own, far) in own.chunks(nz).zip(far.chunks_mut(nz)) {
+            let mut from = 0;
+            for run in own.chunk_by(|a, b| a == b) {
+                let to = &mut far[from..from + run.len()];
+                from += run.len();
+                if run[0] == NONE {
+                    continue;
+                }
+                // It ends at the cells beside the run.
+                line.clear();
+                line.push(0.0);
+                line.extend_from_slice(to);
+                line.push(0.0);
+                hull.lower(&line);
+                hull.read(|k, v| {
+                    if let Some(to) = k.checked_sub(1).and_then(|k| to.get_mut(k)) {
+                        *to = v;
+                    }
+                });
+            }
+        }
+        for cell in cells(y).filter(|&c| label[c] != NONE) {
+            let [x, _, z] = air.place(cell);
+            let steps = ((far[x * nz + z].sqrt() - 0.5) * STEPS).round();
+            let steps = steps.min(f32::from(OPEN - 1)) as u16;
+            air.clear[cell].store(steps | air.marks(cell) & OPEN, Relaxed);
         }
     }
 }

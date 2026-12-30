@@ -1,7 +1,8 @@
-use glam::Vec3;
+use glam::{Vec2, Vec3, Vec3Swizzles};
 
 use super::air::{Air, STEPS};
 use super::cut::NONE;
+use super::space::middle;
 use rusty_core::collections::Map;
 
 /// Where one space gives onto another: a doorway, an arch, the mouth of a street.
@@ -11,9 +12,12 @@ pub struct Opening {
     pub spaces: [usize; 2],
     /// In its air, as near its middle as there is any.
     pub middle: Vec3,
-    /// Metres between its sides, at the widest.
+    /// Metres between its sides, seen from above, at the widest.
     pub width: f32,
 }
+
+/// Directions a width is measured in: the widest is at most 0.2% wider.
+const TURNS: usize = 32;
 
 /// Two doors between the same rooms are two openings.
 pub(super) fn between(air: &Air, label: &[u32]) -> Vec<Opening> {
@@ -30,11 +34,15 @@ pub(super) fn between(air: &Air, label: &[u32]) -> Vec<Opening> {
     let mut out = Vec::new();
     for pair in faces.chunk_by(|a, b| (a.0, a.1) == (b.0, b.1)) {
         let of = [pair[0].0 as usize, pair[0].1 as usize];
-        for one in joined(air, pair) {
-            let one = opening(air, of, &one);
+        let cells: Vec<usize> = pair.iter().map(|f| f.2 as usize).collect();
+        for one in joined(air, &cells) {
             // The grid cannot tell a narrower one from a corner two spaces share.
-            if one.width >= 2.0 * air.columns.frame.cell {
-                out.push(one);
+            if one.iter().any(|&c| f32::from(air.clearance(c)) >= STEPS) {
+                out.push(Opening {
+                    spaces: of,
+                    middle: middle(air, &one),
+                    width: width(air, &one),
+                });
             }
         }
     }
@@ -42,11 +50,11 @@ pub(super) fn between(air: &Air, label: &[u32]) -> Vec<Opening> {
 }
 
 /// The cells that touch, corners too, together.
-fn joined(air: &Air, pair: &[(u32, u32, u32)]) -> Vec<Vec<usize>> {
-    let mut left: Map<usize, bool> = pair.iter().map(|f| (f.2 as usize, true)).collect();
+pub(super) fn joined(air: &Air, cells: &[usize]) -> Vec<Vec<usize>> {
+    let mut left: Map<usize, bool> = cells.iter().map(|&c| (c, true)).collect();
     let mut out = Vec::new();
-    for &(_, _, start) in pair {
-        let mut open = vec![start as usize];
+    for &start in cells {
+        let mut open = vec![start];
         let mut one = Vec::new();
         while let Some(cell) = open.pop() {
             if !left.get_mut(&cell).is_some_and(std::mem::take) {
@@ -65,15 +73,13 @@ fn joined(air: &Air, pair: &[(u32, u32, u32)]) -> Vec<Vec<usize>> {
     out
 }
 
-fn opening(air: &Air, spaces: [usize; 2], cells: &[usize]) -> Opening {
-    let sum = cells.iter().fold(Vec3::ZERO, |s, &c| s + air.centre(c));
-    let mean = sum / cells.len() as f32;
-    let middle = (cells.iter().map(|&c| air.centre(c)))
-        .min_by(|a, b| a.distance(mean).total_cmp(&b.distance(mean)));
-    let clear = cells.iter().map(|&c| air.clearance(c)).max();
-    Opening {
-        spaces,
-        middle: middle.unwrap_or(mean),
-        width: f32::from(clear.unwrap_or(0)) / STEPS * 2.0 * air.columns.frame.cell,
-    }
+fn width(air: &Air, cells: &[usize]) -> f32 {
+    let along = |k: usize| {
+        let way = Vec2::from_angle(std::f32::consts::PI * k as f32 / TURNS as f32);
+        let on = cells.iter().map(|&c| air.centre(c).xz().dot(way));
+        let (lo, hi) = on.fold((f32::MAX, f32::MIN), |(lo, hi), v| (lo.min(v), hi.max(v)));
+        hi - lo
+    };
+    // From the outer side of a cell to that of another.
+    (0..TURNS).map(along).fold(0.0, f32::max) + air.columns.frame.cell
 }

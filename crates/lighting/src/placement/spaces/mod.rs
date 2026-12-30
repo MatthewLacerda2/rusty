@@ -61,10 +61,13 @@ impl Spaces {
             let up = flat::uphill(&air, tall);
             cut::cut(&air, &up, &mut label);
         }
-        let spaces = space::describe(&air, &mut label);
+        let mut spaces = space::describe(&air, &mut label);
+        let openings = openings::between(&air, &label);
+        clearance::across(&air, &label);
+        space::widest(&air, &label, &mut spaces);
         Some(Self {
-            openings: openings::between(&air, &label),
             spaces,
+            openings,
             air,
             label,
         })

@@ -1,6 +1,6 @@
 use std::f32::consts::PI;
 
-use glam::{Quat, Vec3};
+use glam::{Quat, Vec3, Vec3Swizzles};
 
 use super::{solids, walled, Spaces};
 use crate::placement::six_levels::streets;
@@ -50,8 +50,12 @@ fn each_street_and_each_crossing_is_a_space_however_they_are_turned() {
         assert_eq!(whole, 16, "{:?}", s.found.spaces);
     }
     for (a, b) in both[0].places().into_iter().zip(both[1].places()) {
-        let [a, b] = [(&both[0], a), (&both[1], b)].map(|(s, k)| s.found.spaces[k].width);
-        assert!((a - b).abs() <= COARSE, "{a} {b}");
+        let [a, b] = [(&both[0], a), (&both[1], b)].map(|(s, k)| &s.found.spaces[k]);
+        // A turned wall takes up to a cell at each side, and a crossing's mouths move by more.
+        let crossing = (a.max - a.min).xz().max_element() < HALF;
+        let cells = if crossing { 3.0 } else { 2.0 };
+        let off = (a.width - b.width).abs();
+        assert!(off <= cells * COARSE, "{a:?} {b:?}");
     }
     // Part of a cell of width moves a mouth by more than a cell, so a few may.
     let seen = (-56..=56).flat_map(|i| (-56..=56).map(move |j| (i, j)));
