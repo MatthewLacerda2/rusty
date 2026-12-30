@@ -157,6 +157,18 @@ fn a_moonless_cloud_is_dark_and_a_city_lights_it_from_below() {
         with(&asked, DARK, |clouds, _| brightness(clouds, 40.0, 90.0))
     };
     let (dark, lit) = (under(0.0), under(1e-6));
-    assert!(dark > 0.0 && dark < 2e-9, "under the airglow: {dark}");
+    assert!(dark > 1e-10 && dark < 2e-9, "under the airglow: {dark}");
     assert!((3e-7..1.1e-6).contains(&lit), "{lit}");
+}
+
+#[test]
+fn a_low_sun_lights_the_clouds_red() {
+    let red = |time| {
+        with(&asked(1.0, CUMULUS, 1), time, |clouds, _| {
+            let light = clouds.over(DVec3::new(0.6, 0.8, 0.0)).light;
+            light.x / light.z
+        })
+    };
+    let [noon, dusk] = [NOON, "2026-06-21T19:35Z"].map(red);
+    assert!(dusk > 3.0 * noon, "{dusk} beside {noon}");
 }

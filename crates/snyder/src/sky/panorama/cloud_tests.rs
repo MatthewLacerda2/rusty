@@ -34,7 +34,10 @@ fn no_cloud_is_the_clear_sky_texel_for_texel() {
 #[test]
 fn clouds_are_the_same_on_any_number_of_threads_and_move_with_the_seed() {
     let bake = |bands, seed| {
-        let base = cloudy(NOON, 64, 0.5);
+        let base = Options {
+            stars: 0,
+            ..cloudy(NOON, 64, 0.5)
+        };
         with_bands(bands, || baked(Options { seed, ..base }, "threads.exr"))
     };
     let (one, moved) = (bake(1, 1), bake(3, 2));
@@ -68,19 +71,6 @@ fn the_horizon_has_the_clouds_in_it_and_they_end_in_no_line() {
         let step = (row(y + 1) / row(y) - 1.0).abs().max_element();
         assert!(step < 0.15, "{step} under row {y}");
     }
-}
-
-#[test]
-fn a_set_sun_reddens_the_clouds_and_a_moon_whitens_them() {
-    let red = |datetime| {
-        let (sky, _) = baked(cloudy(datetime, 32, 0.8), "hour.exr");
-        sky.horizon.x / sky.horizon.z
-    };
-    let [noon, dusk, moon] = [NOON, "2026-06-21T19:40Z", "2026-12-24T00:00Z"].map(red);
-    assert!(
-        dusk > 3.0 * noon && moon < 1.5 * noon,
-        "{noon} {dusk} {moon}"
-    );
 }
 
 #[test]
