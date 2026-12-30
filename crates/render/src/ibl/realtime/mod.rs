@@ -42,6 +42,8 @@ pub(crate) struct RealtimeProbes {
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct ProbeFrameStats {
     pub faces: u32,
+    /// Shadow atlas tiles whose static casters those faces drew.
+    pub tiles_baked: u32,
     /// Due, and given no budget.
     pub waiting: u32,
     /// Another draw advances an update.
@@ -248,3 +250,6 @@ mod shadow_tests;
 #[cfg(test)]
 #[path = "own_shadow_tests.rs"]
 mod own_shadow_tests;
+
+#[cfg(test)]
+mod kept_shadow_tests;

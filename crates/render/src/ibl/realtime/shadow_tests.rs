@@ -13,12 +13,13 @@ use rusty_scene::{Camera, ProbeMode, RefreshMode, Scene, TimeSlicing};
 pub(super) const ATLAS: u32 = 512;
 const SIZE: u32 = 48;
 
-pub(super) fn block(scene: &mut Scene, position: Vec3, scale: Vec3) {
+pub(super) fn block(scene: &mut Scene, position: Vec3, scale: Vec3) -> u32 {
     let id = create_entity(scene, "Block", Some(Primitive::Box));
     let mut t = scene.world.transform_mut(id).unwrap();
     (t.position, t.scale) = (position, scale);
     drop(t);
     scene.world.set_static(id, true);
+    id
 }
 
 pub(super) fn lamp(scene: &mut Scene, position: Vec3) -> u32 {

@@ -71,7 +71,6 @@ impl CellGrid {
         self.mark(start, run, false);
     }
 
-    #[cfg(test)]
     pub(super) fn free_cells(&self) -> u32 {
         self.used.iter().filter(|u| !**u).count() as u32
     }

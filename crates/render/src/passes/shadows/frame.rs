@@ -70,6 +70,9 @@ impl Renderer {
         let bake = self.shadow_renderer.render_atlas(encoder, &frame, lod);
         self.frame_counters.shadow_atlas_cached = bake.cached;
         self.frame_counters.shadow_atlas_rebaked = bake.rebaked;
+        if capture && !self.capture.static_only {
+            self.realtime_probes.stats.tiles_baked += bake.rebaked;
+        }
     }
 }
 

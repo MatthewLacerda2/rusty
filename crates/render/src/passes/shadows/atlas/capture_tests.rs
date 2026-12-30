@@ -20,6 +20,7 @@ struct Rig {
     quality: ShadowQuality,
     slots: ShadowSlots,
     capture: CaptureTiles,
+    probe: Vec3,
 }
 
 /// Behind the player, who looks down -Z from the origin.
@@ -51,6 +52,7 @@ impl Rig {
             quality,
             slots: ShadowSlots::default(),
             capture,
+            probe: PROBE,
         }
     }
 
@@ -64,7 +66,7 @@ impl Rig {
 
     fn face(&mut self, lamps: &[Lamp], face: CubemapFace) -> AtlasPlan {
         let (ids, lights) = split(lamps);
-        let frame = self.frame((&ids, &lights), &face_camera(PROBE, face));
+        let frame = self.frame((&ids, &lights), &face_camera(self.probe, face));
         let around = Around {
             lights: &lights,
             far: 100.0,
@@ -118,6 +120,8 @@ fn overlap(a: &Tile, b: &Tile) -> bool {
 
 #[path = "capture_cases_tests.rs"]
 mod cases;
+#[path = "capture_kept_tests.rs"]
+mod kept;
 
 #[test]
 fn captures_between_a_moving_players_frames_forget_none_of_its_tiles() {
