@@ -1665,24 +1665,3 @@ local r, g, b = table.unpack(sky.horizon)
 Graphics.SetFogColor(r, g, b)
 Scene.Save()
 ```
-
-### Skies from the library
-
-The engine ships four skies to bake to `.hdr` and set (`Texture.md`, *Skies*). The sun or
-moon drawn in one agrees with a directional light rotated
-`Transform.SetRotation(light, -height, azimuth, 0)`, with the `sun_height` /
-`sun_azimuth` (`moon_…` at night) the sky was baked with. The light is the scene's to set;
-the ambient is the sky's own, in the default `"Skybox"` mode. At the sky's defaults, the
-panorama's look at its defaults and ambient intensity 1:
-
-| Sky | Light rotation | Light colour | Intensity | Ambient up | Ambient sideways | Ambient down |
-|---|---|---|---|---|---|---|
-| `sky_morning` | `-12, 110, 0` | `1.00, 0.72, 0.45` | 1.0 | `0.23, 0.31, 0.49` | `0.26, 0.28, 0.32` | `0.096, 0.084, 0.071` |
-| `sky_afternoon` | `-55, 220, 0` | `1.00, 0.95, 0.88` | 1.4 | `0.22, 0.31, 0.55` | `0.17, 0.24, 0.37` | `0.100, 0.096, 0.087` |
-| `sky_evening` | `-4, 250, 0` | `1.00, 0.45, 0.18` | 0.9 | `0.27, 0.097, 0.14` | `0.22, 0.079, 0.098` | `0.036, 0.017, 0.019` |
-| `sky_night` | `-32, 160, 0` | `0.55, 0.66, 0.90` | 0.12 | `0.007, 0.010, 0.027` | `0.006, 0.009, 0.021` | `0.002, 0.003, 0.004` |
-
-The three ambient columns are what a surface facing that way takes (sideways: the mean of the
-four); a `"Gradient"` scene can set them as its sky, equator and ground colours. They are
-darker than an 8-bit bake of the same sky lights, which the ambient takes with no sRGB decode
-(*Environment*): these are the sky as drawn. Each disc counts for `AMBIENT_TEXEL_CAP` at most.
