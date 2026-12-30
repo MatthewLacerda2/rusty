@@ -35,6 +35,7 @@ function Dissolve.build(kit)
     } })
 
     local x, y, z = Dissolve.x - 0.15, 1.25, 1.5
+    Material.DefineAsset("Monkey", { metallic = 0.0, roughness = 0.7, render_face = "Both" })
     local id = Scene.Instantiate(MODEL .. "::Monkey", "Monkey")
     Transform.SetPosition(id, x, y, z)
     Transform.SetRotation(id, 0, 8, 0)
