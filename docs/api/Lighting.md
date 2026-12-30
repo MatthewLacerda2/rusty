@@ -482,11 +482,14 @@ box) or **placed** by this bake. A hand edit makes a probe manual: `Probe.Move`,
 and unticking *Manual*, which say otherwise), so a tuned box survives the next bake.
 Each bake **replaces the placed probes and keeps every manual one as it is** (position,
 box, settings), and plans around them: a placed reflection probe whose box a manual
-probe's volume (its turned box or sphere, not its bounds) covers by at least half is left out (that room is the manual probe's; one drawn without
-box projection, as the fallback is, keeps only the open air, never a room), and
-no placed light probe lands within half a step of a manual one. A manual `FillGrid`
-keeps its trilinear grid through any number of bakes. So a level can mix the two and still be regenerated after its static
-geometry moves. A saved probe without the flag loads as placed. `Probe.Clear()` /
+probe's volume (its turned box or sphere, not its bounds) covers by at least half is left
+out (that room is the manual probe's), and no placed light probe lands within half a step
+of a manual one. A manual reflection probe drawn without box projection (`boxProjection`
+off, or the fallback) keeps only the open air, never a room: the bake places a fitted
+probe there too, at importance `1`, so give yours a higher `importance` to draw it over
+the room's, or the two share its reflection. A manual `FillGrid` keeps its trilinear grid
+through any number of bakes. So a level can mix the two and still be regenerated after its
+static geometry moves. A saved probe without the flag loads as placed. `Probe.Clear()` /
 `Reflection.Clear()` still remove both kinds.
 
 Like the individual bakes, it is **dev-only** and needs a GPU/software adapter; with none
