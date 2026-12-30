@@ -60,6 +60,7 @@ pub fn pool() -> Scene {
     );
     let water = create_entity(&mut scene, "Water", Some(Primitive::Plane));
     scene.world.set_static(water, true);
+    scene.world.set_collider(water, None);
     if let Some(mut t) = scene.world.transform_mut(water) {
         t.position = Vec3::new(0.0, -0.15, 0.0);
         t.scale = Vec3::new(6.0 / 15.0, 1.0, 6.0 / 15.0);

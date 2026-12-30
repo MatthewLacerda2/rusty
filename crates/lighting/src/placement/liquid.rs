@@ -73,7 +73,7 @@ pub fn drown(plan: &mut FloorGrid, liquids: &[Liquid]) {
     });
 }
 
-fn floors_of(plan: &FloorGrid, i: usize) -> impl Iterator<Item = f32> + '_ {
+pub(super) fn floors_of(plan: &FloorGrid, i: usize) -> impl Iterator<Item = f32> + '_ {
     let from = plan.upper.partition_point(|u| u.0 < i);
     let upper = plan.upper[from..].iter().take_while(move |u| u.0 == i);
     (plan.cells[i].map(|c| c.floor).into_iter()).chain(upper.map(|u| u.1))

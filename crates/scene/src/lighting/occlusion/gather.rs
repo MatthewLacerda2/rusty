@@ -125,7 +125,7 @@ impl Fingerprints {
         ];
         counts.iter().for_each(|c| bytes.extend(c.to_le_bytes()));
         bytes.extend(self.geometry(mesh).to_le_bytes());
-        let matrix = authored(scene, id).to_cols_array();
+        let matrix = scene.authored_placement(id).to_cols_array();
         matrix
             .iter()
             .for_each(|f| bytes.extend(f.to_bits().to_le_bytes()));
@@ -225,16 +225,6 @@ pub fn drawn_runs(
     let mut runs = material_runs(ranges, count);
     runs.retain(|(_, r)| r.len() >= 3);
     runs
-}
-
-/// Rounded as the bake did: from the root's authored place (`Rebased`).
-fn authored(scene: &Scene, id: u32) -> Mat4 {
-    let (world, loaded) = (&scene.world, &scene.loaded);
-    if loaded.origin.is_zero() && loaded.prints.is_empty() {
-        return world.local_to_world(id);
-    }
-    let offset = loaded.origin.offset();
-    world.local_to_world_root_placed(id, |root, at| loaded.prints.authored(root, at, offset))
 }
 
 pub fn fingerprint(scene: &Scene, id: u32) -> Option<u64> {

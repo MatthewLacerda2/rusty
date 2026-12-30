@@ -1,6 +1,8 @@
 use glam::Vec3;
 
-use super::{boxes, projects, sequence, FitScene, Point, Reach, Spread};
+use crate::lightmap::Rays;
+
+use super::{boxes, projects, sequence, FitScene, Reach, Spread};
 use rusty_scene::lighting::reflection_probe::ProbeFrame;
 use rusty_scene::{ReflectionProbe, ReflectionProbeSet};
 
@@ -38,7 +40,7 @@ impl FitScene {
                 let dir = sequence::direction(i * RAYS + k, p.normal);
                 let (mut sum, mut all) = (0.0, 0.0);
                 for (probe, weight) in drawn.into_iter().flatten() {
-                    sum += weight * self.error(&probes[probe], p, dir);
+                    sum += weight * reflection_error(&self.rays, &probes[probe], p.at, dir);
                     all += weight;
                 }
                 sum / all
@@ -51,23 +53,28 @@ impl FitScene {
             through_walls: Spread::of(boxes::through_walls(&self.rays, probes)),
         }
     }
+}
 
-    /// Metres between what `dir` meets from the point and what the probe's cube shows for it.
-    fn error(&self, probe: &ReflectionProbe, p: &Point, dir: Vec3) -> f32 {
-        let shown = match projects(probe) {
-            true => probe.parallax_correct(p.at, dir),
-            false => dir,
-        };
-        let land = |from: Vec3, d: Vec3| {
-            let hit = self.rays.closest(from, d, 0.0, f32::MAX)?;
-            Some(from + d * hit.t)
-        };
-        let off = match (land(p.at, dir), land(probe.position, shown)) {
-            (Some(truth), Some(seen)) => truth.distance(seen),
-            // The sky has no distance: how far apart the two looks at it are, at the worst's.
-            (None, None) => dir.distance(shown) * WORST_ERROR,
-            _ => WORST_ERROR,
-        };
-        off.min(WORST_ERROR)
-    }
+/// Metres between what `dir` meets from the point and what the probe's cube shows for it.
+pub(in crate::placement) fn reflection_error(
+    rays: &Rays,
+    probe: &ReflectionProbe,
+    at: Vec3,
+    dir: Vec3,
+) -> f32 {
+    let shown = match projects(probe) {
+        true => probe.parallax_correct(at, dir),
+        false => dir,
+    };
+    let land = |from: Vec3, d: Vec3| {
+        let hit = rays.closest(from, d, 0.0, f32::MAX)?;
+        Some(from + d * hit.t)
+    };
+    let off = match (land(at, dir), land(probe.position, shown)) {
+        (Some(truth), Some(seen)) => truth.distance(seen),
+        // The sky has no distance: how far apart the two looks at it are, at the worst's.
+        (None, None) => dir.distance(shown) * WORST_ERROR,
+        _ => WORST_ERROR,
+    };
+    off.min(WORST_ERROR)
 }

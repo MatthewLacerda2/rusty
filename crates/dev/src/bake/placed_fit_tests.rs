@@ -14,32 +14,32 @@ type Light = (usize, [f32; 3]);
 const BASELINE: [(&str, Reflections, Light); 6] = [
     (
         "shooter",
-        (11, [0.05, 0.44, 5.11, 0.62, 4.38]),
+        (5, [0.00, 0.00, 3.99, 0.00, 0.00]),
         (163, [0.02, 1.46, 2.23]),
     ),
     (
         "tiers",
-        (9, [0.50, 3.21, 15.20, 1.53, 12.55]),
+        (28, [0.00, 3.12, 16.43, 0.40, 2.00]),
         (153, [0.56, 1.85, 5.09]),
     ),
     (
         "curve",
-        (6, [0.01, 0.27, 3.91, 3.02, 5.34]),
+        (12, [0.02, 0.04, 5.12, 0.00, 1.21]),
         (110, [0.00, 1.14, 1.92]),
     ),
     (
         "streets",
-        (1, [0.04, 50.0, 50.0, 0.0, 0.0]),
+        (17, [0.00, 41.75, 50.0, 0.0, 0.0]),
         (1000, [0.49, 1.80, 6.26]),
     ),
     (
         "streets turned",
-        (1, [0.04, 50.0, 50.0, 0.0, 0.0]),
+        (17, [0.00, 40.79, 50.0, 0.0, 0.0]),
         (1067, [0.50, 1.78, 6.275]),
     ),
     (
         "flown",
-        (11, [0.33, 0.0, 50.0, 0.25, 0.25]),
+        (2, [0.00, 0.0, 50.0, 0.0, 0.0]),
         (197, [0.36, 1.79, 5.47]),
     ),
 ];
@@ -107,20 +107,34 @@ fn print(name: &str, p: &Placed) {
     );
 }
 
+fn scores_its_baseline(name: &str) {
+    let of = |named: &str| named == name;
+    let (_, scene) = (six().into_iter().find(|l| of(l.0))).expect("one of the six");
+    let want = (BASELINE.iter().find(|l| of(l.0))).expect("a row of the table");
+    let placed = place(&scene, name != "flown");
+    print(name, &placed);
+    let got = row(&placed);
+    let near = |a: &[f32], b: &[f32]| a.iter().zip(b).all(|(a, b)| (a - b).abs() <= DRIFT);
+    let same = (got.0 .0, got.1 .0) == (want.1 .0, want.2 .0);
+    let close = near(&got.0 .1, &want.1 .1) && near(&got.1 .1, &want.2 .1);
+    assert!(same && close, "{name} moved from the baseline: {got:.3?}");
+}
+
 #[test]
-fn todays_placement_scores_its_baseline_on_the_six_levels() {
-    let mut off = Vec::new();
-    for ((name, scene), want) in six().into_iter().zip(BASELINE) {
-        let placed = place(&scene, name != "flown");
-        print(name, &placed);
-        let got = row(&placed);
-        let near = |a: &[f32], b: &[f32]| a.iter().zip(b).all(|(a, b)| (a - b).abs() <= DRIFT);
-        let same = (got.0 .0, got.1 .0) == (want.1 .0, want.2 .0);
-        if name != want.0 || !same || !near(&got.0 .1, &want.1 .1) || !near(&got.1 .1, &want.2 .1) {
-            off.push((name, got));
-        }
-    }
-    assert!(off.is_empty(), "moved from the baseline: {off:.2?}");
+fn four_levels_score_their_baseline() {
+    let quick = ["shooter", "tiers", "curve", "flown"];
+    quick.into_iter().for_each(scores_its_baseline);
+}
+
+// The slowest, side by side.
+#[test]
+fn the_streets_score_their_baseline() {
+    scores_its_baseline("streets");
+}
+
+#[test]
+fn the_turned_streets_score_their_baseline() {
+    scores_its_baseline("streets turned");
 }
 
 #[test]

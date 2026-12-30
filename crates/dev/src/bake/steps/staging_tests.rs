@@ -29,12 +29,10 @@ pub(super) fn lit_room() -> Scene {
 }
 
 pub(super) fn params() -> LightingBakeParams {
-    let mut params = LightingBakeParams {
+    LightingBakeParams {
         probe_spacing: 10.0,
         ..Default::default()
-    };
-    params.reflection.region = 40.0;
-    params
+    }
 }
 
 pub(super) fn assert_old_lighting(scene: &Scene, old: &(ProbeVolume, ReflectionProbeSet)) {

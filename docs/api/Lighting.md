@@ -79,7 +79,7 @@ first.
 | `Lighting.GetSettings` *(dev-only)* | `()` | `{ lightmapper, texelsPerUnit, samples, directSamples, lightProbeSampleMultiplier, bounces, seed, directional, maxLightmapSize, denoiser, backfaceTolerance, samplesPerPass, prioritizeView, diffuseModel, mixedLightingMode, reflectionResolution, reflectionBudgetMB, reflectionMaxProbes }` |
 | `Lighting.IsOutOfDate` *(dev-only)* | `()` | `false` when the lightmaps match the scene (or no bake recorded what it read), else a list of what changed since the bake, one `{ kind, name, what }` each: `kind` `"mesh"`, `"light"`, `"setting"` or `"environment"`; `name` the entity's name (`#id` when it has none or is gone), the setting's `GetSettings` name or `"environment"`; `what` `"moved"`, `"changed"`, `"added"` or `"removed"`, or `"old → new"` for a setting (*Out of date*, below) |
 | `Lighting.SetSettings` *(dev-only)* | `({ lightmapper?, texelsPerUnit?, samples?, directSamples?, lightProbeSampleMultiplier?, bounces?, seed?, directional?, maxLightmapSize?, denoiser?, backfaceTolerance?, samplesPerPass?, prioritizeView?, diffuseModel?, mixedLightingMode?, reflectionResolution?, reflectionBudgetMB?, reflectionMaxProbes? })` | — |
-| `Lighting.Bake` *(dev-only)* | `([probeSpacing], [reflectionRegion])` | `true`, or `false` when the reflection probes were skipped for want of a GPU/software adapter (the light probes, traced on the CPU, bake either way); refused with several scenes loaded (*One scene loaded*, below) |
+| `Lighting.Bake` *(dev-only)* | `([probeSpacing])` | `true`, or `false` when the reflection probes were skipped for want of a GPU/software adapter (the light probes, traced on the CPU, bake either way); refused with several scenes loaded (*One scene loaded*, below) |
 | `Lighting.BakeLightmaps` *(dev-only)* | `([texelsPerUnit], [samples], [bounces], [seed], [directional], [{ ignoreVramWarning? }])` | number of lightmaps written; with several scenes loaded, bakes them together and writes each scene's pages and file in edit mode, refused during Play (*Lightmaps per loaded scene*, below) |
 | `Lighting.ClearLightmaps` *(dev-only)* | `()` | — |
 | `Lighting.GetBakeReport` *(dev-only)* | `(kind)` | the last report the `kind` bake (`"lightmaps"`, `"probes"`, `"reflections"` or `"occlusion"`) wrote beside the open scene, as a table (*Bake reports*, below); `nil` when the scene is unsaved or that bake never wrote one; an unknown kind errors |
@@ -186,10 +186,9 @@ first.
   the lightmaps land they are applied (the reflection probes are captured under them), then the
   probe step runs (the light probes trace in the background, which is also where the materials' maps are
   read for their average colour, then each reflection probe takes a frame) and the console logs one summary line at the end.
-  The probe step's placement is planned whole in the frame it starts: about 0.75 s
-  in a release build on a Dust2-sized level (10 × 10 rooms of 20 m and a 40 m tower:
-  0.41 s for the occupancy grid and floor plan, 0.05 s for the reflection probes,
-  0.29 s for 7,638 light probes), so the editor stalls that long once.
+  The probe step's placement is planned whole in the frame it starts: about 10.5 s in a
+  release build on a Dust2-sized level (800 rooms, 200 m a side, 4 cores), 8 s of them
+  finding the level's spaces, so the editor stalls that long once.
 - **From a script it logs its progress** (#1667), as Unity's batch-mode bake does: the
   verb blocks its caller until it returns, so a `play` scenario or a `session-mcp` call
   cannot poll, and instead the bake prints a line to **stderr** at each step and every
@@ -388,8 +387,9 @@ nothing. Without a GPU/software adapter only the reflection probes are skipped: 
 their old cubes, and the light probes are replaced and traced all the same.
 
 **Auto-placement** (deterministic — a pure function of the static scene, no RNG/clock,
-so the same level always yields the same layout). Both sets are planned from the same
-two pictures of the level (#1737):
+so the same level always yields the same layout). It reads three pictures of the level
+(#1737, #3294): the light probes go by the first two, the reflection probes by the
+spaces, with the floor plan for where an actor's eyes are.
 
 - the **floor plan**: where actors stand. With a baked **nav surface** it holds only
   **reachable** floor: the **main floor**, always, which is the largest area joined
@@ -417,6 +417,12 @@ two pictures of the level (#1737):
   so water and glass are not solid. About 1.6 MB for a Dust2-sized level
   (200 × 200 × 40 m), built in about 2 s in a debug build (3.4 s when every wall is
   also a collider-less mesh); a level past 256 M cells is gridded coarser.
+- its **spaces**: the rooms, corridors, galleries, streets and crossings of its open air,
+  found from the same solids at **0.25 m** in all three dimensions and cut where the air
+  narrows (a doorway, an arch, a street's mouth), so stacked storeys and tiers are spaces
+  of their own. Air with no walls round it, over a roof or a plain, is **open air**. A
+  larger level gets a coarser cell (0.9 m for a 1 km city); a gap narrower than two cells
+  is no space.
 
 - **Light probes** — after Unity's Adaptive Probe Volumes: a lattice through the air
   over every reachable floor (each storey), from 1 m up to 3 m of headroom, never past
@@ -431,36 +437,42 @@ two pictures of the level (#1737):
   a scan of all of them. A moving Light Probe Proxy Volume samples each of its
   points, so a 32³ one costs about 50 ms on every frame it moves. With no static solid at all, a regular grid over
   the nav surface's walkable extent is placed instead.
-- **Reflection probes** — **one per room** (#1584). The floor plan
-  is cut into rooms where it narrows
-  below **2.5 m** (a doorway, an arch, a corridor mouth) or steps by more than 0.5 m.
-  Each room's probe captures from **eye height (1.6 m) over the room's middle**,
-  standing on open floor at least 0.5 m clear of geometry where it can, with its box
-  **fitted to the room's walls, floor and ceiling** (lowered to the first solid
-  straight above the capture point). A room where most of its probes' upward rays
-  (straight up and a ring at 30°) reach the sky is **open air**: it gets **one probe
-  without box projection**, not a box under an invented ceiling, at importance `0`:
-  its box spans the room's whole footprint, so the room probes inside it (importance
-  `1`) draw over it. It captures from the clear point nearest the room's middle that
-  is itself open to the sky, so a yard round a house never captures from the house's
-  doorway.
-  A room wider than its region is split into probes no wider than it: the region is
-  `reflectionRegion` (default `12.0`, at least `2.0`: a smaller one is
-  an error) for an empty room, narrowed by its **clutter** (the solid fraction of the
-  air between 0.4 m and 1.8 m over its floor, column by column from each one's own
-  floor, the blocked patches of up to 16 m² it encloses counted: a room a quarter
-  full of crates takes probes a quarter as wide, while the solid core a corridor wraps
-  is architecture, not clutter). Open floor too narrow to hold a room
-  (a level of corridors narrower than a doorway, a lone ledge) is an area of its own and
-  gets its probes the same way, unless it is under 9 m² (the top of a jump box or a
-  crate): that joins the room around it. `reflectionMaxProbes` is a ceiling the manual
-  probes count against: a layout over it is re-tiled wider, with a console warning,
-  until it fits or every room is one probe, and past that the rooms with the largest
-  boxes keep theirs. With the manual probes already at it, none is placed. Without a nav
-  surface the floor plan is rasterized at 0.5 m, or coarser (with a warning) when the
-  level would take more than 4 million cells. Triggers are not walls.
-  A floor plan finds rooms on one floor per cell, so a room stacked under another (a
-  tunnel under a catwalk) shares the lower floor's probes.
+- **Reflection probes** — **one or more to a space** (#3294), whether an actor can walk
+  there or not. Each box is **turned about the vertical to fit** its space: the turn is the
+  walls' own direction, weighed by their area, and exactly none in a level square to the
+  axes. A face stands on the wall most lines across the space meet, traced to the solid
+  itself, not to the grid, so a crate or a pillar moves none; where there is no wall (a
+  street's end, its open top) it stands at the end of the space.
+  - **Splitting.** A box whose reflections of the space's own walls land more than **1 m**
+    off on the average (the bake report's `error`, *GetBakeReport*), or that passes a wall
+    by more than **2 m**, is halved across its longest side, and its halves again, as long
+    as that helps by at least a fifth. A straight corridor is one box however long; a curved
+    one, a bent one or a ring gets several, each turned along it. A face on no flat wall
+    that still passes one by more than 2 m is pulled in to that.
+  - **Capture point.** At eye height (**1.6 m**) over a floor of the floor plan, else
+    anywhere in the space: of the places tried, the one that sees the most of its box's
+    walls, nearer the box's middle where two see as much. It is free to be off the middle.
+    It keeps **0.5 m** from every surface, water included; a space too narrow for that
+    takes its clearest point, and one wholly under water gets no probe.
+  - **Blend distance.** 0.15 of the box's smaller level side, and at most half the width of
+    a doorway or mouth to the next space or to open air.
+  - **Open air** shares one probe **without box projection**, at importance `0`, so the
+    fitted ones (importance `1`) draw over it. It is captured outdoors, near the middle of
+    where actors stand in the open.
+  - A space under 8 m³ inside another's box (the nook under a ramp) gets none of its own.
+  - `reflectionMaxProbes` is a ceiling the manual probes count against. Past it, split
+    spaces go back to one box each, those that lose the least by it first, every face
+    pulled in to pass no wall by more than 2 m (so round a long bend a box holds only part of
+    the space), and then the largest boxes stay; a console warning says how many were wanted and placed. With the
+    manual probes already at it, none is placed.
+
+  A level re-baked with nothing changed gets the same probes, and a wall moved inside it
+  changes only the probes of the spaces it touches, and the open air's.
+
+  **When to place by hand:** a room whose mirror must be exact and that no box fits (a round
+  hall, a cave), a booth inside a larger room, whose box and the room's blend evenly, or an
+  object that needs its own capture point. Mark that probe manual, and give it a higher
+  importance where its box lies inside another.
 
 **Manual vs. placed** (#1737): every probe is either **manual** (`Probe.Add`,
 `Probe.FillGrid`, `Reflection.Add`, the Inspector's *Add probe*, or marked with
@@ -470,10 +482,14 @@ box) or **placed** by this bake. A hand edit makes a probe manual: `Probe.Move`,
 and unticking *Manual*, which say otherwise), so a tuned box survives the next bake.
 Each bake **replaces the placed probes and keeps every manual one as it is** (position,
 box, settings), and plans around them: a placed reflection probe whose box a manual
-probe's volume (its turned box or sphere, not its bounds) covers by at least half is left out (that room is the manual probe's), and
-no placed light probe lands within half a step of a manual one. A manual `FillGrid`
-keeps its trilinear grid through any number of bakes. So a level can mix the two and still be regenerated after its static
-geometry moves. A saved probe without the flag loads as placed. `Probe.Clear()` /
+probe's volume (its turned box or sphere, not its bounds) covers by at least half is left
+out (that room is the manual probe's), and no placed light probe lands within half a step
+of a manual one. A manual reflection probe drawn without box projection (`boxProjection`
+off, or the fallback) keeps only the open air, never a room: the bake places a fitted
+probe there too, at importance `1`, so give yours a higher `importance` to draw it over
+the room's, or the two share its reflection. A manual `FillGrid` keeps its trilinear grid
+through any number of bakes. So a level can mix the two and still be regenerated after its
+static geometry moves. A saved probe without the flag loads as placed. `Probe.Clear()` /
 `Reflection.Clear()` still remove both kinds.
 
 Like the individual bakes, it is **dev-only** and needs a GPU/software adapter; with none
@@ -518,7 +534,7 @@ with it.
   own scene's lights. A light that lost its channel on load (two overlapping lights on
   one channel) leaves its probes' occlusion in that channel to the earlier light.
 - **Placement** plans for the active scene: its own static solids span the floor plan
-  and the light probes' fallback grid, and every loaded scene's solids stand on it,
+  and the light probes' fallback grid, only spaces within them get reflection probes, and every loaded scene's solids stand on it,
   roof it and block it, so a neighbour's wall still occludes.
 
 ### Lightmaps

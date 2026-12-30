@@ -46,6 +46,7 @@ lists the valid ones — a typo like `"basecolour"` never silently bakes linear 
 | `occlusion` / `ao` | linear | — (the material reads R: an `ambient_occlusion` node's output drops straight in) |
 | `specular` | linear | the input's **R written to every channel** (the material reads the level from A, as glTF's `specularTexture`) |
 | `height` | linear, **16-bit** | the input's **R written to RGB**, A opaque (the material's `height_map`, read from R: white the surface, black the deepest point) |
+| `detail` | linear | as wired: the packed detail map, **R albedo, G normal Y, B smoothness, A normal X**, each neutral at 0.5 ([`Material`](Material.md#detail-layer-a-second-tiling)) |
 | `data` | linear, **16-bit** | — (height/masks/anything raw; the explicit way to get unencoded output) |
 
 To a PNG, every slot bakes 8 bits per channel except `data`, `normal16` and `height`, which bake a
@@ -135,6 +136,7 @@ and the file name use the canonical name: `albedo` → `base_color`, `orm` →
 | `occlusion` | `occlusion_map` |
 | `specular` | `specular_map` |
 | `height` | `height_map` |
+| `detail` | `detail.map` (`Material.SetDetailMap`), in a layer made if there is none |
 | `data` | — (no material slot) |
 
 To skip the hand-off, put the whole recipe in the material as `maps`
@@ -1166,6 +1168,11 @@ Material.DefineAsset("generator_paint", {
                 metallic = "m.metallic", occlusion = "m.occlusion" } },
 })
 ```
+
+**The large marks** (`engine/textures/library/marks/`): `wall` (soot, water runs, fading),
+`ground` (dirt, spills, fading) and `metal` (film, runs, fading), each one output, `detail`, and one
+param, `tile_m` (17). Neutral in relief, within 15 % of the albedo under it at a
+`detail_albedo_scale` of 1. `Material.ApplyStyle` lays them over broad surfaces.
 
 **The parts** (`engine/textures/library/parts/`) are what the materials share, each a
 graph a game may instance too: `grunge` (`scale`, `warp`: a soft blotchy 0–1 field),

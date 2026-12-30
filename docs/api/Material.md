@@ -147,10 +147,30 @@ with Base*, with Unity's sign as `SetOffset`), so a Tiling of `{4, 4}` and a
 detail Tiling of `{8, 8}` repeats the detail 32 times across the mesh; under
 `Planar` and `Triplanar` it is projected from world space like the main maps, one
 repeat per `detail_world_size` metres, then tiled and offset by its own values.
+
+**Shifted per object** (`detail_shift_per_object`, off by default): copies of one model wear
+the same stains in the same places, which gives a street away. With it on, each **static**
+object ([`Scene.SetStatic`](Scene.md)) shows another part of the map, by where it stands in the
+level, and copies still share their draw.
+
+- **`UV0` only.** `Planar` and `Triplanar` already differ from place to place, and ignore it.
+- **An object that is not static wears the layer unshifted**, so nothing slides under it.
+- The place is the authored one, to half a metre: the same level looks the same every time,
+  whatever the floating origin does. Moving a static object in the editor changes its marks, and
+  two within the same half metre share theirs.
+- The levels of an `LODGroup` below it take the group's place, so marks stay through a switch.
+  Any other child is an object of its own.
+- A batch of grass or particles is not told apart: a clump takes its ground's shift, a mesh
+  particle none.
+
+What shows the camera a scene draws the layer, shifted or not: the main view, a render texture,
+a probe's capture. Traced rays (reflections, the surface cache), the lightmaps' bounce and a streamed
+world's stand-ins read no detail layer.
+
 Each field below is saved with the material in its `detail` table (absent until
 one is set), taken by `DefineAsset` either by the key in brackets or nested as
 `detail = { map = "d.png", mask = "m.png", tiling = {8, 8}, world_size = 0.5,
-albedo_scale = 1, normal_scale = 1, smoothness_scale = 1 }` (`mask` is written only
+albedo_scale = 1, normal_scale = 1, smoothness_scale = 1, shift_per_object = true }` (`mask` and `shift_per_object` are written only
 when set), and shown in the Inspector's Material card under *Detail Map* (a path
 field: empty is no map) and, once a map or a mask is set, *Detail Mask* (empty is no mask). `Get` returns `nil` for an entity without a material
 and the default for a material without a detail layer.
@@ -161,6 +181,7 @@ and the default for a material without a detail layer.
 | `Material.SetDetailMask` / `GetDetailMask` | `(id, path)` — the detail mask (above): red lerps each detailed result back toward the surface's own value per texel, read at the main maps' coordinates; `""` clears it (the layer's other fields are kept; on a material with no layer it writes nothing). `GetDetailMask` returns the path, or `nil` without a material, a detail layer or a mask |
 | `Material.SetDetailTiling` / `GetDetailTiling` | `(id, {x, y})` [`detail_tiling`] — repeats of the detail per repeat of the main maps under `UV0`, or across `detail_world_size` metres under a world mapping. Default `{1, 1}`; each lane clamped to `[-1000, 1000]` |
 | `Material.SetDetailOffset` / `GetDetailOffset` | `(id, {x, y})` [`detail_offset`] — in detail repeats, added after the detail tiling, with `SetOffset`'s sign under each mapping. Default `{0, 0}` |
+| `Material.SetDetailShiftPerObject` / `GetDetailShiftPerObject` | `(id, on)` [`detail_shift_per_object`] — each static object shows another part of the map (above). Default `false`; read under `UV0` only |
 | `Material.SetDetailWorldSize` / `GetDetailWorldSize` | `(id, metres)` [`detail_world_size`] — how many metres one repeat of the detail covers under `Planar` and `Triplanar`, in `[0.01, 100]` (default 1). Ignored under `UV0` |
 | `Material.SetDetailAlbedoScale` / `GetDetailAlbedoScale` | `(id, scale)` [`detail_albedo_scale`] — HDRP's *Detail Albedo Scale*, in `[0, 2]` (default 1): 0 leaves the albedo alone |
 | `Material.SetDetailNormalScale` / `GetDetailNormalScale` | `(id, scale)` [`detail_normal_scale`] — HDRP's *Detail Normal Scale*, in `[0, 2]` (default 1): 0 leaves the normal alone |
@@ -360,6 +381,7 @@ A row:
 | `fit` | `false` | lays the one unit to fit the width of the floor it is on (below) |
 | `colors` | the graph's own | `"#rrggbb"` list for the graph's `tint`; each variant takes the next |
 | `variants` | 4, a floor 2 | how many looks a broad part has, 1 to 16, or `"per_model"` for one per model file |
+| `marks` | by the row | the large marks over a broad part (below): `"wall"`, `"ground"`, `"metal"`, or `"none"`. Unsaid, a `"floor"` takes the ground's, a graph with a `metallic` output the metal's, any other the wall's |
 | `params` | none | the graph's other params (`depth_m`, `brick_w_m`, …) |
 
 The graph's `tile_m`, `mark_m`, `wear`, `joints` and `tint` are worked out for each part and
@@ -383,6 +405,12 @@ scale:
   slabs line up with the kerb. A strip that turns a corner or goes round a block is laid from
   its outer corner. One no whole number of units fits, at a size the graph takes, gets the
   plain finish.
+- **Large marks** (soot, stains, fading) lie over a broad part in a
+  [detail layer](#detail-layer-a-second-tiling) of their own that repeats every 17 m, so a wall's
+  4 m repeat does not show. The layer is shifted per object: copies of a building marked static
+  show different parts of it. There is one map a family, `<style>.marks.<family>_detail.png`, at
+  most 512², which `baked` and `reused` count as a set. They move the albedo by 15 % at most, less
+  at a low `wear`, and a style whose `wear` is 0 has none.
 - **The variant** comes from the model file's path, so copies of a model match and still
   batch, and a model looks the same in every scene and on every machine. Small and fine parts
   have one.
@@ -403,7 +431,8 @@ the same style again changes nothing; another replaces what the first set, and d
 materials that nothing wears any more.
 
 - **To pin a style's look**, copy the material under a name of your own and point the slot at the
-  copy. The copy bakes maps of its own, so a later change to the style does not reach it:
+  copy. The copy bakes maps of its own, so a later change to the style does not reach it (its
+  large marks are still the style's map; `Material.SetDetailMap` names another):
 
   ```lua no-run
   Material.DefineAsset("my_brick", Material.GetAsset("city.brick.broad.1"))
@@ -411,7 +440,8 @@ materials that nothing wears any more.
   ```
 
 - A material the style already made keeps what you changed on it (its roughness, say) until the
-  style's recipe for it changes. A white one keeps it until the style has its surface.
+  style's recipe for it changes. Its detail layer too, a cleared one included, unless it reads a
+  marks map of the style's that the style no longer gives it. A white one keeps it until the style has its surface.
 - **Maps are baked once** to `assets/textures/<material>_<slot>.png` and shared by every model
   and scene. `<material>.baked` beside them notes what they were made from: a changed style,
   graph or source image bakes again, and so does a lost map or one `Material.Rebake` made.

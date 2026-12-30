@@ -2,11 +2,9 @@
 
 use std::collections::BTreeMap;
 
-use glam::Vec3;
-
 use super::alloc::{cells, CellGrid};
 use super::hysteresis::settle;
-use super::plan::{candidates, faces, light_views, texel_at_one_metre, AtlasPlan, Candidate, Tile};
+use super::plan::{candidates, faces, AtlasPlan, Candidate};
 use super::share::{share, Claim, Share};
 use super::slot::Slot;
 use super::view::Frame;
@@ -229,23 +227,25 @@ impl ShadowSlots {
             ..AtlasPlan::default()
         };
         for k in kept {
-            let (light, id, size) = (k.light, k.id, k.size);
-            let slot = &self.slots[&id];
-            let l = &frame.lights[light].0;
-            out.shadows.push((light, out.tiles.len() as u32));
-            let texel = texel_at_one_metre(l, size);
-            for (view_proj, &origin) in light_views(l).into_iter().zip(&slot.origins) {
-                out.tiles.push(Tile {
-                    view_proj,
-                    origin,
-                    size,
-                    texel,
-                    light: Vec3::from(l.position),
-                    statics: true,
-                });
-            }
+            let light = &frame.lights[k.light].0;
+            out.add((k.light, light), &self.slots[&k.id].origins, k.size);
         }
         out
+    }
+
+    /// Whether the tiles held are of this scene and this size of atlas.
+    pub(super) fn serves(&self, scene: SceneId, side: u32) -> bool {
+        self.scene == Some(scene) && cells(side) == self.grid.cells()
+    }
+
+    pub(super) fn grid_of(&self, scene: SceneId, side: u32) -> Option<CellGrid> {
+        (self.serves(scene, side)).then(|| self.grid.clone())
+    }
+
+    /// The tiles a light of `faces` faces holds, in view or not, and their size.
+    pub(super) fn tiles_of(&self, id: u32, faces: u32) -> Option<(&[[u32; 2]], u32)> {
+        let slot = (self.slots.get(&id)).filter(|s| s.origins.len() as u32 == faces)?;
+        Some((&slot.origins, slot.size))
     }
 
     fn evict(&mut self, id: u32) {

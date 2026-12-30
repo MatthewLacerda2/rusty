@@ -142,4 +142,4 @@ fn share<T: Send>(work: Vec<T>, f: impl Fn(T) + Sync) {
 
 #[cfg(test)]
 #[path = "tests/mod.rs"]
-mod tests;
+pub(super) mod tests;

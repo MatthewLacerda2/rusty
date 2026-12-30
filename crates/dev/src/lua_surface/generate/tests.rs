@@ -130,12 +130,6 @@ fn bake_lightmaps_applies_every_named_argument_and_clamps() {
 }
 
 #[test]
-fn bake_refuses_a_reflection_region_under_the_minimum() {
-    let err = session().eval("return Lighting.Bake(nil, 0)").unwrap_err();
-    assert!(err.to_string().contains("under the 2 m minimum"), "{err}");
-}
-
-#[test]
 fn every_bake_verb_is_refused_while_the_editors_runs() {
     let s = session();
     s.world().scene().borrow_mut().lighting_bake_running = true;

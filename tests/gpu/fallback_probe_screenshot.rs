@@ -5,7 +5,7 @@
 //!
 //! Skips (passes without asserting) when no GPU / software adapter is present.
 
-use crate::gpu::reflection_probe_per_object_screenshot::solid_cube_ktx2;
+use crate::gpu::reflection_probe::per_object_screenshot::solid_cube_ktx2;
 use glam::Vec3;
 use rusty::components::{MaterialAsset, MaterialComponent};
 use rusty::dev::screenshot::capture;

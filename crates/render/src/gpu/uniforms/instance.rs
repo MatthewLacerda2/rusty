@@ -4,9 +4,18 @@
 use rusty_lighting::lightmap::Density;
 
 /// `ObjectData::in_bake`'s bits, read by `forward::bake_bits`: bit 0 the baked flag, bit 1 the
-/// density held at the page's cap, bits 16..31 the density's edge in texels (0 for none).
+/// density held at the page's cap, bits 2..15 the detail layer's shift (`draw::detail`), bits
+/// 16..31 the density's edge in texels (0 for none).
 const CLAMPED_BIT: u32 = 1 << 1;
+const DETAIL_SHIFT: u32 = 2;
+/// The shift's bits of `in_bake`.
+pub(crate) const DETAIL_MASK: u32 = 0xFFFC;
 const EDGE_SHIFT: u32 = 16;
+
+/// `hash`'s low bits, 7 a coordinate, where `forward::bake_bits::detail_shift` reads them.
+pub(crate) fn pack_detail_shift(hash: u64) -> u32 {
+    ((hash as u32) << DETAIL_SHIFT) & DETAIL_MASK
+}
 
 pub(crate) fn pack_in_bake(baked: bool, density: Density) -> u32 {
     debug_assert!(
@@ -95,6 +104,13 @@ mod tests {
         assert_eq!(packed & 1, 0, "an unbaked mesh keeps its flag clear");
         assert_eq!(packed & CLAMPED_BIT, CLAMPED_BIT);
         assert_eq!(packed >> EDGE_SHIFT, 1024);
+    }
+
+    #[test]
+    fn a_detail_shift_leaves_the_other_bits_alone() {
+        let others = CLAMPED_BIT | 1 | (u32::MAX << EDGE_SHIFT);
+        assert_eq!(pack_detail_shift(u64::MAX), !others);
+        assert_eq!(pack_detail_shift(0b1_0000_0001), 0b100_0000_0100);
     }
 
     #[test]

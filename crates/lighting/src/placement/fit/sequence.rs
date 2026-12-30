@@ -28,7 +28,7 @@ pub(super) fn share(k: usize) -> f32 {
 }
 
 /// Even over the sphere, or over the half of it about `normal`.
-pub(super) fn direction(k: usize, normal: Option<Vec3>) -> Vec3 {
+pub(in crate::placement) fn direction(k: usize, normal: Option<Vec3>) -> Vec3 {
     let (y, turn) = (1.0 - 2.0 * step(k, SPACE[0]), step(k, SPACE[1]));
     let r = (1.0 - y * y).max(0.0).sqrt();
     let (sin, cos) = (turn * std::f32::consts::TAU).sin_cos();

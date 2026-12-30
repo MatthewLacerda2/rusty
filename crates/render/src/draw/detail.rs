@@ -3,6 +3,32 @@ use std::ops::RangeInclusive;
 use crate::gpu::uniforms::DetailUniform;
 use rusty_components::{MaterialAsset, UvMapping};
 use rusty_scene::rules::material::{DETAIL_SCALE_RANGE, MAP_COORD_RANGE, WORLD_SIZE_RANGE};
+use rusty_scene::Scene;
+
+/// Metres: a static object nudged within one keeps its marks.
+const CELL: f32 = 0.5;
+/// Keeps the cells' edges off the round numbers levels are laid out on.
+const OFF_GRID: f32 = 0.37;
+
+/// Of where a static object stands in the level, whatever the floating origin's shifts; 0 for one
+/// that is not static, whose detail would slide as it moves.
+pub(crate) fn place_hash(scene: &Scene, id: u32) -> u64 {
+    if !scene.world.is_static(id) {
+        return 0;
+    }
+    let at = scene.authored_placement(lod_group_of(scene, id).unwrap_or(id));
+    let cell = (at.w_axis.truncate() / CELL + OFF_GRID).floor().as_ivec3();
+    rusty_core::hash::content(bytemuck::bytes_of(&cell.to_array()))
+}
+
+/// The group above `id` that lists it: its levels stand for one object.
+fn lod_group_of(scene: &Scene, id: u32) -> Option<u32> {
+    let mut above = scene.world.self_and_ancestors(id);
+    above.find(|&group| {
+        let lod = scene.world.lod_group(group);
+        lod.is_some_and(|lod| lod.renderers().any(|r| r == id))
+    })
+}
 
 pub(crate) fn detail_uniform(c: &MaterialAsset) -> DetailUniform {
     let Some(d) = c.detail.as_ref().filter(|d| d.map.is_some()) else {
@@ -24,9 +50,14 @@ pub(crate) fn detail_uniform(c: &MaterialAsset) -> DetailUniform {
         detail_normal_scale: scale(d.normal_scale),
         detail_smoothness_scale: scale(d.smoothness_scale),
         use_detail_mask: u32::from(d.mask.is_some()),
-        _pad: [0; 2],
+        detail_shift_per_object: u32::from(d.shift_per_object && c.uv_mapping == UvMapping::Uv0),
+        _pad: 0,
     }
 }
+
+#[cfg(test)]
+#[path = "detail_place_tests.rs"]
+mod place_tests;
 
 #[cfg(test)]
 mod tests {
@@ -65,6 +96,21 @@ mod tests {
         assert_eq!(uv0.detail_st, [4.0, 2.0, 0.25, 1.0 - 2.0 - 0.1]);
         let planar = detail_uniform(&with(UvMapping::Planar, mapped()));
         assert_eq!(planar.detail_st, [4.0, 2.0, 0.25, 0.1]);
+    }
+
+    #[test]
+    fn a_layer_projected_from_the_world_is_never_shifted() {
+        let shifted = |uv_mapping, shift_per_object| {
+            let layer = DetailLayer {
+                shift_per_object,
+                ..mapped()
+            };
+            detail_uniform(&with(uv_mapping, layer)).detail_shift_per_object
+        };
+        assert_eq!(shifted(UvMapping::Uv0, true), 1);
+        assert_eq!(shifted(UvMapping::Uv0, false), 0);
+        assert_eq!(shifted(UvMapping::Planar, true), 0);
+        assert_eq!(shifted(UvMapping::Triplanar, true), 0);
     }
 
     #[test]
