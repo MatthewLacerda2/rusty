@@ -141,7 +141,9 @@ def of_namer(file: str, names: gate_names.Names) -> list[Reader] | None:
     if not file.startswith("tests/"):
         return unit(file, names)
     users = gate_suite.readers(file, names.sources)
-    return None if users is None else [r for r in users if r != gate_suite.LAYOUT and tests_of(r.file, names)]
+    # A folder's `mod.rs` holds no test of its own, and its module runs its files'.
+    return None if users is None else [
+        r for r in users if r != gate_suite.LAYOUT and gate_readers.holds_tests(r.file, names.sources)]
 
 
 def smoke(names: gate_names.Names) -> list[Reader]:

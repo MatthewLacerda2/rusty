@@ -1,20 +1,20 @@
-//! The scene as the GPU's acceleration structures (`rt/query.wgsl`): one a mesh, and one a
-//! top, so a mover never rebuilds the statics'. Once one cannot be made, rays walk in the
+//! The scene as the GPU's acceleration structures (`rt/query.wgsl`): each mesh's (`worn`), and
+//! one a top, so a mover never rebuilds the statics'. Once one cannot be made, rays walk in the
 //! shader.
 
 mod compact;
 mod pipeline;
+mod worn;
 
 use std::cell::{Cell, OnceCell};
 
 pub(super) use compact::Blases;
-use compact::{Held, Stage, Structure};
 pub(crate) use pipeline::{load, load_on, RayCompute, RayPipeline};
+pub(super) use worn::Worn;
 
 use super::mesh::Tri;
 use super::top::{Place, Roots};
 use crate::gpu::ops::CountedQueue as _;
-use crate::scene::MeshHandle;
 
 pub(crate) const FEATURE: wgpu::Features = wgpu::Features::EXPERIMENTAL_RAY_QUERY;
 /// The structures `rt::trace`'s group binds.
@@ -87,7 +87,6 @@ impl Support {
 pub(super) struct Geometry<'a> {
     pub tris: &'a wgpu::Buffer,
     pub roots: &'a Roots,
-    pub joined: &'a [MeshHandle],
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -99,6 +98,8 @@ pub(super) enum Top {
 pub(super) struct Structures {
     pub(super) blases: Blases,
     pub(super) tops: [wgpu::Tlas; BOUND as usize],
+    /// Each top's instances'.
+    worn: [Vec<Worn>; BOUND as usize],
 }
 
 #[cfg(test)]
@@ -139,16 +140,6 @@ fn tlas(device: &wgpu::Device, top: Top, instances: usize) -> wgpu::Tlas {
     })
 }
 
-fn size(tris: u32) -> wgpu::BlasTriangleGeometrySizeDescriptor {
-    wgpu::BlasTriangleGeometrySizeDescriptor {
-        vertex_format: wgpu::VertexFormat::Float32x3,
-        vertex_count: tris * 3,
-        index_format: None,
-        index_count: None,
-        flags: wgpu::AccelerationStructureGeometryFlags::OPAQUE,
-    }
-}
-
 impl Structures {
     /// To be built before they are traced.
     pub(super) fn empty(
@@ -161,6 +152,7 @@ impl Structures {
                 tlas(device, Top::Statics, statics),
                 tlas(device, Top::Movers, movers),
             ],
+            worn: Default::default(),
         })
     }
 
@@ -172,72 +164,24 @@ impl Structures {
         tops: &[(Top, &[Place])],
     ) -> Result<bool, String> {
         checked(device, || {
-            let sizes = self.join((device, queue), geometry);
+            let joins = self.join((device, queue), geometry, tops);
             let mut grown = false;
             for &(top, places) in tops {
                 grown |= self.place(device, top, (geometry.roots, places))?;
             }
-            let entries: Vec<wgpu::BlasBuildEntry> = sizes
-                .iter()
-                .filter_map(|(mesh, first, size)| {
-                    Some(wgpu::BlasBuildEntry {
-                        blas: &self.blases.get(mesh)?.blas,
-                        geometry: wgpu::BlasGeometries::TriangleGeometries(vec![
-                            wgpu::BlasTriangleGeometry {
-                                size,
-                                vertex_buffer: geometry.tris,
-                                first_vertex: first * 3,
-                                vertex_stride: CORNER,
-                                index_buffer: None,
-                                first_index: None,
-                                transform_buffer: None,
-                                transform_buffer_offset: None,
-                            },
-                        ]),
-                    })
-                })
+            let entries: Option<Vec<wgpu::BlasBuildEntry>> = (joins.iter())
+                .map(|join| join.entry(self, geometry.tris))
                 .collect();
+            let entries = entries.ok_or("a joined mesh has no structure")?;
             let mut encoder = device.create_command_encoder(&Default::default());
             let built = tops.iter().map(|&(top, _)| &self.tops[top as usize]);
             encoder.build_acceleration_structures(&entries, built);
             queue.counted_submit(std::iter::once(encoder.finish()));
+            if !joins.is_empty() {
+                self.forget_unworn();
+            }
             Ok(grown)
         })?
-    }
-
-    /// What each joined mesh is built from.
-    fn join(
-        &mut self,
-        (device, queue): (&wgpu::Device, &wgpu::Queue),
-        geometry: Geometry,
-    ) -> Vec<(MeshHandle, u32, wgpu::BlasTriangleGeometrySizeDescriptor)> {
-        use wgpu::AccelerationStructureFlags as F;
-        let mut sizes = Vec::new();
-        for &mesh in geometry.joined {
-            if self.blases.contains_key(&mesh) {
-                continue;
-            }
-            let Some(&Some(root)) = geometry.roots.get(&mesh) else {
-                continue;
-            };
-            let size = size(root.tris);
-            let descriptor = wgpu::CreateBlasDescriptor {
-                label: Some("Ray Mesh"),
-                flags: F::PREFER_FAST_TRACE | F::ALLOW_COMPACTION,
-                update_mode: wgpu::AccelerationStructureUpdateMode::Build,
-            };
-            let descriptors = vec![size.clone()];
-            let sized = wgpu::BlasGeometrySizeDescriptors::Triangles { descriptors };
-            let blas = device.create_blas(&descriptor, sized);
-            let held = Held {
-                tris: root.tris,
-                blas: Structure::new(blas, queue),
-                stage: Stage::Built,
-            };
-            self.blases.insert(mesh, held);
-            sizes.push((mesh, root.tri, size));
-        }
-        sizes
     }
 
     /// In `rt_instances`' order, which an instance's index names.
@@ -250,7 +194,10 @@ impl Structures {
         let instances: Option<Vec<wgpu::TlasInstance>> = places
             .iter()
             .map(|p| {
-                let (blas, root) = (&self.blases.get(&p.mesh)?.blas, (*roots.get(&p.mesh)?)?);
+                let (blas, root) = (
+                    &self.blases.get(&p.worn)?.blas,
+                    roots.get(&p.worn.mesh)?.as_ref()?,
+                );
                 let rows = p.world.transpose().to_cols_array();
                 let mut rows_3x4 = [0.0; 12];
                 rows_3x4.copy_from_slice(&rows[..12]);
@@ -259,6 +206,7 @@ impl Structures {
             })
             .collect();
         let instances = instances.ok_or("a placed mesh has no structure")?;
+        self.worn[top as usize] = places.iter().map(|p| p.worn.clone()).collect();
         let held = &mut self.tops[top as usize];
         let grown = held.get().len() < instances.len();
         if grown {
@@ -289,3 +237,6 @@ mod switch_gpu_tests;
 #[cfg(test)]
 #[path = "untracked_gpu_tests.rs"]
 mod untracked_gpu_tests;
+#[cfg(test)]
+#[path = "worn_gpu_tests.rs"]
+mod worn_gpu_tests;

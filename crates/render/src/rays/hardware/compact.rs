@@ -1,11 +1,9 @@
-//! Each mesh's structure copied into the size it needs. A round's meshes are traced in their
+//! Each structure of a mesh copied into the size it needs. A round's meshes are traced in their
 //! first until all are copied; then the tops that place them are built again, once.
 
-use super::{checked, Structures};
+use super::{checked, Structures, Worn};
 use crate::gpu::ops::CountedQueue as _;
-use crate::rays::top::Roots;
-use crate::scene::MeshHandle;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// A frame copies, or frees, until either.
 pub(super) const COPIES: usize = 8;
@@ -13,7 +11,7 @@ const TRIS: u32 = 1 << 16;
 
 type Device<'a> = (&'a wgpu::Device, &'a wgpu::Queue);
 
-pub(in crate::rays) type Blases = BTreeMap<MeshHandle, Held>;
+pub(in crate::rays) type Blases = BTreeMap<Worn, Held>;
 
 pub(in crate::rays) struct Held {
     pub tris: u32,
@@ -75,7 +73,7 @@ impl Held {
 }
 
 impl Structures {
-    pub(in crate::rays) fn compact(&mut self, gpu: Device, roots: &Roots) -> Result<(), String> {
+    pub(in crate::rays) fn compact(&mut self, gpu: Device) -> Result<(), String> {
         let blases = &mut self.blases;
         let any = |is: fn(&Stage) -> bool| blases.values().any(|h| is(&h.stage));
         if any(|s| matches!(s, Stage::Asked)) {
@@ -85,9 +83,9 @@ impl Structures {
         if any(|s| matches!(s, Stage::Copied(_))) {
             let turned = blases
                 .iter_mut()
-                .filter_map(|(mesh, h)| h.turn().then_some(*mesh));
+                .filter_map(|(worn, h)| h.turn().then(|| worn.clone()));
             let turned = turned.collect();
-            return self.name_again(gpu, roots, turned);
+            return self.name_again(gpu, turned);
         }
         if any(|s| matches!(s, Stage::Spent(_))) {
             let spent = |h: &&mut Held| matches!(h.stage, Stage::Spent(_));
@@ -107,29 +105,23 @@ impl Structures {
         Ok(())
     }
 
-    /// Only in the tops that place a mesh `turned`.
+    /// Only in the tops that place one `turned`.
     fn name_again(
         &mut self,
         (device, queue): Device,
-        roots: &Roots,
-        turned: Vec<MeshHandle>,
+        turned: BTreeSet<Worn>,
     ) -> Result<(), String> {
-        let blases = &self.blases;
-        let by_tri: BTreeMap<u32, &wgpu::Blas> = turned
-            .iter()
-            .filter_map(|mesh| Some(((*roots.get(mesh)?)?.tri, &*blases.get(mesh)?.blas)))
-            .collect();
-        let names = |i: &wgpu::TlasInstance| by_tri.contains_key(&i.custom_data);
         let mut stale = Vec::new();
-        for top in &mut self.tops {
-            if !top.get().iter().flatten().any(names) {
+        for (top, worn) in self.tops.iter_mut().zip(&self.worn) {
+            if !worn.iter().any(|w| turned.contains(w)) {
                 continue;
             }
             let room = top.get().len();
             let slots = top.get_mut_slice(0..room).ok_or("a top lost its room")?;
-            for instance in slots.iter_mut().flatten() {
-                if let Some(blas) = by_tri.get(&instance.custom_data) {
-                    instance.set_blas(blas);
+            for (slot, worn) in slots.iter_mut().zip(worn) {
+                let held = turned.get(worn).and_then(|w| self.blases.get(w));
+                if let Some((instance, held)) = slot.as_mut().zip(held) {
+                    instance.set_blas(&held.blas);
                 }
             }
             stale.push(&*top);
