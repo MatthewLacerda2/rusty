@@ -1623,7 +1623,7 @@ that table read back from JSON. It writes:
 
 The drawn sun adds a little to the ambient on top of that light, up to the cap above: at a clear
 noon a white surface facing it takes about 0.03 more from a 4096 × 2048 sky and 0.05 from a 1440 × 720
-one, where the light itself gives 0.45. `sun_disc = false` leaves it out. The drawn moon stays under the
+one, where the light itself gives 0.45. `sun_disc = false` leaves it out. A drawn full moon stays under the
 cap, so the ambient takes all its light a second time, softly: bake with `moon_disc = false` where
 moonlit surfaces look too bright.
 
