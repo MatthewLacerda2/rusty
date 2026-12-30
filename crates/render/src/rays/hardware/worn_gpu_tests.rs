@@ -14,8 +14,8 @@ use rusty_scene::Scene;
 fn hits(r: &mut Renderer, scene: &Scene, rays: &Rays, when: &str) -> Vec<Option<Hit>> {
     r.extract_scene(scene);
     let asked = trace_tops(r, scene, rays, true);
-    let tree = r.ray_tree(scene).expect("extracted");
-    assert_eq!(tree.path(), Some(Path::Hardware));
+    let path = r.ray_tree(scene).and_then(|tree| tree.path());
+    assert_eq!(path, Some(Path::Hardware));
     let packed = r.packed_rays(scene).expect("extracted");
     let edge = |h: Hit| h.u < 1e-3 || h.v < 1e-3 || h.u + h.v > 1.0 - 1e-3;
     let near = |a: f32, b: f32| (a - b).abs() < 1e-3;
@@ -35,7 +35,7 @@ fn hits(r: &mut Renderer, scene: &Scene, rays: &Rays, when: &str) -> Vec<Option<
             assert!(on_edge, "{when}: {ray:?} {walked:?} vs {asked:?}");
             ties += 1;
         }
-        assert_eq!(any, asked.is_some(), "{when}: a shadow ray, {ray:?}");
+        assert_eq!(any, asked.is_some(), "{when}: a shadow ray");
     }
     // Lavapipe: 0. A ray down a triangle's edge may go either way.
     assert!(ties <= rays.len() / 200, "{when}: {ties} ties");
@@ -45,21 +45,22 @@ fn hits(r: &mut Renderer, scene: &Scene, rays: &Rays, when: &str) -> Vec<Option<
 /// How many structures the scene's one mesh has.
 fn ways(r: &Renderer, scene: &Scene) -> usize {
     let tree = &r.retained.scene(scene.id()).expect("extracted").rays;
-    let held = &tree.gpu.as_ref().expect("uploaded").hardware;
-    held.as_ref().expect("in hardware").blases.len()
+    let held = tree.gpu.as_ref().and_then(|g| g.hardware.as_ref());
+    held.expect("in hardware").blases.len()
 }
 
 /// How far a ray up from inside the box at the origin goes, then one down from above it.
-fn reach(r: &mut Renderer, scene: &Scene, when: &str) -> [Option<f32>; 2] {
+fn reach(r: &mut Renderer, scene: &Scene, when: &str) -> Reach {
     let [inside, above] = [Vec3::new(0.2, 0.0, 0.1), Vec3::new(0.2, 5.0, 0.1)];
     let rays = vec![(inside, Vec3::Y, 10.0), (above, Vec3::NEG_Y, 10.0)];
     let met = hits(r, scene, &rays, when);
     [0, 1].map(|i| met[i].map(|h| (h.t * 10.0).round() / 10.0))
 }
 
-const FRONT: [Option<f32>; 2] = [None, Some(4.5)];
-const BACK: [Option<f32>; 2] = [Some(0.5), Some(5.5)];
-const BOTH: [Option<f32>; 2] = [Some(0.5), Some(4.5)];
+type Reach = [Option<f32>; 2];
+const FRONT: Reach = [None, Some(4.5)];
+const BACK: Reach = [Some(0.5), Some(5.5)];
+const BOTH: Reach = [Some(0.5), Some(4.5)];
 
 fn a_box(scene: &mut Scene, at: Vec3, worn: &str, still: bool) -> u32 {
     let world = trs(Vec3::ONE, Quat::IDENTITY, at);
@@ -79,8 +80,8 @@ fn gpu_every_cull_mode_mirrored_or_moving_meets_the_triangle_the_walk_does() {
     let Some(mut r) = renderer() else {
         return;
     };
-    let met = hits(&mut r, &faces(), &eyes(4000), "every mode");
-    let met = met.iter().flatten().count();
+    let hits = hits(&mut r, &faces(), &eyes(4000), "every mode");
+    let met = hits.iter().flatten().count();
     assert!(met > 1000 && met < 3900, "hits and misses: {met}");
 }
 
@@ -93,9 +94,7 @@ fn gpu_a_material_s_cull_mode_changed_in_play_is_met_the_next_frame() {
     for still in [true, false] {
         let (mut scene, _) = one_box(still);
         for (face, met) in [(Front, FRONT), (Both, BOTH), (Back, BACK), (Front, FRONT)] {
-            let mut worn = scene.materials["front"].clone();
-            worn.render_face = face;
-            scene.materials.insert("front".into(), worn);
+            scene.materials.get_mut("front").unwrap().render_face = face;
             let when = format!("still {still}: {face:?}");
             assert_eq!(reach(&mut r, &scene, &when), met, "{when}");
             assert_eq!(ways(&r, &scene), 1, "{when}: the last one is let go");
@@ -112,12 +111,13 @@ fn gpu_a_mesh_worn_one_sided_and_two_sided_is_met_as_each_wears_it() {
         let (mut scene, _) = one_box(true);
         let other = a_box(&mut scene, Vec3::X * 3.0, "both", still);
         let inside = [Vec3::ZERO, Vec3::X * 3.0].map(|at| (at + 0.1, Vec3::Y, 10.0));
-        let met = hits(&mut r, &scene, &inside.to_vec(), "inside each");
-        assert_eq!([met[0].is_some(), met[1].is_some()], [false, true]);
-        assert_eq!(ways(&r, &scene), 2);
-        let back = MaterialComponent::new("back");
-        scene.world.set_material(other, Some(back));
-        // Until each way is compacted, and placed so.
+        // Until both are compacted, in one round, and placed so.
+        for _ in 0..8 {
+            let met = hits(&mut r, &scene, &inside.to_vec(), "inside each");
+            assert_eq!([met[0].is_some(), met[1].is_some()], [false, true]);
+            assert_eq!(ways(&r, &scene), 2);
+        }
+        (scene.world).set_material(other, Some(MaterialComponent::new("back")));
         for _ in 0..8 {
             hits(&mut r, &scene, &eyes(500), "changed");
             assert_eq!(ways(&r, &scene), 2, "the way no one wears is let go");
