@@ -8,12 +8,12 @@ pub mod spaces;
 #[doc(hidden)]
 pub mod test_level;
 
-use glam::Vec3;
-
 pub use self::fit::{FitScene, LightFit, Reach, ReflectionFit, Spread};
-pub use self::grid::{plan_light_probes, static_scene_aabb, ProbeGridPlan};
+pub use self::grid::static_scene_aabb;
+use self::grid::{is_own, own_box};
+pub use self::light::{plan_light_probes, PROBE_CLEARANCE};
 pub use self::liquid::{liquids, Liquid};
-pub use self::occupancy::{Occupancy, Solid};
+pub use self::occupancy::Solid;
 pub use self::reflection::{
     plan_reflection_probes, ReflectionPlacement, ReflectionPlan, OPEN_AIR_IMPORTANCE,
 };
@@ -25,36 +25,25 @@ use rusty_scene::Scene;
 /// Metres: a standing actor's eyes.
 pub const EYE_HEIGHT: f32 = 1.6;
 
-/// World units over the bounds, so probes cover an actor's head, not only the floor.
+/// Metres over a floor an actor's head and hands move through.
 pub const VERTICAL_HEADROOM: f32 = 3.0;
 
-pub struct Site {
-    pub floor: FloorGrid,
-    pub occupancy: Occupancy,
+/// Where actors stand, clear of liquids.
+pub struct Floors {
+    pub grid: FloorGrid,
+    /// Told by a navmesh: what holds none, no actor reaches.
+    pub walked: bool,
 }
 
-impl Site {
-    pub fn survey(
-        scene: &Scene,
-        floor: Option<FloorGrid>,
-        solids: Option<&[Solid]>,
-        floor_cell: f32,
-    ) -> Option<Self> {
-        let occupancy = match solids {
-            Some(solids) => Occupancy::build(solids, occupancy::CELL),
-            None => Occupancy::from_static_boxes(scene, occupancy::CELL),
-        }?;
-        let mut floor = floor.or_else(|| FloorGrid::from_static(scene, floor_cell))?;
-        liquid::drown(&mut floor, &liquid::liquids(scene));
-        Some(Self { floor, occupancy })
-    }
-
-    pub fn plan_light_probes(&self, spacing: f32, manual: &[Vec3]) -> Vec<Vec3> {
-        light::plan_light_set(&self.floor, &self.occupancy, spacing, manual)
-    }
+/// Over the navmesh's floor, else over the static colliders.
+pub fn survey(scene: &Scene, floor: Option<FloorGrid>, floor_cell: f32) -> Option<Floors> {
+    let walked = floor.is_some();
+    let mut grid = floor.or_else(|| FloorGrid::from_static(scene, floor_cell))?;
+    liquid::drown(&mut grid, &liquid::liquids(scene));
+    Some(Floors { grid, walked })
 }
 
-/// What the reflection probes are fitted to, found once a bake.
+/// What the probes are placed in, found once a bake.
 pub struct Layout {
     /// The level's rooms, streets and open air; `None` with nothing solid.
     pub spaces: Option<Spaces>,
@@ -93,9 +82,6 @@ mod tests;
 #[path = "limits_tests.rs"]
 mod limits_tests;
 
-#[cfg(test)]
-#[path = "light_tests.rs"]
-mod light_tests;
 #[cfg(test)]
 #[path = "liquid_tests.rs"]
 mod liquid_tests;

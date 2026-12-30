@@ -5,7 +5,8 @@ use glam::Vec3;
 use super::NavigationGraph;
 use rusty_lighting::placement::test_level::boxes;
 use rusty_lighting::placement::{
-    plan_reflection_probes, Layout, ReflectionPlacement, ReflectionPlan, Site,
+    plan_light_probes, plan_reflection_probes, survey, Floors, Layout, ReflectionPlacement,
+    ReflectionPlan,
 };
 use rusty_scene::Scene;
 
@@ -18,18 +19,25 @@ pub(super) fn plan_on_nav(scene: &Scene) -> Vec<ReflectionPlan> {
 }
 
 pub(super) fn plan_on_nav_from(scene: &Scene, starts: &[Vec3]) -> Vec<ReflectionPlan> {
-    let site = site_on_nav_from(scene, starts);
+    let floor = floor_on_nav(scene, starts);
     let layout = Layout::of(&boxes(scene));
     let params = ReflectionPlacement::default();
-    plan_reflection_probes(scene, &layout, Some(&site.floor), &params, &[])
+    plan_reflection_probes(
+        scene,
+        &layout,
+        floor.as_ref().map(|f| &f.grid),
+        &params,
+        &[],
+    )
 }
 
-pub(super) fn site_on_nav(scene: &Scene) -> Site {
-    site_on_nav_from(scene, &[])
+/// The light probes 4 m apart.
+pub(super) fn light_on_nav(scene: &Scene, starts: &[Vec3]) -> Vec<Vec3> {
+    let floor = floor_on_nav(scene, starts);
+    plan_light_probes(scene, &Layout::of(&boxes(scene)), floor.as_ref(), 4.0, &[])
 }
 
-pub(super) fn site_on_nav_from(scene: &Scene, starts: &[Vec3]) -> Site {
+fn floor_on_nav(scene: &Scene, starts: &[Vec3]) -> Option<Floors> {
     let nav = NavigationGraph::from_scene(scene);
-    let floor = nav.floor_grid(scene, Some(starts));
-    Site::survey(scene, floor, None, 0.5).expect("a site")
+    survey(scene, nav.floor_grid(scene, Some(starts)), 0.5)
 }
