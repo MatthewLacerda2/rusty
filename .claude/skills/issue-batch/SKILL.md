@@ -44,8 +44,7 @@ The limits are CLAUDE.md's; the reasons are here, so they are kept, not re-argue
   only; between rounds the free slots go in line order.
 - **Local coders ≤2**: the queue lands one tested tree per CI run, so a third
   finishes nothing sooner.
-- **Read-only agents** (research, review, planning) **without limit**: they build
-  nothing.
+- **Read-only agents** (research, review, planning) **without limit**: they build nothing.
 - **Who runs on what.** The orchestrator runs on whatever model the operator
   picked; everything that writes or judges code runs on a model its definition
   pins, so the choice never follows the orchestrator's. `make coder` picks a
@@ -119,7 +118,6 @@ The limits are CLAUDE.md's; the reasons are here, so they are kept, not re-argue
   already edits: that branch's brief takes it, and its PR closes both (a
   `Closes #N` line each), so no second coder, conflict or CI round is paid.
   Otherwise it gets its own coder.
-- Merging stays one at a time, whatever the count.
 - **One worktree per branch**, under `.claude/worktrees/`, off the latest `main`,
   removed the moment it merges. **Never a shared `CARGO_TARGET_DIR`**: worktrees
   overwrite each other's artifacts, and a green gate stops meaning this branch
@@ -399,33 +397,32 @@ Where it runs, the queue's supervisor and its watches, and what to do per pull r
 
 ## Starting, and re-reading the board
 
-At the start: `make blockers ARGS=--fix` (records prose-only blockers, and reports
-a recorded open blocker no body states any more) and
-`make board` (stray branches, stale assignments, unlabelled issues, bugs with
-no `Kind:` line, `human` issues without `Human:` as the body's first line); close out
-what it names. Unassign an issue that turns out never started. **A dependency is
-lifted by taking its line out of the body (or striking it through) and running
-`make blockers ARGS='--lift <issue> <blocker>'`**: the merge queue reads the
-recorded relationship, not the prose, and `--lift` is the only thing that removes
-one. `--fix` never deletes; `make blockers` reports each recorded open blocker no
-body states with its `--lift` command, and a "Blocked by" it could not read until
-it is rewritten as `#N` items.
+At the start: `make blockers ARGS=--fix` (records prose-only blockers, and reports a recorded open blocker
+no body states any more) and `make board` (stray branches, stale assignments, unlabelled issues, bugs with
+no `Kind:` line, `human` issues without `Human:` as the body's first line); close out what it names.
+Unassign an issue that turns out never started. **A dependency is lifted by taking its line out of the body
+(or striking it through) and running `make blockers ARGS='--lift <issue> <blocker>'`**: the merge queue
+reads the recorded relationship, not the prose, and `--lift` is the only thing that removes one. `--fix`
+never deletes; `make blockers` reports each recorded open blocker no body states with its `--lift` command,
+and a "Blocked by" it could not read until it is rewritten as `#N` items.
 
-**After every merge, re-read the whole board**, not your list of it: coders and
-the operator file mid-batch, and what the merge unblocked is startable now. Count
-what is left from `gh issue list`, never from memory. A new label-priority leader
-is started next. **A staged parent whose last stage merged is closed, not
-briefed** (*An issue that crosses layers is staged*). **A root issue is picked over its instances**: a bug whose
-`Kind:` names an open root issue is not started on its own; the root's branch
-closes it. Dependabot PRs merge through the same queue at the lowest
-priority (`ci-merge` has the Actions-bump hold).
+**A batch has a scope**: the whole board, unless the operator names one (a day's issues, one subject). An
+issue filed while it runs joins when in scope, and, outside it, when it makes the batch itself faster (CI,
+the gates, the queue, the coders' tools; any model) or is small and its coder is not Opus (`make coder
+ISSUE=<n> ARGS=--dry-run`; a large Sonnet issue is not small). Any other waits for a later batch.
+
+**After every merge, re-read the whole board**, not your list of it, for what joins and what the merge
+unblocked. Count what is left from `gh issue list`, never from memory. A new label-priority leader in the
+batch is started next. **A staged parent whose last stage merged is closed, not briefed** (*An issue that
+crosses layers is staged*). **A root issue is picked over its instances**: a bug whose `Kind:` names an open
+root issue is not started on its own; the root's branch closes it. Dependabot PRs merge through the same
+queue at the lowest priority (`ci-merge` has the Actions-bump hold).
 
 ## Filing a bug
 
-An agent files only what someone hits (CLAUDE.md, *An agent files what someone hit*), labelled `agent`. How a
-finding is classed (a case or a symptom, the fix that scales),
-the `Kind:` line every bug issue carries and what `make board` checks of it:
-`filing-a-bug.md`, beside this file.
+An agent files only what someone hits (CLAUDE.md, *An agent files what someone hit*), labelled `agent`. How
+a finding is classed (a case or a symptom, the fix that scales), the `Kind:` line every bug issue carries
+and what `make board` checks of it: `filing-a-bug.md`, beside this file.
 
 ## Hand-backs and human checks
 
