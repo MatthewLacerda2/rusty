@@ -1,5 +1,6 @@
 use super::{
-    is_temp_name, is_unique_sibling, unique_sibling, write_atomic, write_cache, TEMP_SUFFIX,
+    is_temp_name, is_unique_sibling, unique_sibling, write_atomic, write_atomic_with, write_cache,
+    TEMP_SUFFIX,
 };
 use std::path::Path;
 
@@ -41,6 +42,26 @@ fn a_failed_write_leaves_no_temp_file() {
     assert!(write_atomic(&path, b"lost").is_err());
     assert!(write_cache(&path, b"lost").is_err());
     assert_eq!(names(&dir), ["taken"]);
+}
+
+#[test]
+fn a_file_written_in_parts_appears_whole_or_not_at_all() {
+    use std::io::{Error, Write};
+    let dir = rusty_test_support::temp::dir();
+    let path = dir.join("a.bin");
+    write_atomic_with(&path, |file| {
+        file.write_all(b"one ")?;
+        assert!(!path.exists());
+        file.write_all(b"two")
+    })
+    .unwrap();
+    let cut = write_atomic_with(&path, |file| {
+        file.write_all(b"half")?;
+        Err(Error::other("cut"))
+    });
+    assert_eq!(cut.unwrap_err().to_string(), "cut");
+    assert_eq!(std::fs::read(&path).unwrap(), b"one two");
+    assert_eq!(names(&dir), ["a.bin"]);
 }
 
 #[test]

@@ -624,8 +624,8 @@ must-flag case in `rules/wiring.rs`: no new flag, gate, CI step or baseline.
   text heuristic: `.save(path)` also matches a project type's own saver, so its
   callers carry the allow too (`rules/asset_write.rs`).
 - **`atomic-write`** (#1129) — a file another process (or thread) may read is
-  written through `core::fs::write_atomic` (or `write_cache`, the same without
-  the syncs, for a cache the engine re-makes): a temp name unique to the process and
+  written through `core::fs::write_atomic` (`write_atomic_with` for one made as it is
+  written; `write_cache`, the same without the syncs, for a cache the engine re-makes): a temp name unique to the process and
   the call, renamed into place, the temp removed on any failure. Hand-rolled copies
   drifted (a fixed `.part` name, a pid-only one, litter on failure), so a line of
   `src/` outside `crates/core/src/fs/` whose code names `fs::rename` fails. A rename that

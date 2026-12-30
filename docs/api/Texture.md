@@ -1288,7 +1288,13 @@ darker than the day. Raise the exposure for it.
 
 The moon's intensity is its true one, at most a few millionths of the engine's unit: next to nothing.
 
-SIZES_HERE
+**Size and cost.** For one texel per pixel at the middle of the view, a 60° vertical field of
+view needs a width of about 3900 on a 720p screen and 5900 on a 1080p one, so 8192 is sharp
+there and 4096 a little soft. In the game an 8192 × 4096 sky is about 43 MB of video memory
+(BC6H with its mips), a 4096 × 2048 one 11 MB. A release build bakes them in seconds, on
+every core, writing an `.hdr` a band of rows at a time; an `.exr` is held whole first, 400 MB
+at 8192, and a `.png` 100 MB. During Play no `.meta` is written (*A bake ships at its size*,
+above), so a sky baked then is drawn at the default Max Size, 2048.
 
 ### Tiling
 

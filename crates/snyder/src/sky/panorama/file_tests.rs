@@ -27,7 +27,6 @@ fn a_radiance_file_written_in_bands_is_the_one_written_whole() {
     image.save(&whole).unwrap();
     let read = |path| image::open(path).unwrap().to_rgb32f();
     assert_eq!(read(&banded), read(&whole));
-    assert!(!dir.join("banded.hdr.part").exists());
 }
 
 #[test]
@@ -65,9 +64,10 @@ fn an_ending_it_cannot_write_is_refused_and_a_failed_write_leaves_nothing() {
     let missing = rusty_test_support::temp::dir().join("no_such_folder/sky.hdr");
     let bake = SkyBake::new(options(NOON, 16), missing.to_str().unwrap()).unwrap();
     assert!(bake.write().unwrap_err().contains("cannot write"));
-    let folder = rusty_test_support::temp::dir().join("taken.hdr");
+    let dir = rusty_test_support::temp::dir().join("taken");
+    let folder = dir.join("taken.hdr");
     std::fs::create_dir_all(folder.join("inside")).unwrap();
     let bake = SkyBake::new(options(NOON, 16), folder.to_str().unwrap()).unwrap();
     assert!(bake.write().is_err());
-    assert!(!folder.with_extension("hdr.part").exists());
+    assert_eq!(std::fs::read_dir(dir).unwrap().count(), 1);
 }
