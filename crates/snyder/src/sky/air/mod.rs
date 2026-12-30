@@ -1,0 +1,88 @@
+//! Hillaire, *A Scalable and Production Ready Sky and Atmosphere Rendering Technique* (2020).
+//! Lengths are km; light is over the sun's above the air.
+
+mod dome;
+mod grid;
+mod medium;
+mod scattering;
+mod transmittance;
+
+use glam::{DVec3, Vec3};
+
+pub use dome::Dome;
+
+use medium::{Medium, GROUND_KM};
+use scattering::Scattering;
+use transmittance::Transmittance;
+
+/// The one scale to the engine's light intensity: the sun above the air. A clear noon's is 1.4.
+pub const SUN_INTENSITY: f64 = 1.5;
+
+/// Radians, for the moon too.
+const DISC_RADIUS: f64 = 0.004_652;
+
+pub struct Air {
+    medium: Medium,
+    transmittance: Transmittance,
+    scattering: Scattering,
+    eye: f64,
+}
+
+/// The brightest channel of `color` is 1.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct GroundLight {
+    pub color: Vec3,
+    pub intensity: f32,
+}
+
+impl Air {
+    /// `altitude` in metres; `haze` times a clear day's dust; the `ground`'s colour.
+    pub fn new(altitude: f64, haze: f64, ground: Vec3) -> Self {
+        let haze = haze.max(0.0).min(100.0);
+        let ground = ground.as_dvec3().max(DVec3::ZERO).min(DVec3::ONE);
+        let medium = Medium { haze, ground };
+        let transmittance = Transmittance::new(&medium);
+        let scattering = Scattering::new(&medium, &transmittance);
+        Self {
+            medium,
+            transmittance,
+            scattering,
+            eye: GROUND_KM + (altitude / 1000.0).max(0.001).min(50.0),
+        }
+    }
+
+    /// `light` points at the sun or moon, above the horizon or below; `strength` is 1 for the
+    /// sun and [`crate::sky::Moon::strength`] for the moon.
+    pub fn dome(&self, light: DVec3, strength: f64) -> Dome {
+        Dome::new(self, light.normalize_or(DVec3::Y), strength)
+    }
+
+    pub fn ground_light(&self, light: DVec3, strength: f64) -> GroundLight {
+        let up = light.normalize_or(DVec3::NEG_Y).y;
+        let through = self.transmittance.toward(self.eye, up.max(0.0));
+        let light = (through * risen(up.asin()) * strength * SUN_INTENSITY).as_vec3();
+        let intensity = light.max_element();
+        if intensity > 0.0 {
+            GroundLight {
+                color: light / intensity,
+                intensity,
+            }
+        } else {
+            GroundLight {
+                color: Vec3::ONE,
+                intensity: 0.0,
+            }
+        }
+    }
+}
+
+/// The share of a disc that shows, its middle at `height` radians.
+fn risen(height: f64) -> f64 {
+    let x = (height / DISC_RADIUS).clamp(-1.0, 1.0);
+    0.5 + (x * (1.0 - x * x).sqrt() + x.asin()) / std::f64::consts::PI
+}
+
+#[cfg(test)]
+mod dome_tests;
+#[cfg(test)]
+mod light_tests;
