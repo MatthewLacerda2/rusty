@@ -32,12 +32,6 @@ impl SmallObjectCull {
         self.culls_by(SmallLimits::of(mesh), centre, local, world)
     }
 
-    /// The share of the view's height a world box of `size` at `centre` covers.
-    pub(crate) fn share(&self, centre: Vec3, size: f32) -> Option<f32> {
-        let (eye, lens) = self.view?;
-        Some(lens.relative_height(size, centre.distance(eye)))
-    }
-
     pub(crate) fn culls_by(
         &self,
         limits: SmallLimits,

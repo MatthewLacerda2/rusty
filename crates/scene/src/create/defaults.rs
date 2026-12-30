@@ -27,7 +27,7 @@ pub(crate) fn light(
         range,
         inner_cone: DEFAULT_CONES.0,
         outer_cone: DEFAULT_CONES.1,
-        cast_shadows: false,
+        cast_shadows: true,
         mode: Default::default(),
         shadow_fade_distance: 0.0,
     }

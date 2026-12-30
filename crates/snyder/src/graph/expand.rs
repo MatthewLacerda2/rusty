@@ -4,7 +4,7 @@ use serde_json::{Map, Value};
 
 use super::params::values;
 use super::resolve::{enter, Scope};
-use super::{placeholder, MAX_NODES};
+use super::{Placeholder, MAX_NODES};
 use crate::hash::instance_seed;
 use crate::recipe::{Node, OpKind, TextureRecipe};
 use crate::runner::{validate, RunError};
@@ -155,12 +155,9 @@ fn fill_placeholders(scope: &Scope, node: &mut Value) -> Result<(), String> {
         return Ok(());
     };
     for value in params.values_mut() {
-        if let Some(name) = placeholder(value) {
-            *value = scope.values.get(name).cloned().ok_or_else(|| {
-                scope.in_file(format!(
-                    "{{ param = {name:?} }} names no param of the graph"
-                ))
-            })?;
+        if let Some(placed) = Placeholder::read(value) {
+            let v = placed.value(&scope.values, "graph");
+            *value = v.map_err(|e| scope.in_file(e))?;
         }
     }
     Ok(())

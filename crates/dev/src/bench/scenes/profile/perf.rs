@@ -1,15 +1,23 @@
 use std::path::{Path, PathBuf};
-// lint: allow(subprocess) the bench drives the platform's profiler, `perf`, attached to itself
+// lint: allow(subprocess) the bench attaches `perf` to itself
 use std::process::{Child, Command, Stdio};
 use std::time::Duration;
 
+use super::counts::{Counts, INSTRUCTIONS, MISSES};
 use super::folded::Folded;
 use super::trust::{self, Tally};
 use super::window::{self, Window};
 
-/// Samples a second `perf record -F` takes, and the rate a profile's expected count uses.
+/// Samples a second, per event.
 pub const HZ: u32 = 499;
-const EVENTS: [&str; 2] = ["cycles:u", "cpu-clock:u"];
+/// `perf` refuses a whole set for one event.
+const SETS: [&[&str]; 5] = [
+    &["cycles:u", INSTRUCTIONS, MISSES],
+    &["cycles:u", INSTRUCTIONS],
+    &["cycles:u", MISSES],
+    &["cycles:u"],
+    &["cpu-clock:u"],
+];
 
 pub struct Recording {
     perf: PathBuf,
@@ -17,27 +25,31 @@ pub struct Recording {
     data: PathBuf,
     log: PathBuf,
     pub event: &'static str,
+    asked: &'static [&'static str],
+    refused: Vec<Refused>,
 }
+
+type Refused = (&'static [&'static str], String);
 
 pub fn start(perf: &Path, data: &Path) -> Result<Recording, String> {
     let log = data.with_extension("log");
-    let mut refused = String::new();
-    for event in EVENTS {
+    let mut refused: Vec<Refused> = Vec::new();
+    for asked in SETS {
         let pid = std::process::id().to_string();
         // lint: allow(asset-write) perf's own log, read back and deleted by this module
         let stderr = std::fs::File::create(&log).map_err(|e| format!("{}: {e}", log.display()))?;
         let child = Command::new(perf)
-            .args(["record", "-e", event, "-F", &HZ.to_string()])
+            .args(["record", "-e", &asked.join(","), "-F", &HZ.to_string()])
             .args(["--call-graph", "fp", "-k", "CLOCK_MONOTONIC"])
             .args(["-p", &pid, "-o"])
             .arg(data)
             .stdout(Stdio::null())
-            // A file, not a pipe: a pipe read only at the end could fill and stall perf.
+            // An unread pipe could stall perf.
             .stderr(stderr)
             .spawn()
             .map_err(|e| format!("cannot run {}: {e}", perf.display()))?;
         let mut child = child;
-        // Time for perf to attach, or to exit saying why it cannot.
+        // Time to attach or fail.
         std::thread::sleep(Duration::from_millis(500));
         match child.try_wait() {
             Ok(None) => {
@@ -47,17 +59,23 @@ pub fn start(perf: &Path, data: &Path) -> Result<Recording, String> {
                     child,
                     data,
                     log,
-                    event,
+                    event: asked[0],
+                    asked,
+                    refused,
                 });
             }
-            _ => refused = std::fs::read_to_string(&log).unwrap_or_default(),
+            _ => refused.push((asked, std::fs::read_to_string(&log).unwrap_or_default())),
         }
     }
-    Err(refusal(&refused))
+    Err(refusal(refused.last().map_or("", |(_, said)| said)))
 }
 
 impl Recording {
-    pub fn stop(mut self, windows: &[Window], own: &str) -> Result<(Folded, Tally), String> {
+    pub fn stop(
+        mut self,
+        windows: &[Window],
+        own: &str,
+    ) -> Result<(Folded, Tally, Counts), String> {
         // lint: allow(subprocess) SIGINT is how perf record is told to finish its file
         let sent = Command::new("kill")
             .args(["-INT", &self.child.id().to_string()])
@@ -67,10 +85,25 @@ impl Recording {
         }
         let _ = self.child.wait();
         let script = Command::new(&self.perf)
-            .args(["script", "-F", "time,ip,sym,dso", "--no-inline", "-i"])
+            .args([
+                "script",
+                "-F",
+                "time,event,period,ip,sym,dso",
+                "--no-inline",
+                "-i",
+            ])
             .arg(&self.data)
             .output()
             .map_err(|e| format!("perf script: {e}"))?;
+        // Newer perfs drop events.
+        let listed = Command::new(&self.perf)
+            .args(["evlist", "-i"])
+            .arg(&self.data)
+            .output();
+        let listed = match listed {
+            Ok(o) if o.status.success() => String::from_utf8_lossy(&o.stdout).into_owned(),
+            _ => self.asked.join("\n"),
+        };
         let recorded = std::fs::read_to_string(&self.log).unwrap_or_default();
         let _ = std::fs::remove_file(&self.data);
         let _ = std::fs::remove_file(&self.log);
@@ -81,11 +114,38 @@ impl Recording {
                 said.trim()
             ));
         }
-        let (folded, mut tally) = parse(&String::from_utf8_lossy(&script.stdout), windows, own);
+        let (folded, mut tally, mut counts) =
+            parse(&String::from_utf8_lossy(&script.stdout), windows, own);
         let said = format!("{recorded}\n{}", String::from_utf8_lossy(&script.stderr));
         tally.warnings.extend(warnings(&said));
-        Ok((folded, tally))
+        counts.no_instructions = uncounted(INSTRUCTIONS, &listed, &self.refused, &said);
+        counts.no_misses = uncounted(MISSES, &listed, &self.refused, &said);
+        Ok((folded, tally, counts))
     }
+}
+
+/// `None` when `event` is listed.
+fn uncounted(event: &str, listed: &str, refused: &[Refused], said: &str) -> Option<String> {
+    if listed.lines().any(|l| l.trim().starts_with(event)) {
+        return None;
+    }
+    let lines = |text: &str| -> Vec<String> {
+        let kept = text.lines().map(str::trim);
+        kept.filter(|l| !l.is_empty() && *l != "Error:")
+            .map(String::from)
+            .collect()
+    };
+    let tried = || refused.iter().filter(|(set, _)| set.contains(&event));
+    let naming = tried()
+        .map(|(_, said)| said.as_str())
+        .chain([said])
+        .find_map(|text| lines(text).into_iter().find(|l| l.contains(event)));
+    let first = || tried().find_map(|(_, said)| lines(said).into_iter().next());
+    Some(
+        naming
+            .or_else(first)
+            .unwrap_or_else(|| format!("perf recorded no {event}")),
+    )
 }
 
 fn warnings(said: &str) -> Vec<String> {
@@ -118,48 +178,62 @@ fn refusal(stderr: &str) -> String {
     out
 }
 
-pub fn parse(text: &str, windows: &[Window], own: &str) -> (Folded, Tally) {
+pub fn parse(text: &str, windows: &[Window], own: &str) -> (Folded, Tally, Counts) {
     let mut folded = Folded::default();
     let mut tally = Tally::default();
-    let mut keep = false;
+    let mut counts = Counts::default();
+    let mut sample: Option<(&str, u64)> = None;
     let mut frames: Vec<(String, String)> = Vec::new();
-    let mut flush = |keep: bool, frames: &mut Vec<(String, String)>| {
-        if keep && !frames.is_empty() {
-            let (sym, image) = &frames[0];
-            tally.count(image, sym, own, 1);
+    let mut flush = |sample: Option<(&str, u64)>, frames: &mut Vec<(String, String)>| {
+        if let Some((event, period)) = sample {
             let names: Vec<String> = (frames.iter().rev())
                 .map(|(s, image)| trust::frame_name(s, image))
                 .collect();
-            folded.add(&names, 1);
+            let counted = counts.count(event, period, names.last().map(String::as_str));
+            // Samples, not periods.
+            if let (false, Some((sym, image))) = (counted, frames.first()) {
+                tally.count(image, sym, own, 1);
+                folded.add(&names, 1);
+            }
         }
         frames.clear();
     };
     for line in text.lines() {
         let line = line.trim();
         if line.is_empty() {
-            flush(keep, &mut frames);
-            keep = false;
+            flush(sample.take(), &mut frames);
             continue;
         }
         let frame = match stamp(line) {
             Some((t, rest)) => {
-                flush(keep, &mut frames);
-                keep = window::inside(windows, t);
-                rest
+                flush(sample.take(), &mut frames);
+                let Some((period, event, frame)) = header(rest) else {
+                    continue;
+                };
+                sample = window::inside(windows, t).then_some((event, period));
+                frame
             }
             None => line,
         };
         frames.extend(parse_frame(frame));
     }
-    flush(keep, &mut frames);
-    (folded, tally)
+    flush(sample.take(), &mut frames);
+    (folded, tally, counts)
 }
 
-/// A frame's `::` comes after its ip and a space, so a frame line never reads as a stamp.
+/// No frame line parses as a stamp.
 fn stamp(line: &str) -> Option<(u64, &str)> {
     let (head, rest) = line.split_once(':')?;
     let t = window::parse_stamp(head.trim())?;
     Some((t, rest.trim()))
+}
+
+/// `period event: [frame]`
+fn header(rest: &str) -> Option<(u64, &str, &str)> {
+    let (period, rest) = rest.split_once(char::is_whitespace)?;
+    let rest = rest.trim_start();
+    let (event, frame) = rest.split_once(char::is_whitespace).unwrap_or((rest, ""));
+    Some((period.parse().ok()?, event.strip_suffix(':')?, frame.trim()))
 }
 
 fn parse_frame(line: &str) -> Option<(String, String)> {

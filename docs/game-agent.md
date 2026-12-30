@@ -187,17 +187,18 @@ prefab of the character.
 
 ## Start a surface from the engine's library
 
-The engine ships ten tiling materials as texture graphs (concrete, brick, painted
-plaster, worn painted metal, tread plate, wood planks, ceramic tile, asphalt, sand
-with pebbles, carpet), listed by `Texture.Ops()` under `engine/textures/library/`.
+The engine ships thirteen tiling materials as texture graphs (concrete, brick, paving
+slabs, smooth stone, painted plaster, smooth paint, worn painted metal, tread plate, wood
+planks, ceramic tile, asphalt, sand with pebbles, carpet), listed by `Texture.Ops()` under `engine/textures/library/`.
 For a wall, floor or ground, **start from the nearest one**: instance it in the
 material's `maps`, set its `wear` (0 new, 1 derelict), its `tint` where it has one
 and the instance `seed` (two walls that are not copies), and give the material the
-tile's real size as `world_size` (`docs/api/Texture.md`, *The library*). The one
+graph's `tile_m` as `world_size`: its sizes are metres, so a narrow part takes a smaller
+`mark_m` and `joints = false` (`docs/api/Texture.md`, *The library*). The one
 exception is `metal_painted_worn` fed a model's `Texture.BakeMeshMaps` maps: those
 are that model's UV0 atlas, so its material maps by `uv_mapping = "UV0"`, with no
 `world_size`. Write a new graph only when no library material is near, and build it
-from the library's parts (`grunge`, `edge_wear`, `crevice_dirt`, `scratches`) where
+from the library's parts (`grunge`, `edge_wear`, `crevice_dirt`, `scratches`, `joints`) where
 they fit.
 
 For a sky, the library also ships four (morning, afternoon, evening, night) under
@@ -226,8 +227,8 @@ A new light is `Baked` (`docs/api/Light.md`, *Mode*): a level is lit by its bake
 `Light.SetMode(id, "Realtime")` only when it must move, flash or switch while the game
 runs (a flashlight, an alarm), and `"Mixed"` when a live light should also bounce from
 the bake. A light a script creates while the game plays (a muzzle flash through
-`Scene.CreateEntity` or `Scene.AddComponent`) is `Realtime` already, and casts
-shadows that fade four ranges from the camera. Keep such a light cheap: a spot is one
+`Scene.CreateEntity` or `Scene.AddComponent`) is `Realtime` already, and its
+shadows fade four ranges from the camera. Every new light casts shadows, unlike Unity's. Keep such a light cheap: a spot is one
 shadow view where a point is six, a short range helps, and a flash too brief to read
 a shadow from takes `Light.SetCastShadows(id, false)`. A prefab
 instantiated at runtime keeps the mode its file says, so a prefab spawned in play

@@ -584,7 +584,7 @@ GAME_OUT = $(if $(filter command line environment,$(origin OUT)),--out $(OUT))
 game: ## Generate a test game. make game NAME=smoke [OUT=<dir>] [ARGS="--param size=30"]
 	cargo run --quiet --locked --features dev --bin game -- $(NAME) $(GAME_OUT) $(ARGS)
 
-library-previews: ## Render every engine library material (sphere; plane, repeats = 3; wear 0.3 and 1) into OUT. ONLY=<name> for one
+library-previews: ## Render every engine library material (sphere; plane at 3 repeats and at real size; wear 0.3 and 1) into OUT. ONLY=<name> for one
 	@test -n "$(OUT)" || { echo "library-previews: name the folder, make library-previews OUT=<dir>"; exit 2; }
 	rm -rf $(OUT)/project && mkdir -p $(OUT) && cp -r tests/fixtures/project $(OUT)/project
 	{ echo 'OUT = "$(abspath $(OUT))"'; $(if $(ONLY),echo 'ONLY = "$(ONLY)"';) cat tests/fixtures/project/scenarios/library/previews.lua; } > $(OUT)/project/previews.lua

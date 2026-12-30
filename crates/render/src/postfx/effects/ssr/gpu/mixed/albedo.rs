@@ -57,6 +57,35 @@ fn gpu_mixed_shades_a_hit_with_its_emissive_map() {
     );
 }
 
+/// The factor scales the map back to the plain glow: clamped at 1, it would be 50 times darker.
+/// As many maps are worn throughout: only the array's format changes, there and back.
+#[test]
+fn gpu_mixed_shades_a_hit_with_an_emissive_map_above_one_at_its_value() {
+    let Some(mut r) = super::super::fixture::renderer() else {
+        return;
+    };
+    let glowing = |emissive: f32, map: &str| {
+        let mut s = room(MIRROR, true, |_| {});
+        let cube = s.materials.get_mut("cube").unwrap();
+        (cube.emissive, cube.base_color) = ([emissive; 3], [0.0; 3]);
+        cube.base_color_map = Some(green_map().into());
+        cube.emissive_map = Some(map.to_string().into());
+        s
+    };
+    let white = rusty_test_support::temp::dir().join("rusty_ssr_rays_white.png");
+    let texels = image::RgbaImage::from_pixel(8, 8, image::Rgba([255; 4]));
+    texels.save(&white).unwrap();
+    let white = white.to_string_lossy();
+    let plain = mean(&shot(&mut r, &glowing(0.5, &white)));
+    let mapped = mean(&shot(&mut r, &glowing(0.01, &crate::test_gpu::hdr_map())));
+    let back = mean(&shot(&mut r, &glowing(0.5, &white)));
+    eprintln!("[ssr] mixed HDR emissive: plain {plain:?}, mapped {mapped:?}, back {back:?}");
+    assert!(plain[0] > 20 && plain[0] < 250, "between: {plain:?}");
+    let near = |c: usize| (plain[c] - mapped[c]).abs() <= 4;
+    assert!((0..3).all(near), "{mapped:?} for {plain:?}");
+    assert_eq!(back, plain, "the 8-bit map again");
+}
+
 /// The room, its cube white and lit, each vertex coloured by its local x.
 fn coloured(color: impl Fn(f32) -> [u8; 4]) -> Scene {
     let mut s = room(MIRROR, true, |_| {});
@@ -78,6 +107,12 @@ fn gpu_mixed_shades_a_hit_with_its_vertex_colour_as_with_a_base_colour() {
     let mut tinted = coloured(|_| [255; 4]);
     tinted.materials.get_mut("cube").unwrap().base_color = [230.0, 102.0, 26.0].map(|c| c / 255.0);
     let tint = mean(&shot(&mut r, &tinted));
+    let mut ignored = coloured(|_| [230, 102, 26, 255]);
+    let id = ignored.find_entity_by_name("Cube").unwrap();
+    crate::test_gpu::show_paint(&mut ignored, id, false);
+    let ignored = mean(&shot(&mut r, &ignored));
+    let white = mean(&shot(&mut r, &coloured(|_| [255; 4])));
+    assert_eq!(ignored, white, "a material that asks for none");
     let [left, right] = super::metallic::halves(&shot(
         &mut r,
         &coloured(|x| {

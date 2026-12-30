@@ -11,6 +11,7 @@ pub fn image(source: &Source, encoding: ImageEncoding, size: Size) -> Image {
         let (x, y) = (x.rem_euclid(w as i64), y.rem_euclid(h as i64));
         let [r, g, b, a] = texels[y as usize * w as usize + x as usize];
         match encoding {
+            _ if source.radiance => [r, g, b, a],
             ImageEncoding::Linear => [r, g, b, a],
             ImageEncoding::Srgb => [
                 gamma_to_linear(r),

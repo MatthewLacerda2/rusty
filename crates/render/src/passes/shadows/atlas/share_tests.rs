@@ -1,6 +1,9 @@
 use super::super::plan::MIN_TILE;
 use super::{Claim, Share};
 
+/// The cells of a 2048² atlas.
+const ROOM: u32 = 256;
+
 fn claim(importance: f32, faces: u32, settled: u32) -> Claim {
     Claim {
         importance,
@@ -13,7 +16,7 @@ fn claim(importance: f32, faces: u32, settled: u32) -> Claim {
 }
 
 fn share(claims: &[Claim], idle: u32) -> Vec<Option<u32>> {
-    let shares = super::share(claims, idle).into_iter();
+    let shares = super::share(claims, ROOM, idle).into_iter();
     shares.map(|s| s.map(|s| s.size)).collect()
 }
 
@@ -61,12 +64,12 @@ fn a_light_that_must_wait_keeps_its_size_and_is_cramped_only_without_room() {
         start: 128,
         ..claim(9.0, 6, 512)
     };
-    let shares = super::share(&[waiting], 0);
+    let shares = super::share(&[waiting], ROOM, 0);
     let (size, cramped) = (128, false);
     assert_eq!(shares, [Some(Share { size, cramped })]);
 
     let full: Vec<Claim> = (0..42).map(|_| waiting).collect();
-    let shares = super::share(&full, 0);
+    let shares = super::share(&full, ROOM, 0);
     let cramped = |s: &Option<Share>| s.is_some_and(|s| s.cramped);
     assert!(shares.iter().all(cramped), "{shares:?}");
 }

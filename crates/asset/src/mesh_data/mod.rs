@@ -5,11 +5,13 @@ use glam::Vec3;
 
 pub mod shared;
 mod skin;
+mod uv_span;
 mod validate;
 mod vertex;
 
 pub use shared::Shared;
 pub use skin::{JointTransform, SkinData};
+pub use uv_span::UvSpan;
 pub use vertex::Vertex;
 
 /// glTF packs metallic (B) and roughness (G) into one `metallicRoughnessTexture`,

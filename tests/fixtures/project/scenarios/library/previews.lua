@@ -1,23 +1,20 @@
--- Behind `make library-previews OUT=<dir>`: every library material baked and rendered with
--- Debug.PreviewMaterial at 1024², on the sphere and the plane (`repeats = 3`), at wear 0.3 and 1,
--- written to <OUT>/<material>_wear<w>_<mesh>.png. ONLY, when set, names the one material; it
--- raises when nothing would be rendered. Bakes land in the project's assets/textures/, so the
--- make verb runs this on a throwaway copy of the fixture project.
+-- Behind `make library-previews OUT=<dir>`: every library material at 512 texels a metre, wear 0.3
+-- and 1, as <OUT>/<material>_wear<w>_<view>.png: `sphere`, `plane` (three repeats) and `real` (4 m
+-- of it). ONLY, when set, names the one material; it raises when nothing would be rendered. Bakes
+-- land in assets/textures/, so the make verb runs this on a throwaway copy of the project.
 
 local LIBRARY = "engine/textures/library/"
--- Metres one repeat covers: the material's world_size (docs/api/Texture.md, *The library*).
-local WORLD = {
-  concrete_poured = 2, brick_wall = 1, plaster_painted = 2, metal_painted_worn = 1,
-  steel_tread_plate = 0.5, wood_planks = 2, ceramic_tile = 1, asphalt = 2,
-  ground_sand_pebbles = 2, fabric_carpet = 0.5,
-}
 
 local function materials()
   local found = {}
   for _, o in ipairs(Texture.Ops()) do
     local name = o.path and o.path:match("^" .. LIBRARY .. "([%w_]+)%.graph%.json$")
     if name and (ONLY == nil or ONLY == name) then
-      found[#found + 1] = { name = name, path = o.path }
+      local tile
+      for _, p in ipairs(o.params) do
+        if p.name == "tile_m" then tile = p.default end
+      end
+      found[#found + 1] = { name = name, path = o.path, tile = tile }
     end
   end
   if #found == 0 then
@@ -49,13 +46,14 @@ for _, m in ipairs(materials()) do
     local outputs = { base_color = "m", normal = "m.normal", roughness = "m.roughness",
       occlusion = "m.occlusion" }
     if metallic then outputs.metallic = "m.metallic" end
-    local recipe = { resolution = 1024, outputs = outputs, nodes = {
+    local recipe = { resolution = m.tile > 2 and 2048 or 1024, outputs = outputs, nodes = {
       { id = "m", op = "graph", path = m.path, params = { wear = wear } } } }
-    Material.DefineAsset(id, { uv_mapping = "Triplanar", world_size = WORLD[m.name] or 1,
+    Material.DefineAsset(id, { uv_mapping = "Triplanar", world_size = m.tile,
       maps = recipe })
     preview(id, OUT .. "/" .. id .. "_sphere.png", { resolution = 1024 })
     preview(id, OUT .. "/" .. id .. "_plane.png",
       { mesh = "plane", repeats = 3, resolution = 1024 })
+    preview(id, OUT .. "/" .. id .. "_real.png", { mesh = "plane", resolution = 1024 })
     Harness.Log("previewed " .. id)
   end
 end

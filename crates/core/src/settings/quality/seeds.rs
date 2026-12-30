@@ -1,6 +1,6 @@
 use super::{
-    levels, GpuOcclusionCulling, QualityValues, RealtimeReflectionProbes, ShadowmaskMode,
-    SsaoQuality, SsilQuality, SsrQuality, SurfaceCacheQuality, TextureStreaming,
+    levels, GpuOcclusionCulling, QualityValues, RealtimeReflectionProbes, ShadowQuality,
+    ShadowmaskMode, SsaoQuality, SsilQuality, SsrQuality, SurfaceCacheQuality, TextureStreaming,
     VolumetricFogQuality,
 };
 
@@ -68,6 +68,19 @@ const fn probes(faces_per_frame: u32) -> RealtimeReflectionProbes {
     }
 }
 
+const fn shadows(
+    (sun_resolution, sun_distance_scale): (u32, f32),
+    (lamp_atlas_resolution, lamp_distance): (u32, f32),
+) -> ShadowQuality {
+    ShadowQuality {
+        active: true,
+        sun_resolution,
+        sun_distance_scale,
+        lamp_atlas_resolution,
+        lamp_distance,
+    }
+}
+
 /// The `Low` preset: an integrated GPU's floor.
 pub(super) fn low() -> QualityValues {
     QualityValues {
@@ -85,6 +98,7 @@ pub(super) fn low() -> QualityValues {
         gpu_cluster_culling: false,
         texture_streaming: streaming(512),
         realtime_reflection_probes: probes(1),
+        shadows: shadows((512, 0.5), (1024, 30.0)),
     }
 }
 
@@ -105,6 +119,7 @@ pub(super) fn medium() -> QualityValues {
         gpu_cluster_culling: false,
         texture_streaming: streaming(1024),
         realtime_reflection_probes: probes(2),
+        shadows: shadows((1024, 1.0), (2048, 60.0)),
     }
 }
 
@@ -125,5 +140,6 @@ pub(super) fn high() -> QualityValues {
         gpu_cluster_culling: false,
         texture_streaming: streaming(2048),
         realtime_reflection_probes: probes(2),
+        shadows: shadows((1024, 1.0), (4096, 100.0)),
     }
 }

@@ -49,6 +49,7 @@ pub(super) fn tuned(
     tune: impl FnOnce(&mut PostProcessingComponent),
 ) -> (Scene, u32) {
     let mut scene = Scene::new();
+    scene.flat_ambient();
     scene.skybox_path = String::new();
     let cam = scene.add_entity("Camera".to_string());
     scene.world.set_camera(cam, Some(Default::default()));

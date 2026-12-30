@@ -98,7 +98,7 @@ set on that camera entity, in the inspector or the scene file.
 | `Graphics.GetRenderScale` / `SetRenderScale` | `()` / `(scale)` | `number`: the scene's resolution as a factor of the surface's, the one running (clamped 0.1–2; **default**: the project's, `1` unless `SetDefaultRenderScale` changed it; see *Render scale*) |
 | `Graphics.GetSaturation` / `SetSaturation` | `()` / `(value)` | `number` |
 | `Graphics.GetShadowCascades` / `SetShadowCascades` | `()` / `(n)` | `number` (clamped 1–4, **default `4`**) |
-| `Graphics.GetShadowDistance` / `SetShadowDistance` | `()` / `(units)` | `number` (world units, clamped ≥ 1, **default `100`**) |
+| `Graphics.GetShadowDistance` / `SetShadowDistance` | `()` / `(units)` | `number` (world units, clamped ≥ 1, **default `100`**; the running preset's `sun_distance_scale` multiplies it, see *Quality presets*) |
 | `Graphics.GetSsaoActive` / `SetSsaoActive` | `()` / `(bool)` | `bool` (**default `true`** on a volume; `false` with no active volume) |
 | `Graphics.GetSsaoIntensity` / `SetSsaoIntensity` | `()` / `(value)` | `number` (clamped 0–4, **default `1`**) |
 | `Graphics.GetSsaoQuality` / `SetSsaoQuality` | `()` / `(name)` | which samples and resolution it runs at (**default `"Medium"`**; `"Low"` / `"Medium"` / `"High"` take the running preset's values, `"Custom"` the ones beside it; names are case-insensitive, an unknown one raises an error listing them; see *Quality presets*) |
@@ -799,7 +799,7 @@ unlit material's hit (a light's own mesh) is its unlit colour, unlit and reflect
 nothing, as it draws on screen. Otherwise its diffuse is the material's base colour (a base
 colour map is read from a shared 256×256 copy with mips, at its UV0 and the material's
 tiling, at a mip from the ray's footprint, so a far hit does not alias) times its mesh's
-vertex colour, times its diffuse
+vertex colour where the material asks for it (`vertex_colors`), times its diffuse
 share, `(1 - reflectivity) * (1 - metallic)`, times its light. Its specular is the
 environment's: the reflection probes the object's own centre blends on screen (else the
 fallback probe or the sky), read along the direction reflected about the hit's normal at
@@ -1470,7 +1470,8 @@ shape the lighting passes rather than the post chain, and the scene its fog.
 distance**, is split into `1`–`4` slices, each with its own shadow map fitted to it
 and following the camera, so the first few metres get the sharpest shadow and a
 caster anywhere in a level still casts. Past the distance shadows fade out over its
-last tenth. Both knobs live on the main camera's post-processing component (the
+last tenth. The running quality preset multiplies the distance and sizes the maps
+(`shadows`, *Quality presets*). Both knobs live on the main camera's post-processing component (the
 Inspector's **Shadows** section edits the same fields; #1434) and are saved with the
 scene, so an indoor level can spend its cascades on 40 m and an outdoor one on 150 m;
 without an active volume on the main camera the defaults above apply. The cascades
@@ -1563,7 +1564,9 @@ without one, the middle preset):
     "ui_blur_divisor": 4, "shadowmask_mode": "Shadowmask", "gpu_occlusion_culling": "Auto",
     "gpu_cluster_culling": false,
     "texture_streaming": { "active": true, "budget_mb": 512 },
-    "realtime_reflection_probes": { "active": true, "faces_per_frame": 1 } }, … ] }
+    "realtime_reflection_probes": { "active": true, "faces_per_frame": 1 },
+    "shadows": { "active": true, "sun_resolution": 512, "sun_distance_scale": 0.5,
+      "lamp_atlas_resolution": 1024, "lamp_distance": 30 } }, … ] }
 ```
 
 A new project is seeded with `Low`, `Medium` and `High` (`Medium` first); the game may
@@ -1640,6 +1643,30 @@ replaces the preset's (*Texture budget*):
 
 ```lua
 Graphics.SetQualityPreset("Low", { texture_streaming = { budget_mb = 128 } })
+```
+
+`shadows` says how good shadows are and how far away they stop, for the whole game (#3245):
+
+| Key | Meaning | `Low` | `Medium` | `High` |
+|---|---|---|---|---|
+| `active` | shadow maps at all, the sun's and the lamps' | `true` | `true` | `true` |
+| `sun_resolution` | texels a side of each of the sun's cascades (a power of two, 256 to 4096) | `512` | `1024` | `1024` |
+| `sun_distance_scale` | multiplies the volume's shadow distance (`SetShadowDistance`; 0.125 to 4) | `0.5` | `1` | `1` |
+| `lamp_atlas_resolution` | texels a side of the atlas point and spot lights share, URP's *Shadow Atlas Resolution* (a power of two, 512 to 8192) | `1024` | `2048` | `4096` |
+| `lamp_distance` | metres from the camera past which a point or spot light draws no shadow (1 to 10000) | `30` | `60` | `100` |
+
+Over the last tenth of `lamp_distance` a lamp's shadow fades out; past it the lamp lights
+unshadowed and gives its atlas tiles back, so a far lamp's shadow costs nothing
+([`Light`](Light.md), *Shadows*). **A far lamp without a shadow shines through walls**, so
+`lamp_distance` should reach across the largest room seen at once. The sun's maps take
+`32 × sun_resolution²` bytes and the atlas `8 × lamp_atlas_resolution²`: 32 MB each at
+`Medium`, 128 MB for `High`'s atlas. A change shows on the next frame, and only a map whose size changed is made
+again (its static casters drawn anew that frame); `active = false` frees both. Rays trace their
+own shadows (SSR's *Mixed*, the surface cache), which no key here changes, and a bake reads
+none of them. A value out of its range is refused.
+
+```lua
+Graphics.SetQualityPreset("Low", { shadows = { lamp_distance = 45 } })
 ```
 
 A project with no presets runs the seeded

@@ -54,6 +54,24 @@ fn a_maps_alpha_is_read_raw_texel_by_texel_under_its_import_wrap() {
     assert!(texture_alpha(&"/nonexistent/rusty/fence.png".into()).is_none());
 }
 
+#[test]
+fn a_float_maps_average_keeps_its_light_above_one_and_it_is_opaque() {
+    let dir = Path::new(&scene_path("radiance"))
+        .parent()
+        .unwrap()
+        .to_path_buf();
+    let path = dir.join("lamp.exr");
+    let texel = |x, _| image::Rgb([x as f32 * 30.0, 0.5, 0.0]);
+    (image::Rgb32FImage::from_fn(2, 2, texel).save(&path)).unwrap();
+    let map: MapRef = path.to_string_lossy().as_ref().into();
+    let read = |encoding| texture_average(&map, encoding);
+    for encoding in [MapEncoding::Colour, MapEncoding::Data] {
+        assert_eq!(read(encoding), Some(Vec3::new(15.0, 0.5, 0.0)));
+    }
+    assert_eq!(read(MapEncoding::Alpha), Some(Vec3::ONE));
+    assert_eq!(texture_alpha(&map).expect("an EXR").texels, [255; 4]);
+}
+
 /// The emissive map is twice the base map's width: texels match by place, not by index.
 #[test]
 fn a_cutouts_maps_average_only_the_texels_it_keeps() {

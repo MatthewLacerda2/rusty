@@ -1,0 +1,34 @@
+{
+  "resolution": 256,
+  "params": {
+    "wear": { "type": "number", "default": 0.3, "min": 0, "max": 1 },
+    "tint": { "type": "color", "default": "#3d4a3f" },
+    "tile_m": { "type": "number", "default": 2, "min": 0.05, "max": 64 },
+    "depth_m": { "type": "number", "default": 0.0002, "min": 0, "max": 0.5 },
+    "mark_m": { "type": "number", "default": 0.025, "min": 0, "max": 2 }
+  },
+  "nodes": [
+    { "id": "peel_raw", "op": "noise", "kind": "fbm", "scale": { "calc": "tile_m / 0.007" }, "octaves": 2, "seed": 161 },
+    { "id": "orange_peel", "op": "auto_levels", "inputs": ["peel_raw"] },
+    { "id": "chip_field", "op": "graph", "path": "engine/textures/library/parts/grunge.graph.json", "params": { "scale": { "calc": "clamp(tile_m / max(mark_m, 0.002), 1, 4096)" }, "warp": 0.3 }, "seed": 162 },
+    { "id": "chips", "op": "expression", "expr": "k2 * smoothstep(1.0 - 0.25 * k1, 1.02 - 0.25 * k1, a)", "k1": { "param": "wear" }, "k2": { "calc": "step(0.001, mark_m)" }, "inputs": ["chip_field"] },
+    { "id": "relief", "op": "expression", "expr": "a + 1 - b", "inputs": ["orange_peel", "chips"] },
+    { "id": "height", "op": "auto_levels", "inputs": ["orange_peel"] },
+    { "id": "normal", "op": "bump_to_normal", "strength": { "calc": "depth_m / tile_m" }, "inputs": ["relief"] },
+
+    { "id": "paint", "op": "constant", "color": { "param": "tint" } },
+    { "id": "fade", "op": "graph", "path": "engine/textures/library/parts/grunge.graph.json", "params": { "scale": { "calc": "clamp(tile_m / 0.12, 1, 4096)" } }, "seed": 163 },
+    { "id": "scuff_field", "op": "graph", "path": "engine/textures/library/parts/scratches.graph.json", "params": { "amount": { "param": "wear" }, "scale": { "calc": "clamp(tile_m / 0.003, 1, 4096)" }, "zones": { "calc": "clamp(tile_m / 0.12, 1, 4096)" } }, "seed": 164 },
+    { "id": "scuffs", "op": "expression", "expr": "a * k1", "k1": { "calc": "step(0.001, mark_m)" }, "inputs": ["scuff_field"] },
+    { "id": "shade", "op": "expression", "expr": "(0.94 + 0.08 * a) * (1 + 0.25 * b)", "inputs": ["fade", "scuffs"] },
+    { "id": "coat", "op": "mix", "mode": "multiply", "inputs": ["paint", "shade"] },
+    { "id": "primer", "op": "constant", "color": "#6f6b64" },
+    { "id": "base_color", "op": "mix", "mode": "mix", "inputs": ["coat", "primer", "chips"] },
+
+    { "id": "roughness", "op": "expression", "expr": "clamp(0.46 + 0.2 * a + 0.05 * b + 0.12 * max(c, d), 0.5, 0.65)", "inputs": ["orange_peel", "fade", "scuffs", "chips"] },
+    { "id": "ao", "op": "ambient_occlusion", "radius": { "calc": "0.005 / tile_m" }, "depth": { "calc": "depth_m / tile_m" }, "quality": 8, "inputs": ["relief"] },
+    { "id": "occlusion", "op": "levels", "out_low": 0.5, "inputs": ["ao"] }
+  ],
+  "output": "base_color",
+  "outputs": { "base_color": "base_color", "normal": "normal", "roughness": "roughness", "height": "height", "occlusion": "occlusion" }
+}

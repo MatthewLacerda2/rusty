@@ -1,5 +1,4 @@
 //! A re-size bakes the light's statics again, so sizes hold while the view comes and goes.
-
 use std::collections::BTreeMap;
 use std::f32::consts::TAU;
 
@@ -7,9 +6,10 @@ use glam::Vec3;
 
 use super::budget_tests::hall;
 use super::cache::StaticTiles;
-use super::persist_tests::{light, step};
+use super::persist_tests::{light, step, SIDE};
 use super::plan::{AtlasPlan, MAX_TILE};
-use super::slots::{tests::lcg, Frame, ShadowSlots, KEEP_FRAMES};
+use super::slots::{tests::lcg, ShadowSlots, KEEP_FRAMES};
+use super::view::{Frame, Reach};
 use crate::clusters::LocalLight;
 use rusty_scene::{Camera, LightType, Scene};
 
@@ -21,9 +21,8 @@ fn size_of(plan: &AtlasPlan, light: usize) -> u32 {
     plan.tiles[shadow.expect("shadowed").1 as usize].size
 }
 
-/// Tiles baked again after the first frame, as the camera swings from
-/// `near`: `far` gives the lights still in
-/// view and the eye at the swing's other end.
+/// Tiles baked again after the first frame, as the camera swings from `near`: `far` gives the
+/// lights still in view and the eye at the swing's other end.
 fn rebakes(lights: &[LocalLight], [start, near]: [Vec3; 2], far: (usize, Vec3)) -> usize {
     let scene = (Scene::new().id(), 0, 0);
     let ids: Vec<u32> = (0..lights.len() as u32).collect();
@@ -121,15 +120,17 @@ fn a_camera_swinging_through_a_grid_of_lamps_resizes_none_that_stays_in_view() {
     for seed in 0..40 {
         let lights = lamp_grid(seed);
         let mut slots = ShadowSlots::default();
-        let mut before: BTreeMap<usize, u32> = BTreeMap::new();
+        let mut before = BTreeMap::new();
         for frame in 0..8 * SWING {
             let turn = (frame as f32 / SWING as f32 * TAU).sin() * 1.5;
-            let camera = Camera::new(Vec3::ZERO, turn.to_degrees() - 90.0, 0.0);
+            let yaw = turn.to_degrees() - 90.0;
             let view = Frame {
                 lights: &lights,
                 ids: &ids,
-                view_proj: camera.build_view_projection(16.0 / 9.0),
+                view_proj: Camera::new(Vec3::ZERO, yaw, 0.0).build_view_projection(16.0 / 9.0),
                 eye: Vec3::ZERO,
+                side: SIDE,
+                reach: Reach::ENDLESS,
             };
             let plan = slots.plan(None, &view, |_| true);
             let sizes = (plan.shadows.iter()).map(|&(i, t)| (i, plan.tiles[t as usize].size));

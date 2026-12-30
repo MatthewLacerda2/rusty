@@ -4,7 +4,7 @@
 
 #define_import_path forward::meta
 
-#import forward::bindings::{material, s_diffuse, s_emissive, t_diffuse, t_emissive, RENDER_FACE_BACK}
+#import forward::bindings::{material, s_diffuse, s_emissive, t_diffuse, t_emissive, vertex_color, RENDER_FACE_BACK}
 #import forward::mapping
 
 struct Surface {
@@ -27,7 +27,7 @@ fn mesh_normal(normal: vec3<f32>) -> vec3<f32> {
 fn surface(uv: vec2<f32>, position: vec3<f32>, normal: vec3<f32>, color: vec4<f32>) -> Surface {
     let m = material();
     let maps = mapping::coords(uv, position, mesh_normal(normal));
-    var albedo = m.color_tint.rgb * color.rgb;
+    var albedo = m.color_tint.rgb * vertex_color(color).rgb;
     if (m.use_texture == 1u) {
         albedo *= mapping::sample(t_diffuse, s_diffuse, maps).rgb;
     }

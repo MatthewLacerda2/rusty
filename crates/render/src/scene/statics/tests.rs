@@ -12,7 +12,7 @@ fn said(statics: &Statics, slot: u32) -> Option<(Row, Vec<BatchKey>, glam::Mat4)
     let row = statics.row(slot)?;
     let at = statics.rows[row as usize].clone();
     let batches = &statics.draws[at.draws.start as usize..at.draws.end as usize];
-    let keys = batches.iter().map(|&b| statics.batches[b as usize].0);
+    let keys = batches.iter().map(|&(b, _)| statics.batches[b as usize].0);
     let keys = keys.collect();
     let world = statics.poses.world(row as usize);
     Some((Row { draws: 0..0, ..at }, keys, world))

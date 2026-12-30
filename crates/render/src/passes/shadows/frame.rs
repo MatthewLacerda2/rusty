@@ -2,14 +2,16 @@ use crate::gpu::commands::Commands;
 use crate::gpu::ops::CountedQueue as _;
 use glam::Vec3;
 
+use super::atlas::{self, Reach};
 use super::cascades::Cascade;
 use super::casters::CasterFrame;
-use super::{atlas, cascades, CascadeUniform, ShadowRenderer};
+use super::{cascades, CascadeUniform};
 use crate::clusters::{self, ClusterGrid};
 use crate::grass::GrassCaster;
 use crate::lod::LodSelection;
 use crate::Renderer;
 use rusty_components::{LightType, ShadowSettings};
+use rusty_core::settings::quality::ShadowQuality;
 use rusty_scene::{Camera, Scene};
 
 impl Renderer {
@@ -21,14 +23,10 @@ impl Renderer {
         (camera, aspect, capture): (&Camera, f32, bool),
         (settings, lod): (&ShadowSettings, &LodSelection),
     ) {
-        let fitted = frame_cascades(scene, self.capture.static_only, camera, aspect, settings);
-        let sampled: &[_] = if self.casts_shadows() { &fitted } else { &[] };
-        let uniform = CascadeUniform::new(sampled, camera.position, camera.forward());
-        self.queue.counted_write_buffer(
-            &self.shadow_uniform_buffer,
-            0,
-            bytemuck::bytes_of(&uniform),
-        );
+        let quality = self.shadow_quality();
+        let at = (camera, aspect);
+        let fitted = frame_cascades(scene, self.capture.static_only, at, (settings, &quality));
+        self.upload_cascades(camera, &fitted);
         self.shadow_renderer.instancing = self.instancing;
         let masking = self.masking_statics(scene);
         let sun = live_sun_id(scene, false);
@@ -37,7 +35,7 @@ impl Renderer {
         let time = self.capture.shader_time(scene);
         self.shadow_renderer
             .set_view(&self.queue, camera.position, time);
-        self.plan_shadow_atlas(scene, camera, aspect, masking);
+        self.plan_shadow_atlas(scene, (camera, aspect, capture), &quality, masking);
 
         let grass = self.nearest_grass(scene, (camera, lod), capture);
         let encoder = commands.encoder();
@@ -76,6 +74,16 @@ impl Renderer {
 }
 
 impl Renderer {
+    fn upload_cascades(&self, camera: &Camera, fitted: &[Cascade]) {
+        let sampled = if self.casts_shadows() { fitted } else { &[] };
+        let uniform = CascadeUniform::new(sampled, camera.position, camera.forward());
+        self.queue.counted_write_buffer(
+            &self.shadow_uniform_buffer,
+            0,
+            bytemuck::bytes_of(&uniform),
+        );
+    }
+
     fn nearest_grass(
         &mut self,
         scene: &Scene,
@@ -87,7 +95,13 @@ impl Renderer {
         nearest.map_or_else(Vec::new, |c| self.grass_casters(scene, view, c.light_space))
     }
 
-    fn plan_shadow_atlas(&mut self, scene: &Scene, camera: &Camera, aspect: f32, masking: bool) {
+    fn plan_shadow_atlas(
+        &mut self,
+        scene: &Scene,
+        (camera, aspect, capture): (&Camera, f32, bool),
+        quality: &ShadowQuality,
+        masking: bool,
+    ) {
         let view_proj = camera.build_view_projection(aspect);
         let grid = ClusterGrid::new(camera, aspect);
         let mut requests = clusters::shadow_requests(&grid, &self.clusters.staged());
@@ -95,17 +109,25 @@ impl Renderer {
         if !casts {
             requests.clear();
         }
+        let mut reach = Reach::of(quality.lamp_distance);
+        if capture {
+            // A probe's distance to a lamp says nothing of the player's, whose tiles these are.
+            reach.keeps = f32::INFINITY;
+        }
+        let frame = atlas::Frame {
+            lights: &requests,
+            ids: &[],
+            view_proj,
+            eye: camera.position,
+            side: quality.lamp_atlas_resolution,
+            reach,
+        };
         let plan = if self.capture.static_only || !casts {
-            atlas::plan(&requests, view_proj, camera.position)
+            atlas::plan(&frame)
         } else {
             let ids = local_light_ids(scene, false);
             debug_assert_eq!(ids.len(), requests.len(), "an id per staged light");
-            let frame = atlas::Frame {
-                lights: &requests,
-                ids: &ids,
-                view_proj,
-                eye: camera.position,
-            };
+            let frame = atlas::Frame { ids: &ids, ..frame };
             let slots = &mut self.shadow_renderer.atlas.slots;
             slots.plan(Some(scene.id()), &frame, |id| scene.world.contains(id))
         };
@@ -130,7 +152,7 @@ impl Renderer {
 
 impl Renderer {
     fn casts_shadows(&self) -> bool {
-        self.switches.casts_shadows(self.capture.shadows)
+        self.switches.casts_shadows(self.capture.shadows) && self.shadow_quality().active
     }
 
     fn masking_statics(&self, scene: &Scene) -> bool {
@@ -195,12 +217,18 @@ pub(crate) fn local_light_ids(scene: &Scene, capture: bool) -> Vec<u32> {
 fn frame_cascades(
     scene: &Scene,
     capture: bool,
-    camera: &Camera,
-    aspect: f32,
-    settings: &ShadowSettings,
+    (camera, aspect): (&Camera, f32),
+    (settings, quality): (&ShadowSettings, &ShadowQuality),
 ) -> Vec<Cascade> {
+    if !quality.active {
+        return Vec::new();
+    }
+    let settings = ShadowSettings {
+        distance: settings.distance * quality.sun_distance_scale,
+        ..*settings
+    };
     live_sun(scene, capture).map_or_else(Vec::new, |dir| {
-        cascades::fit(camera, aspect, dir, settings, ShadowRenderer::CASCADE_SIZE)
+        cascades::fit(camera, aspect, dir, &settings, quality.sun_resolution)
     })
 }
 

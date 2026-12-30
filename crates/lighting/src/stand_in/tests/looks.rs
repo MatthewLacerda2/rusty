@@ -38,7 +38,9 @@ pub(super) fn shown(piece: &BakeScene, geometry: Geometry) -> Looks {
     Looks { geometry, atlas }
 }
 
-pub(super) fn paint(scene: &mut Scene, id: u32, material: MaterialAsset) {
+/// Its mesh's colours shown.
+pub(super) fn paint(scene: &mut Scene, id: u32, mut material: MaterialAsset) {
+    material.vertex_colors = true;
     let name = format!("m{id}");
     scene.materials.insert(name.clone(), material);
     let material = MaterialComponent::new(&name);

@@ -51,7 +51,7 @@ only FBX and had Blender export one:
 
 - an `.fbx` (binary or ASCII), skins and animation stacks included, by the `ufbx`
   library inside the engine. A texture file beside it is used only when the engine
-  can load it (a PNG, JPEG or TGA whose bytes agree with its name); otherwise a
+  can load it (a PNG, JPEG, TGA, HDR or EXR whose bytes agree with its name); otherwise a
   copy embedded in the FBX stands in, or the texture is left out with a warning
   and the material keeps its colour. Colours follow Unity's (URP's) FBX import: a
   diffuse or emissive colour under a texture is white, so the texture shows as
@@ -66,8 +66,8 @@ only FBX and had Blender export one:
   in seconds). Images packed into the `.blend` are extracted and named after their
   image (a namesake from a linked library takes `.1`): a packed PNG or JPEG as its
   bytes, any other (BMP, TGA, EXR, a generated image) as an 8-bit PNG of its pixels,
-  so a float image's colour is clamped to 0..1 (HDR maps are not imported). Images
-  on disk are used where they lie, a linked library's found beside that library.
+  so a packed float image's colour is clamped to 0..1 (leave an HDR map as a file on disk,
+  where it keeps its range). Images on disk are used where they lie, a linked library's found beside that library.
 
 The converted copy is cached under `assets/generated/imported/` and re-made when the
 source changes, or the Blender that made it does (outside Play, and for every source
@@ -87,7 +87,7 @@ each with a convex collider and a `Rigidbody`, and breaks when hit
 to break*; `tools/breaker/break.py` makes one from a primitive). A
 `GrassRenderer` grows clumps of a small mesh over a ground from a seed (`docs/api/GrassRenderer.md`). A mesh's second UV map (glTF
 `TEXCOORD_1`) is its lightmap UV for baked lighting ([`Lighting`](docs/api/Lighting.md)), and
-its vertex colours (`COLOR_0`) multiply its material's base colour ([`Material`](docs/api/Material.md)).
+its vertex colours (`COLOR_0`) multiply its material's base colour where the material asks ([`Material`](docs/api/Material.md)).
 
 The editor picks up a file changed outside the engine without a restart, as Unity's
 asset refresh does: a model re-exported from Blender, a texture saved from an image

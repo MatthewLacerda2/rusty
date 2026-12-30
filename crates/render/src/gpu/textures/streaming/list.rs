@@ -4,6 +4,7 @@ use crate::gpu::ops::{remade, KeptList};
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::plan::Candidate;
+use super::repeat::Repeat;
 use super::Mips;
 use crate::render_texture::is_render_texture;
 use crate::scene::residency::scene_maps;
@@ -176,16 +177,19 @@ impl Renderer {
         look
     }
 
-    fn seen_pixels(&self, seen: &[f32], height: f32) -> BTreeMap<String, f32> {
+    fn seen_pixels(&self, seen: &[Repeat], height: f32) -> BTreeMap<String, f32> {
         let mut pixels: BTreeMap<String, f32> = BTreeMap::new();
-        let worn = seen.iter().enumerate().filter(|(_, &s)| s > 0.0);
-        for (group, &share) in worn {
+        let worn = seen.iter().enumerate();
+        for (group, repeat) in worn.filter(|(_, r)| **r != Repeat::default()) {
             let Some(paths) = self.materials.paths_of(group) else {
                 continue;
             };
-            for map in paths.iter().flatten() {
+            for (slot, map) in paths.iter().enumerate() {
+                let Some(map) = map else { continue };
+                let mips = self.gpu_textures.get(map).and_then(|t| t.mips);
+                let size = mips.map_or((1, 1), |m| m.full_size);
                 let at = pixels.entry(map.as_str().to_owned()).or_default();
-                *at = at.max(share * height);
+                *at = at.max(repeat.of_slot(slot, size) * height);
             }
         }
         pixels
@@ -226,6 +230,13 @@ impl Renderer {
             (c.pixels, c.coming, c.grows) = (pixels, coming, grows);
         }
         moved
+    }
+}
+
+#[cfg(test)]
+impl super::MipStreaming {
+    pub(crate) fn needs(&self) -> Vec<Option<f32>> {
+        self.list.candidates.iter().map(|c| c.pixels).collect()
     }
 }
 

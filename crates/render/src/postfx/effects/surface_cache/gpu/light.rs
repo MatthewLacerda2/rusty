@@ -88,6 +88,24 @@ fn gpu_an_emissive_wall_lights_the_floor_with_no_light_and_a_light_put_out_fades
 }
 
 #[test]
+fn gpu_an_emissive_map_above_one_lights_the_floor_at_its_value() {
+    let Some(mut r) = renderer() else {
+        return;
+    };
+    let mut glow = |emissive: f32, map: Option<String>| {
+        let (mut scene, sun) = walled();
+        scene.world.set_light(sun, None);
+        let wall = scene.materials.get_mut("wall").unwrap();
+        (wall.emissive, wall.emissive_map) = ([emissive; 3], map.map(Into::into));
+        mean(&settled(&mut r, &scene), LIT).0.y
+    };
+    let hdr = crate::test_gpu::hdr_map();
+    let [plain, mapped] = [(2.0, None), (0.04, Some(hdr))].map(|(e, map)| glow(e, map));
+    let near = (mapped / plain - 1.0).abs() < 0.02;
+    assert!(plain > 0.1 && near, "50 × 0.04 is 2: {mapped}, {plain}");
+}
+
+#[test]
 fn gpu_the_same_frames_keep_the_same_light() {
     let Some(mut r) = renderer() else {
         return;

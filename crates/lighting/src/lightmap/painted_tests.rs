@@ -45,6 +45,7 @@ fn a_painted_surface_glows_and_bounces_as_its_samples_do() {
     for (colours, lights) in [(glow, vec![]), (bounce, vec![sun])] {
         let mut plain = ceiling(2.0, 1.5, Vec3::ZERO);
         // In the samples already.
+        plain.runs[0].vertex_colors = true;
         plain.colors = vec![[255; 4]; 4];
         let want = lit(&scene(vec![split(&plain, colours)], lights.clone(), 0.0));
         plain.colors = vec![[9, 9, 9, 255]; 4];

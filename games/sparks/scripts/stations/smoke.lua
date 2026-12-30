@@ -6,6 +6,7 @@ function Smoke.build(kit)
     local lamp = Scene.CreateEntity("SmokeLamp", "PointLight")
     Transform.SetPosition(lamp, x, 3, 1)
     Light.SetMode(lamp, "Realtime")
+    Light.SetCastShadows(lamp, false)
     Light.SetColor(lamp, 1, 0.8, 0.6)
     Light.SetIntensity(lamp, 6)
     local sides = {

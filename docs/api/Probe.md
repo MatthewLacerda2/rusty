@@ -3,8 +3,8 @@
 Place and query **light probes** — a scene-level dataset (not a component) that
 captures the bounced/ambient light arriving at a point as an L2 spherical-harmonics
 (SH) irradiance signal. Dynamic (non-`is_static`) objects sample the interpolated
-probe field in the shader instead of the flat ambient term (the scene's `Color`
-hemisphere or `Gradient`, `Lighting.md`), so they
+probe field in the shader instead of the flat ambient term (the sky's light,
+the `Color` hemisphere or the `Gradient`, `Lighting.md`), so they
 pick up directional bounced light. An object takes **one** sample, at the centre of its world bounds (Unity's
 `Renderer.bounds.center`, so a mesh modelled in world coordinates is lit where it stands,
 not at its origin), for its whole mesh; one carrying a [`LightProbeProxyVolume`](LightProbeProxyVolume.md)
@@ -115,7 +115,7 @@ bright (one past what a float holds is dropped, never spread through the SH).
   mesh whose material names one is drawn once with it, and the rays read its colours where they
   land. What it emits is what it draws with no light on it (`pulse_glow`, `emissive_boost`,
   `hologram`), and its albedo what a white light adds to that (`tint`, `detail_overlay`,
-  `toon_ramp`), its maps, vertex colours and the material's `shader_params` and
+  `toon_ramp`), its maps, vertex colours (where the material asks for them) and the material's `shader_params` and
   `shader_textures` in both. The clock stands at 0, so a pulse bakes at half strength and a
   scroll where it starts, and each surface is seen head-on, so a `fresnel_rim` adds nothing. A
   colour is read at up to 8 points a metre, 256 along a triangle's edge, fewer where a scene
@@ -131,7 +131,7 @@ bright (one past what a float holds is dropped, never spread through the SH).
   - A module edited by hand, with no recipe, bakes as the standard shader, with a warning, where it
     has no `fs_meta` or its look reads what only a frame binds (`lighting`, `objects`, the shadow maps).
 - **What the rays do not see:** a skinned mesh. Without a surface shader a surface bounces and
-  emits its material's average colours (the bounce times the mesh's vertex colours). The
+  emits its material's average colours (the bounce times the mesh's vertex colours, where the material asks for them). The
   lightmaps share all of this.
 - **A `LODGroup` is traced at one level**, the finest that holds a baked mesh, so a probe
   beside a prop is never inside its coarser hull. The lightmaps trace every level at once,
