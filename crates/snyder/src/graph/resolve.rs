@@ -64,8 +64,11 @@ impl<'a> Scope<'a> {
     pub fn bound_value(&self, node: &Node) -> Result<Value, String> {
         let mut value = serde_json::to_value(node).map_err(|e| self.in_file(e.to_string()))?;
         for b in self.graph.bound.iter().filter(|b| b.node == node.id) {
-            if let (Some(map), Some(v)) = (value.as_object_mut(), self.values.get(&b.param)) {
-                map.insert(b.key.clone(), v.clone());
+            let v = b.value.value(&self.values, "graph").map_err(|e| {
+                self.in_file(format!("node {:?}: {} = {e}", self.id(&node.id), b.key))
+            })?;
+            if let Some(map) = value.as_object_mut() {
+                map.insert(b.key.clone(), v);
             }
         }
         Ok(value)
