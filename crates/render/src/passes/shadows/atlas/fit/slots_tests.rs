@@ -66,8 +66,9 @@ fn a_smaller_atlas_moves_no_tile_that_fits_and_idle_ones_make_way() {
     let both = plan(&mut slots, &lamps, size, true);
     assert!(slots.in_view() == size, "twelve of sixteen");
     slots.vacate(half);
+    assert!(slots.in_view() == size, "in view: neither gives way");
     let still = plan(&mut slots, &lamps, size, true);
-    assert_eq!(still.tiles, both.tiles, "in view: neither gives way");
+    assert_eq!(still.tiles, both.tiles);
 
     let dark = plan(&mut slots, &lamps, size, false);
     assert!(dark.tiles.is_empty() && slots.in_view() == AtlasSize::LEAST);

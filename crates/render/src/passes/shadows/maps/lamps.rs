@@ -111,3 +111,5 @@ impl Renderer {
 mod fresh_gpu_tests;
 #[cfg(test)]
 mod gpu_tests;
+#[cfg(test)]
+mod short_gpu_tests;

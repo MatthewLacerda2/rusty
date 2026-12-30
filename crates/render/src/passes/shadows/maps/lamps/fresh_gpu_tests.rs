@@ -31,7 +31,7 @@ fn gpu_the_preset_and_shadows_off_let_go_of_the_size_it_grew_to() {
     let Some((mut r, mut view)) = on_card(ROOMY) else {
         return;
     };
-    let scene = room(4);
+    let mut scene = room(4);
     let auto = draw(&mut r, &mut view, &scene);
     r.quality.shadows.lamp_atlas_resolution = LampAtlas::Side(512);
     draw(&mut r, &mut view, &scene);
@@ -47,6 +47,16 @@ fn gpu_the_preset_and_shadows_off_let_go_of_the_size_it_grew_to() {
     r.quality.shadows.active = true;
     assert!(draw(&mut r, &mut view, &scene) == auto);
     assert_eq!(side_by_side(&r), [4096, 2048]);
+
+    r.quality.shadows.active = false;
+    let lamps = scene.world.ids_with_light();
+    for &id in &lamps[1..] {
+        scene.world.set_active(id, false);
+    }
+    draw(&mut r, &mut view, &scene);
+    r.quality.shadows.active = true;
+    draw(&mut r, &mut view, &scene);
+    assert_eq!(side_by_side(&r), [2048, 1024], "what is wanted now");
 }
 
 #[test]

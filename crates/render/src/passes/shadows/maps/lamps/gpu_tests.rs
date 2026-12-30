@@ -39,7 +39,7 @@ pub(super) fn room(lamps: usize) -> Scene {
 
 fn lamp(scene: &mut Scene, x: f32) {
     let id = rusty_scene::create::create_live_light(scene, "Lamp", Primitive::PointLight);
-    scene.world.transform_mut(id).unwrap().position = Vec3::new(x, 2.5, 0.5);
+    scene.world.transform_mut(id).unwrap().position = Vec3::new(x, 2.5, -1.5);
     let mut light = scene.world.light_mut(id).unwrap();
     (light.range, light.intensity, light.cast_shadows) = (12.0, 8.0, true);
 }
@@ -124,26 +124,4 @@ fn gpu_a_tile_keeps_its_place_and_its_texels_when_the_atlas_grows() {
     r.quality.shadows.lamp_atlas_resolution = LampAtlas::Side(2048);
     assert!(draw(&mut r, &mut view, &scene) == still);
     r.quality.shadows = texels;
-}
-
-#[test]
-fn gpu_a_card_that_runs_short_gets_most_of_the_atlas_back_and_lamps_stay_shadowed() {
-    let Some((mut r, mut view)) = on_card(ROOMY) else {
-        return;
-    };
-    // With room for the new one beside the old, and with none, when the old one goes first.
-    for (short, frames) in [((|_| card(24)) as Reader, 3), (|_| card(0), 1)] {
-        let scene = room(2);
-        r.pretend_card(ROOMY);
-        draw(&mut r, &mut view, &scene);
-        assert_eq!(side_by_side(&r), [2048, 2048]);
-        r.pretend_card(short);
-        for frame in 0..frames {
-            draw(&mut r, &mut view, &scene);
-            assert_eq!(side_by_side(&r), [1024, 1024]);
-            let c = r.frame_counters;
-            assert_eq!((c.shadowed_lights, c.shadow_lights_dropped), (2, 0));
-            assert_eq!(c.shadow_atlas_rebaked > 0, frame == 0, "it settles");
-        }
-    }
 }
