@@ -1,7 +1,9 @@
+mod open_air;
 mod voxelize;
 
 use glam::Vec3;
 
+pub(super) use self::open_air::OpenAir;
 pub use self::voxelize::Solid;
 use rusty_scene::Scene;
 
@@ -25,7 +27,7 @@ impl Occupancy {
         Self::build_capped(solids, cell, MAX_CELLS)
     }
 
-    fn build_capped(solids: &[Solid], cell: f32, max_cells: usize) -> Option<Self> {
+    pub(super) fn build_capped(solids: &[Solid], cell: f32, max_cells: usize) -> Option<Self> {
         let (lo, hi) = (solids.iter().filter_map(Solid::bounds))
             .reduce(|a, b| (a.0.min(b.0), a.1.max(b.1)))?;
         if !(hi - lo).is_finite() {

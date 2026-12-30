@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use super::progress::{stage_progress, BakeLog};
 use super::report::{self, probes::Timeline};
 use super::steps::Stage;
+use rusty_lighting::placement::FitScene;
 use rusty_render::ibl::reflection_bake::CUBE_PREFIX;
 use rusty_render::Renderer;
 use rusty_scene::Scene;
@@ -78,9 +79,11 @@ pub fn bake_scene_reflections(
     prune_stale(&out_dir, baked)?;
     log.finish();
     if let Some(path) = scene_path {
-        let (stages, times) = (times.stages().1, &times.reflections);
+        let (mut stages, times) = (times.stages().1, &times.reflections);
         let print = report::probes::scene_fingerprint(scene);
-        let report = report::reflections::report(scene, (&stages, times), &out_dir, print);
+        let level = stages.time(report::fit::FIT_LEVEL, || FitScene::of(scene));
+        let timed = (&mut stages, &times[..]);
+        let report = report::reflections::report(scene, timed, &out_dir, print, &level);
         report::keep(path, report);
     }
     Ok(true)
