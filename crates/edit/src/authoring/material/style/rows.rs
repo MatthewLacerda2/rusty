@@ -47,15 +47,7 @@ pub(super) fn row(
             return None;
         }
     };
-    let faces = match given.get("faces").map(Value::as_str) {
-        None | Some(Some("any")) => Faces::Any,
-        Some(Some("wall")) => Faces::Wall,
-        Some(Some("floor")) => Faces::Floor,
-        _ => {
-            faults.add(&format!("{at}.faces"), "is wall, floor or any");
-            Faces::Any
-        }
-    };
+    let faces = faces(at, given, faults);
     let mut row = Row {
         path: path.to_string(),
         graph,
@@ -73,6 +65,23 @@ pub(super) fn row(
     params(at, given, &mut row, faults);
     units(at, given, &mut row, faults);
     colors(at, given, &mut row, faults);
+    variants(at, given, &mut row, faults);
+    Some(Look::Graph(Box::new(row)))
+}
+
+fn faces(at: &str, given: &Map<String, Value>, faults: &mut Faults) -> Faces {
+    match given.get("faces").map(Value::as_str) {
+        None | Some(Some("any")) => Faces::Any,
+        Some(Some("wall")) => Faces::Wall,
+        Some(Some("floor")) => Faces::Floor,
+        _ => {
+            faults.add(&format!("{at}.faces"), "is wall, floor or any");
+            Faces::Any
+        }
+    }
+}
+
+fn variants(at: &str, given: &Map<String, Value>, row: &mut Row, faults: &mut Faults) {
     match given.get("variants") {
         None => {}
         Some(v) if v.as_str() == Some("per_model") => row.variants = Variants::PerModel,
@@ -84,7 +93,6 @@ pub(super) fn row(
             }
         },
     }
-    Some(Look::Graph(Box::new(row)))
 }
 
 fn params(at: &str, given: &Map<String, Value>, row: &mut Row, faults: &mut Faults) {

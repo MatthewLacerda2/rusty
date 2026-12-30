@@ -4,17 +4,15 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use rusty_asset::MaterialData;
-use rusty_components::material::entity_material_key;
 use rusty_core::paths::relativize;
 use rusty_scene::{MaterialAsset, Scene};
 
 use super::faces::{standing, strip};
 use super::file::{Faces, Look, Row, Style};
 use super::key::{self, is_style_key};
+use super::own::{by_hand, own};
 use super::recipe::{make, Made, Part};
-use crate::asset_instance::material_key;
 use crate::authoring::material::measure::{Model, Shape};
-use crate::authoring::material_asset_from_import;
 
 pub(super) enum Choice {
     Wear(Box<Made>),
@@ -51,82 +49,21 @@ pub(super) fn choose(scene: &Scene, id: u32, style: &Style, root: &Path) -> Resu
             continue;
         };
         models += 1;
-        let surface = |m: &MaterialData| {
-            let named = || style.names.get(&m.name).cloned();
-            m.surface.clone().or_else(named)
+        let on = Wearer {
+            scene,
+            style,
+            root,
+            id,
+            fine: finest.get(&id).map_or(&[], Vec::as_slice),
+            told: model.materials.iter().any(|m| surface(style, m).is_some()),
+            model,
         };
-        let told = model.materials.iter().any(|m| surface(m).is_some());
-        if !told {
+        if !on.told {
             let what =
                 "no material names a surface and the style lists none by name, so it is left alone";
-            found.notes.insert(format!("{}: {what}", model.path));
+            found.notes.insert(format!("{}: {what}", on.model.path));
         }
-        let mut shape = None;
-        let listed = crate::authoring::material::keys(&scene.world, id);
-        for (slot, now) in listed.iter().enumerate().take(model.told.len()) {
-            if by_hand(scene, now, &model, slot) {
-                found.kept += 1;
-                continue;
-            }
-            let material = model.told[slot].1.as_ref();
-            let look = match material.and_then(surface) {
-                Some(surface) => (style.surfaces.get(&surface), Some(surface)),
-                None => (None, None),
-            };
-            let choice = match look {
-                (Some(Look::Graph(row)), Some(surface)) => {
-                    let shape = shape.get_or_insert_with(|| Shape::of(scene, id));
-                    let Some(shape) = shape.as_ref() else {
-                        continue;
-                    };
-                    let fine = finest.get(&id).map_or(&[][..], Vec::as_slice);
-                    let width = finest_width(scene, fine, &model, slot)
-                        .or_else(|| width(shape, &model, slot));
-                    // Faces of no area draw nothing.
-                    let Some(width) = width else {
-                        continue;
-                    };
-                    let at = Place {
-                        shape,
-                        model: &model,
-                        slot,
-                        surface: &surface,
-                        row,
-                    };
-                    notes(&at, &mut found.notes);
-                    let run = shape.indices(slot);
-                    let part = Part {
-                        width,
-                        strip: (row.fit)
-                            .then(|| strip(&shape.positions, &shape.uvs, run))
-                            .flatten(),
-                        pick: key::pick(&relativize(&model.path, root), &surface, style.seed),
-                    };
-                    let made = make(style, &surface, row, &part);
-                    Choice::Wear(Box::new(made.map_err(|e| format!("{}: {e}", at.name()))?))
-                }
-                (None, surface) if told => {
-                    let name = material.map_or("<none>", |m| m.name.as_str());
-                    found.notes.insert(match &surface {
-                        Some(s) => format!(
-                            "{}: no surface {s:?} in the style, so material {name:?} is white",
-                            model.path
-                        ),
-                        None => format!(
-                            "{}: material {name:?} names no surface, so it is white",
-                            model.path
-                        ),
-                    });
-                    let key = key::missing(&style.name, surface.as_deref());
-                    found.missing.extend(surface);
-                    Choice::White(key)
-                }
-                // Kept, or nothing known of the model: only what another style set goes back.
-                _ if is_style_key(now) => own(id, &model, slot),
-                _ => continue,
-            };
-            found.slots.push((id, slot, choice));
-        }
+        on.slots(&mut found)?;
     }
     if models == 0 {
         let what = format!("entity {id} and its children hold no model read from a file");
@@ -135,40 +72,107 @@ pub(super) fn choose(scene: &Scene, id: u32, style: &Style, root: &Path) -> Resu
     Ok(found)
 }
 
-fn own(id: u32, model: &Model, slot: usize) -> Choice {
-    match &model.told[slot] {
-        (Some(index), Some(data)) => Choice::Own(
-            material_key(&model.path, data, *index),
-            Box::new(material_asset_from_import(data)),
-        ),
-        _ => Choice::Own(entity_material_key(id), Box::default()),
-    }
+fn surface(style: &Style, material: &MaterialData) -> Option<String> {
+    let named = || style.names.get(&material.name).cloned();
+    material.surface.clone().or_else(named)
 }
 
-fn by_hand(scene: &Scene, now: &str, model: &Model, slot: usize) -> bool {
-    if is_style_key(now) {
-        return false;
+struct Wearer<'a> {
+    scene: &'a Scene,
+    style: &'a Style,
+    root: &'a Path,
+    id: u32,
+    model: Model,
+    /// The finest LOD's renderers, on a coarser one.
+    fine: &'a [u32],
+    /// A material of the file has a surface.
+    told: bool,
+}
+
+impl Wearer<'_> {
+    fn slots(&self, found: &mut Found) -> Result<(), String> {
+        let mut shape = None;
+        let listed = crate::authoring::material::keys(&self.scene.world, self.id);
+        for (slot, now) in listed.iter().enumerate().take(self.model.told.len()) {
+            if by_hand(self.scene, now, &self.model, slot) {
+                found.kept += 1;
+                continue;
+            }
+            let material = self.model.told[slot].1.as_ref();
+            let surface = material.and_then(|m| surface(self.style, m));
+            let look = surface.as_ref().and_then(|s| self.style.surfaces.get(s));
+            let choice = match (look, surface) {
+                (Some(Look::Graph(row)), Some(surface)) => {
+                    let shape = shape.get_or_insert_with(|| Shape::of(self.scene, self.id));
+                    let made = shape
+                        .as_ref()
+                        .map(|s| self.wear(s, slot, &surface, row, found));
+                    made.transpose()?.flatten()
+                }
+                (None, surface) if self.told => Some(self.white(material, surface, found)),
+                // Kept, or nothing known of the model: only what another style set goes back.
+                _ => is_style_key(now).then(|| own(self.id, &self.model, slot)),
+            };
+            found.slots.extend(choice.map(|c| (self.id, slot, c)));
+        }
+        Ok(())
     }
-    let mut imported = (model.materials.iter().enumerate())
-        .map(|(i, data)| (i, material_key(&model.path, data, i)));
-    if let Some((_, first)) = imported.find(|(_, key)| key == now) {
-        // Another of the model's materials, not this slot's.
-        let mine = &model.told[slot];
-        let mine = mine.0.zip(mine.1.as_ref());
-        return mine.is_none_or(|(i, data)| material_key(&model.path, data, i) != first);
+
+    /// `None` where the faces have no area: they draw nothing.
+    fn wear(
+        &self,
+        shape: &Shape,
+        slot: usize,
+        surface: &str,
+        row: &Row,
+        found: &mut Found,
+    ) -> Result<Option<Choice>, String> {
+        let model = &self.model;
+        let far = finest_width(self.scene, self.fine, model, slot);
+        let Some(width) = far.or_else(|| width(shape, model, slot)) else {
+            return Ok(None);
+        };
+        let at = Place {
+            shape,
+            model,
+            slot,
+            surface,
+            row,
+        };
+        notes(&at, &mut found.notes);
+        let lay = || strip(&shape.positions, &shape.uvs, shape.indices(slot));
+        let part = Part {
+            width,
+            strip: row.fit.then(lay).flatten(),
+            pick: key::pick(
+                &relativize(&model.path, self.root),
+                surface,
+                self.style.seed,
+            ),
+        };
+        let made = make(self.style, surface, row, &part);
+        let made = made.map_err(|e| format!("{}: {e}", at.name()))?;
+        Ok(Some(Choice::Wear(Box::new(made))))
     }
-    // A material the file had before a re-import, or the default the model shares.
-    if now
-        .strip_prefix(&model.path)
-        .is_some_and(|k| k.starts_with("::"))
-    {
-        return false;
+
+    fn white(
+        &self,
+        material: Option<&MaterialData>,
+        surface: Option<String>,
+        found: &mut Found,
+    ) -> Choice {
+        let path = &self.model.path;
+        let name = material.map_or("<none>", |m| m.name.as_str());
+        found.notes.insert(match &surface {
+            Some(s) => {
+                format!("{path}: no surface {s:?} in the style, so material {name:?} is white")
+            }
+            None => format!("{path}: material {name:?} names no surface, so it is white"),
+        });
+        let key = key::missing(&self.style.name, surface.as_deref());
+        found.missing.extend(surface);
+        Choice::White(key)
     }
-    let default = (now.strip_prefix("entity_"))
-        .and_then(|k| k.strip_suffix("_material"))
-        .is_some_and(|id| id.parse::<u32>().is_ok());
-    let asset = scene.materials.get(now);
-    !(default && asset.is_none_or(|a| *a == MaterialAsset::default()))
 }
 
 /// `part_m` where the file gives it, grown as the object is.

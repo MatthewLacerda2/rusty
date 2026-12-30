@@ -70,17 +70,18 @@ pub(super) fn standing(positions: &[Vec3], uvs: &[[f32; 2]], indices: &[u32]) ->
     })
 }
 
-/// The largest patch of upward faces joined both in the world and in UV.
-pub(super) fn strip(positions: &[Vec3], uvs: &[[f32; 2]], indices: &[u32]) -> Option<Strip> {
-    let up: Vec<Tri> = triangles(positions, uvs, indices)
-        .filter(|t| t.normal.normalize().y > STEEP_COS && uv_area(t) > 0.0)
-        .collect();
+type Corner = [u32; 5];
+
+/// Edges with their faces and UV length, and each face's patch, joined in the world and in UV.
+type Patches = (BTreeMap<[Corner; 2], Vec<(usize, f32)>>, Vec<usize>);
+
+fn patches(faces: &[Tri]) -> Patches {
     let corner = |t: &Tri, i: usize| -> Corner {
         let ([x, y, z], [u, v]) = (t.at[i].to_array(), t.uv[i].to_array());
         [x, y, z, u, v].map(|n| (n + 0.0).to_bits())
     };
     let mut edges: BTreeMap<_, Vec<(usize, f32)>> = BTreeMap::new();
-    for (f, t) in up.iter().enumerate() {
+    for (f, t) in faces.iter().enumerate() {
         for i in 0..3 {
             let j = (i + 1) % 3;
             let mut edge = [corner(t, i), corner(t, j)];
@@ -89,14 +90,22 @@ pub(super) fn strip(positions: &[Vec3], uvs: &[[f32; 2]], indices: &[u32]) -> Op
             edges.entry(edge).or_default().push((f, length));
         }
     }
-    let mut patch: Vec<usize> = (0..up.len()).collect();
+    let mut patch: Vec<usize> = (0..faces.len()).collect();
     for sharing in edges.values() {
         for pair in sharing.windows(2) {
             let (a, b) = (root(&mut patch, pair[0].0), root(&mut patch, pair[1].0));
             patch[a.max(b)] = a.min(b);
         }
     }
-    let of: Vec<usize> = (0..up.len()).map(|f| root(&mut patch, f)).collect();
+    let of = (0..faces.len()).map(|f| root(&mut patch, f)).collect();
+    (edges, of)
+}
+
+pub(super) fn strip(positions: &[Vec3], uvs: &[[f32; 2]], indices: &[u32]) -> Option<Strip> {
+    let up: Vec<Tri> = triangles(positions, uvs, indices)
+        .filter(|t| t.normal.normalize().y > STEEP_COS && uv_area(t) > 0.0)
+        .collect();
+    let (edges, of) = patches(&up);
     let mut areas: BTreeMap<usize, f32> = BTreeMap::new();
     for (t, &p) in up.iter().zip(&of) {
         *areas.entry(p).or_default() += uv_area(t);
@@ -130,9 +139,7 @@ pub(super) fn strip(positions: &[Vec3], uvs: &[[f32; 2]], indices: &[u32]) -> Op
     })
 }
 
-type Corner = [u32; 5];
-
-/// A strip that comes back to itself has two outlines.
+/// A closed strip has two outlines.
 fn loops(rim: &[([Corner; 2], f32)]) -> usize {
     let mut index: BTreeMap<Corner, usize> = BTreeMap::new();
     for corner in rim.iter().flat_map(|(edge, _)| edge) {

@@ -32,7 +32,7 @@ pub(super) struct Made {
 }
 
 /// A unit laid across a floor, in tenths of a millimetre.
-fn laid(row: &Row, strip: &Strip) -> Option<(f64, [u32; 2])> {
+fn laid(row: &Row, strip: &Strip) -> Laid {
     let whole = row.value(row.units.first()?)?;
     let width = f64::from(strip.width);
     let slab = (width / (width / whole).round().max(1.0) * 1e4).round();
@@ -47,20 +47,11 @@ fn laid(row: &Row, strip: &Strip) -> Option<(f64, [u32; 2])> {
     (slab >= 1.0).then_some((slab, start))
 }
 
-pub(super) fn make(style: &Style, surface: &str, row: &Row, part: &Part) -> Result<Made, String> {
-    let class = Class::of(part.width);
-    let variant = match (class, row.variants) {
-        (Class::Broad, Variants::PerModel) => Variant::Model(part.pick),
-        (Class::Broad, Variants::Count(n)) => Variant::Listed(part.pick % n),
-        _ => Variant::Listed(0),
-    };
-    let mut params = Map::new();
-    params.extend(row.params.clone());
+type Laid = Option<(f64, [u32; 2])>;
 
-    let laid = match (row.fit, &part.strip) {
-        (true, Some(strip)) if class != Class::Fine => laid(row, strip),
-        _ => None,
-    };
+/// The repeat in metres, and whether its joints show.
+fn layout(style: &Style, row: &Row, part: &Part, laid: Laid) -> (f64, bool) {
+    let class = Class::of(part.width);
     let sizes: Vec<f64> = match laid {
         Some((slab, _)) => vec![slab / 1e4],
         None => row.units.iter().filter_map(|u| row.value(u)).collect(),
@@ -71,30 +62,47 @@ pub(super) fn make(style: &Style, surface: &str, row: &Row, part: &Part) -> Resu
         true => laid.is_some(),
         false => class != Class::Fine && f64::from(part.width) >= 3.0 * short,
     };
-    let mut joints = !sizes.is_empty() && fits;
-    let mut tile = class.tile();
-    if joints {
-        let jointed = metres(long * (class.tile() / long - 1e-3).ceil().max(1.0));
-        let across = |m: f64| m * resolution(style, jointed) as f64 / jointed;
-        joints = (row.value("joint_m")).is_none_or(|joint| across(joint) >= LEAST_TEXELS);
-        if joints {
-            tile = jointed;
-        }
+    if sizes.is_empty() || !fits {
+        return (class.tile(), false);
     }
-    let size = resolution(style, tile);
-    let mark = match class.mark() * f64::from(size) / tile {
+    let jointed = metres(long * (class.tile() / long - 1e-3).ceil().max(1.0));
+    let across = |m: f64| m * f64::from(resolution(style, jointed)) / jointed;
+    match row.value("joint_m") {
+        Some(joint) if across(joint) < LEAST_TEXELS => (class.tile(), false),
+        _ => (jointed, true),
+    }
+}
+
+fn params(style: &Style, row: &Row, class: Class, tile: f64) -> Map<String, Value> {
+    let mut params = Map::new();
+    params.extend(row.params.clone());
+    params.insert("tile_m".into(), json!(tile));
+    let mark = match class.mark() * f64::from(resolution(style, tile)) / tile {
         texels if texels >= LEAST_TEXELS => class.mark(),
         _ => 0.0,
     };
-    params.insert("tile_m".into(), json!(tile));
-    for (name, value) in [
-        ("mark_m", mark),
-        ("wear", metres(style.wear * class.wear())),
-    ] {
+    let wear = metres(style.wear * class.wear());
+    for (name, value) in [("mark_m", mark), ("wear", wear)] {
         if row.takes(name, ParamType::Number) {
             params.insert(name.into(), json!(value));
         }
     }
+    params
+}
+
+pub(super) fn make(style: &Style, surface: &str, row: &Row, part: &Part) -> Result<Made, String> {
+    let class = Class::of(part.width);
+    let variant = match (class, row.variants) {
+        (Class::Broad, Variants::PerModel) => Variant::Model(part.pick),
+        (Class::Broad, Variants::Count(n)) => Variant::Listed(part.pick % n),
+        _ => Variant::Listed(0),
+    };
+    let laid = match (row.fit, &part.strip) {
+        (true, Some(strip)) if class != Class::Fine => laid(row, strip),
+        _ => None,
+    };
+    let (tile, joints) = layout(style, row, part, laid);
+    let mut params = params(style, row, class, tile);
     if row.takes("joints", ParamType::Bool) {
         params.insert("joints".into(), json!(joints));
     }
@@ -116,13 +124,12 @@ pub(super) fn make(style: &Style, surface: &str, row: &Row, part: &Part) -> Resu
     }
     // A seed of 0 leaves the graph's own.
     let seed = key::pick("", surface, style.seed ^ variant.number().rotate_left(8)) | 1;
-    let recipe = instance(row, params, size, seed)?;
+    let recipe = instance(row, params, resolution(style, tile), seed)?;
     let metal = recipe.outputs.contains_key("metallic");
-    let repeat = (1.0 / tile) as f32;
     let asset = MaterialAsset {
         roughness: 1.0,
         metallic: if metal { 1.0 } else { 0.0 },
-        tiling: [repeat; 2],
+        tiling: [(1.0 / tile) as f32; 2],
         offset,
         maps_recipe: Some(recipe),
         ..MaterialAsset::default()
@@ -160,7 +167,6 @@ fn instance(
     serde_json::from_value(doc).map_err(|e| e.to_string())
 }
 
-/// A graph that cannot bake at some size is a fault of the file.
 pub(super) fn try_all(style: &Style, roots: &ContentRoots, faults: &mut Faults) {
     for (surface, look) in &style.surfaces {
         let Look::Graph(row) = look else {

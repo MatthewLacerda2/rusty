@@ -6,6 +6,7 @@ mod class;
 mod faces;
 mod file;
 mod key;
+mod own;
 mod recipe;
 mod rows;
 mod slot;

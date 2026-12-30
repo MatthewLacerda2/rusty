@@ -127,6 +127,25 @@ fn parse(name: &str, doc: &Value, roots: &ContentRoots, faults: &mut Faults) -> 
     };
     let known = ["wear", "seed", "texels_per_m", "surfaces", "names"];
     faults.unknown("", doc, &known);
+    numbers(doc, &mut style, faults);
+    match doc.get("surfaces").and_then(Value::as_object) {
+        Some(rows) if !rows.is_empty() => {
+            for (surface, value) in rows {
+                let at = format!("surfaces.{surface}");
+                if !is_name(surface) {
+                    faults.add(&at, "is no surface name (letters, digits, `_`, `-`)");
+                } else if let Some(look) = row(&at, value, roots, faults) {
+                    style.surfaces.insert(surface.clone(), look);
+                }
+            }
+        }
+        _ => faults.add("surfaces", "takes an object, one row per surface"),
+    }
+    names(doc, &mut style, faults);
+    style
+}
+
+fn numbers(doc: &Map<String, Value>, style: &mut Style, faults: &mut Faults) {
     match doc.get("wear").map(Value::as_f64) {
         Some(Some(wear)) if (0.0..=1.0).contains(&wear) => style.wear = wear,
         _ => faults.add("wear", "takes a number, 0 (new) to 1 (derelict)"),
@@ -144,19 +163,9 @@ fn parse(name: &str, doc: &Value, roots: &ContentRoots, faults: &mut Faults) -> 
         Some(Some(n)) if (16.0..=2048.0).contains(&n) => style.texels_per_m = n,
         Some(_) => faults.add("texels_per_m", "takes a number, 16 to 2048"),
     }
-    match doc.get("surfaces").and_then(Value::as_object) {
-        Some(rows) if !rows.is_empty() => {
-            for (surface, value) in rows {
-                let at = format!("surfaces.{surface}");
-                if !is_name(surface) {
-                    faults.add(&at, "is no surface name (letters, digits, `_`, `-`)");
-                } else if let Some(look) = row(&at, value, roots, faults) {
-                    style.surfaces.insert(surface.clone(), look);
-                }
-            }
-        }
-        _ => faults.add("surfaces", "takes an object, one row per surface"),
-    }
+}
+
+fn names(doc: &Map<String, Value>, style: &mut Style, faults: &mut Faults) {
     let names = doc.get("names").map(Value::as_object);
     if names == Some(None) {
         faults.add("names", "takes an object, material name to surface");
@@ -173,7 +182,6 @@ fn parse(name: &str, doc: &Value, roots: &ContentRoots, faults: &mut Faults) -> 
             ),
         }
     }
-    style
 }
 
 #[cfg(test)]
