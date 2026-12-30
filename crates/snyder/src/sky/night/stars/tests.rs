@@ -98,26 +98,25 @@ fn a_blue_star_is_blue_an_orange_one_orange_and_a_sun_white() {
 }
 
 #[test]
-fn a_made_up_sky_turns_with_the_hour_and_the_place() {
-    let size = Size::new(1024, 512);
-    let brightest = |latitude, time: &str| {
+fn a_made_up_star_is_drawn_where_the_hour_and_the_place_turn_it() {
+    let (air, size) = (air(), Size::new(1024, 512));
+    let step = TAU / 1024.0;
+    let star = made::stars(1, 0).next().unwrap();
+    let mut heights = Vec::new();
+    for (latitude, hour) in [(45.0, 0), (45.0, 6), (45.0, 12), (45.0, 18), (-45.0, 0)] {
         let place = Place::new(latitude, 0.0, 0.0).unwrap();
-        let almanac = Almanac::new(&place, &Moment::parse(time).unwrap());
-        let up = made::stars(200, 0).map(|star| almanac.star(star.place[0], star.place[1]));
-        let up: Vec<_> = up.collect();
-        let drawn = Stars::new(&air(), &almanac, (200, 0), size, |_| false).0;
-        (up, drawn.len())
-    };
-    let (evening, _) = brightest(45.0, "2026-12-10T00:00Z");
-    // A sidereal day later the same sky; six hours later or from the south, another.
-    let (next, _) = brightest(45.0, "2026-12-10T23:56:04Z");
-    let (later, drawn) = brightest(45.0, "2026-12-10T06:00Z");
-    let (south, _) = brightest(-45.0, "2026-12-10T00:00Z");
-    let moved = |sky: &[DVec3]| {
-        let apart = evening.iter().zip(sky).map(|(a, b)| a.angle_between(*b));
-        apart.sum::<f64>() / evening.len() as f64
-    };
-    assert!(moved(&next) < 1e-3, "{}", moved(&next));
-    assert!(moved(&later) > 0.5 && moved(&south) > 0.5);
-    assert!(drawn > 0);
+        let moment = Moment::parse(&format!("2026-12-10T{hour:02}:00Z")).unwrap();
+        let almanac = Almanac::new(&place, &moment);
+        let there = almanac.star(star.place[0], star.place[1]);
+        let drawn = Stars::new(&air, &almanac, (1, 0), size, |_| false).0;
+        let seen = drawn.iter().any(|splat| {
+            let down = (f64::from(splat.y) + 0.5) * step;
+            let view = toward(down, (f64::from(splat.x) + 0.5) * step - PI);
+            view.angle_between(there) < step
+        });
+        assert_eq!(seen, there.y > 0.0, "{there} at {latitude}, {hour} h");
+        heights.push(there.y);
+    }
+    let up = heights.iter().filter(|height| **height > 0.0).count();
+    assert!((1..5).contains(&up), "it rises and sets: {heights:?}");
 }
