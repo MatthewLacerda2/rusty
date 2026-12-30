@@ -125,7 +125,11 @@ impl Renderer {
             Ready::Built(tree) => Some(Kept::new(revision, tree.extent(), Where::Tree(tree))),
             Ready::Held { scene, .. } if self.ray_path() == Path::Hardware => {
                 let lent = self.retained.scene(scene)?.rays.lends(mesh, revision)?;
-                Some(Kept::new(revision, lent.extent, Where::Copy(Some(scene))))
+                Some(Kept::new(
+                    revision,
+                    lent.extent.clone(),
+                    Where::Copy(Some(scene)),
+                ))
             }
             Ready::Held { .. } => None,
         }

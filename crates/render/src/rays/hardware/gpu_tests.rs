@@ -58,14 +58,14 @@ pub(super) fn apart([walked, asked]: &[Hits; 2]) -> usize {
     walked.iter().zip(asked).filter(differs).count()
 }
 
-fn add(scene: &mut Scene, kind: Primitive, world: Mat4, material: &str, still: bool) -> u32 {
+pub(super) fn add(scene: &mut Scene, kind: Primitive, world: Mat4, worn: &str, still: bool) -> u32 {
     let id = create_entity(scene, "Solid", Some(kind));
     let (scale, rotation, position) = world.to_scale_rotation_translation();
     if let Some(mut t) = scene.world.transform_mut(id) {
         (t.position, t.rotation, t.scale) = (position, rotation, scale);
     }
-    let material = MaterialComponent::new(material.to_string());
-    scene.world.set_material(id, Some(material));
+    let worn = MaterialComponent::new(worn.to_string());
+    scene.world.set_material(id, Some(worn));
     scene.world.set_static(id, still);
     id
 }

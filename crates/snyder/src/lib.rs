@@ -16,6 +16,7 @@ pub mod image_buf;
 pub mod ops;
 pub mod recipe;
 pub mod runner;
+pub mod sky;
 mod source;
 
 pub use bake::Slot;
