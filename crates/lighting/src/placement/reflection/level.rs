@@ -47,8 +47,7 @@ impl<'a> Level<'a> {
         floor: Option<&'a FloorGrid>,
     ) -> Self {
         let mut doors = vec![Vec::new(); spaces.spaces.len()];
-        let walled = |s: usize| !spaces.spaces[s].open;
-        for o in (spaces.openings.iter()).filter(|o| o.spaces.iter().all(|&s| walled(s))) {
+        for o in &spaces.openings {
             for s in o.spaces {
                 doors[s].push((o.middle, o.width));
             }

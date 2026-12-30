@@ -7,11 +7,11 @@ use super::{capture, turn, walls, ReflectionPlan};
 use crate::placement::fit::{reflection_error, sequence, through_face};
 use rusty_scene::ReflectionProbe;
 
-/// Metres, by the fit's own measure: a box off by more on the average is split.
+/// Metres: a box off by more on the average is split.
 pub const MOST_ERROR: f32 = 1.0;
 /// Metres a box may pass a wall by.
 pub const MOST_PAST: f32 = 2.0;
-/// Of its error, the most worthwhile parts keep.
+/// Of its error, the most parts keep.
 const WORTH: f32 = 0.8;
 const LOOKS: usize = 256;
 const LEAST: usize = 24;
@@ -21,13 +21,14 @@ const BLEND: f32 = 0.15;
 /// Of the opening to the next space.
 const DOOR: f32 = 0.5;
 const LEAST_BLEND: f32 = 0.1;
+const PULLS: usize = 8;
 
 pub(super) struct Fitted {
     pub space: usize,
     pub parts: Vec<ReflectionPlan>,
     /// Its one box.
     pub whole: ReflectionPlan,
-    /// Metres of error a further part saves.
+    /// Metres of error a part saves.
     pub gain: f32,
 }
 
@@ -40,30 +41,32 @@ struct Part {
 }
 
 impl Part {
-    /// 1 where it is as good as a box need be.
+    /// At most 1 is good enough.
     fn off(&self) -> f32 {
-        (self.error / MOST_ERROR)
-            .max(self.past / MOST_PAST)
-            .max(1.0)
+        (self.error / MOST_ERROR).max(self.past / MOST_PAST)
     }
 }
 
 pub(super) fn fit(level: &Level, space: usize) -> Option<Fitted> {
     let whole = part(level, space, level.samples(space).to_vec())?;
     let (plan, error) = (whole.plan, whole.error);
-    let mut parts = halve(level, space, whole);
-    parts.iter_mut().for_each(|p| trim(level, p));
+    let parts = halve(level, space, whole);
     let all: usize = parts.iter().map(|p| p.at.len()).sum();
-    let left = parts
-        .iter()
-        .map(|p| p.error * p.at.len() as f32)
-        .sum::<f32>()
-        / all as f32;
+    let left: f32 = parts.iter().map(|p| p.error * p.at.len() as f32).sum();
+    let gain = (error - left / all as f32) / (parts.len() - 1).max(1) as f32;
+    let parts: Vec<ReflectionPlan> = (parts.iter())
+        .map(|p| trimmed(level, p.plan, p.walls.flat))
+        .collect();
+    let whole = match parts[..] {
+        [one] => one,
+        // Known to fit badly: no wall counts as flat.
+        _ => trimmed(level, plan, [false; 6]),
+    };
     Some(Fitted {
         space,
-        gain: (error - left) / (parts.len() - 1).max(1) as f32,
-        parts: parts.into_iter().map(|p| p.plan).collect(),
-        whole: plan,
+        parts,
+        whole,
+        gain,
     })
 }
 
@@ -122,7 +125,7 @@ fn part(level: &Level, space: usize, at: Vec<Vec3>) -> Option<Part> {
     };
     let error = error(level, space, &at, &plan);
     let past = (0..6)
-        .map(|f| past(level, &walls, &plan, f))
+        .map(|f| past(level, walls.flat, &plan, f))
         .fold(0.0, f32::max);
     Some(Part {
         at,
@@ -159,24 +162,33 @@ fn error(level: &Level, space: usize, at: &[Vec3], plan: &ReflectionPlan) -> f32
     sum / all.max(1) as f32
 }
 
-fn past(level: &Level, walls: &Walls, plan: &ReflectionPlan, face: usize) -> f32 {
+fn past(level: &Level, flat: [bool; 6], plan: &ReflectionPlan, face: usize) -> f32 {
     let mut lines = through_face(level.rays, &plan.probe(), face);
     lines.sort_by(|a, b| b.total_cmp(a));
     // Before a flat wall, one line stopped short met a pillar.
-    let line = usize::from(walls.flat[face]);
-    lines.get(line).copied().unwrap_or(0.0)
+    lines.get(usize::from(flat[face])).copied().unwrap_or(0.0)
 }
 
-/// Pulls in the faces on no flat wall that still pass one by more.
-fn trim(level: &Level, part: &mut Part) {
-    let plan = &mut part.plan;
-    for face in (0..6).filter(|&f| !part.walls.flat[f]) {
-        let over = past(level, &part.walls, plan, face) - MOST_PAST;
-        let (axis, at) = (face / 2, plan.position);
-        if over > 0.0 && face % 2 == 0 {
-            plan.box_min[axis] = (plan.box_min[axis] + over).min(at[axis] - CLEAR);
-        } else if over > 0.0 {
-            plan.box_max[axis] = (plan.box_max[axis] - over).max(at[axis] + CLEAR);
+/// Pulls in the faces on no flat wall.
+fn trimmed(level: &Level, mut plan: ReflectionPlan, flat: [bool; 6]) -> ReflectionPlan {
+    for _ in 0..PULLS {
+        let before = plan;
+        for face in (0..6).filter(|&f| !flat[f]) {
+            let over = past(level, flat, &plan, face) - MOST_PAST;
+            let (axis, at) = (face / 2, plan.position);
+            if over > 0.0 && face % 2 == 0 {
+                plan.box_min[axis] = (plan.box_min[axis] + over).min(at[axis] - CLEAR);
+            } else if over > 0.0 {
+                plan.box_max[axis] = (plan.box_max[axis] - over).max(at[axis] + CLEAR);
+            }
+        }
+        // One face moves the others' lines.
+        if plan == before {
+            break;
         }
     }
+    let size = plan.box_max - plan.box_min;
+    let share = size.x.min(size.z) * BLEND;
+    plan.blend_distance = plan.blend_distance.min(share).max(LEAST_BLEND);
+    plan
 }

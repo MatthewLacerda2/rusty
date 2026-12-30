@@ -104,6 +104,26 @@ fn a_blend_is_a_share_of_the_room_held_to_its_door() {
 }
 
 #[test]
+fn a_blend_is_held_to_a_door_onto_open_ground() {
+    let mut scene = Scene::new();
+    let mut wall = |lo: [f32; 3], hi: [f32; 3]| block(&mut scene, lo.into(), hi.into());
+    wall([-20.0, -0.3, -20.0], [30.0, 0.0, 30.0]);
+    wall([-0.3, 4.0, -0.3], [10.3, 4.3, 10.3]);
+    wall([-0.3, 0.0, -0.3], [0.0, 4.0, 10.3]);
+    wall([0.0, 0.0, -0.3], [10.0, 4.0, 0.0]);
+    wall([0.0, 0.0, 10.0], [10.0, 4.0, 10.3]);
+    wall([10.0, 0.0, -0.3], [10.3, 4.0, 4.5]);
+    wall([10.0, 0.0, 5.5], [10.3, 4.0, 10.3]);
+    let placed = place_on(&scene, 0.25);
+    let held = placed.holding(Vec3::new(5.0, 1.5, 5.0));
+    let blend = held.first().expect("the room's").blend_distance;
+    assert!(
+        (0.35..=0.65).contains(&blend),
+        "half of a 1 m door: {blend}"
+    );
+}
+
+#[test]
 fn a_nook_in_a_room_gets_no_box_of_its_own_and_a_closet_does() {
     let placed = place_on(&six_levels::tiers(), 0.25);
     let small = |s: &&crate::placement::spaces::Space| !s.open && s.volume < NOOK;

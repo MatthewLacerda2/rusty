@@ -63,6 +63,22 @@ fn a_room_round_a_corner_is_split_and_one_with_a_pillar_is_not() {
 }
 
 #[test]
+fn a_box_just_past_the_most_is_split_where_its_halves_fit() {
+    let step = MOST_PAST * 1.1;
+    let mut scene = Scene::new();
+    room(&mut scene, (0.0, 0.0), (32.0, 16.0));
+    block(
+        &mut scene,
+        Vec3::new(16.0, 0.0, 16.0 - step),
+        Vec3::new(32.0, 4.0, 16.0),
+    );
+    let placed = place_on(&scene, 0.25);
+    let walled = placed.spaces().spaces.iter().filter(|s| !s.open);
+    assert_eq!(walled.count(), 1, "one space");
+    assert_eq!(placed.fitted().count(), 2, "{:?}", placed.plans);
+}
+
+#[test]
 fn a_wall_moved_changes_only_the_probes_of_the_rooms_beside_it() {
     let level = |wall: f32| {
         let mut scene = Scene::new();

@@ -11,7 +11,7 @@ use glam::{Quat, Vec3};
 
 use self::level::Level;
 use self::split::Fitted;
-use super::fit::each;
+use super::fit::{each, projects};
 use super::Layout;
 use rusty_scene::lighting::floor::FloorGrid;
 use rusty_scene::lighting::settings::ReflectionSettings;
@@ -108,8 +108,10 @@ pub fn plan_reflection_probes(
         .flatten()
         .collect();
     drop_nooks(&level, &mut fitted);
-    let free = |p: &ReflectionPlan| !manual.iter().any(|m| p.covered(m) >= 0.5);
-    let open = open::plan(&level).filter(free);
+    let taken = |p: &ReflectionPlan, m: &ReflectionProbe| p.covered(m) >= 0.5;
+    let open = open::plan(&level).filter(|p| !manual.iter().any(|m| taken(p, m)));
+    // One drawn unprojected fits no room.
+    let free = |p: &ReflectionPlan| !manual.iter().any(|m| projects(m) && taken(p, m));
     for space in &mut fitted {
         space.parts.retain(free);
     }

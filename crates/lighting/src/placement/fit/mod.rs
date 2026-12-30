@@ -127,7 +127,7 @@ pub(super) fn sees(rays: &Rays, from: Vec3, to: Vec3) -> bool {
 }
 
 /// As `ReflectionProbeUniform::of` sends it: the scene's fallback is drawn unprojected.
-fn projects(probe: &ReflectionProbe) -> bool {
+pub(super) fn projects(probe: &ReflectionProbe) -> bool {
     probe.box_projection && !probe.fallback
 }
 

@@ -455,14 +455,15 @@ spaces, with the floor plan for where an actor's eyes are.
     It keeps **0.5 m** from every surface, water included; a space too narrow for that
     takes its clearest point, and one wholly under water gets no probe.
   - **Blend distance.** 0.15 of the box's smaller level side, and at most half the width of
-    a doorway or mouth to the next space.
+    a doorway or mouth to the next space or to open air.
   - **Open air** shares one probe **without box projection**, at importance `0`, so the
     fitted ones (importance `1`) draw over it. It is captured outdoors, near the middle of
     where actors stand in the open.
   - A space under 8 m³ inside another's box (the nook under a ramp) gets none of its own.
   - `reflectionMaxProbes` is a ceiling the manual probes count against. Past it, split
-    spaces go back to one box each, those that lose the least by it first, and then the
-    largest boxes stay; a console warning says how many were wanted and placed. With the
+    spaces go back to one box each, those that lose the least by it first, every face
+    pulled in to pass no wall by more than 2 m (so round a long bend a box holds only part of
+    the space), and then the largest boxes stay; a console warning says how many were wanted and placed. With the
     manual probes already at it, none is placed.
 
   A level re-baked with nothing changed gets the same probes, and a wall moved inside it
@@ -481,7 +482,8 @@ box) or **placed** by this bake. A hand edit makes a probe manual: `Probe.Move`,
 and unticking *Manual*, which say otherwise), so a tuned box survives the next bake.
 Each bake **replaces the placed probes and keeps every manual one as it is** (position,
 box, settings), and plans around them: a placed reflection probe whose box a manual
-probe's volume (its turned box or sphere, not its bounds) covers by at least half is left out (that room is the manual probe's), and
+probe's volume (its turned box or sphere, not its bounds) covers by at least half is left out (that room is the manual probe's; one drawn without
+box projection, as the fallback is, keeps only the open air, never a room), and
 no placed light probe lands within half a step of a manual one. A manual `FillGrid`
 keeps its trilinear grid through any number of bakes. So a level can mix the two and still be regenerated after its static
 geometry moves. A saved probe without the flag loads as placed. `Probe.Clear()` /

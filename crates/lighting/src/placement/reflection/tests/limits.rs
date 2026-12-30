@@ -1,4 +1,5 @@
 use super::*;
+use crate::placement::reflection::split::MOST_PAST;
 use crate::placement::test_level::grid_of_rooms;
 use rusty_scene::ReflectionProbe;
 
@@ -35,6 +36,18 @@ fn past_the_ceiling_split_spaces_join_first_then_the_smallest_go() {
     assert!(all.len() > 2);
     let joined = plan_on(&scene, 0.25, (all.len() - 1, &[]));
     assert_eq!(joined.len(), 1, "the curve in one box");
+    let set = ReflectionProbeSet {
+        probes: joined.iter().map(ReflectionPlan::probe).collect(),
+        ..ReflectionProbeSet::default()
+    };
+    let past = FitScene::of(&scene).reflections(&set).through_walls;
+    let past = past.expect("a fitted box").worst;
+    assert!(
+        past <= MOST_PAST + 0.1,
+        "{past}: pulled in as its parts are"
+    );
+    let size = joined[0].box_max - joined[0].box_min;
+    assert!(joined[0].blend_distance <= size.x.min(size.z) * 0.15 + 1e-3);
     block(
         &mut scene,
         Vec3::new(30.0, -0.3, 0.0),
@@ -65,6 +78,29 @@ fn a_manual_probe_keeps_the_room_it_covers_and_no_other() {
         0,
         "it fills the ceiling"
     );
+}
+
+#[test]
+fn the_open_airs_probe_made_manual_or_the_fallback_takes_no_room() {
+    let mut scene = Scene::new();
+    let ground = (Vec3::new(-20.0, -0.6, -20.0), Vec3::new(30.0, -0.3, 30.0));
+    block(&mut scene, ground.0, ground.1);
+    room(&mut scene, (0.0, 0.0), (8.0, 8.0));
+    let layout = layout(&crate::placement::spaces::tests::solids(&scene), COARSE);
+    let plan = |manual: &[ReflectionProbe]| {
+        plan_reflection_probes(&scene, &layout, None, &Default::default(), manual)
+    };
+    let all = plan(&[]);
+    let (rooms, open): (Vec<_>, Vec<_>) = all.into_iter().partition(|p| p.box_projection);
+    let [open] = open[..] else {
+        panic!("one for the open air: {open:?}")
+    };
+    assert!(!rooms.is_empty() && rooms.iter().all(|p| p.covered(&open.probe()) > 0.5));
+    for (box_projection, fallback) in [(false, false), (false, true), (true, true)] {
+        let mut manual = open.probe();
+        (manual.box_projection, manual.fallback) = (box_projection, fallback);
+        assert_eq!(plan(&[manual]), rooms, "all but the open air's");
+    }
 }
 
 #[test]
