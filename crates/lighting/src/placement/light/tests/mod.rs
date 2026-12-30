@@ -3,12 +3,13 @@ use glam::{IVec3, Vec3};
 use super::super::fit::sees;
 use super::super::spaces::Spaces;
 use super::super::test_level::{block, boxes};
-use super::super::{survey, triangles, Layout};
+use super::super::{survey, triangles, Layout, Solid};
 use super::cubes::{share, Cube, Lattice};
 use super::{lit, plan_light_probes, stood_in, PROBE_CLEARANCE};
 use crate::lightmap::Rays;
 use rusty_scene::Scene;
 
+mod across;
 mod places;
 mod reach;
 mod spacing;

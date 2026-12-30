@@ -130,7 +130,7 @@ pub(super) fn stand(
             fine.push(at);
         }
     }
-    across::pair(layout, (spaces, lit), &fine, (lattice, roomy), kept);
+    across::pair(layout, (spaces, lit), fine, (lattice, roomy), kept);
 }
 
 /// From a cube's middle to places all over it, nearest first.

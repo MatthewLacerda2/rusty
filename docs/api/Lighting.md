@@ -444,7 +444,8 @@ actors stand in them.
   - **Beside a wall.** A point blends its four nearest probes and does not ask what stands
     between, so through a thin wall it may take light from the far side. The spacing is what
     holds that down: along the walls actors pass, a wall thinner than half the spacing that
-    has a probe by one side gets one by the other, about as near or nearer, unless there is
+    has a probe by one side gets one by the other, about as near or nearer to the wall
+    straight across, whatever stands by the wall (a crate, a bench, a post), unless there is
     no free place for it there (a solid, a sealed hollow, a gap too tight).
     `Lighting.GetBakeReport("probes")` measures it (a point is unreached when under half of
     its light comes from probes that see it); a wall that still leaks wants a manual probe

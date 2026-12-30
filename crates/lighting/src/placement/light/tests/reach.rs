@@ -86,22 +86,3 @@ fn each_storey_and_a_walkway_have_their_own() {
         assert!(far <= SPACING * 1.2, "{far} m off at {at}");
     }
 }
-
-#[test]
-fn a_thin_wall_wherever_it_stands_has_a_probe_as_near_on_either_side() {
-    let near_by = |x: f32| {
-        let mut scene = Scene::new();
-        add(&mut scene, [-7.0, -0.5, -4.0], [7.0, 0.0, 4.0]);
-        add(&mut scene, [x - 0.1, 0.0, -2.0], [x + 0.1, 4.0, 2.0]);
-        let placed = place(&scene);
-        for (side, z) in [(-0.11, 0.0), (0.11, 0.0), (-0.11, 0.9), (0.11, 0.9)] {
-            let at = Vec3::new(x + side, 1.0, z);
-            let past = placed.probes.iter().filter(|&&p| !placed.sees(at, p));
-            let past = past.map(|p| p.distance(at)).fold(f32::MAX, f32::min);
-            let own = placed.nearest(at);
-            assert!(own <= past + 0.02, "{own} m to {past} past it, at {at}");
-        }
-    };
-    // Across a cube of the finest.
-    (0..5).for_each(|k| near_by(k as f32 * 0.4));
-}
