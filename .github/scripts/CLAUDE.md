@@ -76,7 +76,8 @@ coder *changing* it must know.
   reads the line a run prints it in, and holds that line to the head's diff. `gate_modules.py`
   picks a changed `.rs`'s tests by folder and holds the smoke set and the crates told apart,
   `gate_names.py` finds who names a file, `gate_shaders.py` who builds a shader,
-  `gate_readers.py` who reads a page or guards a path (a test's `//! guards:` line),
+  `gate_readers.py` who reads a page or guards a path (a test's `//! guards:` line), `gate_config.py`
+  whether a change to nextest's config moves only what it prints,
   `gate_content.py` who plays a test game and who reads a content file of `engine/`, and `gate_suite.py` which root tests
   use a changed one. A new rule about a path goes in `gate_plan.py`; what it cannot place, or a plan that failed, runs everything.
 - **`.github/scripts/deps/` reads what an issue body says about its dependencies**

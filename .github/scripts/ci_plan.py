@@ -25,6 +25,7 @@ import os
 import subprocess
 import sys
 
+import gate_config
 import gate_plan
 import gate_run
 import ghrest
@@ -62,6 +63,7 @@ def report(p: Plan, names: list[str]) -> str:
     said = [f"runs {c}: the diff changes it, or a file it reads" for c in p.crates]
     said += [f"runs {c}'s {', '.join(modules)}: they hold or name what the diff changes" for c, modules in p.modules.items()]
     said += [f"with the smoke set: {p.smoke}"] if p.smoke else []
+    said += [p.let_through] if p.let_through else []
     said += [] if p.games else ["skips the test games: a signal, which the nightly run of main plays"]
     return "\n".join(said + [f"skips {n}: nothing in it names what the diff changes"
                              for n in names if n not in p.crates and n not in p.modules])
@@ -85,7 +87,8 @@ def decide(paths: list[str] | None, base: str) -> dict[str, str]:
     if isinstance(packages, str):
         return whole(packages)
     text = gate_plan.makefile_text_change(paths, base) if base else False
-    p = gate_plan.of(paths, packages, text)
+    printed = bool(base) and gate_config.printed_change(paths, base)
+    p = gate_plan.of(paths, packages, text, printed_only=printed)
     return outputs(paths, p, sorted(pkg["name"] for pkg in packages), gate_run.current())
 
 
@@ -96,7 +99,7 @@ def main() -> int:
     args = parser.parse_args()
     if args.pr:
         paths = pull_paths(os.environ.get("GITHUB_REPOSITORY", ""), args.pr)
-        if paths and "Makefile" in paths and args.base:  # its old text is read from the base
+        if paths and {"Makefile", gate_config.NEXTEST} & set(paths) and args.base:  # old text is read from the base
             subprocess.run(["git", "fetch", "--quiet", "--depth=1", "origin", args.base], cwd=ROOT, check=False)
     else:
         paths = diff_paths(args.base) if args.base else None

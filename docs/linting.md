@@ -250,8 +250,13 @@ guard, so keep helpers out of `tests/gpu/mod.rs`. **Markdown that code reads** (
 `game_claude.md`) runs the tests that read it, found by the string literals naming
 it (`gate_readers.py`): a test's module, a production reader as if it had changed and the
 tests that name it, every gate for a shared test helper. A change it cannot place
-(a manifest, the lockfile, the toolchain, the `Makefile`, a workflow, a fixture,
-a new folder of `engine/`) runs every gate, and says which path and why.
+(a manifest, the lockfile, the toolchain, cargo's or nextest's config, the `Makefile`, a
+workflow, a fixture, a new folder of `engine/`) runs every gate, and says which path and
+why. **One change to `.config/nextest.toml` adds no test** (`gate_config.py`): to the filter
+of an override whose only other key is `success-output` (the printed list a new GPU
+tolerance test joins), or to its comments; the plan says so. A timeout, a test group, a
+profile, an override added, moved or with another key, or a side that cannot be read or
+parsed, still runs every gate.
 
 **The engine's content** (`engine/textures/`, `materials/`, `models/`, `scripts/`, `fonts/`,
 `icon/`; `gate_content.py`) is placed by who reads it, as a code-read page is, since no
