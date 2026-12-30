@@ -47,7 +47,7 @@ lists the valid ones — a typo like `"basecolour"` never silently bakes linear 
 | `height` | linear, **16-bit** | the input's **R written to RGB**, A opaque (the material's `height_map`, read from R: white the surface, black the deepest point) |
 | `data` | linear, **16-bit** | — (height/masks/anything raw; the explicit way to get unencoded output) |
 
-Every slot bakes 8 bits per channel except `data`, `normal16` and `height`, which bake a
+To a PNG, every slot bakes 8 bits per channel except `data`, `normal16` and `height`, which bake a
 **16-bit** PNG (#1491, #2002): a height field used as displacement or a terrain
 heightmap keeps 65536 levels instead of terracing into 256 steps, and a normal map
 keeps slopes under about 0.004 that 8 bits round flat (a mirror-polished stone, a
@@ -63,6 +63,14 @@ bytes a texel (twice an 8-bit map, eight times BC5; `Assets.md`, `textureType`),
 A `height` map's parallax reads the file as uploaded, BC4 by default, which marches
 without visible terracing (`Material.md`, `SetHeightMap`).
 
+**A float bake.** A `path` ending `.hdr` (Radiance RGBE) or `.exr` (OpenEXR), in any
+case, gets **linear floats**, the values the graph gives: not clamped at 1, not sRGB
+encoded and not dithered, whatever the slot. The slot's channel packing still applies, and
+alpha is dropped. A texel that is not a number or is negative is written 0, and one above
+65504 is written 65504, as the import cleans it ([`Assets`](Assets.md), *HDR images*).
+`.hdr` keeps eight bits against a texel's largest channel; `.exr` keeps 32-bit floats.
+`Texture.Bake` takes such a path; `BakeSet`, `BakeMeshMaps` and `Preview` write PNGs.
+
 `orm` is only another name for the glTF metallic-roughness packing, not an
 occlusion-roughness-metallic map: nothing is written to R, so bake occlusion as its
 own `occlusion` output (`occlusion_map`) rather than naming an `orm` file there.
@@ -77,7 +85,7 @@ verb and the path: `Texture.BakeSet: cannot write <path>: <os error>`.
 (2048 by default, `Assets.SetTextureImportSettings`). Every texture bake
 (`Bake`, `BakeSet`, `BakeMeshMaps`, a material's `maps`) raises or lowers a Max Size
 the engine chose to fit its longer side (the next of 2048, 4096 or 8192), writing
-the `.meta` before the PNG, and never touches one the developer chose (Assets'
+the `.meta` before the image, and never touches one the developer chose (Assets'
 `maxSizeChosen`: set by changing `maxSize` there or in the inspector): that file is
 warned of once on import when it is shrunk. A `.meta` without that key, such as
 the one a material slot writes, holds the engine's. A bake whose longer side is
@@ -88,7 +96,7 @@ above 8192, the largest Max Size, is refused before it writes anything, a folder
 The returned `path` drops straight into a material slot, e.g.
 `Material.SetTexture(id, Texture.Bake(recipe, "out/albedo.png", "base_color"))`.
 Baking again to a path already on screen shows the new texels on the next frame —
-the renderer re-reads every PNG a bake writes — and a material that named the path
+the renderer re-reads every file a bake writes — and a material that named the path
 before the file existed picks it up once it is baked (#689).
 
 ### A whole map set from one graph — `Texture.BakeSet`
@@ -761,7 +769,7 @@ and `flood_fill` reads it as a mask, its readers the islands it found.
 - `sharpen {intensity=1, radius=0.004}` (*filter*, 1 input): an unsharp mask,
   `c + intensity × (c − blur(c))` with a Gaussian of `radius` (a tile fraction, about
   two pixels at 512²): crisps an `image` input or a blurred chain. Unclamped, so a
-  hard edge overshoots until the bake clamps it.
+  hard edge overshoots until a bake to bytes clamps it.
 - `slope_blur {intensity, samples=8, mode="blur"|"min"|"max"}` (*filter*, 2 inputs:
   image, slope): smears input 1 down the slopes of input 2's red, like Substance's
   *Slope Blur*: each pixel reads itself and `samples` points (1–64) beyond it along
@@ -1127,6 +1135,9 @@ Slabs that fit a sidewalk: `slab_m` = its width ÷ `round(width / 1.5)`, and `ti
 of them. `Triplanar` anchors joints to the world, not to the kerb: paving that must line up
 with one needs mesh UVs in metres.
 
+`Material.ApplyStyle` ([`Material`](Material.md#texturing-a-whole-model-from-a-style-materialapplystyle))
+does all of this for a model whose materials say what surface they are.
+
 Every material is held by one test (`tests/texture_library/`): it bakes, tiles, changes
 with `wear` and the seed, keeps base colour in a physically plausible range, uses its
 roughness, normal and height ranges, tilts no more and is no rougher or smoother than its
@@ -1189,20 +1200,25 @@ checkout (the sphere, the plane with `repeats = 3`, and the plane at its real si
 
 #### Skies — `engine/textures/library/skies/`
 
-Four skies as graphs, each a 2:1 equirectangular panorama for `Lighting.SetSkybox`:
-clouds lie on a flat layer overhead, stars are spread by direction, and a fine dither
-hides 8-bit banding. Instance one at `size = {4096, 2048}` and bake it with the
-`base_color` slot (the sky pass shows the file's bytes as they are). The light to put
-in the scene with each is in `Lighting.md`, *Skies from the library*.
+Four skies as graphs, each a 2:1 equirectangular panorama in linear radiance for
+`Lighting.SetSkybox`: clouds lie on a flat layer overhead, stars are spread by direction, and
+the sun or moon is a disc 0.53° across, far above 1. Instance one at `size = {4096, 2048}` and
+bake it to a `.hdr` (or `.exr`) with the `base_color` slot; an 8-bit file clamps it at 1. The
+light to put in the scene with each is in `Lighting.md`, *Skies from the library*.
+
+At 4096 × 2048 the disc is 6 texels across. At 2048 × 1024 it is 3: it shows blocky, and how
+bright it comes out depends on where it falls between texels. At 1024 × 512 it is one or two
+texels. At its real size the moon is a small bright disc whose seas show only zoomed in.
 
 | Graph | Reads as | Params (default) |
 |---|---|---|
-| `sky_morning` | low warm sun, pale haze at the horizon, thin high clouds | `sun_height` 12, `sun_azimuth` 110, `cloud_cover` 0.12, `high_cloud` 0.65, `haze` 0.65 |
-| `sky_afternoon` | clear blue, scattered white clouds, a high sun | `sun_height` 55, `sun_azimuth` 220, `cloud_cover` 0.4, `high_cloud` 0.25, `haze` 0.3 |
-| `sky_evening` | a sunset, lit clouds, orange to violet to blue | `sun_height` 4, `sun_azimuth` 250, `cloud_cover` 0.45, `high_cloud` 0.55, `haze` 0.4 |
-| `sky_night` | a moon, stars, a faint Milky Way, a few dark clouds | `moon_height` 32, `moon_azimuth` 160, `cloud_cover` 0.42, `haze` 0.3 |
+| `sky_morning` | low warm sun, pale haze at the horizon, thin high clouds | `sun_height` 12, `sun_azimuth` 110, `cloud_cover` 0.12, `high_cloud` 0.65, `haze` 0.65, `sun_brightness` 8000 |
+| `sky_afternoon` | clear blue, scattered white clouds, a high sun | `sun_height` 55, `sun_azimuth` 220, `cloud_cover` 0.4, `high_cloud` 0.25, `haze` 0.3, `sun_brightness` 20000 |
+| `sky_evening` | a sunset, lit clouds, orange to violet to blue | `sun_height` 4, `sun_azimuth` 250, `cloud_cover` 0.45, `high_cloud` 0.55, `haze` 0.4, `sun_brightness` 3000 |
+| `sky_night` | a moon, stars, a faint Milky Way, a few dark clouds | `moon_height` 32, `moon_azimuth` 160, `cloud_cover` 0.42, `haze` 0.3, `moon_brightness` 6 |
 
-Heights and azimuths are degrees; cover and haze run 0 to 1. The instance `seed`
+Heights and azimuths are degrees; cover and haze run 0 to 1; the brightnesses are the disc's
+radiance, 0 to 65504, where the plain sky is near 1. The instance `seed`
 reshuffles the clouds, and at night the stars, which are the same at every bake size. The day skies keep their colours at
 any sun height: moving `sun_height` moves the sun, so pick the sky for the time of
 day first. A 4096 × 2048 bake takes a release build tens of seconds and about
@@ -1212,7 +1228,7 @@ day first. A 4096 × 2048 bake takes a release build tens of seconds and about
 local path = Texture.Bake({ size = {4096, 2048}, nodes = {
     { id = "sky", op = "graph", path = "engine/textures/library/skies/sky_evening.graph.json",
       params = { cloud_cover = 0.6 }, seed = 3 } } },
-  "assets/textures/sky_evening.png", "base_color")
+  "assets/textures/sky_evening.hdr", "base_color")
 Lighting.SetSkybox(path)
 ```
 

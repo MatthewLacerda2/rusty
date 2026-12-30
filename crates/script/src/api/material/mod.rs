@@ -4,6 +4,7 @@ mod library;
 mod measure;
 pub(crate) mod shader;
 mod slots;
+mod style;
 mod surface;
 
 use std::cell::RefCell;
@@ -27,6 +28,7 @@ pub fn register(lua: &Lua, scene: ApiCell<Scene>) -> Reg {
     library::register(lua, &table, scene)?;
     measure::register(lua, &table, scene)?;
     slots::register(lua, &table, scene)?;
+    style::register(lua, &table, scene)?;
     surface::register(lua, &table, scene)?;
     shader::params::register(lua, &table, scene)?;
     shader::textures::register(lua, &table, scene)?;

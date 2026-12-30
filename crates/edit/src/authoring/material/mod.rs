@@ -9,9 +9,11 @@ mod fonts;
 mod graphs;
 mod library;
 mod maps;
+mod measure;
 mod shader_params;
 mod slots;
 mod sources;
+mod style;
 mod surface;
 
 use std::collections::BTreeMap;
@@ -37,6 +39,7 @@ pub use library::{
     MaterialUser,
 };
 pub use maps::{bake_maps, rebake_maps, MAPS_DIR};
+pub use measure::{surfaces, SlotSurface};
 pub use shader_params::{
     clear_entity_shader_param, entity_shader_param, entity_shader_param_with,
     set_entity_shader_param, set_entity_shader_param_with, set_shader, set_shader_param,
@@ -44,6 +47,7 @@ pub use shader_params::{
 };
 pub use slots::{keys, set_slot, slot_count};
 pub use sources::{load_recipe, Loaded};
+pub use style::{apply_style, is_style_key, Applied};
 pub use surface::{import_field, import_reflectance, SURFACE_FIELDS};
 
 use rusty_asset::MapRef;
