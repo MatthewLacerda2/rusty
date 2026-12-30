@@ -66,7 +66,7 @@ fn stood_in(floor: &FloorGrid, lattice: Lattice) -> Set<IVec3> {
         let first = cube(lo).ceil().as_ivec3();
         let last = cube(hi).floor().as_ivec3();
         for z in first.z..=last.z {
-            for y in first.y..=last.y {
+            for y in first.y..=last.y.max(first.y) {
                 out.extend((first.x..=last.x).map(|x| IVec3::new(x, y, z)));
             }
         }

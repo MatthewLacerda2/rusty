@@ -34,8 +34,8 @@ Probes are addressed by **index** (0-based, in placement order), not by entity i
 A probe is **manual** or **placed** (#1737). `Add` and `FillGrid` make manual probes;
 `Lighting.Bake()` / Generate Lighting make placed ones. `Move` is a hand edit, so it
 makes the probe manual too: the next bake would otherwise put it back. Every bake
-replaces the placed probes and keeps the manual ones where they are, placing no probe
-within half a step of one. `SetManual` turns either into the other; a saved probe
+replaces the placed probes and keeps the manual ones where they are, crowding none that
+stands in the open beside a placed one (`Lighting.md`, *Manual vs. placed*). `SetManual` turns either into the other; a saved probe
 without the flag loads as placed. `Clear` removes both kinds.
 
 | Function | Signature | Returns |

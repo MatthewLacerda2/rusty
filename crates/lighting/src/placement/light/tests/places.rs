@@ -119,3 +119,12 @@ fn a_broken_spacing_is_held_to_what_places_some() {
     assert!(!of(16.0).is_empty());
     assert_eq!(of(f32::INFINITY), of(16.0));
 }
+
+#[test]
+fn a_wide_spacing_still_places_by_where_actors_stand() {
+    let scene = yard();
+    let floor = survey(&scene, None, 0.5);
+    let layout = layout(&scene);
+    let count = |floor| plan_light_probes(&scene, &layout, floor, 10.0, &[]).len();
+    assert!(count(floor.as_ref()) > count(None));
+}
