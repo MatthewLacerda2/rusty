@@ -46,22 +46,24 @@ def printed_only(old: str | None, new: str | None) -> bool:
         return False
 
 
-def printed_change(paths: list[str], against: str | None = None, root: Path = fuzz_gate.ROOT) -> bool:
-    """Whether `paths` holds a change to the config that only moves what it prints, from the merge
-    base of `origin/main` and `HEAD` (or commit `against`) to the checkout at `root`. False when
-    it is not changed, or either version cannot be read."""
-    if NEXTEST not in paths:
-        return False
+def sides(path: str, against: str | None = None, root: Path = fuzz_gate.ROOT) -> tuple[str | None, str | None]:
+    """`path` as the merge base of `origin/main` and `HEAD` (or commit `against`) holds it, and as
+    the checkout at `root` does; `None` for a side that is not there or cannot be read."""
 
     def git(*args: str) -> str | None:
         run = subprocess.run(["git", *args], cwd=root, capture_output=True)
         return run.stdout.decode(errors="replace") if run.returncode == 0 else None
 
     base = git("rev-parse", "--verify", f"{against}^{{commit}}") if against else git("merge-base", "origin/main", "HEAD")
-    if not base or not base.strip():
-        return False
     try:
-        new = (root / NEXTEST).read_text(encoding="utf-8")
+        new = (root / path).read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError):
-        return False
-    return printed_only(git("show", f"{base.strip()}:{NEXTEST}"), new)
+        new = None
+    old = git("show", f"{base.strip()}:{path}") if base and base.strip() else None
+    return old, new
+
+
+def printed_change(paths: list[str], against: str | None = None, root: Path = fuzz_gate.ROOT) -> bool:
+    """Whether `paths` holds a change to the config that only moves what it prints (`sides`).
+    False when it is not changed, or either version cannot be read."""
+    return NEXTEST in paths and printed_only(*sides(NEXTEST, against, root))

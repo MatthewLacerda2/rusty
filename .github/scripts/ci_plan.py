@@ -88,7 +88,7 @@ def decide(paths: list[str] | None, base: str) -> dict[str, str]:
         return whole(packages)
     text = gate_plan.makefile_text_change(paths, base) if base else False
     printed = bool(base) and gate_config.printed_change(paths, base)
-    p = gate_plan.of(paths, packages, text, printed_only=printed)
+    p = gate_plan.of(paths, packages, text, printed_only=printed, against=base or None)
     return outputs(paths, p, sorted(pkg["name"] for pkg in packages), gate_run.current())
 
 
@@ -99,7 +99,8 @@ def main() -> int:
     args = parser.parse_args()
     if args.pr:
         paths = pull_paths(os.environ.get("GITHUB_REPOSITORY", ""), args.pr)
-        if paths and {"Makefile", gate_config.NEXTEST} & set(paths) and args.base:  # old text is read from the base
+        compared = {"Makefile", gate_config.NEXTEST}
+        if paths and args.base and any(p in compared or p.endswith("Cargo.toml") for p in paths):  # old text is read from the base
             subprocess.run(["git", "fetch", "--quiet", "--depth=1", "origin", args.base], cwd=ROOT, check=False)
     else:
         paths = diff_paths(args.base) if args.base else None
