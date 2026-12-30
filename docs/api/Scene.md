@@ -642,10 +642,10 @@ one name and never drift.
   node path, so a Scale Factor change (`Assets.SetModelImportSettings`) or a re-written
   file rebuilds the open scene's instances from the new import at once and every other
   scene's on load, and an edit made to a part (a moved wall, a renamed node) is an
-  override that survives it. The model's materials (`kit.glb::Wood`, or the one
-  `kit.glb::#default` its unmaterialled nodes share) are the scene's once placed: an
-  edit to one (`Material.SetColor`) shows on every instance of the model and survives
-  a re-import, Play→Stop and a load, as Unity's extracted material does. The prefab verbs below work on it (`ListPrefabOverrides`,
+  override that survives it. The model's slots name materials of the scene
+  (`Wood`, or the one `kit.glb::#default` its unmaterialled nodes share): an edit to one
+  (`Material.SetColor`) shows on every instance that wears it and survives a re-import,
+  Play→Stop and a load. The prefab verbs below work on it (`ListPrefabOverrides`,
   `RevertPrefabOverrides`, `ReimportPrefab`, `RevertPrefabField`) except the two
   apply-to-source ones, which error: a model is read-only, as in Unity. The instance
   takes the file's node tree too (#1665): a node added to the file is spawned under

@@ -117,8 +117,7 @@ fn measured_map(img: &ImageComponent) -> Option<&MapRef> {
     (!is_render_texture(map.as_str())).then_some(map)
 }
 
-/// The size in texels `map`'s file header gives, a texture an import extracted
-/// read where the import cache holds it.
+/// The size in texels `map`'s file header gives.
 fn header(map: &MapRef) -> Option<Vec2> {
     let (w, h) = image::image_dimensions(map.file()?).ok()?;
     Some(Vec2::new(w as f32, h as f32))

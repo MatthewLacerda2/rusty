@@ -1,4 +1,4 @@
-//! glTF 2.0 import: meshes and materials (`import`), the skeleton (`skin`), the
+//! glTF 2.0 import: meshes and material names (`import`), the skeleton (`skin`), the
 //! animation clips (`anim`) and the node hierarchy that places the meshes (`nodes`).
 
 mod anim;
