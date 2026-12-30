@@ -1,0 +1,142 @@
+//! A level's rooms, corridors, streets and crossings: its open air, cut where it narrows.
+
+mod air;
+mod clearance;
+mod columns;
+mod cut;
+mod flat;
+mod inside;
+mod lid;
+mod merge;
+mod openings;
+mod part;
+mod space;
+
+use std::sync::Mutex;
+
+use glam::Vec3;
+
+use self::air::Air;
+use self::columns::Columns;
+pub use self::openings::Opening;
+pub use self::space::Space;
+use super::occupancy::{Occupancy, Solid};
+
+/// Metres.
+pub const CELL: f32 = 0.25;
+/// Cells, 11 bytes each.
+const MOST: usize = 64_000_000;
+const COLUMNS: usize = 1 << 24;
+const BLOCKS: usize = 1 << 25;
+/// Metres: a disc this wide has no walls at its sides.
+const WIDE: f32 = 16.0;
+const NEAR: f32 = 4.0;
+/// A street is 0.71 of its crossing's width, a corridor 0.85 of its turn's.
+const NARROWS: f32 = 0.75;
+/// How much a rise counts: one cut parts a gallery from its hall, one two low rooms at an arch.
+const TALL: [f32; 2] = [1.0, 2.5];
+
+pub struct Spaces {
+    pub spaces: Vec<Space>,
+    pub openings: Vec<Opening>,
+    air: Air,
+    label: Vec<u32>,
+}
+
+impl Spaces {
+    /// The cell, in metres, grows until the level fits.
+    pub fn find(solids: &[Solid], cell: f32) -> Option<Self> {
+        Self::capped(solids, cell, MOST)
+    }
+
+    fn capped(solids: &[Solid], cell: f32, most: usize) -> Option<Self> {
+        let air = fitting(solids, cell, most)?;
+        let mut label = Vec::new();
+        for tall in TALL {
+            clearance::measure(&air, tall);
+            if label.is_empty() {
+                let cells = 0..air.clear.len();
+                label = cells.map(|c| u32::from(air.is_open(c))).collect();
+            }
+            let up = flat::uphill(&air, tall);
+            cut::cut(&air, &up, &mut label);
+        }
+        let spaces = space::describe(&air, &mut label);
+        Some(Self {
+            openings: openings::between(&air, &label),
+            spaces,
+            air,
+            label,
+        })
+    }
+
+    pub fn cell(&self) -> f32 {
+        self.air.columns.frame.cell
+    }
+
+    /// Its place in `spaces`.
+    pub fn at(&self, p: Vec3) -> Option<usize> {
+        let frame = &self.air.columns.frame;
+        let at = ((p - frame.origin) / frame.cell).floor().as_ivec3();
+        let label = self.label[self.air.cell(at.to_array())?];
+        (label != cut::NONE).then_some(label as usize)
+    }
+
+    pub fn cells(&self) -> impl Iterator<Item = (Vec3, usize)> + '_ {
+        (self.label.iter().enumerate())
+            .filter(|(_, &l)| l != cut::NONE)
+            .map(|(c, &l)| (self.air.centre(c), l as usize))
+    }
+}
+
+fn fitting(solids: &[Solid], cell: f32, most: usize) -> Option<Air> {
+    let grid = |cell: f32| {
+        let small = |[x, y, z]: [usize; 3]| {
+            let flat = x.saturating_mul(z);
+            flat <= COLUMNS && flat.saturating_mul(y) / air::CELLS <= BLOCKS
+        };
+        let mut frame = Occupancy::frame(solids, cell, small)?;
+        frame.dims[1] += (NEAR / frame.cell).ceil() as usize;
+        Some(Air::of(Columns::of(frame, solids)))
+    };
+    let all = Occupancy::frame(solids, cell, |_| true)?.dims;
+    let mut cell = cell;
+    if all.iter().fold(1usize, |n, &d| n.saturating_mul(d)) > most {
+        // A city's fine grid is what does not fit.
+        let coarse = grid(cell * 4.0)?;
+        let grown = coarse.columns.frame.cell / cell;
+        let need = coarse.cells() as f32 * grown.powi(3) / most as f32;
+        cell *= need.cbrt().max(1.0);
+    }
+    loop {
+        let air = grid(cell)?;
+        if air.cells() <= most {
+            return Some(air.stored());
+        }
+        cell = air.columns.frame.cell * 1.1;
+    }
+}
+
+fn ratio(own: u16, wide: u16) -> bool {
+    f32::from(own) < f32::from(wide) * NARROWS
+}
+
+/// On every core, in no order.
+fn share<T: Send>(work: Vec<T>, f: impl Fn(T) + Sync) {
+    let threads = std::thread::available_parallelism().map_or(1, |n| n.get());
+    let work = Mutex::new(work.into_iter());
+    let next = || work.lock().unwrap_or_else(|e| e.into_inner()).next();
+    std::thread::scope(|s| {
+        for _ in 0..threads {
+            s.spawn(|| {
+                while let Some(item) = next() {
+                    f(item);
+                }
+            });
+        }
+    });
+}
+
+#[cfg(test)]
+#[path = "tests/mod.rs"]
+mod tests;
