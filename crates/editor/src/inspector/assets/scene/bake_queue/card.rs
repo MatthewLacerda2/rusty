@@ -12,7 +12,7 @@ use rusty_scene::Scene;
 const LOOK_AGAIN: Duration = Duration::from_secs(1);
 
 pub fn draw(ui: &mut egui::Ui, editor: &mut EditorUi, scene: &mut Scene) {
-    if let Some(spot) = &scene.lighting_queue {
+    if let Some(spot) = &scene.lighting_queue.spot {
         ui.label(format!(
             "Bake queue: {}",
             spot.line(&scene.lighting_bake_status)
@@ -35,7 +35,7 @@ pub fn draw(ui: &mut egui::Ui, editor: &mut EditorUi, scene: &mut Scene) {
             .on_disabled_hover_text("Save the scene, stop Play and wait for the bake first")
             .clicked();
         if clicked {
-            scene.lighting_queue_requested = true;
+            scene.lighting_queue.requested = true;
             editor.dev.bake_queue.seen = None;
         }
     });

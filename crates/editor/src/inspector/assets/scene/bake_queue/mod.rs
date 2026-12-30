@@ -66,7 +66,7 @@ pub fn wake(editor: &EditorUi, ctx: &egui::Context, scene: &Scene) {
 }
 
 fn take_request(editor: &mut EditorUi, scene: &mut Scene, console: &mut ConsoleLogs) {
-    if !std::mem::take(&mut scene.lighting_queue_requested) {
+    if !std::mem::take(&mut scene.lighting_queue.requested) {
         return;
     }
     let refuse = |scene: &mut Scene, console: &mut ConsoleLogs, why: String| {
@@ -187,10 +187,10 @@ fn put_spot(editor: &EditorUi, scene: &mut Scene) {
     let total = queue.runner.queue().scenes.len();
     let (index, file) = match &queue.current {
         Some((index, file)) => (index + 1, file.clone()),
-        None if scene.lighting_queue.is_some() => return,
+        None if scene.lighting_queue.spot.is_some() => return,
         None => (0, String::new()),
     };
-    scene.lighting_queue = Some(QueueSpot {
+    scene.lighting_queue.spot = Some(QueueSpot {
         index,
         total,
         scene: file,
@@ -201,7 +201,7 @@ fn end(editor: &mut EditorUi, scene: &mut Scene, console: &mut ConsoleLogs, erro
     let Some(queue) = editor.dev.bake_queue.running.take() else {
         return;
     };
-    scene.lighting_queue = None;
+    scene.lighting_queue.spot = None;
     let elsewhere = editor.current_scene_path().as_deref() != Some(&queue.origin);
     if !editor.unsaved(scene) && (elsewhere || baked(&queue)) {
         reopen(editor, scene, console, &queue);

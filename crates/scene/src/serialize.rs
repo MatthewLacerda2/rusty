@@ -31,6 +31,8 @@ pub struct SceneData {
     pub selected_entity_id: Option<u32>,
     #[serde(default = "default_skybox_path")]
     pub skybox_path: String,
+    #[serde(default, skip_serializing_if = "crate::SkyboxSettings::is_default")]
+    pub skybox: crate::SkyboxSettings,
     #[serde(default = "default_ambient_color")]
     pub ambient_color: Vec3,
     #[serde(default = "default_ambient_intensity")]

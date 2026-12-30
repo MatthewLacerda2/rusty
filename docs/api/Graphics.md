@@ -1133,7 +1133,8 @@ Graphics.SetCustomEffects({})           -- off again
   binding 3 is **the previous frame's** result of this chain, for feedback effects
   (black on the first frame, after a resize and in a newly loaded scene; after the list
   was empty for a while, the last frame it ran); bindings 0, 4 and 5 are the post
-  params, scene depth and skybox, as for the built-in passes; group 1 is the
+  params, scene depth and skybox (the panorama as its file holds it, without the scene's
+  exposure, rotation and tint), as for the built-in passes; group 1 is the
   module's runtime params (see *Post params* below).
 - **Where it lives.** The list is saved with the volume, and the Inspector's
   **Custom Effects** section (add by name, reorder, remove) edits the same field. No

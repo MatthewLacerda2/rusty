@@ -1,7 +1,7 @@
 use crate::gpu::ops::CountedQueue as _;
 use glam::Vec3;
 
-use crate::gpu::uniforms::{ProceduralSkyUniform, MAX_DIRECTIONAL_LIGHTS};
+use crate::gpu::uniforms::{panorama, ProceduralSkyUniform, MAX_DIRECTIONAL_LIGHTS};
 use crate::ibl::cubemap_capture::CaptureMode;
 use crate::ibl::reflection_probes::MAX_REFLECTION_PROBES;
 use crate::{AmbientLightUniform, DirectionalLightUniform, LightingUniform};
@@ -13,6 +13,7 @@ pub(crate) fn default_lighting_uniform(scene: &Scene) -> LightingUniform {
     LightingUniform {
         ambient: scene_ambient(scene),
         sky: ProceduralSkyUniform::from_settings(&scene.sky),
+        panorama: panorama(&scene.skybox),
         dir_lights: [bytemuck::Zeroable::zeroed(); MAX_DIRECTIONAL_LIGHTS],
         num_dir_lights: 0,
         sky_textured: 0.0,

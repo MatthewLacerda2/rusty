@@ -52,6 +52,7 @@ pub const MODULES: &[&str] = &[
     "ibl/ggx.wgsl",
     "sky/motion.wgsl",
     "sky/air.wgsl",
+    "sky/panorama.wgsl",
     "forward/bake_bits.wgsl",
     "forward/grass.wgsl",
     "forward/particle_mesh.wgsl",

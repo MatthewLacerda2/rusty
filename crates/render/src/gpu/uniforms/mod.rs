@@ -21,7 +21,7 @@ pub(crate) use material::{
     MATERIAL_DATA_WORDS,
 };
 pub(crate) use records::{RecordTable, RecordWords};
-pub(crate) use sky::ProceduralSkyUniform;
+pub(crate) use sky::{panorama, ProceduralSkyUniform};
 
 #[repr(C)]
 #[derive(Copy, Clone, Debug, bytemuck::Pod, bytemuck::Zeroable)]
@@ -112,9 +112,11 @@ pub(crate) const MAX_DIRECTIONAL_LIGHTS: usize = 4;
 #[repr(C)]
 #[derive(Copy, Clone, Debug, bytemuck::Pod, bytemuck::Zeroable)]
 pub(crate) struct LightingUniform {
-    // `ambient` then `sky` lead the struct: `sky_gradient.wgsl` binds that prefix alone.
+    // `ambient` then `sky` lead the struct: the sky passes bind that prefix, `skybox.wgsl` with
+    // `panorama` after them.
     pub ambient: AmbientLightUniform,
     pub sky: ProceduralSkyUniform,
+    pub panorama: [f32; 4],
     pub dir_lights: [DirectionalLightUniform; MAX_DIRECTIONAL_LIGHTS],
     pub num_dir_lights: u32,
     pub sky_textured: f32,

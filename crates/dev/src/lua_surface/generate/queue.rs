@@ -130,7 +130,7 @@ fn register_async(lua: &Lua, table: &Table, ctx: &ApiCtx) -> Reg {
 const UNSAVED_ASYNC: &str = "Lighting.GenerateScenesAsync: save the scene first";
 
 fn ask_editor(scene: &mut Scene) {
-    scene.lighting_queue_requested = true;
+    scene.lighting_queue.requested = true;
     scene.lighting_bake_status = BakeStatus::Requested;
     rusty_core::wake::frame();
 }
