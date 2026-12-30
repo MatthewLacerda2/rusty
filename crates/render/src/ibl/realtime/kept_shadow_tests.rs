@@ -3,6 +3,7 @@
 use glam::Vec3;
 
 use super::mode_tests::uncompressed;
+use super::room_tests::{read_slot, RES};
 use super::shadow_tests::{block, draw, hall, lamp, ATLAS};
 use crate::Renderer;
 use rusty_scene::{Scene, TimeSlicing};
@@ -14,6 +15,9 @@ fn two_probes() -> Option<(Renderer, Scene, [u32; 3])> {
     r.quality.shadows.lamp_atlas_resolution = 2 * ATLAS;
     r.quality.realtime_reflection_probes.faces_per_frame = 7;
     let mut scene = hall(0);
+    for z in [9.0, 13.0] {
+        block(&mut scene, Vec3::new(0.0, 1.2, z), Vec3::splat(0.6));
+    }
     let mut other = scene.reflection_probes.probes[0].clone();
     other.id = Default::default();
     scene.reflection_probes.probes.push(other);
@@ -42,13 +46,34 @@ fn baked(r: &mut Renderer, scene: &Scene, probe: usize) -> u32 {
     tiles
 }
 
+/// The tiles baked by five captures of the two probes in turns, and what the first then reflects.
+fn turns(casts: bool, before: fn(&mut Renderer)) -> Option<([u32; 5], Vec<Vec<Vec3>>)> {
+    let (mut r, mut scene, lamps) = two_probes()?;
+    for lamp in lamps {
+        scene.world.light_mut(lamp).unwrap().cast_shadows = casts;
+    }
+    let counts = [0, 0, 1, 1, 0].map(|probe| {
+        before(&mut r);
+        baked(&mut r, &scene, probe)
+    });
+    let [key, _] = r.realtime_probes.keys(0);
+    let slot = r.reflection_probes.slot(&key, RES).expect("resident");
+    Some((counts, read_slot(&r, slot, 0)))
+}
+
 #[test]
 fn gpu_the_next_capture_of_either_probe_bakes_none_of_its_tiles_again() {
-    let Some((mut r, scene, _)) = two_probes() else {
+    let forget = |r: &mut Renderer| r.shadow_renderer.invalidate_static_cache();
+    let (Some(kept), Some(again), Some(open)) = (
+        turns(true, |_| ()),
+        turns(true, forget),
+        turns(false, |_| ()),
+    ) else {
         return;
     };
-    let counts = [0, 0, 1, 1, 0].map(|probe| baked(&mut r, &scene, probe));
-    assert_eq!(counts, [18, 0, 0, 0, 0]);
+    assert_eq!((kept.0, again.0), ([18, 0, 0, 0, 0], [18; 5]));
+    assert!(kept.1 == again.1, "kept tiles reflect as new ones do");
+    assert!(kept.1 != open.1, "control: the shadows show in it");
 }
 
 #[test]
