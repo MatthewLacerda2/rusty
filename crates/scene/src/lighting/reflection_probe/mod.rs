@@ -4,6 +4,7 @@ mod inspected;
 mod projection;
 mod realtime;
 mod set;
+mod slabs;
 mod volume;
 
 use std::ops::RangeInclusive;

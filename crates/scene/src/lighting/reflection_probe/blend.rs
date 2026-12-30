@@ -1,5 +1,6 @@
 use glam::{Quat, Vec3};
 
+use super::slabs::Slabs;
 use super::volume::ProbeFrame;
 use super::{ProbeShape, ReflectionProbe, ReflectionProbeSet};
 
@@ -56,7 +57,10 @@ fn falloff(outside: f32, blend_distance: f32) -> f32 {
 
 impl ReflectionProbeSet {
     pub fn blend(&self, point: Vec3) -> Option<ProbeBlend> {
-        pick(&self.probes, point, |i| self.probes[i].influence(point))
+        let all = 0..self.probes.len();
+        pick(&self.probes, all, point, |i| {
+            self.probes[i].influence(point)
+        })
     }
 
     pub fn prepared(&self) -> PreparedProbes {
@@ -70,6 +74,7 @@ impl ReflectionProbeSet {
 /// agree bit for bit.
 fn pick(
     probes: &[ReflectionProbe],
+    among: impl Iterator<Item = usize>,
     point: Vec3,
     influence: impl Fn(usize) -> f32,
 ) -> Option<ProbeBlend> {
@@ -82,7 +87,7 @@ fn pick(
             .then(a.cmp(&b))
     };
     let (mut top, mut next) = (None::<(usize, f32)>, None::<(usize, f32)>);
-    for i in 0..probes.len() {
+    for i in among {
         let c = (i, influence(i));
         if c.1 <= 0.0 {
             continue;
@@ -122,6 +127,7 @@ fn pick(
 pub struct PreparedProbes {
     probes: Vec<ReflectionProbe>,
     frames: Vec<(ProbeFrame, Option<(Vec3, Vec3)>)>,
+    slabs: Slabs,
 }
 
 /// Reach growth relative to the blend distance and the coordinates' size: far past the ulps
@@ -134,7 +140,7 @@ impl PreparedProbes {
     }
 
     pub fn update<'a>(&mut self, probes: impl IntoIterator<Item = &'a ReflectionProbe>) {
-        let mut n = 0;
+        let (mut n, mut changed) = (0, false);
         for (i, probe) in probes.into_iter().enumerate() {
             n = i + 1;
             match self.probes.get_mut(i) {
@@ -142,6 +148,7 @@ impl PreparedProbes {
                 Some(held) => held.clone_from(probe),
                 None => self.probes.push(probe.clone()),
             }
+            changed = true;
             let frame = probe.frame();
             let prepared = (frame, reach(&frame));
             match self.frames.get_mut(i) {
@@ -149,12 +156,16 @@ impl PreparedProbes {
                 None => self.frames.push(prepared),
             }
         }
+        changed |= n != self.probes.len();
         self.probes.truncate(n);
         self.frames.truncate(n);
+        if changed {
+            self.slabs = Slabs::new(&self.frames);
+        }
     }
 
     pub fn blend(&self, point: Vec3) -> Option<ProbeBlend> {
-        pick(&self.probes, point, |i| {
+        pick(&self.probes, self.slabs.near(point), point, |i| {
             let (frame, reach) = &self.frames[i];
             let local = frame.to_frame(point);
             if reach.is_some_and(|(lo, hi)| !(local.cmpge(lo) & local.cmple(hi)).all()) {
@@ -186,3 +197,7 @@ mod blend_tests;
 #[cfg(test)]
 #[path = "prepared_tests.rs"]
 mod prepared_tests;
+
+#[cfg(test)]
+#[path = "slabs_tests.rs"]
+mod slabs_tests;

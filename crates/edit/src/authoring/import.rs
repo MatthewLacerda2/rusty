@@ -58,6 +58,8 @@ mod tests {
             specular_map: Some("s.png".into()),
             specular_color: [2.0, 1.0, 0.5],
             specular_color_map: Some("tint.png".into()),
+            surface: None,
+            part_m: None,
         };
         let mat = material_asset_from_import(&data);
         assert_eq!(mat.render_face, rusty_components::RenderFace::Front);

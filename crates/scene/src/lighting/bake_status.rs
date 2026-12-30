@@ -41,6 +41,12 @@ pub struct BakeProgress {
     pub cancellable: bool,
 }
 
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct BakeQueue {
+    pub requested: bool,
+    pub spot: Option<QueueSpot>,
+}
+
 /// Where a bake queue is: scene `index` (from 1) of `total`, its path.
 #[derive(Clone, Debug, PartialEq)]
 pub struct QueueSpot {
@@ -112,13 +118,13 @@ impl Scene {
     pub fn bake_busy(&self) -> bool {
         self.lighting_bake_running
             || self.lighting_bake_requested.is_some()
-            || self.lighting_queue_requested
-            || self.lighting_queue.is_some()
+            || self.lighting_queue.requested
+            || self.lighting_queue.spot.is_some()
     }
 
     /// A request belongs to the scene and mode it was made in, so it never bakes another.
     pub fn drop_bake_request(&mut self, why: &str) {
-        if std::mem::take(&mut self.lighting_queue_requested) {
+        if std::mem::take(&mut self.lighting_queue.requested) {
             self.lighting_bake_status = BakeStatus::Refused(format!(
                 "Lighting.GenerateScenesAsync: {why} before the editor started the bake queue; \
                  Lighting.ResumeBakeQueue() continues it"

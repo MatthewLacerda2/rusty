@@ -114,3 +114,30 @@ fn each_object_reflects_the_probe_whose_box_holds_it() {
         "right sphere must reflect green: {right:?}"
     );
 }
+
+#[test]
+fn an_object_beside_a_far_probe_reflects_it_and_not_the_sky() {
+    let cam = Camera::new(Vec3::new(2.0, 0.0, 6.0), -90.0, 0.0);
+    for nearer in [59, 255] {
+        let mut scene = scene();
+        scene.reflection_probes.clear();
+        let cube = |name: &str| (crate::temp::dir().join(name).to_string_lossy()).into_owned();
+        for k in 0..=nearer {
+            let probes = &mut scene.reflection_probes;
+            let (at, name) = match k == nearer {
+                true => (Vec3::new(2.0, 0.0, 0.0), "rusty_probe_green.ktx2"),
+                false => (cam.position + Vec3::Y * 3.0, "rusty_probe_red.ktx2"),
+            };
+            let i = probes.add(at, Vec3::ONE);
+            probes.set_cubemap(i, cube(name));
+        }
+        let path = crate::temp::dir().join(format!("rusty_probe_far_{nearer}.png"));
+        let mut host = CaptureHost::new();
+        if !capture_into(&mut host, &scene, &cam, &path, 160, 96).expect("capture") {
+            return;
+        }
+        let img = image::open(&path).expect("png").to_rgb8();
+        let (r, g) = red_green(&img, img.width() / 2, img.height() / 2);
+        assert!(g > r + 20.0, "with {nearer} probes nearer: ({r}, {g})");
+    }
+}

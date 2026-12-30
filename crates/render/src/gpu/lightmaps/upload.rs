@@ -1,5 +1,6 @@
 use super::load::Loaded;
 use crate::gpu::ops::{CountedDevice as _, CountedQueue as _, Writes};
+use rusty_lighting::lightmap::MAX_PAGES;
 
 pub(crate) struct LightmapArray {
     pub shape: (u32, u32),
@@ -13,6 +14,7 @@ pub(crate) struct LightmapArray {
 pub(crate) const MAX_ARRAY_BYTES: u64 = 1 << 30;
 
 /// Past the limits, `create_texture` would panic in wgpu's default error handler on every load.
+/// The page cap is the bake's, so a World binds alike on a GPU with more layers.
 pub(crate) fn fits(
     limits: &wgpu::Limits,
     edge: u32,
@@ -27,11 +29,11 @@ pub(crate) fn fits(
             MAX_ARRAY_BYTES >> 20
         ));
     }
-    if layers > limits.max_texture_array_layers as usize {
+    let cap = MAX_PAGES.min(limits.max_texture_array_layers as usize);
+    if layers > cap {
         return Err(format!(
-            "{layers} pages, more than the {} layers a texture array holds on this GPU; \
-             rebake with a larger Max Lightmap Size",
-            limits.max_texture_array_layers
+            "{layers} pages, more than the {cap} layers a lightmap array holds; \
+             rebake with a larger Max Lightmap Size"
         ));
     }
     if edge > limits.max_texture_dimension_2d {

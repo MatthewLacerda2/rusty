@@ -11,6 +11,7 @@ use rusty_scene::{Entity, Scene};
 
 use super::library::{file_materials, file_meshes};
 use rusty_scene::runtime::membership::file::SceneFile;
+use rusty_scene::runtime::membership::SceneSettings;
 
 pub(crate) struct Document {
     pub data: SceneData,
@@ -37,10 +38,7 @@ pub(crate) fn document(scene: &Scene, handle: u32) -> Option<Document> {
     let active = handle == scene.loaded.active();
     let (materials, material_names) = file_materials(scene, file, &mut entities, (&held, active));
     let (meshes, mesh_names) = file_meshes(scene, file, &mut entities, (&held, active));
-    let settings = match (active, scene.loaded.kept_settings(handle)) {
-        (false, Some(kept)) => kept.clone(),
-        _ => scene.settings(),
-    };
+    let settings = settings_of(scene, handle, active);
     let carried = file.carried.as_deref();
     let rest = Rest::of(scene, handle, carried, || {
         own_lightmaps(lightmaps, &ids, next_written)
@@ -50,6 +48,7 @@ pub(crate) fn document(scene: &Scene, handle: u32) -> Option<Document> {
         next_entity_id: next_written,
         selected_entity_id: selected.or(carried.and_then(|c| c.selected_entity_id)),
         skybox_path: settings.skybox_path,
+        skybox: settings.skybox,
         ambient_color: settings.ambient_color,
         ambient_intensity: settings.ambient_intensity,
         ambient: settings.ambient,
@@ -73,6 +72,13 @@ pub(crate) fn document(scene: &Scene, handle: u32) -> Option<Document> {
         materials: material_names,
         meshes: mesh_names,
     })
+}
+
+fn settings_of(scene: &Scene, handle: u32, active: bool) -> SceneSettings {
+    match (active, scene.loaded.kept_settings(handle)) {
+        (false, Some(kept)) => kept.clone(),
+        _ => scene.settings(),
+    }
 }
 
 /// The file's own first, in their order.

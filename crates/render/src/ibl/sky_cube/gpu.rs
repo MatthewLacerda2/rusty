@@ -79,6 +79,14 @@ impl Cube {
 struct Params {
     p: [f32; 4],
     sky: ProceduralSkyUniform,
+    panorama: [f32; 4],
+}
+
+/// What one bake reads: the panorama with its `gpu::uniforms::panorama`, else the procedural sky.
+#[derive(Clone, Copy)]
+pub(super) enum Source<'a> {
+    Panorama(&'a GpuTexture, [f32; 4]),
+    Procedural(&'a ProceduralSkyUniform),
 }
 
 pub(super) struct Filter {
@@ -138,27 +146,24 @@ impl Filter {
         (device, queue): (&wgpu::Device, &wgpu::Queue),
         timer: &GpuTimer,
         cube: &Cube,
-        (panorama, sky): (Option<&GpuTexture>, &ProceduralSkyUniform),
+        source: Source,
     ) {
-        let (source, sampler) = match panorama {
-            Some(p) => (&p.view, &p.sampler),
-            None => (&self.black, &self.sampler),
+        let zeroed = bytemuck::Zeroable::zeroed;
+        let (texture, textured, sky, panorama) = match source {
+            Source::Panorama(p, look) => ((&p.view, &p.sampler), true, zeroed(), look),
+            Source::Procedural(sky) => ((&self.black, &self.sampler), false, *sky, [0.0; 4]),
         };
         let groups: Vec<_> = (0..mip_count())
             .map(|level| {
                 let size = (SKY_FACE >> level).max(1);
                 let params = Params {
-                    p: params(level, panorama.is_some()),
-                    sky: *sky,
+                    p: params(level, textured),
+                    sky,
+                    panorama,
                 };
                 let buffer = &self.params[level as usize];
                 queue.counted_write_buffer(buffer, 0, bytemuck::bytes_of(&params));
-                let group = self.group(
-                    device,
-                    buffer,
-                    (source, sampler),
-                    &cube.mips[level as usize],
-                );
+                let group = self.group(device, buffer, texture, &cube.mips[level as usize]);
                 (size, group)
             })
             .collect();

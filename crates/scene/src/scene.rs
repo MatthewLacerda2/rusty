@@ -31,6 +31,7 @@ pub struct Scene {
     pub world: World,
     pub selected_entity_id: Option<u32>,
     pub skybox_path: String,
+    pub skybox: crate::SkyboxSettings,
     pub ambient_color: Vec3,
     pub ambient_intensity: f32,
     pub ambient: crate::AmbientSettings,
@@ -70,9 +71,7 @@ pub struct Scene {
     #[cfg(feature = "dev")]
     pub lighting_bake_status: crate::lighting::bake_status::BakeStatus,
     #[cfg(feature = "dev")]
-    pub lighting_queue_requested: bool,
-    #[cfg(feature = "dev")]
-    pub lighting_queue: Option<crate::lighting::bake_status::QueueSpot>,
+    pub lighting_queue: crate::lighting::bake_status::BakeQueue,
     pub cameras: crate::camera::CameraState,
     pub shader_overrides: crate::shader_overrides::ShaderOverrides,
     pub ragdolls: crate::skeleton::RagdollRuntime,
@@ -88,6 +87,7 @@ impl Default for Scene {
             world: World::new(),
             selected_entity_id: None,
             skybox_path: default_skybox_path(),
+            skybox: Default::default(),
             ambient_color: DEFAULT_AMBIENT_COLOR,
             ambient_intensity: DEFAULT_AMBIENT_INTENSITY,
             ambient: Default::default(),
@@ -123,9 +123,7 @@ impl Default for Scene {
             #[cfg(feature = "dev")]
             lighting_bake_status: Default::default(),
             #[cfg(feature = "dev")]
-            lighting_queue_requested: false,
-            #[cfg(feature = "dev")]
-            lighting_queue: None,
+            lighting_queue: Default::default(),
             cameras: Default::default(),
             shader_overrides: Default::default(),
             ragdolls: Default::default(),

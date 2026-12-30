@@ -115,6 +115,32 @@ fn the_environment_and_an_added_mesh_report_out_of_date() {
 }
 
 #[test]
+fn the_skybox_look_is_the_bakes_only_while_a_panorama_lights() {
+    let (mut scene, _) = baked();
+    let changed = vec![row(ChangeKind::Environment, "environment", "changed")];
+    scene.skybox.rotation = 90.0;
+    assert_eq!(whats(&scene), [], "the procedural sky reads none of it");
+    scene.skybox = Default::default();
+    scene.skybox_path = "no/such/sky.hdr".into();
+    bake(&mut scene);
+    let looks: [fn(&mut crate::SkyboxSettings); 3] = [
+        |s| s.exposure = 2.0,
+        |s| s.rotation = 90.0,
+        |s| s.tint = Vec3::X,
+    ];
+    for look in looks {
+        scene.skybox = Default::default();
+        assert_eq!(whats(&scene), []);
+        look(&mut scene.skybox);
+        assert_eq!(whats(&scene), changed);
+    }
+    scene.ambient.mode = crate::AmbientMode::Color;
+    bake(&mut scene);
+    scene.skybox.exposure = 7.0;
+    assert_eq!(whats(&scene), [], "a flat ambient takes no light from it");
+}
+
+#[test]
 fn a_moved_dynamic_object_or_a_renamed_material_does_not() {
     let (mut scene, [floor, crate_, _]) = baked();
     scene.world.transform_mut(crate_).unwrap().position.y += 3.0;

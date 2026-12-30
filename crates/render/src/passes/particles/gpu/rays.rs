@@ -8,7 +8,7 @@ use super::depth::responds;
 use crate::gpu::pipelines::cache::CachedDevice as _;
 use crate::gpu::pipelines::LazyCompute;
 use crate::gpu::shaders::ShaderRegistry;
-use crate::rays::Path;
+use crate::rays::{hardware::load_on, Path};
 use crate::Renderer;
 
 /// The tree's group and the path whose pipeline takes it.
@@ -50,9 +50,8 @@ impl StaticStep {
 fn pipeline(device: &wgpu::Device, step: wgpu::BindGroupLayout, path: Path) -> LazyCompute {
     LazyCompute::new(device, move |device| {
         let mut registry = ShaderRegistry::new(rusty_shadergen::engine_shader_dir());
-        let mut defines = vec!["STATIC_RAYS"];
-        defines.extend(path.defines());
-        let module = registry.load_with(device, (FILE, "GPU Particle Ray Step"), &defines);
+        let file = (FILE, "GPU Particle Ray Step");
+        let module = load_on(device, &mut registry, file, (path, &["STATIC_RAYS"]));
         let tree = crate::rays::layout(device, path);
         let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("GPU Particle Ray Step Pipeline Layout"),
