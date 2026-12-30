@@ -10,6 +10,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import coders
+from dispatch import running
 from merging.view import ended
 
 NOW = datetime(2026, 12, 10, 12, 0, tzinfo=timezone.utc)
@@ -75,6 +76,18 @@ class Ended(unittest.TestCase):
             line.with_name("quiet.json").write_text(json.dumps({"ended": run()[1]}))
             places = coders.drafts_waiting([(ROUTINE, "running", "draft pull request")], [draft()], line)
         self.assertEqual(places, [(ROUTINE, "running", "waiting: its session ended on a draft")])
+
+    def test_a_round_about_to_launch_is_not_said_to_have_ended(self):
+        brief = {"body": "Brief\nRound: review", "author_association": "OWNER", "created_at": "2026-12-10T11:58:00Z"}
+        self.assertEqual(run(thread=lambda n: [brief])[0], [])
+
+    def test_make_coders_leaves_a_readied_draft_and_a_rounds_hold_as_they_are(self):
+        with tempfile.TemporaryDirectory() as folder:
+            line = Path(folder) / "coders-waiting.json"
+            line.with_name("quiet.json").write_text(json.dumps({"ended": run()[1]}))
+            for why, pull in ((running.REVIEWING, draft(draft=False)), (running.LAUNCHING, draft())):
+                places = [(ROUTINE, "running", why)]
+                self.assertEqual(coders.drafts_waiting(places, [pull], line), places)
 
     def test_runs_without_a_worker_status_are_said_once(self):
         asked, odd = {}, lambda i: {"data": [{"id": "cse_1"}]}

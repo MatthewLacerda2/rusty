@@ -107,11 +107,13 @@ def main(argv: list[str], gh=gh_json, call=remote.call, now: datetime | None = N
 
 def drafts_waiting(places: list, pulls: list[dict], line: Path) -> list:
     """`places`, with a counted coder `make queue-quiet` told to have ended on its draft named
-    as waiting; it keeps its slot. Read from `quiet.json`, beside the waiting line."""
+    as waiting; it keeps its slot. Read from `quiet.json`, beside the waiting line. Only a
+    [`running.DRAFTED`] one: a draft readied since is in review, and a round's hold
+    ([`running.LAUNCHING`]) must stay readable as one (#3165)."""
     kept = state.read(line.with_name(quiet.STATE))
     told = kept.get("ended") if isinstance(kept, dict) else None
     return [(found, placed, "waiting: its session ended on a draft"
-             if placed == "running" and ended.waits(found, pulls, told or []) else why)
+             if why == running.DRAFTED and ended.waits(found, pulls, told or []) else why)
             for found, placed, why in places]
 
 

@@ -11,7 +11,8 @@ commented, the coder's own stand-down included. A routine's runs can say it
 - only a coder `dispatch/running.py` counts as running, whose pull requests are
   all drafts that have not moved for [`STILL`] and whose routine fired that long
   ago (a long gate run commits nothing for an hour and is `running`, not idle; a
-  session just launched is not asked), and whose issue is not waiting for a slot;
+  session just launched is not asked), and whose issue is not waiting for a slot
+  nor holding it for a round about to launch ([`running.LAUNCHING`]);
 - its runs are read at most once in [`EVERY`] for each pull request, since each
   read is a call. A read that fails says nothing and is made on the next poll;
 - one line per head and routine (`ended` in `quiet.json`): a new commit or a
@@ -109,10 +110,10 @@ def lines(prefix: str, pulls: list[dict], fx, asked: dict, told: list[str],
         pull = drafts.get(issue)
         if pull is None or issue in waiting or fired is None or now - fired < STILL or mark(pull, found) in told:
             continue
-        placed, _ = running.state(found, github)
+        placed, why = running.state(found, github)
         if placed == "unknown":
             continue
-        if placed == "running":
+        if why == running.DRAFTED:
             answer = fx.runs(found.get("id"))
             if answer is None:
                 continue

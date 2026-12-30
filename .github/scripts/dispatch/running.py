@@ -117,6 +117,8 @@ FIRST_PUSH = timedelta(hours=2)
 STALE = "no PR in 2 h: ended or stalled"
 #: Why a fired coder with no pull request is not counted once it has said `Standing down` (#2857).
 STOOD_DOWN = "stood down before its first push"
+#: Why a fired coder whose pull request is a draft counts.
+DRAFTED = "draft pull request"
 #: Why a ready pull request with no review record still counts (#2017).
 REVIEWING = "in review"
 #: How long a round's brief holds its issue's slot for the launch that follows it, and why it counts (#3165).
@@ -245,7 +247,7 @@ def state(found: dict, github: GitHub) -> tuple[str, str]:
             return "unknown", f"could not read #{number}'s blockers"
         if blocked:
             return "ended", f"{BLOCKED} " + ", ".join(f"#{b}" for b in blocked)
-    return "running", "draft pull request" if mine else "no pull request yet"
+    return "running", DRAFTED if mine else "no pull request yet"
 
 
 def issue_open(number: int, since: datetime, github: GitHub) -> bool | None:
