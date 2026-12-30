@@ -48,7 +48,7 @@ pub use shader_params::{
 pub use slots::{keys, set_slot, slot_count};
 pub use sources::{load_recipe, Loaded};
 pub use style::{apply_style, is_style_key, Applied};
-pub use surface::{import_field, import_reflectance, SURFACE_FIELDS};
+pub use surface::SURFACE_FIELDS;
 
 use rusty_asset::MapRef;
 use rusty_components::RenderFace;

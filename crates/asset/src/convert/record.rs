@@ -5,7 +5,6 @@
 use super::depends::Dependency;
 use super::{Converted, Converter, Skip};
 use rusty_core::collections::Set;
-use rusty_core::hash;
 use std::path::{Path, PathBuf};
 use std::sync::{LazyLock, Mutex, PoisonError};
 
@@ -31,25 +30,8 @@ pub(super) fn stamp_path(out: &Path) -> PathBuf {
     super::with_suffix(out, ".source")
 }
 
-const TEXTURES: &str = "textures ";
-
-/// Digests the stamp and how each looked-at file reads now, so a re-conversion caused
-/// only by a changed dependency gets its own folder and never rewrites a file the live
-/// `.glb` reads.
-pub(super) fn folder_tag(out: &Path, stamp: &str) -> String {
-    let mut key = stamp.to_string();
-    for dependency in stored(out).iter().flat_map(|s| &s.depends_on) {
-        key.push_str(&dependency.now().line());
-    }
-    format!("{:016x}", hash::content(key.as_bytes()))
-}
-
-pub(super) fn tag_of(record: &str) -> Option<&str> {
-    record.lines().find_map(|line| line.strip_prefix(TEXTURES))
-}
-
-pub(super) fn record(stamp: &str, tag: &str, converted: &Converted) -> String {
-    let mut record = format!("{stamp}{TEXTURES}{tag}\n");
+pub(super) fn record(stamp: &str, converted: &Converted) -> String {
+    let mut record = stamp.to_string();
     let mut lines = Set::default();
     for line in converted.depends_on.iter().map(Dependency::line) {
         if lines.insert(line.clone()) {
@@ -77,9 +59,9 @@ pub(super) struct Stored {
 }
 
 impl Stored {
-    pub(super) fn written(stamp: &str, tag: &str, converted: &Converted) -> Self {
+    pub(super) fn written(stamp: &str, converted: &Converted) -> Self {
         Self {
-            text: record(stamp, tag, converted),
+            text: record(stamp, converted),
             stamp: stamp.to_string(),
             depends_on: converted.depends_on.clone(),
             skipped: converted.skipped.iter().map(Skip::line).collect(),
@@ -91,7 +73,7 @@ pub(super) fn stored(out: &Path) -> Option<Stored> {
     let text = std::fs::read_to_string(stamp_path(out)).ok()?;
     let (stamp, rest) = split_record(&text);
     let (mut depends_on, mut skipped) = (Vec::new(), Vec::new());
-    for line in rest.lines().filter(|l| !l.starts_with(TEXTURES)) {
+    for line in rest.lines() {
         match Dependency::parse(line) {
             Some(dependency) => depends_on.push(dependency?),
             None => skipped.push(line.to_string()),

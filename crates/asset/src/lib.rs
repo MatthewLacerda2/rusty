@@ -22,6 +22,7 @@ pub mod lightmap_uv;
 pub mod lod;
 pub mod lut;
 pub mod manifest;
+mod map_ref;
 pub mod material_range;
 pub mod mesh_data;
 pub mod model_node;
@@ -38,11 +39,11 @@ pub use anim_data::{AnimationClip, Interpolation, JointTrack, Track};
 pub use animation_graph::{
     AnimationGraph, Condition, GraphEdge, GraphError, GraphNode, NumericOp, ParameterDeclaration,
 };
-pub use convert::texture_ref::MapRef;
 pub use import_cache::{imported, Imported, MeshRevision};
 pub use lightmap_uv::LightmapUvSettings;
 pub use lut::Lut;
 pub use manifest::{build_manifest, AssetEntry, AssetManifest, SubObjectEntry};
+pub use map_ref::MapRef;
 pub use material_range::MaterialRange;
 pub use mesh_data::{ImportedAsset, JointTransform, MaterialData, SkinData, SubMesh, Vertex};
 pub use model_node::{ModelNode, NodeBone};

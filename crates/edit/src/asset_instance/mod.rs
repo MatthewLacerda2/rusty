@@ -1,6 +1,5 @@
 use glam::Vec3;
 
-use crate::authoring::material_asset_from_import;
 use crate::lod_instance::instantiate_lod_set;
 use crate::rehydrate::{self as reimports, Rig};
 use rusty_asset::{Imported, ImportedAsset};
@@ -90,7 +89,7 @@ pub(crate) fn instantiate_sub(
     scene.sync_skeleton(id);
     give_animator(scene, id);
 
-    apply_material(scene, id, path, asset, sub);
+    apply_material(scene, id, asset, sub);
     if sync_collider(scene, id, path, asset, sub) {
         scene.update_all_colliders();
     }
@@ -118,21 +117,18 @@ fn give_animator(scene: &mut Scene, id: u32) {
     }
 }
 
-fn apply_material(scene: &mut Scene, id: u32, path: &str, asset: &ImportedAsset, sub: &str) {
-    let runs: Vec<Option<usize>> = asset
+/// A slot's key is its material's name, so it wears the library's material of that name, now or
+/// once one is defined. An unnamed material, or a run with none, takes the engine's default.
+fn apply_material(scene: &mut Scene, id: u32, asset: &ImportedAsset, sub: &str) {
+    let runs = asset
         .sub_mesh(sub)
-        .map(|s| s.ranges.iter().map(|r| r.material).collect())
+        .map(|s| &s.ranges[..])
         .unwrap_or_default();
-    let mut imported: Vec<(usize, Option<String>)> = Vec::new();
-    let mut key_of = |idx: usize| {
-        if let Some((_, key)) = imported.iter().find(|(i, _)| *i == idx) {
-            return key.clone();
-        }
-        let key = import_material(scene, path, asset, idx);
-        imported.push((idx, key.clone()));
-        key
-    };
-    let keys: Vec<Option<String>> = runs.iter().map(|run| run.and_then(&mut key_of)).collect();
+    let name_of = |idx: usize| asset.materials.get(idx).map(|m| m.name.as_str());
+    let keys: Vec<Option<&str>> = runs
+        .iter()
+        .map(|run| run.material.and_then(name_of).filter(|n| !n.is_empty()))
+        .collect();
     if keys.is_empty() || keys.iter().any(Option::is_none) {
         crate::authoring::attach_default_material(scene, id);
     }
@@ -142,37 +138,11 @@ fn apply_material(scene: &mut Scene, id: u32, path: &str, asset: &ImportedAsset,
     let fallback = rusty_components::material::entity_material_key(id);
     let materials = keys
         .into_iter()
-        .map(|k| k.unwrap_or_else(|| fallback.clone()))
+        .map(|k| k.map_or_else(|| fallback.clone(), str::to_string))
         .collect();
     scene
         .world
         .set_material(id, Some(MaterialComponent { materials }));
-}
-
-/// Key `"{path}::{name}"` for a named glTF material, else `"{path}::material_{idx}"`, so
-/// sub-objects sharing one material share one entry.
-pub(crate) fn material_key(path: &str, data: &rusty_asset::MaterialData, idx: usize) -> String {
-    match data.name.is_empty() {
-        true => format!("{path}::material_{idx}"),
-        false => format!("{path}::{}", data.name),
-    }
-}
-
-fn import_material(
-    scene: &mut Scene,
-    path: &str,
-    asset: &ImportedAsset,
-    idx: usize,
-) -> Option<String> {
-    let data = asset.materials.get(idx)?;
-    let key = material_key(path, data, idx);
-    // A material already in the scene is the user's (a placed model's recolour): a later spawn of
-    // the same file must not reset it.
-    scene
-        .materials
-        .entry(key.clone())
-        .or_insert_with(|| material_asset_from_import(data));
-    Some(key)
 }
 
 fn sync_collider(scene: &mut Scene, id: u32, path: &str, asset: &ImportedAsset, sub: &str) -> bool {
@@ -214,8 +184,6 @@ mod multi_material_tests;
 mod separator_tests;
 #[cfg(test)]
 mod tests;
-#[cfg(test)]
-mod texture_tests;
 
 pub fn set_lightmap_uv_settings(
     scene: &mut Scene,

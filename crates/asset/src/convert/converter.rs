@@ -40,14 +40,14 @@ pub const CONVERTERS: &[Converter] = &[
     Converter {
         extension: "fbx",
         name: "ufbx",
-        version: 14,
+        version: 15,
         tool: None,
         convert: fbx::convert,
     },
     Converter {
         extension: "blend",
         name: "blender",
-        version: 1,
+        version: 2,
         tool: Some(blend::identify),
         convert: blend::convert,
     },

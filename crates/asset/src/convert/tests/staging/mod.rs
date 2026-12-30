@@ -1,48 +1,20 @@
-//! A reader finds the set whole at every step; a failure leaves the old one.
+//! A failure leaves the old cache; a swap clears what a crash left.
 
 use super::super::stage::hook::{self, Step};
-use super::super::{lock, refresh, textures_dirs, Converted, Converter, Staging};
+use super::super::Converted;
+use super::super::{lock, refresh, Converter, Staging};
+use super::COPY;
 use crate::ImportError;
 use std::path::Path;
 
-mod races;
-
-/// The glTF is the source's text plus its textures folder's name; the texture is the text.
-const TEXTURED: Converter = Converter {
-    extension: "src",
-    name: "textured",
-    version: 1,
-    tool: None,
-    convert: textured,
-};
-
-fn textured(source: &Path, to: &Staging) -> Result<Converted, ImportError> {
-    let text = std::fs::read_to_string(source).unwrap();
-    // As `fbx::texture` does: only the textures folder, never a cleared parent.
-    std::fs::create_dir(&to.textures).map_err(|e| ImportError::Parse(e.to_string()))?;
-    std::fs::write(to.textures.join("t.png"), &text).unwrap();
-    let folder = to.textures.file_name().unwrap().to_string_lossy();
-    std::fs::write(&to.glb, format!("{text}\n{folder}")).unwrap();
-    Ok(Converted::default())
-}
-
 const FAILING: Converter = Converter {
     convert: failing,
-    ..TEXTURED
+    ..COPY
 };
 
 fn failing(_: &Path, to: &Staging) -> Result<Converted, ImportError> {
     std::fs::write(&to.glb, "half").unwrap();
     Err(ImportError::Parse("broken".into()))
-}
-
-fn read_whole(out: &Path) -> String {
-    let glb = std::fs::read_to_string(out).unwrap();
-    let (text, folder) = glb.split_once('\n').expect("a reference");
-    let texture = out.parent().unwrap().join(folder).join("t.png");
-    let found = std::fs::read_to_string(&texture);
-    assert_eq!(found.ok().as_deref(), Some(text), "a torn set: {texture:?}");
-    text.to_string()
 }
 
 fn names(dir: &Path) -> Vec<String> {
@@ -59,47 +31,72 @@ fn a_failing_converter_leaves_the_old_cache_intact() {
     let dir = rusty_test_support::temp::dir();
     let (source, out) = (dir.join("a.src"), dir.join("a.src.glb"));
     std::fs::write(&source, "one").unwrap();
-    refresh(&TEXTURED, &source, &out).unwrap();
+    refresh(&COPY, &source, &out).unwrap();
     let before = names(&dir);
 
     std::fs::write(&source, "two").unwrap();
     assert!(refresh(&FAILING, &source, &out).is_err());
-    assert_eq!(read_whole(&out), "one");
+    assert_eq!(std::fs::read_to_string(&out).unwrap(), "one");
     assert_eq!(names(&dir), before, "the staging folder is removed");
 }
 
 #[test]
-fn a_reconversion_clears_what_a_crash_or_an_older_converter_left() {
+fn a_reconversion_clears_what_a_crash_left() {
     let dir = rusty_test_support::temp::dir();
     let (source, out) = (dir.join("a.src"), dir.join("a.src.glb"));
     std::fs::write(&source, "one").unwrap();
-    let leftovers = [".a.src.glb.999.0.staging", "a.src.glb.textures"];
-    for leftover in leftovers {
-        std::fs::create_dir_all(dir.join(leftover).join("junk")).unwrap();
-    }
+    std::fs::create_dir_all(dir.join(".a.src.glb.999.0.staging/junk")).unwrap();
     // A stamp write a crash cut short.
     std::fs::write(dir.join("a.src.glb.source.999.3.tmp"), "half").unwrap();
-    // Not this cache's: another source whose name starts like it.
-    std::fs::create_dir_all(dir.join("a.src.glb.b.src.glb.textures")).unwrap();
 
-    refresh(&TEXTURED, &source, &out).unwrap();
-    let names = names(&dir);
-    for leftover in [leftovers[0], leftovers[1], "a.src.glb.source.999.3.tmp"] {
-        assert!(!names.iter().any(|n| n == leftover), "{leftover} left");
-    }
-    assert!(names.iter().any(|n| n == "a.src.glb.b.src.glb.textures"));
+    refresh(&COPY, &source, &out).unwrap();
+    assert_eq!(names(&dir), ["a.src", "a.src.glb", "a.src.glb.source"]);
 }
 
 #[test]
-fn a_lost_stamp_reconverts_over_its_own_textures_folder() {
+fn the_old_stamp_goes_before_the_new_glb_is_stamped() {
     let dir = rusty_test_support::temp::dir();
     let (source, out) = (dir.join("a.src"), dir.join("a.src.glb"));
     std::fs::write(&source, "one").unwrap();
-    refresh(&TEXTURED, &source, &out).unwrap();
-    std::fs::remove_file(dir.join("a.src.glb.source")).unwrap();
+    refresh(&COPY, &source, &out).unwrap();
+    std::fs::write(&source, "two").unwrap();
+    let seen = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let (log, at) = (seen.clone(), out.clone());
+    hook::set(move |step| {
+        if step != Step::Staged {
+            let stamped = at.with_file_name("a.src.glb.source").is_file();
+            let held = std::fs::read_to_string(&at).unwrap();
+            log.borrow_mut().push((step, held, stamped));
+        }
+    });
+    let result = refresh(&COPY, &source, &out);
+    hook::unset();
+    result.unwrap();
+    assert_eq!(
+        *seen.borrow(),
+        [
+            // A crash here re-converts.
+            (Step::GlbIn, "two".into(), false),
+            (Step::Stamped, "two".into(), true),
+        ]
+    );
+}
 
-    refresh(&TEXTURED, &source, &out).unwrap();
-    assert_eq!(read_whole(&out), "one");
-    // The source, the `.glb`, its textures and its stamp: the lock is elsewhere.
-    assert_eq!(names(&dir).len(), 4, "{:?}", names(&dir));
+#[test]
+fn without_the_lock_an_interleaved_conversion_wins_over_the_one_it_cleared() {
+    let dir = rusty_test_support::temp::dir();
+    let (source, out) = (dir.join("a.src"), dir.join("a.src.glb"));
+    let (b_source, b_out) = (dir.join("b-copy.src"), out.clone());
+    std::fs::write(&source, "three").unwrap();
+    std::fs::write(&b_source, "two").unwrap();
+    hook::set(move |at| {
+        if at == Step::Staged {
+            lock::unavailable(|| refresh(&COPY, &b_source, &b_out)).unwrap();
+        }
+    });
+    let a = refresh(&COPY, &source, &out);
+    hook::unset();
+    // B cleared A's staging folder.
+    assert!(a.is_err(), "{a:?}");
+    assert_eq!(std::fs::read_to_string(&out).unwrap(), "two");
 }

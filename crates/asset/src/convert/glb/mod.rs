@@ -10,13 +10,9 @@
 
 mod anim;
 mod bin;
-mod read;
-mod slots;
 mod write;
 
 pub(crate) use bin::Bin;
-pub use read::{image_files, image_uris};
-pub use slots::{image_slots, Slot};
 pub use write::{container, write};
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -74,39 +70,9 @@ pub struct Primitive {
     pub material: Option<usize>,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Material {
     pub name: String,
-    pub base_color: [f32; 4],
-    pub metallic: f32,
-    pub roughness: f32,
-    pub emissive: [f32; 3],
-    pub base_color_texture: Option<Texture>,
-    pub normal_texture: Option<Texture>,
-    pub emissive_texture: Option<Texture>,
-}
-
-/// The URI is relative to the written `.glb`'s directory and `/`-separated; one image
-/// is written per distinct URI.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Texture {
-    pub uri: String,
-    pub name: Option<String>,
-}
-
-impl Default for Material {
-    fn default() -> Self {
-        Material {
-            name: String::new(),
-            base_color: [1.0; 4],
-            metallic: 1.0,
-            roughness: 1.0,
-            emissive: [0.0; 3],
-            base_color_texture: None,
-            normal_texture: None,
-            emissive_texture: None,
-        }
-    }
 }
 
 /// Inverse bind matrices are column-major.

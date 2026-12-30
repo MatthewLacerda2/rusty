@@ -4,7 +4,6 @@ use std::rc::Rc;
 use glam::Vec2;
 
 use crate::TextureSizes;
-use rusty_asset::convert::texture_ref;
 use rusty_asset::MapRef;
 use rusty_components::{is_render_texture, ImageComponent, ImageType};
 use rusty_core::fs::freshness::Freshness;
@@ -32,7 +31,9 @@ impl TextureSizeReader {
     /// Bring `sizes` up to date with `world`'s Images and the files on disk. Touches the
     /// shared table only when something changed.
     pub fn refresh(&mut self, world: &World, sizes: &mut Rc<TextureSizes>) {
-        let changes = self.freshness.poll_with(texture_ref::exists);
+        let changes = self
+            .freshness
+            .poll_with(|p| std::path::Path::new(p).exists());
         let scene_changed = self.scan(world);
         let in_step = self.left_at == Some(sizes.edits());
         let stale = Stale::new(changes.stale);
@@ -48,18 +49,14 @@ impl TextureSizeReader {
     }
 
     fn concerns(&self, stale: &Stale) -> bool {
-        !stale.is_empty()
-            && self
-                .measured
-                .keys()
-                .any(|map| texture_ref::is_written(stale, map.as_str()))
+        !stale.is_empty() && self.measured.keys().any(|map| stale.matches(map.as_str()))
     }
 
     /// Headers are read before the table is touched, so a sweep whose reads all fail copies
     /// nothing.
     fn sweep(&mut self, stale: Stale, sizes: &mut Rc<TextureSizes>) {
         let measured = &self.measured;
-        let is_stale = |p: &str| texture_ref::is_written(&stale, p);
+        let is_stale = |p: &str| stale.matches(p);
         self.freshness
             .retain_misses(|p| measured.contains_key(p.as_str()));
         self.freshness.forget_misses_where(is_stale);

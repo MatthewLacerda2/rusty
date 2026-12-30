@@ -58,14 +58,11 @@ fn every_face_points_away_from_the_centre() {
 }
 
 #[test]
-fn the_lambert_material_keeps_its_colour() {
+fn the_material_keeps_its_name_and_its_run() {
     let asset = import();
     assert_eq!(asset.materials.len(), 1);
     let red = &asset.materials[0];
     assert_eq!(red.name, "Red");
-    let [r, g, b, a] = red.base_color;
-    assert!((r - 0.8).abs() < 1e-4 && (g - 0.1).abs() < 1e-4 && (b - 0.1).abs() < 1e-4);
-    assert_eq!(a, 1.0);
     assert_eq!(asset.sub_meshes[0].first_material(), Some(0));
 }
 
@@ -96,19 +93,6 @@ fn converting_twice_writes_the_same_bytes() {
     super::convert_to(&fixture(), &a).unwrap();
     super::convert_to(&fixture(), &b).unwrap();
     assert_eq!(std::fs::read(a).unwrap(), std::fs::read(b).unwrap());
-}
-
-#[test]
-fn a_texture_uri_climbs_out_of_the_cache_folder() {
-    let dir = rusty_test_support::temp::dir().join("fbx_uri");
-    std::fs::create_dir_all(dir.join("cache").join("models")).unwrap();
-    std::fs::create_dir_all(dir.join("textures")).unwrap();
-    std::fs::write(dir.join("textures").join("skin.png"), b"").unwrap();
-    let uri = crate::convert::texture_file::relative_uri(
-        &dir.join("cache").join("models"),
-        &dir.join("textures").join("skin.png"),
-    );
-    assert_eq!(uri.as_deref(), Some("../../textures/skin.png"));
 }
 
 #[test]

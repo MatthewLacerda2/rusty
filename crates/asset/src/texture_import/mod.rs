@@ -1,4 +1,4 @@
-//! stored-format: the `<source>.bctex` compressed copies in the import cache (`cache`), and an extracted texture's `<glb>.bctex/<image>.bctex` (`location`)
+//! stored-format: the `<source>.bctex` compressed copies in the import cache (`cache`)
 //!
 //! A normal map kept at 16 bits is never compressed: BC5's 8 bits, one step per 0.45°, would bake a
 //! gentle slope as terraces.
@@ -21,14 +21,13 @@ use std::path::Path;
 
 use image::ImageReader;
 
-pub(crate) use background::queue_extracted;
-pub use background::{import_in_background, queue, queue_changed};
+pub use background::{queue, queue_changed};
 pub use cache::write_blank;
 pub use colour_level::{bc7_srgb_level, bc7_srgb_texels};
 pub(crate) use encode::banded;
 pub use encode::{blocks_len, full_chain_len, max_skip, shift_variance, BlockFormat, Compressed};
 pub use hdr::{decoded, is_hdr, to_rgba8};
-pub use location::{cache_file, cache_path_in, extracted_cache, CACHE_SUFFIX};
+pub use location::{cache_file, cache_path_in, CACHE_SUFFIX};
 pub use refresh::{images, imports, pending, refresh, refresh_all, Refreshed};
 pub use shrink::{fit, fitted_size};
 pub use thumb::{thumb, Thumb};
@@ -203,8 +202,6 @@ fn open(source: &Path) -> image::ImageResult<ImageReader<BufReader<File>>> {
 mod cache_tests;
 #[cfg(test)]
 mod deep_tests;
-#[cfg(test)]
-mod extracted_tests;
 #[cfg(test)]
 mod load_tests;
 #[cfg(test)]

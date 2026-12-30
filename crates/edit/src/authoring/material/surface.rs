@@ -244,30 +244,6 @@ pub static SURFACE_FIELDS: &[SurfaceField] = &[
     },
 ];
 
-/// What an imported `KHR_materials_ior` of 0 (infinite ior) becomes: glass's ior with
-/// `specular_color` raised by `1 / 0.04`, the same F0 and a refraction that stays defined.
-const INFINITE_IOR_TINT: f32 = 25.0;
-
-pub fn import_reflectance(m: &mut MaterialAsset, ior: f32, specular: f32, color: [f32; 3]) {
-    let (ior, color) = if ior == 0.0 {
-        (1.5, color.map(|c| c * INFINITE_IOR_TINT))
-    } else {
-        (ior, color)
-    };
-    import_field(m, "ior", SurfaceValue::Number(ior));
-    import_field(m, "specular", SurfaceValue::Number(specular));
-    import_field(m, "specular_color", SurfaceValue::Color(color));
-}
-
-pub fn import_field(m: &mut MaterialAsset, key: &str, value: SurfaceValue) {
-    let Some(field) = SURFACE_FIELDS.iter().find(|f| f.key == key) else {
-        return;
-    };
-    if let Ok(value) = field.check(value) {
-        (field.put)(m, value);
-    }
-}
-
 #[cfg(test)]
 #[path = "surface_tests.rs"]
 mod tests;

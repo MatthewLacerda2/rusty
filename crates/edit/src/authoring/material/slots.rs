@@ -38,11 +38,16 @@ pub fn set_slot(
     if !materials.contains_key(key) {
         return Err(format!("no material asset {key:?}"));
     }
+    name_slot(world, id, slot, key);
+    Ok(())
+}
+
+/// [`set_slot`] unchecked: a model's own name may not be defined yet.
+pub(super) fn name_slot(world: &mut World, id: u32, slot: usize, key: &str) {
     let mut list = keys(world, id);
     if list.len() <= slot {
         list.resize(slot + 1, key.to_string());
     }
     list[slot] = key.to_string();
     world.set_material(id, Some(MaterialComponent { materials: list }));
-    Ok(())
 }

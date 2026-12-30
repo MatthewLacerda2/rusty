@@ -7,7 +7,6 @@ pub mod dependency;
 pub mod environment;
 pub mod fields;
 pub mod fog;
-mod import;
 pub mod material;
 pub mod nav;
 pub mod particles;
@@ -18,7 +17,6 @@ pub mod script;
 pub mod sky;
 pub mod ui;
 
-pub use crate::authoring::import::material_asset_from_import;
 pub use crate::authoring::script::add_script;
 pub use rusty_scene::create::{
     attach_default_material, create_drawn_entity, create_entity, default_animator, default_camera,
