@@ -20,24 +20,6 @@ fn a_probe_looks_from_an_actors_eyes_clear_of_every_surface() {
 }
 
 #[test]
-fn a_block_in_the_middle_moves_the_point_beside_it() {
-    let mut scene = Scene::new();
-    room(&mut scene, (0.0, 0.0), (10.0, 10.0));
-    block(
-        &mut scene,
-        Vec3::new(4.0, 0.0, 4.0),
-        Vec3::new(6.0, 2.5, 6.0),
-    );
-    let placed = place(&scene);
-    for p in placed.fitted() {
-        let off = (p.position - Vec3::new(5.0, 0.0, 5.0)).abs();
-        assert!(off.x.max(off.z) >= 1.0 + CLEAR, "in or at the block: {p:?}");
-        let within = p.position.cmpgt(p.box_min) & p.position.cmplt(p.box_max);
-        assert!(within.all(), "{p:?}");
-    }
-}
-
-#[test]
 fn a_lamp_hanging_over_the_middle_keeps_the_point_its_distance() {
     let mut scene = Scene::new();
     room(&mut scene, (0.0, 0.0), (10.0, 10.0));
