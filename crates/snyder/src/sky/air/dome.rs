@@ -3,7 +3,7 @@ use std::f64::consts::{FRAC_PI_2, PI};
 use glam::{DVec3, Vec3};
 
 use super::grid::Grid;
-use super::ray::once;
+use super::ray::{once, End};
 use super::{Air, SUN_INTENSITY};
 
 /// Every direction under one light: the sky, and below the horizon the lit ground through its
@@ -21,22 +21,38 @@ pub struct Dome {
 impl Dome {
     pub(super) fn new(air: &Air, light: DVec3, strength: f64) -> Self {
         let dip = air.dip();
-        let table = |height: usize, elevation: fn(f64, f64) -> f64, skylight| {
+        let table = |height: usize, elevation: fn(f64, f64) -> f64, end| {
             Grid::new(49, height, |u, v| {
                 air.tables
-                    .gather(air.eye, light.y, elevation(dip, v), u * PI, skylight)
+                    .gather(air.eye, light.y, elevation(dip, v), u * PI, end)
             })
         };
         Self {
             light,
             scale: SUN_INTENSITY * strength,
             dip,
-            above: table(96, |dip, v| (FRAC_PI_2 + dip) * v * v - dip, None),
+            above: table(96, |dip, v| (FRAC_PI_2 + dip) * v * v - dip, End::Space),
             below: table(
                 64,
                 |dip, v| -dip - (FRAC_PI_2 - dip) * v * v,
-                Some(&air.skylight),
+                End::Ground(&air.skylight),
             ),
+        }
+    }
+
+    /// Of the air alone up to a shell `height` km over the eye; nothing under the horizon.
+    pub(super) fn under(air: &Air, light: DVec3, strength: f64, height: f64) -> Self {
+        let dip = air.dip();
+        let end = End::Shell(air.eye + height);
+        Self {
+            light,
+            scale: SUN_INTENSITY * strength,
+            dip,
+            above: Grid::new(33, 64, |u, v| {
+                let elevation = (FRAC_PI_2 + dip) * v * v - dip;
+                air.tables.gather(air.eye, light.y, elevation, u * PI, end)
+            }),
+            below: Grid::new(2, 2, |_, _| [DVec3::ZERO; 3]),
         }
     }
 

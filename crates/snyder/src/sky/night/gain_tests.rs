@@ -28,8 +28,8 @@ fn nothing_is_gained_while_any_of_the_sun_shows() {
         let [up, showing, gone] = [30.0, set + 0.04, set - 1.0].map(|h| sunk(&air, at(h)));
         assert_eq!((up, showing), (0.0, 0.0), "at {altitude} m");
         assert!((0.9..1.1).contains(&gone), "{gone} at {altitude} m");
-        let glow = Glow::new(air.dip(), 1.0, GROUND);
-        assert_eq!(gain(&air, &almanac(set + 0.04, 60.0, 1.0), &glow), 1.0);
+        let glow = Glow::new(air.dip(), 1.0, GROUND, 1.0);
+        assert_eq!(gain(&air, &almanac(set + 0.04, 60.0, 1.0), &glow, 1.0), 1.0);
     }
 }
 
@@ -37,10 +37,10 @@ fn nothing_is_gained_while_any_of_the_sun_shows() {
 #[test]
 fn the_ground_is_never_lost_in_a_moonless_dusk_nor_brighter_than_at_sunset() {
     let air = Air::new(0.0, 1.0, GROUND);
-    let glow = Glow::new(0.0, 0.0, GROUND);
+    let glow = Glow::new(0.0, 0.0, GROUND, 1.0);
     let seen = |step: i32| {
         let almanac = almanac(-0.5 - 0.25 * f64::from(step), -60.0, 0.0);
-        gain(&air, &almanac, &glow) * light(&air, &almanac, &glow)
+        gain(&air, &almanac, &glow, 1.0) * light(&air, &almanac, &glow, 1.0)
     };
     let sunset = seen(0);
     for step in 1..=80 {
@@ -53,7 +53,7 @@ fn the_ground_is_never_lost_in_a_moonless_dusk_nor_brighter_than_at_sunset() {
 fn a_dusk_band_is_never_drawn_brighter_than_the_sunsets() {
     for (altitude, haze) in [(0.0, 1.0), (0.0, 5.0), (10_000.0, 1.0)] {
         let air = Air::new(altitude, haze, GROUND);
-        let glow = Glow::new(air.dip(), 0.0, GROUND);
+        let glow = Glow::new(air.dip(), 0.0, GROUND, 1.0);
         let band = |under: i32| {
             let sun = -air.dip().to_degrees() - f64::from(under);
             let almanac = almanac(sun, -60.0, 0.0);
@@ -62,7 +62,7 @@ fn a_dusk_band_is_never_drawn_brighter_than_the_sunsets() {
                 let up = (0.05 + 0.25 * f64::from(step)).to_radians() - air.dip();
                 dome.radiance(at(up.to_degrees())).max_element()
             });
-            f64::from(seen.fold(0.0, f32::max)) * gain(&air, &almanac, &glow)
+            f64::from(seen.fold(0.0, f32::max)) * gain(&air, &almanac, &glow, 1.0)
         };
         let sunset = band(0);
         for under in (4..=16).step_by(2) {
@@ -79,8 +79,8 @@ fn a_dusk_band_is_never_drawn_brighter_than_the_sunsets() {
 fn a_thinner_or_a_lower_moon_and_a_darker_place_open_it_further() {
     let air = Air::new(0.0, 1.0, GROUND);
     let night = |height, strength, city| {
-        let glow = Glow::new(0.0, city, GROUND);
-        gain(&air, &almanac(-60.0, height, strength), &glow)
+        let glow = Glow::new(0.0, city, GROUND, 1.0);
+        gain(&air, &almanac(-60.0, height, strength), &glow, 1.0)
     };
     let full = night(80.0, 1.0, 0.0);
     assert!((full / MOONLIT - 1.0).abs() < 0.1, "{full}");
@@ -105,7 +105,7 @@ fn less_light_never_looks_like_more() {
 #[test]
 fn no_minute_of_a_day_jumps() {
     let air = Air::new(0.0, 1.0, GROUND);
-    let glow = Glow::new(0.0, 0.0, GROUND);
+    let glow = Glow::new(0.0, 0.0, GROUND, 1.0);
     // A dusk's band fades by a fifth in a minute, and a moonlit ground is seen that much better.
     for (latitude, day) in [
         (0.0, "2026-05-01"),
@@ -116,8 +116,8 @@ fn no_minute_of_a_day_jumps() {
         let at = |minute: u32| {
             let time = format!("{day}T{:02}:{:02}Z", minute / 60, minute % 60);
             let almanac = Almanac::new(&place, &Moment::parse(&time).unwrap());
-            let gain = gain(&air, &almanac, &glow);
-            [gain, gain * light(&air, &almanac, &glow)].map(f64::ln)
+            let gain = gain(&air, &almanac, &glow, 1.0);
+            [gain, gain * light(&air, &almanac, &glow, 1.0)].map(f64::ln)
         };
         let day_long: Vec<_> = (0..24 * 60).map(at).collect();
         for (minute, two) in day_long.windows(2).enumerate() {

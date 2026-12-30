@@ -4,7 +4,8 @@
 `make coders` is this. It prints every coder routine that counts against
 [`running.LIMIT`] and why (the status the orchestrator had only inside a
 refusal), the ones not counted and why, and the waiting line
-(`dispatch/waiting.py`) in launch order; then it launches from the line while
+(`dispatch/waiting.py`) in launch order (a counted coder `make queue-quiet` told to
+have ended on its draft is named as waiting, `merging/view/ended.py`); then it launches from the line while
 slots are free, each launch the one `make coder` makes (`dispatch/launch.py`),
 under the hold and the rules `dispatch/drain.py` keeps. The orchestrator's watch
 calls it once a minute; nothing launches without that call.
@@ -30,6 +31,8 @@ from pathlib import Path
 import ghrest
 from coder import gh_json
 from dispatch import cap, drain, launch, remote, running, waiting
+from merging import state
+from merging.view import ended, quiet
 
 
 def say(message: str) -> None:
@@ -89,7 +92,8 @@ def main(argv: list[str], gh=gh_json, call=remote.call, now: datetime | None = N
     since = min(asked, default=None)
     try:
         listed = launch.routines(call, since, now)
-        places = running.placements(listed, 0, launch.github(gh, repository, now))
+        github = launch.github(gh, repository, now)
+        places = drafts_waiting(running.placements(listed, 0, github), github.pulls, line)
         show(places, waiting.load(line), ceiling)
         holders = {running.issue(found) for found, placed, _ in places if placed == "running"}
         held = {running.issue(found) for found, _, why in places if why == running.LAUNCHING}
@@ -99,6 +103,18 @@ def main(argv: list[str], gh=gh_json, call=remote.call, now: datetime | None = N
     except remote.RemoteError as down:  # waiting.Busy and waiting.Unwritable too
         say(str(down))
         return 2
+
+
+def drafts_waiting(places: list, pulls: list[dict], line: Path) -> list:
+    """`places`, with a counted coder `make queue-quiet` told to have ended on its draft named
+    as waiting; it keeps its slot. Read from `quiet.json`, beside the waiting line. Only a
+    [`running.DRAFTED`] one: a draft readied since is in review, and a round's hold
+    ([`running.LAUNCHING`]) must stay readable as one (#3165)."""
+    kept = state.read(line.with_name(quiet.STATE))
+    told = kept.get("ended") if isinstance(kept, dict) else None
+    return [(found, placed, "waiting: its session ended on a draft"
+             if why == running.DRAFTED and ended.waits(found, pulls, told or []) else why)
+            for found, placed, why in places]
 
 
 def set_cap(line: Path, asked: str, dry: bool) -> int:

@@ -250,13 +250,24 @@ guard, so keep helpers out of `tests/gpu/mod.rs`. **Markdown that code reads** (
 `game_claude.md`) runs the tests that read it, found by the string literals naming
 it (`gate_readers.py`): a test's module, a production reader as if it had changed and the
 tests that name it, every gate for a shared test helper. A change it cannot place
-(a manifest, the lockfile, the toolchain, cargo's or nextest's config, the `Makefile`, a
+(a manifest it cannot narrow, the lockfile, the toolchain, cargo's or nextest's config, the `Makefile`, a
 workflow, a fixture, a new folder of `engine/`) runs every gate, and says which path and
 why. **One change to `.config/nextest.toml` adds no test** (`gate_config.py`): to the filter
 of an override whose only other key is `success-output` (the printed list a new GPU
 tolerance test joins), or to its comments; the plan says so. A timeout, a test group, a
 profile, an override added, moved or with another key, or a side that cannot be read or
 parsed, still runs every gate.
+
+**A `Cargo.toml`** (`gate_manifest.py`) is read the same way, both sides parsed and compared,
+so a comment or a reordering adds no test. A member whose own `[dependencies]`,
+`[dev-dependencies]` or `[features]` differ, with `Cargo.lock` unchanged, runs its tests and
+those of the crates that depend on it, whole, with `clippy` (the default, `dev` and player
+builds) and `doc`. Everything else still runs every gate: the lock, any other change to the
+root's manifest (`[workspace.dependencies]`, `[profile.*]`, the root's features), another
+table of a member, a member added or removed, a side that cannot be read, and a change to what
+an outside crate is asked to build (`features`, `default-features`, a `crate/feature`), which
+cargo unifies over crates that do not depend on the one edited. `fuzz-check` still follows
+`ci.yml`'s `fuzz` filter, which names every manifest.
 
 **The engine's content** (`engine/textures/`, `materials/`, `models/`, `scripts/`, `fonts/`,
 `icon/`; `gate_content.py`) is placed by who reads it, as a code-read page is, since no

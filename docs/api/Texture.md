@@ -1242,9 +1242,9 @@ Lighting.SetSkybox(path)
 
 ### A sky from a place and a moment — `Texture.BakeSky`
 
-`Texture.BakeSky(options, path)` writes the clear sky over a place at a moment, by day or
-night, its sun, moon and planets where they really were, as a 2:1 panorama for the skybox. The
-air is computed (Rayleigh, Mie and ozone, with multiple scattering), so its colours follow the
+`Texture.BakeSky(options, path)` writes the sky over a place at a moment, by day or
+night, its sun, moon and planets where they really were and the clouds you ask for, as a 2:1 panorama for the
+skybox. The air is computed (Rayleigh, Mie and ozone, with multiple scattering), so its colours follow the
 sun's height, through the sunset and the blue hour, and a moonlit sky is the same air under the moon. It is made before the game runs, not each frame, and touches no
 scene: `Lighting.ApplySky` puts it in one ([`Lighting`](Lighting.md#a-baked-sky)).
 
@@ -1256,21 +1256,25 @@ Lighting.ApplySky(sky)
 ```
 
 Every option is optional, and `nil` or `{}` takes them all. An unknown one is an error that
-names it: there are no clouds or weather yet.
+names it. A sky with no option has a few clouds (`fair`); `weather = "clear"` has none.
 
 | Option | Meaning | Default |
 |---|---|---|
 | `latitude`, `longitude` | degrees, north and east positive | `45`, `0` |
 | `altitude` | metres above the sea, `-500` to `20000` | `0` |
 | `datetime` | an ISO 8601 moment **with its offset** from UTC, 1800 to 2200 (`2026-06-21T18:30:00-03:00`, or `Z`); time zones and daylight saving are not looked up | `"2026-06-21T12:00:00Z"`, a summer noon, never the machine's clock |
-| `haze` | how dusty or damp the air is, times a clear day's: `0` to `100` | `1` |
+| `weather` | a preset for the four below: `clear`, `fair`, `cloudy`, `overcast`, `rain`, `storm` or `fog` (*Weather*, below). One given by hand wins over it | `"fair"` |
+| `clouds` | the share of the sky they cover: `0` has none, `1` has no hole | the preset's |
+| `cloud_type` | `"cumulus"` (heaps), `"stratus"` (a low sheet), `"cirrus"` (high streaks), or a table of how much of each: `{ cumulus = 0.7, cirrus = 0.3 }` | the preset's |
+| `cloud_darkness` | how thick the clouds are, so how dark underneath: `0` to `1` | the preset's |
+| `haze` | how dusty or damp the air is, times a clear day's: `0` to `100` | the preset's |
 | `ground` | the ground's colour, linear `{r, g, b}`, each `0` to `1`: seen under the horizon, and lighting the air from below | `{0.3, 0.3, 0.3}` |
 | `sun_disc`, `moon_disc` | draw the sun, the moon; the glow round each stays | `true` |
 | `stars` | how many of the whole sky's stars, the brightest first, `0` to `100000`: 9100 is what the naked eye sees. **They are made up from `seed`** (*Night*, below). `0` leaves out the planets and the Milky Way too | `9100` |
 | `light_pollution` | a city's glow, `0` in the middle of the ocean to `1` over Las Vegas: a fixed dim light, warm and brightest at the horizon, that hides the faint stars; daylight drowns it | `0` |
 | `gain` | what the whole bake is multiplied by, over `0` and up to `1e8`; `1` is true to scale (*Night*, below) | follows the light there is |
 | `size` | `{width, height}`, always 2:1, from `{1440, 720}` to `{8192, 4096}`; any other is refused | `{8192, 4096}` |
-| `seed` | as any bake's: the stars, and the Milky Way's clouds | `0` |
+| `seed` | as any bake's: it moves the clouds, the stars and the Milky Way's clouds, and nothing else | `0` |
 
 **The compass:** north is **-Z**, east **+X**. A scene that wants another north turns the
 sky with `Lighting.SetSkyboxRotation` and adds the same degrees to the light's yaw.
@@ -1287,6 +1291,37 @@ little upward, as from a mountain top at sunset.
 **One scale** holds the sky and its light: the sun above the air has an intensity of 1.5,
 so a clear noon's is about 1.4 on the ground, for an exposure of 0. The sun's disc is 0.53°
 across, at the brightness that adds up to that same light at any `size`, about 20000 at noon.
+
+**Weather.** A preset is only these values:
+
+| `weather` | `clouds` | `cloud_type` | `cloud_darkness` | `haze` |
+|---|--:|---|--:|--:|
+| `clear` | 0 | `cumulus` | 0.3 | 1 |
+| `fair` | 0.3 | `cumulus` | 0.3 | 1 |
+| `cloudy` | 0.7 | `{"cumulus": 0.7, "stratus": 0.1, "cirrus": 0.2}` | 0.5 | 1.5 |
+| `overcast` | 1 | `stratus` | 0.5 | 2 |
+| `rain` | 1 | `stratus` | 0.9 | 8 |
+| `storm` | 1 | `{"cumulus": 0.7, "stratus": 0.3}` | 1 | 3 |
+| `fog` | 1 | `stratus` | 0 | 100 |
+
+So `{ weather = "storm", clouds = 0.6 }` is a broken storm. `rain` is the sky it falls from: drops are
+[`Particles`](Particles.md)' work. `fog` is a pale, misty sky: the fog in the scene is `Graphics.SetFogColor` with the
+`horizon` returned.
+
+```lua no-run
+Lighting.ApplySky(Texture.BakeSky({ weather = "cloudy", cloud_type = "stratus", seed = 3,
+    datetime = "2026-10-04T18:30:00+02:00", latitude = 48.9, longitude = 2.4 },
+  "assets/textures/evening.hdr"))
+```
+
+- **`clouds` is measured over the upper half of the dome**, 30° up and more. Lower down more of the sky is hidden, as you
+  see the clouds' sides.
+- **The sun or the moon lights them**, whichever is brighter at their height, through the air, so they turn orange at dusk,
+  the high ones last; the sky lights them from above, the ground and a city from below. They cast no shadow on one another.
+  On a moonless night away from a city they are dark shapes that hide the stars.
+- **They dim the light returned** by what stands within 3° of the sun or the moon. Under `overcast`, `rain` and `storm` it is nearly out,
+  and the `"Skybox"` ambient lights the scene. A broken sky may have a cloud over the sun: another `seed` moves it.
+- **They stand over the place**, whatever its `altitude`: the lowest at 700 m over it, cirrus at 8 km. None is under the eye.
 
 **Night.** True to scale, a full moon lights the ground at about 0.0000035, black beside any lamp.
 So the bake opens like an eye: **one `gain` over the panorama, both lights and `horizon`**, 1 while
@@ -1335,10 +1370,10 @@ Texture.BakeSky({ latitude = -24.6, longitude = -70.4, altitude = 2600,
 | `sun`, `moon` | a table each, whatever the hour: the four fields below, and the moon's `phase` |
 | `….toward` | `{x, y, z}`, a unit vector **toward** the body, as the eye sees it, below the horizon too |
 | `….rotation` | `{x, y, z}`, the world Euler degrees of a directional light shining from it, as `Transform.SetRotation` takes them; once it has set, from the horizon, never from under it |
-| `….color`, `….intensity` | the directional light on the ground, through the air: `{r, g, b}` linear, its brightest channel 1; the intensity falls as the horizon covers the disc and is 0 once it has set |
+| `….color`, `….intensity` | the directional light on the ground, through the air and the clouds: `{r, g, b}` linear, its brightest channel 1; the intensity falls as the horizon covers the disc and is 0 once it has set |
 | the moon's `phase` | the lit share of its face, `0` new to `1` full |
 | `gain` | what the panorama, both lights and `horizon` were multiplied by |
-| `horizon` | `{r, g, b}`, the sky's mean just over the horizon, linear: a colour for the fog |
+| `horizon` | `{r, g, b}`, the sky's mean just over the horizon, clouds included, linear: a colour for the fog |
 
 With the sun and the moon both down, both intensities are 0 and `light` is `"sun"`. At dusk the light passes
 from one to the other while both are far dimmer than the sky.
@@ -1346,8 +1381,8 @@ from one to the other while both are far dimmer than the sky.
 **Size and cost.** For one texel per pixel at the middle of the view, a 60° vertical field of
 view needs a width of about 3900 on a 720p screen and 5900 on a 1080p one, so 8192 is sharp
 there and 4096 a little soft. In the game an 8192 × 4096 sky is about 43 MB of video memory
-(BC6H with its mips), a 4096 × 2048 one 11 MB. A release build bakes them in seconds, on
-every core, writing an `.hdr` a band of rows at a time; an `.exr` is held whole first, 400 MB
+(BC6H with its mips), a 4096 × 2048 one 11 MB. A release build bakes one in seconds (8 for a
+`fair` day at 8192 on four cores, up to 16 for a cloudy moonlit night), on every core, writing an `.hdr` a band of rows at a time; an `.exr` is held whole first, 400 MB
 at 8192, and a `.png` 100 MB. During Play no `.meta` is written (*A bake ships at its size*,
 above), so a sky baked then is drawn at the default Max Size, 2048.
 

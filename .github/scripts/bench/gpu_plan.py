@@ -36,7 +36,7 @@ def plan(tree: Path, main: str, git) -> gate_plan.Plan:
     packages = gate_plan.metadata(tree)
     if isinstance(packages, str):
         return gate_plan.Plan(fallback=packages)
-    return gate_plan.of(paths, packages, root=tree,
+    return gate_plan.of(paths, packages, root=tree, against=main,
                         printed_only=gate_config.printed_change(paths, main, root=tree))
 
 
