@@ -56,9 +56,6 @@ pub const UI_SCRIPTS: &[(&str, &str)] = &[
     ),
 ];
 
-pub const STARTER_MATERIALS: &[u8] = include_bytes!("../../../../engine/materials/starter.gltf");
-pub const STARTER_MATERIALS_PATH: &str = "assets/materials/starter.gltf";
-
 pub fn script(rel: &str) -> Option<&'static str> {
     let (list, name) = match rel.strip_prefix("ui/") {
         Some(name) => (UI_SCRIPTS, name),

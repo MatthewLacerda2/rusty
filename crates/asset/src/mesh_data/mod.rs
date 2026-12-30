@@ -1,5 +1,4 @@
 use super::anim_data::AnimationClip;
-use super::convert::texture_ref::MapRef;
 use super::material_range::MaterialRange;
 use glam::Vec3;
 
@@ -14,64 +13,14 @@ pub use skin::{JointTransform, SkinData};
 pub use uv_span::UvSpan;
 pub use vertex::Vertex;
 
-/// glTF packs metallic (B) and roughness (G) into one image, so
-/// `metallic_roughness_map` is one path the scene layer fans out. Embedded images
-/// are left `None`.
-#[derive(Clone, Debug, PartialEq)]
+/// A material's labels. What it looks like is the project material of its name.
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct MaterialData {
     pub name: String,
-    /// Linear RGBA.
-    pub base_color: [f32; 4],
-    pub metallic: f32,
-    pub roughness: f32,
-    pub base_color_map: Option<MapRef>,
-    pub metallic_roughness_map: Option<MapRef>,
-    pub normal_map: Option<MapRef>,
-    pub emissive_map: Option<MapRef>,
-    pub emissive: [f32; 3],
-    /// Channel R. An ORM file names the metallic-roughness image here too.
-    pub occlusion_map: Option<MapRef>,
-    pub occlusion_strength: f32,
-    pub double_sided: bool,
-    /// `KHR_materials_ior`; 1.5 when absent.
-    pub ior: f32,
-    /// `KHR_materials_specular`'s `specularFactor`; 1 when absent.
-    pub specular: f32,
-    /// Channel A.
-    pub specular_map: Option<MapRef>,
-    pub specular_color: [f32; 3],
-    pub specular_color_map: Option<MapRef>,
     /// `extras.surface`.
     pub surface: Option<String>,
     /// `extras.part_m`, metres.
     pub part_m: Option<f32>,
-}
-
-impl Default for MaterialData {
-    fn default() -> Self {
-        Self {
-            name: String::new(),
-            base_color: [1.0, 1.0, 1.0, 1.0],
-            // glTF: no factors means fully metallic and rough.
-            metallic: 1.0,
-            roughness: 1.0,
-            base_color_map: None,
-            metallic_roughness_map: None,
-            normal_map: None,
-            emissive_map: None,
-            emissive: [0.0, 0.0, 0.0],
-            occlusion_map: None,
-            occlusion_strength: 1.0,
-            double_sided: false,
-            ior: 1.5,
-            specular: 1.0,
-            specular_map: None,
-            specular_color: [1.0; 3],
-            specular_color_map: None,
-            surface: None,
-            part_m: None,
-        }
-    }
 }
 
 /// `id` is the source mesh's name, else `mesh_<n>`.

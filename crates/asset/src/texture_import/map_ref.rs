@@ -6,10 +6,8 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-/// A texture map: a plain path, or a reference to an import-extracted texture
-/// (`soldier.fbx#tex/Skin`). Deliberately not a path (no `AsRef<Path>` or
-/// `Deref<Target = str>`), so `image::open(map)` does not compile; open it through
-/// [`MapRef::file`].
+/// A texture map's path, or `rt:<name>`. Not a path type (no `AsRef<Path>` or
+/// `Deref<Target = str>`): open it through [`MapRef::file`].
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Default, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct MapRef(String);
@@ -24,15 +22,9 @@ impl MapRef {
         &self.0
     }
 
-    /// `None` when a reference names no texture the cache holds.
+    /// `None` for an empty spelling, which names no file.
     pub fn file(&self) -> Option<PathBuf> {
-        super::file(&self.0)
-    }
-
-    /// Test hook, compiled in every build: `ui`'s size-reader tests read it.
-    #[doc(hidden)]
-    pub fn source(&self) -> Option<&str> {
-        super::source(&self.0)
+        (!self.0.is_empty()).then(|| PathBuf::from(&self.0))
     }
 }
 

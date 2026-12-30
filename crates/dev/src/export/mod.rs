@@ -1,6 +1,5 @@
 mod copy;
 pub mod lighting;
-mod textures;
 
 use std::path::{Path, PathBuf};
 
@@ -90,7 +89,7 @@ fn copy_runtime_files(root: &Path, sources: &[PathBuf], out: &Path) -> Result<Ve
         }
     }
     copy::tree(root, Path::new(ASSETS_DIR), out, &mut files)?;
-    let glbs = copy::caches(root, sources, out, &mut files)?;
+    copy::caches(root, sources, out, &mut files)?;
     let images = rusty_asset::texture_import::images(&root.join(ASSETS_DIR));
     let images: Vec<PathBuf> = images
         .iter()
@@ -98,13 +97,6 @@ fn copy_runtime_files(root: &Path, sources: &[PathBuf], out: &Path) -> Result<Ve
         .collect();
     copy::texture_caches(root, &images, out, &mut files)?;
     copy::model_caches(root, out, &mut files)?;
-    let missing = textures::missing(out, &glbs, &files);
-    if !missing.is_empty() {
-        return Err(format!(
-            "textures outside the exported folders (move them under {ASSETS_DIR}/):\n  {}",
-            missing.join("\n  ")
-        ));
-    }
     Ok(files)
 }
 

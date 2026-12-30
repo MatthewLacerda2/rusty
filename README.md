@@ -43,6 +43,9 @@ wallbangs, grenades, and multi-floor maps with jump spots, drops and ladders. ru
 
 ## Assets
 
+A model brings geometry, rig, clips and **names**: no colours, factors or textures. Its
+slots wear the project's materials of those names.
+
 Authored 3D assets are `.blend` files saved straight from **Blender**, or
 `glTF` / `glb` / `obj` / `fbx` files brought in, downloaded, or exported from
 anywhere else. Inside, the engine reads one format, glTF 2.0 (`.obj` covers static
@@ -50,24 +53,14 @@ meshes); everything else is converted to glTF when it is imported, the way Unity
 only FBX and had Blender export one:
 
 - an `.fbx` (binary or ASCII), skins and animation stacks included, by the `ufbx`
-  library inside the engine. A texture file beside it is used only when the engine
-  can load it (a PNG, JPEG, TGA, HDR or EXR whose bytes agree with its name); otherwise a
-  copy embedded in the FBX stands in, or the texture is left out with a warning
-  and the material keeps its colour. Colours follow Unity's (URP's) FBX import: a
-  diffuse or emissive colour under a texture is white, so the texture shows as
-  itself, and a Lambert or Phong colour without one is taken as is. As in Unity, a
-  skipped emission texture leaves its colour glowing;
+  library inside the engine;
 - a `.blend` by **Blender 5 or later**, which rusty requires: it runs Blender headless
   with the export settings pinned in one script (+Y up, modifiers applied, animations
   and skins on). Blender is found on `PATH`, then where it usually installs; set
   `RUSTY_BLENDER` to its executable for any other install. Without it, a `.blend`
   import fails saying so, and an unchanged `.blend` still loads its last import. An
   export that runs past ten minutes is stopped (`RUSTY_BLENDER_TIMEOUT` sets the limit
-  in seconds). Images packed into the `.blend` are extracted and named after their
-  image (a namesake from a linked library takes `.1`): a packed PNG or JPEG as its
-  bytes, any other (BMP, TGA, EXR, a generated image) as an 8-bit PNG of its pixels,
-  so a packed float image's colour is clamped to 0..1 (leave an HDR map as a file on disk,
-  where it keeps its range). Images on disk are used where they lie, a linked library's found beside that library.
+  in seconds).
 
 The converted copy is cached under `assets/generated/imported/` and re-made when the
 source changes, or the Blender that made it does (outside Play, and for every source
@@ -246,7 +239,7 @@ its commit, and a build that can't name its commit (`unknown`, no git) or count 
 reads as an upgrade. A project without the file gets it on its first edit-open.
 
 The engine's own content (shaders, the bundled scripts) is not part of a project:
-it ships with the engine (`engine/`), and the scripts and starter materials are
+it ships with the engine (`engine/`), and the scripts are
 seeded into each project from the binary.
 
 A new project's first launch seeds a **default scene** into
@@ -313,7 +306,7 @@ compiled go in the user's cache folder (*The first launch*, below). `PROJECT`
 must be a project, and `OUT` a new or empty folder outside it. Files are copied in
 sorted order, so two exports of one project are identical. The exported project
 has nothing to convert, so the player never converts and never needs Blender;
-scenes still name `soldier.fbx::Body` and `soldier.fbx#tex/Skin`, which resolve
+scenes still name `soldier.fbx::Body`, which resolves
 through the cache. Run straight from a project folder instead, the player brings
 its sources up to date before Play, as the editor does.
 

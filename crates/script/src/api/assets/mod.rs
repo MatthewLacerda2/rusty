@@ -52,17 +52,17 @@ pub fn register(lua: &Lua) -> Reg {
         &table,
         "GetTextureImportSettings",
         lua.create_function(|lua, path: String| {
-            let file = texture::file(&path)?;
-            texture::table(lua, &sidecar::read_texture(&file).map_err(runtime)?)
+            let stored = sidecar::read_texture(Path::new(&path)).map_err(runtime)?;
+            texture::table(lua, &stored)
         }),
     )?;
     put(
         &table,
         "SetTextureImportSettings",
         lua.create_function(|_, (path, t): (String, Table)| {
-            let file = texture::file(&path)?;
-            let s = texture::settings(sidecar::texture(&file), &t)?;
-            sidecar::set_texture(&file, s).map_err(runtime)
+            let file = Path::new(&path);
+            let s = texture::settings(sidecar::texture(file), &t)?;
+            sidecar::set_texture(file, s).map_err(runtime)
         }),
     )?;
 

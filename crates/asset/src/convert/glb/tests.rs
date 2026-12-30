@@ -1,8 +1,6 @@
 //! The GLB writer: what it writes parses as glTF and carries what it was given.
 
-use super::{
-    write, Animation, Channel, Document, Keys, Material, Mesh, Node, Primitive, Skin, Texture,
-};
+use super::{write, Animation, Channel, Document, Keys, Material, Mesh, Node, Primitive, Skin};
 
 fn triangle() -> Document {
     let mut root = Node::new("Tri");
@@ -17,10 +15,6 @@ fn triangle() -> Document {
         indices: vec![0, 1, 2],
         material: Some(0),
     };
-    let texture = Some(Texture {
-        uri: "../textures/a b.png".into(),
-        name: Some("Skin".into()),
-    });
     Document {
         nodes: vec![root],
         roots: vec![0],
@@ -28,13 +22,7 @@ fn triangle() -> Document {
             name: "Tri".into(),
             primitives: vec![primitive],
         }],
-        materials: vec![Material {
-            name: "M".into(),
-            base_color_texture: texture.clone(),
-            normal_texture: texture.clone(),
-            emissive_texture: texture,
-            ..Material::default()
-        }],
+        materials: vec![Material { name: "M".into() }],
         skins: vec![Skin {
             joints: vec![0],
             inverse_bind: vec![glam::Mat4::IDENTITY.to_cols_array()],
@@ -64,13 +52,10 @@ fn a_written_triangle_reads_back() {
 }
 
 #[test]
-fn one_texture_used_thrice_is_one_image() {
+fn a_material_is_written_by_its_name_alone() {
     let glb = gltf::Gltf::from_slice(&write(&triangle())).unwrap();
-    assert_eq!(glb.images().count(), 1);
-    assert_eq!(glb.images().next().unwrap().name(), Some("Skin"));
-    let material = glb.materials().next().unwrap();
-    assert!(material.normal_texture().is_some());
-    assert!(material.emissive_texture().is_some());
+    assert_eq!(glb.materials().next().unwrap().name(), Some("M"));
+    assert_eq!(glb.images().count(), 0);
 }
 
 #[test]
@@ -100,15 +85,4 @@ fn an_animation_reads_back_as_a_linear_channel() {
     );
     assert_eq!(sampler.input().max(), Some(serde_json::json!([0.5])));
     assert!(sampler.input().view().unwrap().target().is_none());
-}
-
-#[test]
-fn a_json_length_past_the_end_of_the_file_reads_nothing() {
-    let path = rusty_test_support::temp::dir().join("corrupt.glb");
-    let mut bytes = Vec::new();
-    for word in [write::GLB_MAGIC, 2, 20, u32::MAX, write::CHUNK_JSON] {
-        bytes.extend(word.to_le_bytes());
-    }
-    std::fs::write(&path, bytes).unwrap();
-    assert_eq!(super::image_uris(&path), None);
 }

@@ -15,8 +15,6 @@ mod record;
 mod shipped;
 mod stage;
 mod stale;
-mod texture_file;
-pub mod texture_ref;
 
 pub use converter::{converter_for, Converted, Converter, Skip, CONVERTERS};
 pub use depends::{digest as source_digest, Dependency, Seen};
@@ -26,7 +24,7 @@ pub use gate::{
 };
 pub use lock::hold as lock_cache;
 pub use shipped::{cached_without_source, served_from_cache, with_cache_files};
-pub use stage::{textures_dirs, textures_owner, Staging};
+pub use stage::Staging;
 
 use super::ImportError;
 use record::{record, stamp_path};
@@ -94,11 +92,10 @@ pub fn refresh(converter: &Converter, source: &Path, out: &Path) -> Result<(), I
     let Some(stamp) = stale(converter, source, out, tool)? else {
         return Ok(());
     };
-    let tag = record::folder_tag(out, &stamp);
-    match stage::convert(converter, source, out, (&stamp, &tag)) {
+    match stage::convert(converter, source, out, &stamp) {
         Ok(converted) => {
             CONVERSIONS.fetch_add(1, Ordering::Relaxed);
-            let stored = record::Stored::written(&stamp, &tag, &converted);
+            let stored = record::Stored::written(&stamp, &converted);
             record::report(source, out, &stored);
         }
         // Unlocked, another process may have converted this source meanwhile.

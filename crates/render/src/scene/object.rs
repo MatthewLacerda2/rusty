@@ -187,6 +187,9 @@ impl Renderer {
         object: &mut RenderObject,
     ) {
         let entry = scene.material_entry_at(id, slot);
+        if entry.is_none() {
+            scene.warn_unworn(id, slot);
+        }
         let material = entry.map(|(_, asset)| asset);
         let at = (object.world, object.mesh);
         let (mut key, transparent) = self.slot_key(scene, id, (slot, indices), at);

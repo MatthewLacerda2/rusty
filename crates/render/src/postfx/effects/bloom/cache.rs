@@ -2,7 +2,6 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
 use crate::GpuTexture;
-use rusty_asset::convert::texture_ref;
 use rusty_asset::MapRef;
 use rusty_components::is_render_texture;
 use rusty_core::fs::freshness::Freshness;
@@ -47,7 +46,7 @@ impl<T: Clone> DirtCache<T> {
         if texture.is_some() {
             self.warned.remove(setting);
         } else {
-            let absent = !texture_ref::exists(file.as_str());
+            let absent = !std::path::Path::new(file.as_str()).exists();
             if absent {
                 self.freshness.miss(file.as_str());
             }
@@ -70,12 +69,14 @@ impl<T: Clone> DirtCache<T> {
 
     /// Called once per frame, before any request.
     pub(crate) fn refresh(&mut self) {
-        let changes = self.freshness.poll_with(texture_ref::exists);
+        let changes = self
+            .freshness
+            .poll_with(|p| std::path::Path::new(p).exists());
         if changes.stale.is_empty() {
             return;
         }
         let stale = Stale::new(changes.stale);
-        let is_stale = |file: &str| texture_ref::is_written(&stale, file);
+        let is_stale = |file: &str| stale.matches(file);
         self.loaded.retain(|_, slot| !is_stale(slot.file.as_str()));
         self.freshness.forget_misses_where(is_stale);
     }

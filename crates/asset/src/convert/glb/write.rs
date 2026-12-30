@@ -2,7 +2,7 @@
 //! chunk, every accessor tightly packed and 4-byte aligned (glTF 2.0 §4.4).
 
 use super::bin::{pad, Bin};
-use super::{anim, Document, Material, Mesh, Node, Primitive, Skin, Texture};
+use super::{anim, Document, Mesh, Node, Primitive, Skin};
 use serde_json::{json, Map, Value};
 
 pub(super) const GLB_MAGIC: u32 = 0x4654_6C67; // "glTF"
@@ -18,11 +18,10 @@ pub fn write(doc: &Document) -> Vec<u8> {
         .iter()
         .map(|a| anim::animation(a, &mut bin))
         .collect();
-    let mut images = Vec::new();
     let materials: Vec<Value> = doc
         .materials
         .iter()
-        .map(|m| material(m, &mut images))
+        .map(|m| json!({"name": m.name}))
         .collect();
 
     let mut root = Map::new();
@@ -37,10 +36,6 @@ pub fn write(doc: &Document) -> Vec<u8> {
     insert_nonempty(&mut root, "skins", skins);
     insert_nonempty(&mut root, "animations", animations);
     insert_nonempty(&mut root, "materials", materials);
-    let textures: Vec<Value> = (0..images.len()).map(|i| json!({"source": i})).collect();
-    insert_nonempty(&mut root, "textures", textures);
-    let images: Vec<Value> = images.into_iter().map(image).collect();
-    insert_nonempty(&mut root, "images", images);
     if !bin.bytes.is_empty() {
         root.insert("buffers".into(), json!([{"byteLength": bin.bytes.len()}]));
         root.insert("bufferViews".into(), Value::Array(bin.views));
@@ -135,42 +130,4 @@ fn primitive(p: &Primitive, bin: &mut Bin) -> Value {
 fn skin(skin: &Skin, bin: &mut Bin) -> Value {
     let matrices = bin.data(&skin.inverse_bind, "MAT4");
     json!({"joints": skin.joints, "inverseBindMatrices": matrices})
-}
-
-fn image(texture: &Texture) -> Value {
-    match &texture.name {
-        Some(name) => json!({"uri": texture.uri, "name": name}),
-        None => json!({"uri": texture.uri}),
-    }
-}
-
-fn material<'a>(m: &'a Material, images: &mut Vec<&'a Texture>) -> Value {
-    let mut texture = |t: &'a Texture| {
-        let index = images
-            .iter()
-            .position(|u| u.uri == t.uri)
-            .unwrap_or_else(|| {
-                images.push(t);
-                images.len() - 1
-            });
-        json!({"index": index})
-    };
-    let mut pbr = Map::new();
-    pbr.insert("baseColorFactor".into(), json!(m.base_color));
-    pbr.insert("metallicFactor".into(), json!(m.metallic));
-    pbr.insert("roughnessFactor".into(), json!(m.roughness));
-    if let Some(t) = &m.base_color_texture {
-        pbr.insert("baseColorTexture".into(), texture(t));
-    }
-    let mut out = Map::new();
-    out.insert("name".into(), json!(m.name));
-    out.insert("pbrMetallicRoughness".into(), Value::Object(pbr));
-    out.insert("emissiveFactor".into(), json!(m.emissive));
-    if let Some(t) = &m.normal_texture {
-        out.insert("normalTexture".into(), texture(t));
-    }
-    if let Some(t) = &m.emissive_texture {
-        out.insert("emissiveTexture".into(), texture(t));
-    }
-    Value::Object(out)
 }

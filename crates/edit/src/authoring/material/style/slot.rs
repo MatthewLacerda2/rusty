@@ -5,7 +5,7 @@ use std::path::Path;
 
 use rusty_asset::MaterialData;
 use rusty_core::paths::relativize;
-use rusty_scene::{MaterialAsset, Scene};
+use rusty_scene::Scene;
 
 use super::faces::{standing, strip};
 use super::file::{Faces, Look, Row, Style};
@@ -18,14 +18,14 @@ pub(super) enum Choice {
     Wear(Box<Made>),
     White(String),
     /// Back to the model's own material.
-    Own(String, Box<MaterialAsset>),
+    Own(String),
 }
 
 impl Choice {
     pub fn key(&self) -> &str {
         match self {
             Choice::Wear(made) => &made.key,
-            Choice::White(key) | Choice::Own(key, _) => key,
+            Choice::White(key) | Choice::Own(key) => key,
         }
     }
 }

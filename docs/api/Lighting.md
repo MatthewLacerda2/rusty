@@ -759,7 +759,7 @@ lighting settings (above), whose defaults are the ones listed here.
   only the roof's back, so at `0.9` its texels are dropped and filled from the
   floor's lit part beyond the roof. `render_face = "Both"` changes nothing here: such a
   sheet bounces and emits from its back, but the back still counts as one, so that a closed
-  `Both` prop (what a glTF marked `doubleSided` imports as) marks the texels inside it like
+  `Both` prop marks the texels inside it like
   any other, and what is left of a one-sheet `Cutout` (a fence laid flat) counts too, though
   its holes do not. Close such geometry (a box, not a plane), or lower the tolerance for that
   scene. A
@@ -1476,7 +1476,7 @@ on the surfaces that face open air, and over each floor point two in the air, on
 eyes (1.6 m) and one somewhere up the air to the ceiling (under the sky, to 3 m over the level's
 top). Open air is the air joined to a floor an actor could start on: the inside of a solid, the
 space under the ground and the roof of a sealed building are left out. A mesh's closed surface is
-a solid even where its material draws both faces (`"Both"`, a glTF's `doubleSided`); an open
+a solid even where its material draws both faces (`"Both"`); an open
 `"Both"` sheet is judged on both its sides.
 
 | Field | What it holds |
