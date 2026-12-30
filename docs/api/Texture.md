@@ -23,6 +23,7 @@ wall-clock or unseeded RNG).
 | `Texture.Bake` | `(recipe, path, slot)` | the written `path` |
 | `Texture.BakeSet` | `(recipe, prefix)` | `{ [slot] = path, … }` — one PNG per entry of the recipe's `outputs` |
 | `Texture.BakeMeshMaps` | `(model, maps, prefix, [resolution = 1024 \| settings])` | `{ [map] = path, … }` — one PNG per mesh map, baked from a model's UV0 |
+| `Texture.BakeSky` | `(options, path)` | the light of the sky it wrote, for `Lighting.ApplySky` (*A sky from a place and a moment*, below) |
 | `Texture.ToJson` | `(recipe)` | the recipe's canonical JSON string |
 | `Texture.Stats` | `(recipe, [resolution])` | `{ [node_id] = { min, max, mean, std, p1, p99 }, … }` for **every** node, each field an `{r, g, b, a}` array |
 | `Texture.Preview` | `(recipe, path, [size = 128])` | `{ path, columns, order = { node ids } }` — a PNG contact sheet of every node |
@@ -69,7 +70,7 @@ encoded and not dithered, whatever the slot. The slot's channel packing still ap
 alpha is dropped. A texel that is not a number or is negative is written 0, and one above
 65504 is written 65504, as the import cleans it ([`Assets`](Assets.md), *HDR images*).
 `.hdr` keeps eight bits against a texel's largest channel; `.exr` keeps 32-bit floats.
-`Texture.Bake` takes such a path; `BakeSet`, `BakeMeshMaps` and `Preview` write PNGs.
+`Texture.Bake` and `BakeSky` take such a path; `BakeSet`, `BakeMeshMaps` and `Preview` write PNGs.
 
 `orm` is only another name for the glTF metallic-roughness packing, not an
 occlusion-roughness-metallic map: nothing is written to R, so bake occlusion as its
@@ -1231,6 +1232,76 @@ local path = Texture.Bake({ size = {4096, 2048}, nodes = {
   "assets/textures/sky_evening.hdr", "base_color")
 Lighting.SetSkybox(path)
 ```
+
+### A sky from a place and a moment — `Texture.BakeSky`
+
+`Texture.BakeSky(options, path)` writes the clear sky over a place at a moment, its sun
+where it really was, as a 2:1 panorama for the skybox. The air is computed (Rayleigh, Mie
+and ozone, with multiple scattering), so its colours follow the sun's height, through the
+sunset and the blue hour. It is made before the game runs, not each frame, and touches no
+scene: `Lighting.ApplySky` puts it in one ([`Lighting`](Lighting.md#a-baked-sky)).
+
+```lua no-run
+local sky = Texture.BakeSky({ latitude = -22.9, longitude = -43.2,
+    datetime = "2026-06-21T16:30:00-03:00", size = {4096, 2048} },
+  "assets/textures/rio.hdr")
+Lighting.ApplySky(sky)
+```
+
+Every option is optional, and `nil` or `{}` takes them all. An unknown one is an error that
+names it: there are no clouds, weather, stars or drawn moon yet.
+
+| Option | Meaning | Default |
+|---|---|---|
+| `latitude`, `longitude` | degrees, north and east positive | `45`, `0` |
+| `altitude` | metres above the sea, `-500` to `20000` | `0` |
+| `datetime` | an ISO 8601 moment **with its offset** from UTC, 1800 to 2200 (`2026-06-21T18:30:00-03:00`, or `Z`); time zones and daylight saving are not looked up | `"2026-06-21T12:00:00Z"`, a summer noon, never the machine's clock |
+| `haze` | how dusty or damp the air is, times a clear day's: `0` to `100` | `1` |
+| `ground` | the ground's colour, linear `{r, g, b}`, each `0` to `1`: seen under the horizon, and lighting the air from below | `{0.3, 0.3, 0.3}` |
+| `sun_disc` | draw the sun; the glow round it stays | `true` |
+| `size` | `{width, height}`, always 2:1, from `{1440, 720}` to `{8192, 4096}`; any other is refused | `{8192, 4096}` |
+| `seed` | as any bake's; a clear sky draws nothing from it | `0` |
+
+**The compass:** north is **-Z**, east **+X**. A scene that wants another north turns the
+sky with `Lighting.SetSkyboxRotation` and adds the same degrees to the light's yaw.
+
+**The file** is an `.hdr` by default: a path with no ending gets one. `.exr` and `.png` go by
+the path's ending, and any other is refused. A `.png` is an 8-bit sRGB copy that **clips
+everything brighter than white**, so its sun lights and reflects no more than a white
+cloud. The file appears whole, renamed into place once written.
+
+**The horizon sinks with `altitude`:** 1.0° under level at 1000 m, 3.2° at 10000 m, 4.5° at 20000 m. A
+body between level and that horizon is still up: it is drawn, its light is on, and that light shines a
+little upward, as from a mountain top at sunset.
+
+**One scale** holds the sky and its light: the sun above the air has an intensity of 1.5,
+so a clear noon's is about 1.4 on the ground, for an exposure of 0. The sun's disc is 0.53°
+across, at the brightness that adds up to that same light at any `size`, about 20000 at noon. **After
+sunset the sky is a twilight and nothing else:** no moon, no star, and tens to hundreds of
+times darker than the day. Raise the exposure for it.
+
+**It returns** a table of plain numbers and strings, so it survives a save to JSON:
+
+| Field | What it is |
+|---|---|
+| `path` | the file written, with its ending |
+| `light` | `"sun"`, or `"moon"` once the sun gives the ground less than the moon does: which of the two `ApplySky` takes |
+| `sun`, `moon` | a table each, whatever the hour: the four fields below, and the moon's `phase` |
+| `….toward` | `{x, y, z}`, a unit vector **toward** the body, as the eye sees it, below the horizon too |
+| `….rotation` | `{x, y, z}`, the world Euler degrees of a directional light shining from it, as `Transform.SetRotation` takes them; once it has set, from the horizon, never from under it |
+| `….color`, `….intensity` | the directional light on the ground, through the air: `{r, g, b}` linear, its brightest channel 1; the intensity falls as the horizon covers the disc and is 0 once it has set |
+| the moon's `phase` | the lit share of its face, `0` new to `1` full |
+| `horizon` | `{r, g, b}`, the sky's mean just over the horizon, linear: a colour for the fog |
+
+The moon's intensity is its true one, at most a few millionths of the engine's unit: next to nothing.
+
+**Size and cost.** For one texel per pixel at the middle of the view, a 60° vertical field of
+view needs a width of about 3900 on a 720p screen and 5900 on a 1080p one, so 8192 is sharp
+there and 4096 a little soft. In the game an 8192 × 4096 sky is about 43 MB of video memory
+(BC6H with its mips), a 4096 × 2048 one 11 MB. A release build bakes them in seconds, on
+every core, writing an `.hdr` a band of rows at a time; an `.exr` is held whole first, 400 MB
+at 8192, and a `.png` 100 MB. During Play no `.meta` is written (*A bake ships at its size*,
+above), so a sky baked then is drawn at the default Max Size, 2048.
 
 ### Tiling
 

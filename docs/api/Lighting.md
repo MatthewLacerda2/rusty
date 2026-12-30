@@ -1485,6 +1485,7 @@ during Play goes back on Stop, as every scene edit does.
 |---|---|---|
 | `Lighting.GetSkybox` | `()` | the panorama's path, `""` for the procedural sky |
 | `Lighting.SetSkybox` | `(path)` | — |
+| `Lighting.ApplySky` | `(sky, [light])` | — (*A baked sky*, below) |
 | `Lighting.GetSkyboxExposure` | `()` | number |
 | `Lighting.SetSkyboxExposure` | `(exposure)` | — |
 | `Lighting.GetSkyboxRotation` | `()` | degrees, from `0` up to `360` |
@@ -1608,6 +1609,41 @@ during Play goes back on Stop, as every scene edit does.
   the ambient colour (or the gradient's colours), not the sky's: the sky's colours
   light nothing, as Unity's skybox lights nothing in those modes. In `Skybox` mode
   they are the light (clouds included, by their average brightness).
+
+### A baked sky
+
+**`Lighting.ApplySky(sky, [light])`** puts a sky that `Texture.BakeSky` made in the scene,
+with the table it returned ([`Texture`](Texture.md), *A sky from a place and a moment*), or
+that table read back from JSON. It writes:
+
+- the **skybox** (`sky.path`), and its **rotation**, to `0`: the panorama has its north in it;
+- the **ambient mode**, to `"Skybox"`;
+- the directional light's world **rotation**, **colour** and **intensity**, from `sky.sun` or
+  `sky.moon`, whichever `sky.light` names.
+
+The drawn sun adds a little to the ambient on top of that light, up to the cap above: at a clear
+noon a white surface facing it takes about 0.03 more from a 4096 × 2048 sky and 0.05 from a 1440 × 720
+one, where the light itself gives 0.45. `sun_disc = false` leaves it out.
+
+The skybox's exposure and tint, the ambient's intensity and the fog are left alone, and
+each value stays an ordinary scene value, free to change afterwards. `light` is the entity to
+turn; `nil`, as a lookup that misses answers, or one with no `Directional` light is an error,
+and nothing changes. Left out, it is the
+**brightest active directional light**, as Unity picks its sun (its colour's luminance times
+its intensity; the first of equals), so name it where a scene has two: a sky after
+sunset leaves the sun's at almost 0. With none, the rest is set and the console warns.
+A scene whose lightmaps or probes are baked needs its lighting generated again, as after any
+change to its sky or to a baked light (*Lightmaps*, *Out of date*).
+
+```lua no-run
+local sky = Texture.BakeSky({ latitude = 48.9, longitude = 2.4,
+    datetime = "2026-10-04T18:45:00+02:00" }, "assets/textures/paris.hdr")
+Lighting.ApplySky(sky, Scene.FindEntityByName("Sun"))
+Lighting.SetSkyboxExposure(1.5) -- the light keeps its own intensity
+local r, g, b = table.unpack(sky.horizon)
+Graphics.SetFogColor(r, g, b)
+Scene.Save()
+```
 
 ### Skies from the library
 
