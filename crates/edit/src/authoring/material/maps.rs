@@ -1,7 +1,7 @@
 //! A baked slot fills a map field only where it is empty: a path set by hand wins over the bake.
 
 use std::collections::BTreeMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use super::MaterialLibrary;
 use rusty_asset::sidecar::{check_bake_size, prepare_bake};
@@ -41,6 +41,11 @@ pub fn bake_maps(
     check_bake_size(extent).map_err(in_error)?;
     std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     prepare_bake("Material maps", extent, paths).map_err(in_error)?;
+    // These maps are no longer what a style's record says they are.
+    let record = record_path(dir, name);
+    if record.exists() {
+        std::fs::remove_file(&record).map_err(|e| format!("{}: {e}", record.display()))?;
+    }
     let baked = bake_set(&loaded.recipe, &loaded.sources, &prefix).map_err(in_error)?;
     fill_empty_maps(asset, &baked);
     Ok(())
@@ -66,12 +71,17 @@ pub fn rebake_maps(
             .set_resolution(resolution)
             .map_err(|e| format!("material {key:?} maps: {e}"))?;
     }
-    bake_maps(&mut asset, key, root, dir)?;
+    bake_maps(&mut asset, super::style::maps_of(key), root, dir)?;
     materials.insert(key.to_string(), asset);
     Ok(())
 }
 
-fn fill_empty_maps(asset: &mut MaterialAsset, baked: &BTreeMap<String, String>) {
+/// Where a style notes what the maps named `name` were baked from.
+pub(super) fn record_path(dir: &Path, name: &str) -> PathBuf {
+    dir.join(format!("{name}.baked"))
+}
+
+pub(super) fn fill_empty_maps(asset: &mut MaterialAsset, baked: &BTreeMap<String, String>) {
     for (slot, path) in baked {
         let Ok(slot) = Slot::parse(slot) else {
             continue;
