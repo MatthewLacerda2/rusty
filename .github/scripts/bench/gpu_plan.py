@@ -12,6 +12,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+import gate_config
 import gate_plan
 import gate_run
 
@@ -35,7 +36,8 @@ def plan(tree: Path, main: str, git) -> gate_plan.Plan:
     packages = gate_plan.metadata(tree)
     if isinstance(packages, str):
         return gate_plan.Plan(fallback=packages)
-    return gate_plan.of(paths, packages, root=tree)
+    return gate_plan.of(paths, packages, root=tree,
+                        printed_only=gate_config.printed_change(paths, main, root=tree))
 
 
 def narrowed(argv: list[str], tree: Path, main: str, git, asked=plan) -> list[str] | None:

@@ -154,7 +154,8 @@ def summary(p: Plan, head: str) -> str:
     others = "every other engine test" if p.crates or modules else "every engine test"
     skipped = ([] if p.code else unrun) + [others] + ([] if p.fuzz else ["fuzz-check"])
     line = f"Gates on {head}: ran {'; '.join(ran)}. Left to CI: {', '.join(left) or 'nothing'}."
-    return line + (f" Skipped by CI too: {', '.join(skipped)}." if skipped else "")
+    line += f" Skipped by CI too: {', '.join(skipped)}." if skipped else ""
+    return line + (f" {p.let_through}." if p.let_through else "")
 
 
 def shown(p: Plan, r: Recipes) -> str:
@@ -166,7 +167,8 @@ def shown(p: Plan, r: Recipes) -> str:
         if x.file in p.why:
             by.setdefault(p.why[x.file], []).append(f"{x.crate}::{x.module}")
     lines += [f"  {path} runs {', '.join(dict.fromkeys(modules))}" for path, modules in by.items()]
-    return "\n".join(lines + ([f"  the smoke set runs: {p.smoke}"] if p.smoke else []))
+    lines += [f"  the smoke set runs: {p.smoke}"] if p.smoke else []
+    return "\n".join(lines + ([f"  {p.let_through}"] if p.let_through else []))
 
 
 def run_step(name: str, cmds: list[list[str]], seed: str) -> tuple[bool, int]:
