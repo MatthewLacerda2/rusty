@@ -268,7 +268,8 @@ def main(argv: list[str]) -> int:
         subprocess.run([sys.executable, str(ROOT / ".github/scripts/fix_proof.py"), "--early"], cwd=ROOT)
     if "--plan" in argv:
         if since:
-            print("\n".join(f"  make gates STEP={name} ARGS=--since={since[:10]}" for name, _ in narrowed))
+            lines = [f"  make gates STEP={name} ARGS=--since={since[:10]}" for name, _ in narrowed]
+            print("\n".join(lines) or f"  nothing: every stamp at {since[:10]} still holds")
             return 0
         print(shown(p, r))
         print(line)
