@@ -451,7 +451,7 @@ actors stand in them.
     its light comes from probes that see it); a wall that still leaks wants a manual probe
     on each side, or a smaller `probeSpacing`.
   - **What it costs:** 144 bytes a probe, and its rays in the bake. A Dust2-sized level of
-    800 rooms gets about 17,200 (2.5 MB, 8 s to trace on 4 cores in a release build), a
+    800 rooms gets about 19,700 (2.8 MB, 10 to 20 s to trace on 4 cores in a release build), a
     1 km grid of streets and towers about 270,000 (39 MB). `probeSpacing` 8 is the knob for a
     level that needs fewer.
   - The layout has no regular grid, so objects blend the four nearest probes (`Probe.md`),

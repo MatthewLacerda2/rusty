@@ -12,17 +12,17 @@ use crate::lightmap::{Rays, Tri};
 
 /// Metres off a wall's face.
 const LIFT: f32 = 0.01;
-/// Of the clearance, between places tried.
+/// Of the clearance, between places.
 const STEP: f32 = 0.5;
 const STEPS: i32 = 8;
 /// Two walls this alike in direction are one.
 const ALIKE: f32 = 0.7;
-/// One added may lead on the first side in its turn. A Dust2-sized level settles in 7.
+/// One added may lead on the first side in its turn.
 const ROUNDS: usize = 8;
 
 struct Across {
     probe: Vec3,
-    /// On the other face, `far` from the first probe.
+    /// On the other face, `far` from the first.
     face: Vec3,
     far: f32,
 }
@@ -51,7 +51,7 @@ pub(super) fn pair(
                         continue;
                     }
                     let places = steps.iter().map(|&s| turned * s * (clear * STEP));
-                    let near = places.take_while(|by| by.length() <= far);
+                    let near = places.filter(|by| by.length() <= far);
                     let at = clearest(layout, (spaces, lit), (face, clear), near);
                     out.extend(at.map(|probe| Across { probe, face, far }));
                 }
@@ -94,13 +94,13 @@ fn clearest(
     tight
 }
 
-/// Nearest first, x off the face.
+/// Farthest off the wall first: a probe close to it lights the other side.
 fn steps() -> Vec<Vec3> {
     let along = || -STEPS..=STEPS;
     let mut out: Vec<IVec3> = (0..=STEPS)
         .flat_map(|x| along().flat_map(move |y| along().map(move |z| IVec3::new(x, y, z))))
         .collect();
-    out.sort_by_key(|v| v.length_squared());
+    out.sort_by_key(|v| (-v.x, v.length_squared()));
     out.into_iter().map(|v| v.as_vec3()).collect()
 }
 

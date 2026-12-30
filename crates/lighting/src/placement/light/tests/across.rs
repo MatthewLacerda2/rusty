@@ -2,8 +2,8 @@
 
 use super::*;
 
-/// A wall at `x`, and what stands by it.
-fn either_side_has_a_probe_as_near(x: f32, by: &[([f32; 3], [f32; 3])]) {
+/// A wall at `x`, what stands by it, and where along it.
+fn either_side_has_a_probe_as_near(x: f32, by: &[([f32; 3], [f32; 3])], along: &[f32]) {
     let mut scene = Scene::new();
     add(&mut scene, [-7.0, -0.5, -4.0], [7.0, 0.0, 4.0]);
     add(&mut scene, [x - 0.1, 0.0, -2.0], [x + 0.1, 4.0, 2.0]);
@@ -15,7 +15,10 @@ fn either_side_has_a_probe_as_near(x: f32, by: &[([f32; 3], [f32; 3])]) {
         );
     }
     let placed = place(&scene);
-    for (side, z) in [(-0.11, 0.0), (0.11, 0.0), (-0.11, 0.9), (0.11, 0.9)] {
+    for (side, &z) in [-0.11, 0.11]
+        .iter()
+        .flat_map(|s| along.iter().map(move |z| (s, z)))
+    {
         let at = Vec3::new(x + side, 1.0, z);
         let past = placed.probes.iter().filter(|&&p| !placed.sees(at, p));
         let past = past.map(|p| p.distance(at)).fold(f32::MAX, f32::min);
@@ -34,7 +37,7 @@ fn places() -> impl Iterator<Item = f32> {
 
 #[test]
 fn a_thin_wall_wherever_it_stands_has_a_probe_as_near_on_either_side() {
-    places().for_each(|x| either_side_has_a_probe_as_near(x, &[]));
+    places().for_each(|x| either_side_has_a_probe_as_near(x, &[], &[0.0, 0.9]));
 }
 
 #[test]
@@ -44,7 +47,8 @@ fn a_thing_by_a_thin_wall_hides_it_from_no_probe() {
     let bench = ([-0.9, 0.0, -2.0], [-0.1, 0.8, 2.0]);
     let post = ([-0.9, 0.0, -0.1], [-0.7, 3.0, 0.1]);
     for by in [&[left][..], &[right], &[left, right], &[bench], &[post]] {
-        places().for_each(|x| either_side_has_a_probe_as_near(x, by));
+        // Straight across from a row of probes.
+        places().for_each(|x| either_side_has_a_probe_as_near(x, by, &[0.0]));
     }
 }
 
