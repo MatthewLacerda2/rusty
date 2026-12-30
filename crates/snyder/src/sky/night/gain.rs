@@ -20,18 +20,18 @@ const NIGHTFALL: f64 = 12.0;
 const DAZZLES: f64 = 0.08;
 
 /// 1 while any of the sun shows, then in a smooth step the eye's, held by the last band.
-pub fn gain(air: &Air, almanac: &Almanac, glow: &Glow) -> f64 {
+pub fn gain(air: &Air, almanac: &Almanac, glow: &Glow, let_down: f64) -> f64 {
     let t = (sunk(air, almanac.sun) / NIGHTFALL).clamp(0.0, 1.0);
-    let opened = opened_to(light(air, almanac, glow)).powf(t * t * (3.0 - 2.0 * t)) - 1.0;
-    1.0 + opened / (1.0 + opened * air.dusk_band(almanac.sun) / DAZZLES)
+    let opened = opened_to(light(air, almanac, glow, let_down)).powf(t * t * (3.0 - 2.0 * t)) - 1.0;
+    1.0 + opened / (1.0 + opened * air.dusk_band(almanac.sun) * let_down / DAZZLES)
 }
 
-/// On level ground, all but the stars'.
-pub fn light(air: &Air, almanac: &Almanac, glow: &Glow) -> f64 {
+/// On the ground, all but the stars'.
+pub fn light(air: &Air, almanac: &Almanac, glow: &Glow, let_down: f64) -> f64 {
     let moon = &almanac.moon;
-    air.on_level_ground(almanac.sun, 1.0)
-        + air.on_level_ground(moon.direction, moon.strength)
-        + glow.on_level_ground()
+    let through =
+        air.on_level_ground(almanac.sun, 1.0) + air.on_level_ground(moon.direction, moon.strength);
+    through * let_down + glow.on_level_ground()
 }
 
 pub fn opened_to(light: f64) -> f64 {

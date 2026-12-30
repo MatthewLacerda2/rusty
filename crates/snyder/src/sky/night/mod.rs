@@ -11,6 +11,7 @@ mod stars;
 
 use glam::{DVec3, Vec3};
 
+pub use glow::{under_clouds, AIRGLOW};
 pub use stars::NAKED_EYE;
 
 use super::air::{Dome, Patch, DISC_RADIUS};
@@ -29,6 +30,7 @@ pub struct Night<'a> {
     stars: Stars,
     milky_way: Option<MilkyWay>,
     glow: Glow,
+    let_down: f64,
 }
 
 /// One row of a panorama's texels.
@@ -40,7 +42,13 @@ pub struct Row<'a> {
 }
 
 impl<'a> Night<'a> {
-    pub fn new(air: &'a Air, almanac: &Almanac, options: &Options, size: Size) -> Self {
+    pub fn new(
+        air: &'a Air,
+        almanac: &Almanac,
+        options: &Options,
+        size: Size,
+        let_down: f64,
+    ) -> Self {
         let moon = &almanac.moon;
         let hides = |star: DVec3| {
             options.moon_disc && star.distance_squared(moon.direction) < DISC_RADIUS * DISC_RADIUS
@@ -52,18 +60,19 @@ impl<'a> Night<'a> {
             moon: options.moon_disc.then(|| MoonDisc::new(air, almanac)),
             stars: Stars::new(air, almanac, (options.stars, options.seed), size, hides),
             milky_way: dark.then(|| MilkyWay::new(almanac.stars, options.seed)),
-            glow: Glow::new(air.dip(), options.light_pollution, options.ground),
+            glow: Glow::new(air.dip(), options.light_pollution, options.ground, let_down),
+            let_down,
         }
     }
 
     /// The air's own light: all but what is behind it.
-    pub fn air(&self, view: DVec3) -> Vec3 {
-        self.moonlit.radiance(view) + self.glow.radiance(view)
+    pub fn air(&self, view: DVec3, left: f32) -> Vec3 {
+        self.moonlit.radiance(view) * left + self.glow.radiance(view, left)
     }
 
     /// What the bake is multiplied by when no option says.
     pub fn gain(&self, almanac: &Almanac) -> f64 {
-        gain::gain(self.air, almanac, &self.glow)
+        gain::gain(self.air, almanac, &self.glow, self.let_down)
     }
 
     pub fn row(&self, y: u32, down: [f64; 2]) -> Row<'_> {
@@ -80,18 +89,21 @@ impl<'a> Night<'a> {
 }
 
 impl Row<'_> {
-    /// Linear, in the unit of [`Dome::radiance`].
-    pub fn at(&self, x: u32, view: DVec3, patch: &Patch) -> Vec3 {
-        let mut light = self.night.air(view);
+    /// Linear, in the unit of [`Dome::radiance`], of which a cloud leaves `left`.
+    pub fn at(&self, x: u32, view: DVec3, patch: &Patch, left: f32) -> Vec3 {
+        let mut light = self.night.air(view, left);
+        if left <= 0.0 {
+            return light;
+        }
         if let Some((milky_way, through)) = self.milky_way {
-            light += (milky_way.radiance(view) * through).as_vec3();
+            light += (milky_way.radiance(view) * through).as_vec3() * left;
         }
         if let Some(moon) = self.moon {
-            light += moon.over(patch).as_vec3();
+            light += moon.over(patch).as_vec3() * left;
         }
         let first = self.stars.partition_point(|star| star.x < x);
         let here = self.stars[first..].iter().take_while(|star| star.x == x);
-        light + here.map(|star| star.light).sum::<Vec3>()
+        light + here.map(|star| star.light).sum::<Vec3>() * left
     }
 }
 

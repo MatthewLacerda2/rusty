@@ -6,9 +6,13 @@
 
 pub mod air;
 pub mod astronomy;
+mod clouds;
 mod night;
 mod panorama;
+mod weather;
 
 pub use air::{Air, Dome, GroundLight, SUN_INTENSITY};
 pub use astronomy::{Almanac, Moment, Moon, Place, Planet, Planets};
+pub use clouds::{CloudType, Mix, Name};
 pub use panorama::{Body, BodyLight, MoonLight, Options, Sky, SkyBake};
+pub use weather::Weather;
