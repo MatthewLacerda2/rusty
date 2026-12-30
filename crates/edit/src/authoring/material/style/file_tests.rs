@@ -68,13 +68,10 @@ fn a_file_that_is_no_style_is_refused() {
         assert!(err.contains("bad.style.json"), "{err}");
     }
     let roots = ContentRoots::new(&project("names"));
-    for path in [
-        "gone.style.json",
-        "a b.style.json",
-        ".style.json",
-        "brick.json",
-    ] {
-        assert!(read(path, &roots).is_err(), "{path}");
+    let refusal = |path: &str| read(path, &roots).err().expect("refused");
+    assert!(!refusal("gone.style.json").contains("a style is a"));
+    for path in ["a b.style.json", ".style.json", "brick.json"] {
+        assert!(refusal(path).contains("a style is a"), "{path}");
     }
 }
 
