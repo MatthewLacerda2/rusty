@@ -163,9 +163,15 @@ edge bakes nothing again. Such a light shines through walls, so `lamp_distance`
 should reach across the largest room seen at once
 ([`Graphics`](Graphics.md#quality-presets)). Both fades reach the light's volumetric fog
 halo too. The atlas follows the base camera, so a render-texture camera beside a lamp
-that far from the player sees it unshadowed. A realtime reflection probe measures the
-distance from its own position, so a lamp past it is reflected unshadowed even where the
-player sees its shadow.
+that far from the player sees it unshadowed. **A realtime reflection probe shows the
+player's shadows, and takes none of them** (#3286): its capture reads the tiles the player's lamps
+hold, at their size, and moves, shrinks or frees none. A lamp the player's view holds no tile of
+(behind the player, past `lamp_distance`) goes into the atlas's free room at 128² a tile, the most
+important to the probe first, and with no room left it lights the reflection unshadowed. That is
+settled once a capture, so all six faces agree: should the player's view need the room back
+between two faces, or the preset's `shadows` change, the lamp finds other free room or the capture
+starts over. The probe measures `lamp_distance` from its own position, so a lamp past it is
+reflected unshadowed even where the player sees its shadow.
 
 ### Cast Shadows
 

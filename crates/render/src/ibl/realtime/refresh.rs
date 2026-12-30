@@ -165,6 +165,9 @@ impl Renderer {
             let Some(probe) = probes.get(job.index) else {
                 return shown;
             };
+            if (1..FACES).contains(&job.faces) && self.capture_shadows_tore(scene) {
+                job.faces = 0;
+            }
             let slicing = probe.time_slicing;
             let left = (FACES - job.faces, PREFILTER_STEPS - job.steps);
             let (faces, steps) = allowance(slicing, left, units);

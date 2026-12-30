@@ -240,3 +240,11 @@ mod rebuilt_tests;
 #[cfg(test)]
 #[path = "owed_tests.rs"]
 mod owed_tests;
+
+#[cfg(test)]
+#[path = "shadow_tests.rs"]
+mod shadow_tests;
+
+#[cfg(test)]
+#[path = "own_shadow_tests.rs"]
+mod own_shadow_tests;

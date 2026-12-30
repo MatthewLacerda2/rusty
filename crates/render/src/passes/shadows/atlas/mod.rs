@@ -1,6 +1,7 @@
 mod alloc;
 mod blit;
 mod cache;
+mod capture;
 mod hysteresis;
 mod plan;
 mod share;
@@ -9,6 +10,7 @@ mod slots;
 mod sweep;
 mod view;
 use crate::gpu::ops::{CountedDevice as _, CountedQueue as _};
+pub(crate) use capture::{Around, CaptureTiles, Held};
 pub(crate) use plan::{plan, AtlasPlan, Tile, MAX_TILES};
 pub(crate) use slots::ShadowSlots;
 pub(crate) use view::{Frame, Reach};
@@ -57,6 +59,7 @@ pub(crate) struct ShadowAtlas {
     clean_tiles: StaticTiles,
     fresh: bool,
     pub(crate) slots: ShadowSlots,
+    pub(crate) capture: CaptureTiles,
     pub(super) blit: TileBlit,
     pub tiles: wgpu::Buffer,
     light_space: wgpu::Buffer,
@@ -107,6 +110,7 @@ impl ShadowAtlas {
             clean_tiles: StaticTiles::default(),
             fresh: true,
             slots: ShadowSlots::default(),
+            capture: CaptureTiles::default(),
             blit,
             tiles,
             light_space,
@@ -224,6 +228,8 @@ mod active_tests;
 #[cfg(test)]
 #[path = "budget_tests.rs"]
 mod budget_tests;
+#[cfg(test)]
+mod capture_tests;
 #[cfg(test)]
 mod contact_tests;
 #[cfg(all(test, feature = "dev"))]
