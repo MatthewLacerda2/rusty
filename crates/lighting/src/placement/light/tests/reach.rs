@@ -1,6 +1,7 @@
 //! Whether a place has probes about it, and how close they stand.
 
 use super::*;
+use crate::placement::rank::Rank;
 
 /// From a coarse cube's middle to its corner.
 const COARSE: f32 = SPACING * 1.7321;
@@ -59,7 +60,8 @@ fn no_cube_touches_one_a_quarter_its_side() {
     let lattice = Lattice::of(2.0);
     let stood = survey(&scene, None, 0.5).map(|f| stood_in(&f.grid, spaces, lattice));
     let air = spaces.cubes(lattice.origin, 2.0);
-    let cubes = share(&layout, spaces, &air, (stood.as_ref(), lattice));
+    let ranks = vec![Rank::Reached; spaces.spaces.len()];
+    let cubes = share(&layout, spaces, &air, (stood.as_ref(), lattice), &ranks);
     let ends = |c: &Cube| (c.at << c.size, (c.at + IVec3::ONE) << c.size);
     let touch = |a: &Cube, b: &Cube| {
         let ((a0, a1), (b0, b1)) = (ends(a), ends(b));

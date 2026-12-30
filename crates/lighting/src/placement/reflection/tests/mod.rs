@@ -10,6 +10,7 @@ use rusty_scene::ReflectionProbeSet;
 
 mod captures;
 mod limits;
+mod ranks;
 mod rooms;
 mod splits;
 mod streets;
@@ -39,13 +40,7 @@ fn place_on(scene: &Scene, cell: f32) -> Placed {
     let floor = survey(scene, None, 0.5);
     let layout = layout(&solids, cell);
     let params = ReflectionPlacement::default();
-    let plans = plan_reflection_probes(
-        scene,
-        &layout,
-        floor.as_ref().map(|f| &f.grid),
-        &params,
-        &[],
-    );
+    let plans = plan_reflection_probes(scene, &layout, floor.as_ref(), &params, &[]);
     Placed { layout, plans }
 }
 

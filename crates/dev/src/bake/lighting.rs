@@ -196,8 +196,7 @@ fn auto_place_reflection(
         ..*params
     };
     let manual = set.probes.clone();
-    let plans =
-        placement::plan_reflection_probes(scene, layout, floor.map(|f| &f.grid), &params, &manual);
+    let plans = placement::plan_reflection_probes(scene, layout, floor, &params, &manual);
     for plan in &plans {
         let index = set.add(plan.position, Vec3::ZERO);
         set.edit(index, |p| *p = plan.probe());
