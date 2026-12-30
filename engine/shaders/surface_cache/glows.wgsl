@@ -4,7 +4,7 @@
 // aimed at one of them, and its others leave them out.
 
 #import lighting::screen_space::tangents
-#import surface_cache::lamps::{Lamp, lamp_cells, lamps, list_at}
+#import surface_cache::lamps::{GLOWS, Lamp, lamp_cells, lamps, list_at}
 
 struct Aim {
     d: vec3<f32>,
@@ -28,7 +28,7 @@ fn fills(glow: Lamp, origin: vec4<f32>) -> f32 {
     let to = glow.light.position - origin.xyz;
     let away = dot(to, to);
     let reach = glow.radius * glow.radius;
-    if (glow.radius <= 0.0 || reach >= away) {
+    if (reach >= away) {
         return 0.0;
     }
     return filled(reach, max(away, origin.w * origin.w));
@@ -37,10 +37,11 @@ fn fills(glow: Lamp, origin: vec4<f32>) -> f32 {
 // Of the glow an ordinary ray meets on the object in `slot`, the share it brings: none where the
 // aimed ray answers for it, and inside its sphere what `fills` leaves at the edge, for no step.
 fn unaimed(origin: vec4<f32>, slot: u32) -> f32 {
-    let list = list_at(origin.xyz);
+    let list = list_at(origin.xyz, GLOWS);
     for (var i = list.x; i < list.y; i++) {
-        let glow = lamps[lamp_cells.lists[i]];
-        if (glow.radius > 0.0 && glow.id == slot) {
+        let index = lamp_cells.lists[i];
+        if (lamps[index].id == slot) {
+            let glow = lamps[index];
             let edge = filled(glow.radius * glow.radius, origin.w * origin.w);
             return select(edge, 0.0, fills(glow, origin) > 0.0);
         }
@@ -51,18 +52,20 @@ fn unaimed(origin: vec4<f32>, slot: u32) -> f32 {
 // `spot`: as `fills`' origin; `at`: where on the sphere; `pick`: which, both from 0 up to 1.
 fn aim(spot: vec4<f32>, n: vec3<f32>, at: vec2<f32>, pick: f32) -> Aim {
     let origin = spot.xyz;
-    let list = list_at(origin);
+    let list = list_at(origin, GLOWS);
     var all = 0.0;
     var own = 0.0;
     var taken = 0u;
     var left = pick;
     for (var i = list.x; i < list.y; i++) {
         let index = lamp_cells.lists[i];
-        let glow = lamps[index];
-        let to = glow.light.position - origin;
-        let share = fills(glow, spot);
         // Wholly under the surface.
-        if (share == 0.0 || dot(to, n) <= -glow.radius) {
+        if (dot(lamps[index].light.position - origin, n) <= -lamps[index].radius) {
+            continue;
+        }
+        let glow = lamps[index];
+        let share = fills(glow, spot);
+        if (share == 0.0) {
             continue;
         }
         let c = share * dot(glow.light.color, vec3<f32>(1.0));
