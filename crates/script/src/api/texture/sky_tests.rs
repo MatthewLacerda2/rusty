@@ -14,6 +14,7 @@ fn the_smallest_sky_bakes_and_returns_plain_values() {
     let script = r#"
         local sky = Texture.BakeSky({ size = {1440, 720}, latitude = -33.9,
             datetime = "2026-06-21T12:00:00+10:00", longitude = 151.2, haze = 2, seed = 4,
+            weather = "storm", clouds = 0, cloud_type = { cirrus = 1 },
             stars = 100, light_pollution = 0.5, moon_disc = false, gain = 2 }, OUT)
         assert(sky.light == "sun" and sky.path == OUT and sky.gain == 2)
         for _, body in ipairs({ sky.sun, sky.moon }) do
@@ -41,7 +42,10 @@ fn a_refused_sky_writes_nothing() {
         ("{ size = {1438, 719} }", "1438x719"),
         ("{ size = {8194, 4097} }", "8194x4097"),
         ("{ size = {2048, 2048} }", "2048x2048"),
-        ("{ weather = 'storm' }", "weather"),
+        ("{ weather = 'sunny' }", "sunny"),
+        ("{ clouds = 1.5 }", "clouds"),
+        ("{ cloud_type = 'nimbus' }", "cloud_type"),
+        ("{ cloud_darkness = -1 }", "cloud_darkness"),
         ("{ stars = 100001 }", "stars"),
         ("{ light_pollution = 2 }", "light_pollution"),
         ("{ gain = 0 }", "gain"),

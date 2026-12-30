@@ -48,8 +48,12 @@ pub(super) fn dip(radius: f64) -> f64 {
 
 /// `up` is the cosine of the ray's zenith angle.
 pub(super) fn to_top(radius: f64, up: f64) -> f64 {
+    to_shell(radius, up, TOP_KM)
+}
+
+pub(super) fn to_shell(radius: f64, up: f64, shell: f64) -> f64 {
     let across = radius * radius * (1.0 - up * up);
-    ((TOP_KM * TOP_KM - across).max(0.0).sqrt() - radius * up).max(0.0)
+    ((shell * shell - across).max(0.0).sqrt() - radius * up).max(0.0)
 }
 
 pub(super) fn to_ground(radius: f64, up: f64) -> Option<f64> {
