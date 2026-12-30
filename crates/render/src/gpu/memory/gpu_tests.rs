@@ -117,6 +117,7 @@ fn gpu_each_row_is_what_the_allocator_holds_of_it_and_none_is_counted_twice() {
     );
     let report = crate::gpu_memory(&r.device).expect("Vulkan reports");
     let sum = |names: &[&str]| names.iter().map(|n| part(&memory, n).held).sum::<u64>();
+    let mut off = Vec::new();
     for (names, row) in [
         (&["targets"][..], "screen"),
         (&["lamp_atlas", "sun_maps"], "shadows"),
@@ -124,14 +125,14 @@ fn gpu_each_row_is_what_the_allocator_holds_of_it_and_none_is_counted_twice() {
     ] {
         let counted = sum(names);
         let held = report.held.iter().find(|held| held.0 == row).unwrap().1;
-        assert!(counted > 0, "{row}: nothing drew");
-        // The driver rounds up, and small buffers share a row's labels: 220 KB on lavapipe.
-        let slack = 512 << 10;
-        assert!(
-            counted <= held + slack && held <= counted + slack,
-            "{row}: {counted}, {held}"
-        );
+        // Drivers round each texture up, and small buffers share a row's labels: of `screen`'s
+        // 56.7 MB, 7 KB on lavapipe and 743 KB on an RTX 2060; of `shadows`, 220 KB on lavapipe.
+        let slack = (512 << 10).max(held * 3 / 100);
+        if counted == 0 || counted.abs_diff(held) > slack {
+            off.push(format!("{row}: {counted} counted, {held} held"));
+        }
     }
+    assert!(off.is_empty(), "{off:?}");
     let parts: u64 = memory.parts.iter().map(|p| p.held).sum();
     assert!(parts <= report.allocated.unwrap(), "{parts} in the rows");
     if let Some(other) = memory.other() {
