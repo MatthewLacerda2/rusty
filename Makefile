@@ -298,9 +298,12 @@ GPU_TESTS := -E 'group(gpu*)'
 # FILTER='<nextest filter>' runs that filter instead of the gpu group. A hardware ADAPTER
 # (an empty one is the machine's own GPU) runs the `desktop` nextest profile: four GPU tests at once where lavapipe's CI gets two
 # (.config/nextest.toml; docs/testing.md, *Concurrency is capped*).
+# A pull request's run is cut to the GPU tests its diff can break (bench/gpu_plan.py);
+# ALL=1 runs the whole group, as a run with no pull request does.
+GPU_PLANNED := $(if $(FILTER)$(filter 1,$(ALL)),,--planned )
 GPU_PROFILE := $(if $(filter llvmpipe lavapipe,$(ADAPTER)),, --profile desktop)
-test-gpu: ## The GPU tests alone (the dev feature set's), on ADAPTER (lavapipe when installed; a hardware one runs 4 at once). PR=<n> on a PR's head merged with main (PRS="a b" several in one run, POST=1 answers); FILTER='<nextest filter>'
-	$(if $(PR),$(if $(PRS),$(error give PR= or PRS=, not both)))$(if $(POST),$(if $(PRS),,$(error POST=1 goes with PRS=)))$(if $(PR),python3 .github/scripts/pr-tree.py $(PR) -- )$(if $(PRS),python3 .github/scripts/pr-tree.py --shared $(if $(filter 1,$(POST)),--post )$(PRS) -- )env RUSTY_REQUIRE_GPU=1 WGPU_ADAPTER_NAME='$(ADAPTER)' $(TEST)$(GPU_PROFILE) --features dev $(if $(FILTER),-E '$(FILTER)',$(GPU_TESTS))
+test-gpu: ## The GPU tests alone (the dev feature set's), on ADAPTER (lavapipe when installed; a hardware one runs 4 at once). PR=<n> on a PR's head merged with main (PRS="a b" several in one run, POST=1 answers), the tests that diff can break; ALL=1 the whole group, FILTER='<nextest filter>'
+	$(if $(PR),$(if $(PRS),$(error give PR= or PRS=, not both)))$(if $(POST),$(if $(PRS),,$(error POST=1 goes with PRS=)))$(if $(PR),python3 .github/scripts/pr-tree.py $(GPU_PLANNED)$(PR) -- )$(if $(PRS),python3 .github/scripts/pr-tree.py --shared $(if $(filter 1,$(POST)),--post )$(GPU_PLANNED)$(PRS) -- )env RUSTY_REQUIRE_GPU=1 WGPU_ADAPTER_NAME='$(ADAPTER)' $(TEST)$(GPU_PROFILE) --features dev $(if $(FILTER),-E '$(FILTER)',$(GPU_TESTS))
 
 # Fresh proptest seeds, as the scheduled ci run draws (#1852): a signal, never a gate. A case
 # it finds is written to proptest-regressions/ and committed with its fix

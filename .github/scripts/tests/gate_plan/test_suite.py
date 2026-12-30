@@ -87,9 +87,11 @@ class Today(unittest.TestCase):
         self.assertTrue(p.clippy and p.doc)
         self.assertNotIn("test-doc", [name for name, _ in gate_run.steps(p, RECIPES)])
 
-    def test_a_helper_of_the_whole_suite_runs_it(self):
+    def test_a_helper_of_the_whole_suite_runs_the_smoke_set(self):
         for path in ("tests/play.rs", "tests/temp.rs"):
-            self.assertEqual(today(path).crates, ["rusty"])
+            p = today(path)
+            self.assertEqual((p.crates, p.smoke), ([], f"{path}: most of the suite uses it"))
+            self.assertIn("layout", p.modules["rusty"])
 
     def test_a_file_that_names_a_helper_by_crate_path_is_among_its_users(self):
         for helper, by in (("yardstick", "crate::yardstick::"), ("spawn", "crate::spawn::")):

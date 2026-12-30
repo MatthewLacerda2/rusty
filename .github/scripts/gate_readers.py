@@ -70,6 +70,12 @@ def code(text: str) -> str:
 
 
 @lru_cache(maxsize=None)
+def bare(text: str) -> str:
+    """The source with comments blanked and every string emptied: names in code alone."""
+    return TOKEN.sub(lambda m: '""' if m["string"] else " ", text)
+
+
+@lru_cache(maxsize=None)
 def literals(source: str) -> tuple[tuple[int, str], ...]:
     """Each string literal of `source` (as `code` gives it) and where it starts."""
     return tuple((m.start(), m["string"]) for m in TOKEN.finditer(source) if m["string"])
@@ -98,14 +104,29 @@ def moves(text: str) -> tuple[tuple[str, str], ...]:
     return tuple(PATH_ATTRIBUTE.findall(text)) if "#[path" in text else ()
 
 
+_PLACED: tuple[dict[str, str], dict[str, list[tuple[str, str]]]] = ({}, {})
+
+
+def placed(sources: dict[str, str]) -> dict[str, list[tuple[str, str]]]:
+    """Each file a `#[path]` places: who declares it, and by what name. Kept for the last
+    sources asked about, a plan asking for hundreds of files of the same ones."""
+    global _PLACED
+    if _PLACED[0] is not sources:
+        out: dict[str, list[tuple[str, str]]] = {}
+        for file, text in sources.items():
+            for to, name in moves(text):
+                at = posixpath.normpath(posixpath.join(posixpath.dirname(file), to))
+                out.setdefault(at, []).append((file, name))
+        _PLACED = (sources, out)
+    return _PLACED[1]
+
+
 def module_of(path: str, directory: str, sources: dict[str, str]) -> str | None:
     """The module path nextest names `path`'s tests by; `None` when its place does not say."""
     inside = path[len(directory) + 1 if directory else 0:]
     top, _, rest = inside.partition("/")
     base = f"{directory}/" if directory else ""
-    last = path.rsplit("/", 1)[-1]
-    moved = [(file, name) for file, text in sources.items() for to, name in moves(text) if to.endswith(last)
-             and posixpath.normpath(posixpath.join(posixpath.dirname(file), to)) == path]
+    moved = placed(sources).get(path)
     if moved:  # named by who declares it, when one file does and its own place says
         (file, name), *more = moved
         if more or not file.startswith(base):

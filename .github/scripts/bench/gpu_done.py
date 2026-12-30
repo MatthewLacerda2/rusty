@@ -4,7 +4,8 @@ A comment answers a `Needs:` by repeating its words after `Done:`, so the words
 come from the merge queue's own reader ([`standing.owed`]), never a pattern of
 ours. Of what a record owes, only a line that asks for this run is answered: it
 says `test-gpu`, names no other `make` verb, asks for this run's `FILTER` (none
-for the whole group) and, if it names an adapter, the one that ran. A software
+for what the plan picks, or the whole group), is answered by the whole group alone when it
+says `ALL=1`, and, if it names an adapter, was run on that one. A software
 adapter answers nothing: the line exists to get a real GPU's word.
 
 The comment's first line is not a review record's ([`reviewed.decides`]): a
@@ -23,11 +24,13 @@ from merging.verdict import standing
 SOFTWARE = ("llvmpipe", "lavapipe", "swiftshader")
 MAKE = re.compile(r"\bmake[ \t]+([a-z][a-z-]*)")
 ADAPTER = re.compile(r"\bADAPTER=[`'\"]?(<[^>]*>|[\w.-]+)")
+ALL = re.compile(r"\bALL=[`'\"]?1\b")
 FILTER = re.compile(r"\bFILTER=(?:'([^']*)'|\"([^\"]*)\"|([^\s`]+))")
 
 
-def answers(need: str, filtered: str | None, adapter: str) -> bool:
-    """Whether a run of `filtered` (`None`: the whole group) on `adapter` is what `need` asks."""
+def answers(need: str, filtered: str | None, adapter: str, planned: bool = False) -> bool:
+    """Whether a run of `filtered` (`None`: the whole group, or, `planned`, what the plan picks
+    of it) on `adapter` is what `need` asks."""
     ran = adapter.casefold()
     if not ran or any(name in ran for name in SOFTWARE):
         return False
@@ -35,6 +38,8 @@ def answers(need: str, filtered: str | None, adapter: str) -> bool:
         return False
     asked = FILTER.search(need)
     if (next(g for g in asked.groups() if g is not None) if asked else None) != filtered:
+        return False
+    if planned and ALL.search(need):
         return False
     named = ADAPTER.search(need)
     return not named or named[1].startswith("<") or named[1].casefold() in ran
@@ -50,7 +55,7 @@ def text(run: dict, pr: int, needs: list[str]) -> str:
               f"- main: {run['main']}",
               f"- Also on the tree: {', '.join(others) or 'no other pull request'}",
               f"- {run['counts']} in {run['seconds']} s, adapter {run['adapter'] or 'not named by the run'}"
-              + (f", FILTER='{run['filtered']}'" if run["filtered"] else ""),
+              + (f", FILTER='{run['filtered']}'" if run["filtered"] else ", the tests the plan picks for this tree" if run["planned"] else ""),
               "- Not run alone: the tree held the others too." if others else "- Run alone, merged with main.",
               f"- Command: `{run['command']}`"]
     return "\n".join(lines)
@@ -81,7 +86,7 @@ def report(run: dict, github, post: bool, say=print) -> int:
     code = 0
     for pr, sha in run["heads"].items():
         try:
-            needs = [n for n in github.owed(pr) if answers(n, run["filtered"], run["adapter"])]
+            needs = [n for n in github.owed(pr) if answers(n, run["filtered"], run["adapter"], run["planned"])]
         except (RuntimeError, ValueError) as e:
             say(f"\n--- PR #{pr}: its comments could not be read ({e}) ---\n{text(run, pr, [])}")
             code = 1
