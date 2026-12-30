@@ -172,8 +172,8 @@ Verify each item against the code before reporting it.
 ### Reread
 
 A round's re-read reads the round, not the pull request again. The prompt
-above, with these lines in place of its *Read `gh pr diff <n>` first* up to
-*Give two answers*:
+above, with these lines in place of everything from its *Read `gh pr diff <n>`
+first* up to *Look especially for*:
 
 ```
 This PR was reviewed at <verdict sha> and the answer was no, for these blockers,
@@ -181,8 +181,18 @@ pasted from the record: <the blockers, whole>. Read only what came after: `git
 diff <verdict sha>..<head> -- . ':!*.lock'` (a merge of `main` in it is not this
 PR's: read `git log --no-merges <verdict sha>..<head>` for its own commits).
 Ask only: does each blocker above stand fixed, and did these commits make a new
-problem? An improvement left undone is never a reason for a second no, and a
-defect in older code is reported only when they make it reachable or worse.
+problem? Do not judge the rest of the job again: what the first read passed or
+listed is not raised again, an improvement left undone is never a reason for a
+second no, and a defect in older code counts only when they make it reachable or
+worse. A new problem is a blocker only if it crashes, is a big bug (determinism,
+the script sandbox and the merge path's checks included), breaks what worked,
+undoes the job or costs unacceptably; an edge case only if something reaches it
+today (name which); a wrong doc never; in doubt, no blocker.
+
+Answer `Merge: yes` or `Merge: no`, then `Blockers:` (path, symbol, defect,
+failure scenario) and `Improvements:` for what these commits added, one
+`- low|medium|high: <path>, <symbol>: <what>` line each (`wrong doc:` where it
+is one), or `- none`.
 ```
 
 The paths are the first read's: run `make review-level` again only when the

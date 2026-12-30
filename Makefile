@@ -439,7 +439,7 @@ board: ## Stray branches, stale assignments, unlabelled issues, bugs with no Kin
 # its merged PRs (#929). Lists every unticked `- [ ]` under a "For a human"
 # heading in the PRs merged since SINCE, and the issues labelled both planning
 # and human, as Markdown for the batch report. A report, never a gate: exits 0.
-checks: ## Unticked human checks from PRs merged since then. make checks SINCE=12h or SINCE=2026-10-16
+checks: ## Unticked human checks and review improvements of the PRs merged since then. make checks SINCE=12h or SINCE=2026-10-16
 	@test -n "$(SINCE)" || { echo "checks: since when? e.g. make checks SINCE=12h or SINCE=2026-10-16T18:00Z" >&2; exit 1; }
 	@python3 .github/scripts/human-checks.py '$(SINCE)'
 

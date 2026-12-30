@@ -115,7 +115,8 @@ in step 3.4. The whole pull request was read once; a reread that reads it all ag
 finds what the first read let pass, one finding a round, and never settles.
 A round that changed only tests or wording you read yourself. Then step 4, with a
 record headed `Independent review` again: each earlier blocker fixed (its commit) or
-not, each new one.
+not, each new one. Its `Improvements:` carries over every earlier item still undone,
+with the new ones: only the newest record's list is read.
 
 ## Never
 

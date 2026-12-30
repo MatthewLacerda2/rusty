@@ -479,7 +479,8 @@ game with them**, and build in a worktree what needs the new engine sooner.
    change asks of them, then their row there.
 
 **The report opens with `make checks SINCE=<batch start>`**: the unticked human
-checks and the `planning`+`human` issues. Then `make rebriefs ARGS="--since <batch
+checks, the merged reviews' `Improvements:` (each decided by then, every wrong
+doc fixed) and the `planning`+`human` issues. Then `make rebriefs ARGS="--since <batch
 start>"`: briefs per issue, issues that took one brief, re-briefs by `Round:`, and
 briefs by the size of the merged pull request, naming each past 2,000 changed
 lines (*An issue that crosses layers is staged*).

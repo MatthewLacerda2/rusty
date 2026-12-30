@@ -147,4 +147,5 @@ Per pull request:
    a program from it, or a write in the last hour), then re-read the board. A helper's worktree survives it while
    something runs there or was written within that hour; a longer pause (a build kept to read results later, a
    session that may die) needs `git worktree lock --reason …`.
-   Then decide on the record's `Improvements:` (`independent-review`, *Answering the findings*, step 1).
+   A merge says nothing of its record: `make checks SINCE=<last run>` lists each merged PR's `Improvements:`,
+   to decide on (`independent-review`, *Answering the findings*, step 1).
