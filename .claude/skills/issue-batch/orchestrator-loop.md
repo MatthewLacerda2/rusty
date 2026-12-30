@@ -56,11 +56,17 @@ exits non-zero, or says *unconfirmed*. Its exit statuses are in `ci-merge`.
   is back; each is kept by head or record in `quiet.json`, done once. It says only what someone must act on, each line beginning
   `QUIET:` or as the log said it: a shepherd's `round` sent or `hold` and why
   (never a `queue`), a shepherd that could not start, a PR reviewed with
-  nothing that queues it or owing a `Needs:`; with `ARGS=--no-shepherd`, a PR
+  nothing that queues it or owing a `Needs:`, a coder that ended on a draft (below); with `ARGS=--no-shepherd`, a PR
   ready with no review decision or past its verdict's head, once per head; a hand-back, a
   stop, a new `bug`, a red `main`, a coder's comment (the full list:
   `merging/view/quiet.py`). A merge, a draft opening and a PR closing say nothing; it exits 1
-  when the supervisor is not running. **A limit:** a shepherd that ends with no record is not
+  when the supervisor is not running.
+  **`QUIET: #N: its coder ended and the pull request is still a draft: <why>`**
+  is a coder that is not coming back (its run reads idle): read the description
+  and the issue's comments, answer what it waits for in a new `Brief` and
+  relaunch (`make coder ISSUE=M`), or run `make gates` and ready it if nothing
+  is missing. It is said once per head and launch, and `make coders` names that
+  coder as waiting; it keeps its slot. **A limit:** a shepherd that ends with no record is not
   started again on that head, and nothing is said: run `make shepherd PR=N`, or review by hand.
   `make queue-events` is the unhandled stream,
   for reading the whole board: it replays the log from 30 lines back (a re-arm from

@@ -82,6 +82,17 @@ def quiet_effects(root: str, poll: standing.Poll, say, no_drain: bool, no_shephe
         except remote.RemoteError:
             return None
 
+    def runs(routine: str) -> object:
+        try:
+            code, answer = remote.call({"action": "list_runs", "trigger_id": routine})
+        except remote.RemoteError:
+            return None
+        return answer if code == 200 else None
+
+    def blockers(number: int) -> list[int] | None:
+        got = standing.gh_get(ghrest.blocked_by(repo, number))
+        return ghrest.open_blockers(got) if isinstance(got, list) else None
+
     # With `--no-shepherd` the poll still finds the ready pull requests and says their lines.
     flock = argparse.Namespace(
         shepherd=None if no_shepherd else (
@@ -90,6 +101,8 @@ def quiet_effects(root: str, poll: standing.Poll, say, no_drain: bool, no_shephe
         pulls=lambda: ghrest.pages(standing.gh_get, f"repos/{repo}/pulls?state=open"),
         thread=lambda number: ghrest.pages(standing.gh_get, f"repos/{repo}/issues/{number}/comments"),
         coders=coders,
+        runs=runs,
+        blockers=blockers,
         waiting=lambda: {e["issue"] for e in waiting.load(waiting.path(str(main)))},
         ready=ready,
     )
