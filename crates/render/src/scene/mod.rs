@@ -44,7 +44,6 @@ mod stack_blend_gpu_tests;
 mod stack_gpu_tests;
 mod statics;
 mod table;
-mod unworn;
 #[cfg(test)]
 mod vertex_colors_gpu_tests;
 

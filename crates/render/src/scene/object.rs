@@ -188,7 +188,7 @@ impl Renderer {
     ) {
         let entry = scene.material_entry_at(id, slot);
         if entry.is_none() {
-            super::unworn::warn(scene, id, slot);
+            scene.warn_unworn(id, slot);
         }
         let material = entry.map(|(_, asset)| asset);
         let at = (object.world, object.mesh);
