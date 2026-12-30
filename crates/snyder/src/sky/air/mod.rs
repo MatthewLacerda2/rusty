@@ -25,7 +25,7 @@ use transmittance::Transmittance;
 pub const SUN_INTENSITY: f64 = 1.5;
 
 /// Radians, for the moon too.
-const DISC_RADIUS: f64 = 0.004_652;
+pub(super) const DISC_RADIUS: f64 = 0.004_652;
 
 pub struct Air {
     tables: Tables,
@@ -68,6 +68,14 @@ impl Air {
 
     pub fn disc(&self, light: DVec3, strength: f64) -> Disc<'_> {
         Disc::new(self, light.normalize_or(DVec3::Y), strength)
+    }
+
+    /// By a height in radians.
+    pub fn through(&self, height: f64) -> DVec3 {
+        if height < -self.dip() {
+            return DVec3::ZERO;
+        }
+        self.tables.transmittance.toward(self.eye, height.sin())
     }
 
     /// The horizon's depth under level, in radians.

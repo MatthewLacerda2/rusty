@@ -3,14 +3,27 @@ use glam::{DMat3, DVec3};
 use super::frame::{arcsec, Frame};
 use super::refraction::Refraction;
 
-/// Where the four bright planets are seen, as unit vectors.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Planet {
+    pub direction: DVec3,
+    /// Visual, above the air. Saturn's leaves out its rings, up to one more.
+    pub magnitude: f64,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Planets {
-    pub venus: DVec3,
-    pub mars: DVec3,
-    pub jupiter: DVec3,
-    pub saturn: DVec3,
+    pub venus: Planet,
+    pub mars: Planet,
+    pub jupiter: Planet,
+    pub saturn: Planet,
 }
+
+/// Meeus 41, after Müller: magnitude one au from sun and eye, and what the phase angle's powers
+/// add.
+const VENUS_DIMS: [f64; 4] = [-4.00, 0.013_22, 0.0, 0.000_000_424_7];
+const MARS_DIMS: [f64; 4] = [-1.30, 0.014_86, 0.0, 0.0];
+const JUPITER_DIMS: [f64; 4] = [-8.93, 0.0, 0.0, 0.0];
+const SATURN_DIMS: [f64; 4] = [-8.68, 0.0, 0.0, 0.0];
 
 /// A Kepler orbit in J2000's ecliptic after Standish, *Approximate Positions of the Planets*
 /// (JPL): semi-major axis (au), eccentricity, then inclination and the longitudes of the mean,
@@ -114,15 +127,22 @@ pub(super) fn seen(frame: &Frame, refraction: &Refraction) -> Planets {
     let t = frame.centuries;
     let earth = EARTH.at(t);
     let turn = frame.stars * DMat3::from_rotation_x(arcsec(84_381.448));
-    let toward = |orbit: &Orbit| {
+    let look = |orbit: &Orbit, dims: [f64; 4]| {
         let late = (orbit.at(t) - earth).length() * CENTURIES_PER_LIGHT_AU;
-        refraction.lift((turn * (orbit.at(t - late) - earth)).normalize())
+        let from_sun = orbit.at(t - late);
+        let from_eye = from_sun - earth;
+        let phase = from_sun.angle_between(from_eye).to_degrees();
+        let far = 5.0 * (from_sun.length() * from_eye.length()).log10();
+        Planet {
+            direction: refraction.lift((turn * from_eye).normalize()),
+            magnitude: dims[0] + far + phase * (dims[1] + phase * (dims[2] + phase * dims[3])),
+        }
     };
     Planets {
-        venus: toward(&VENUS),
-        mars: toward(&MARS),
-        jupiter: toward(&JUPITER),
-        saturn: toward(&SATURN),
+        venus: look(&VENUS, VENUS_DIMS),
+        mars: look(&MARS, MARS_DIMS),
+        jupiter: look(&JUPITER, JUPITER_DIMS),
+        saturn: look(&SATURN, SATURN_DIMS),
     }
 }
 

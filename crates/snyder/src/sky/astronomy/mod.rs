@@ -11,8 +11,8 @@ mod sun;
 use glam::{DMat3, DVec3};
 
 pub use moment::Moment;
-pub use moon::Moon;
-pub use planets::Planets;
+pub use moon::{of_magnitude, Moon};
+pub use planets::{Planet, Planets};
 
 use frame::Frame;
 use refraction::Refraction;

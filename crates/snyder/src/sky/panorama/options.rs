@@ -2,7 +2,7 @@ use glam::Vec3;
 use serde::Deserialize;
 
 use crate::image_buf::Size;
-use crate::sky::{Moment, Place};
+use crate::sky::{night, Moment, Place};
 
 /// `docs/api/Texture.md`'s table: change the two together. An option it does not know is refused
 /// by name.
@@ -17,8 +17,14 @@ pub struct Options {
     pub haze: f64,
     pub ground: Vec3,
     pub sun_disc: bool,
+    pub moon_disc: bool,
+    /// How many, the brightest first; 0 draws no planet and no Milky Way either.
+    pub stars: u32,
+    pub light_pollution: f64,
+    /// The whole bake's; none follows the sun's height ([`night::gain`]).
+    pub gain: Option<f64>,
     pub size: [u32; 2],
-    /// A clear sky draws nothing from it.
+    /// The clouds of the Milky Way and the stars past the catalogue's.
     pub seed: u64,
 }
 
@@ -32,6 +38,10 @@ impl Default for Options {
             haze: 1.0,
             ground: Vec3::splat(0.3),
             sun_disc: true,
+            moon_disc: true,
+            stars: night::NAKED_EYE,
+            light_pollution: 0.0,
+            gain: None,
             size: [8192, 4096],
             seed: 0,
         }
@@ -39,6 +49,8 @@ impl Default for Options {
 }
 
 const MOST_HAZE: f64 = 100.0;
+const MOST_STARS: u32 = 100_000;
+const MOST_GAIN: f64 = 1e8;
 
 impl Options {
     pub(super) fn when_and_where(&self) -> Result<(Place, Moment), String> {
@@ -49,6 +61,16 @@ impl Options {
     pub(super) fn check(&self) -> Result<(), String> {
         if !(0.0..=MOST_HAZE).contains(&self.haze) {
             return Err(format!("haze {} is not between 0 and 100", self.haze));
+        }
+        if self.stars > MOST_STARS {
+            return Err(format!("stars {} is more than {MOST_STARS}", self.stars));
+        }
+        if !(0.0..=1.0).contains(&self.light_pollution) {
+            let given = self.light_pollution;
+            return Err(format!("light_pollution {given} is not between 0 and 1"));
+        }
+        if let Some(gain) = self.gain.filter(|g| !(*g > 0.0 && *g <= MOST_GAIN)) {
+            return Err(format!("gain {gain} is not over 0 and up to {MOST_GAIN}"));
         }
         if self
             .ground

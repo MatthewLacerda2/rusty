@@ -1,4 +1,4 @@
-//! A clear sky as a 2:1 panorama, and the light that goes with it.
+//! A clear sky, by day or night, as a 2:1 panorama, and the light that goes with it.
 
 mod file;
 mod lights;
@@ -10,6 +10,7 @@ pub use lights::{Body, BodyLight, MoonLight, Sky};
 pub use options::Options;
 
 use super::air::{toward, Disc, Dome, Patch};
+use super::night::{self, Night};
 use super::{Air, Almanac, Moment, Place};
 use crate::image_buf::{Rgba, Size};
 use file::Format;
@@ -50,15 +51,21 @@ impl SkyBake {
         let options = &self.options;
         let air = Air::new(options.altitude, options.haze, options.ground);
         let dome = air.dome(almanac.sun, 1.0);
+        let gain = options
+            .gain
+            .unwrap_or_else(|| night::gain(night::sunk(&air, almanac.sun)));
+        let night = Night::new(&air, &almanac, options, self.size);
         let picture = Picture {
             size: self.size,
+            gain: gain as f32,
+            night: &night,
             dome: &dome,
             disc: options.sun_disc.then(|| air.disc(almanac.sun, 1.0)),
         };
         self.format
             .write(&self.path, self.size, |y, out| picture.row(y, out))?;
-        let sun = BodyLight::new(&air, almanac.sun, 1.0);
-        let moon = MoonLight::new(&air, &almanac.moon);
+        let sun = BodyLight::new(&air, almanac.sun, 1.0, gain);
+        let moon = MoonLight::new(&air, &almanac.moon, gain);
         Ok(Sky {
             path: self.path.clone(),
             light: match sun.intensity >= moon.light.intensity {
@@ -67,13 +74,18 @@ impl SkyBake {
             },
             sun,
             moon,
-            horizon: lights::horizon(&air, &dome),
+            gain: gain as f32,
+            horizon: lights::horizon(&air, |view| {
+                (dome.radiance(view) + night.air(view)) * gain as f32
+            }),
         })
     }
 }
 
 struct Picture<'a> {
     size: Size,
+    gain: f32,
+    night: &'a Night<'a>,
     dome: &'a Dome,
     disc: Option<Disc<'a>>,
 }
@@ -83,15 +95,20 @@ impl Picture<'_> {
         let down = [y, y + 1].map(|y| f64::from(y) / f64::from(self.size.height) * PI);
         let disc = self.disc.as_ref().filter(|disc| disc.reaches(down));
         let round = |x: f64| x / f64::from(self.size.width) * TAU - PI;
+        let night = self.night.row(y, down);
         for (x, texel) in out.iter_mut().enumerate() {
+            let column = x as u32;
             let x = x as f64;
             let view = toward((down[0] + down[1]) / 2.0, round(x + 0.5));
-            let mut light = self.dome.radiance(view);
+            let patch = Patch {
+                down,
+                round: [round(x), round(x + 1.0)],
+            };
+            let mut light = self.dome.radiance(view) + night.at(column, view, &patch);
             if let Some(disc) = disc {
-                let round = [round(x), round(x + 1.0)];
-                light += disc.over(&Patch { down, round }).as_vec3();
+                light += disc.over(&patch).as_vec3();
             }
-            *texel = light.extend(1.0).to_array();
+            *texel = (light * self.gain).extend(1.0).to_array();
         }
     }
 }
@@ -102,5 +119,9 @@ mod disc_tests;
 #[cfg(test)]
 #[path = "file_tests.rs"]
 mod file_tests;
+#[cfg(test)]
+mod night_tests;
+#[cfg(test)]
+mod options_tests;
 #[cfg(test)]
 pub mod tests;

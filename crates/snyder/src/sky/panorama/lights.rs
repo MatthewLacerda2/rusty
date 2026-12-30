@@ -1,7 +1,7 @@
 use glam::{DVec3, Vec3};
 use serde::{Deserialize, Serialize};
 
-use crate::sky::{Air, Dome, Moon};
+use crate::sky::{Air, Moon};
 
 /// What a bake returns and `Lighting.ApplySky` takes: plain values that a JSON file keeps.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -11,6 +11,8 @@ pub struct Sky {
     pub light: Body,
     pub sun: BodyLight,
     pub moon: MoonLight,
+    /// What the panorama, both lights and the horizon were multiplied by.
+    pub gain: f32,
     /// The sky's mean just over the horizon, linear: a fog's colour.
     pub horizon: Vec3,
 }
@@ -51,8 +53,8 @@ impl Sky {
 }
 
 impl BodyLight {
-    pub(super) fn new(air: &Air, toward: DVec3, strength: f64) -> Self {
-        let ground = air.ground_light(toward, strength);
+    pub(super) fn new(air: &Air, toward: DVec3, strength: f64, gain: f64) -> Self {
+        let ground = air.ground_light(toward, strength * gain);
         let horizon = -air.dip().to_degrees();
         let height = toward.y.clamp(-1.0, 1.0).asin().to_degrees();
         let yaw = toward.x.atan2(toward.z).to_degrees();
@@ -66,9 +68,9 @@ impl BodyLight {
 }
 
 impl MoonLight {
-    pub(super) fn new(air: &Air, moon: &Moon) -> Self {
+    pub(super) fn new(air: &Air, moon: &Moon, gain: f64) -> Self {
         Self {
-            light: BodyLight::new(air, moon.direction, moon.strength),
+            light: BodyLight::new(air, moon.direction, moon.strength, gain),
             phase: moon.illuminated as f32,
         }
     }
@@ -76,12 +78,13 @@ impl MoonLight {
 
 const BEARINGS: u32 = 64;
 
-pub(super) fn horizon(air: &Air, dome: &Dome) -> Vec3 {
+/// The mean of `sky` around the horizon.
+pub(super) fn horizon(air: &Air, sky: impl Fn(DVec3) -> Vec3) -> Vec3 {
     let up = 0.5_f64.to_radians() - air.dip();
     let round = (0..BEARINGS).map(|i| f64::from(i) / f64::from(BEARINGS) * std::f64::consts::TAU);
     let whole: Vec3 = round
         .map(|round| {
-            dome.radiance(DVec3::new(
+            sky(DVec3::new(
                 round.cos() * up.cos(),
                 up.sin(),
                 round.sin() * up.cos(),

@@ -39,7 +39,7 @@ fn the_planets_stand_where_the_ephemerides_put_them() {
             [-17.0, -57.0, -4.6],
         ),
     ] {
-        let off = apart(seen, row(GREENWICH, moment).seen(ra, dec));
+        let off = apart(seen.direction, row(GREENWICH, moment).seen(ra, dec));
         assert!(off < 0.15, "{off} at {moment}");
     }
 }
