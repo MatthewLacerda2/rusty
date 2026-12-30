@@ -1,5 +1,6 @@
 use super::*;
-use crate::placement::reflection::capture::CLEAR;
+use crate::placement::reflection::capture::{point, CLEAR};
+use crate::placement::reflection::walls::around;
 use crate::placement::test_sites::pool;
 
 #[test]
@@ -37,20 +38,44 @@ fn a_block_in_the_middle_moves_the_point_beside_it() {
 }
 
 #[test]
-fn a_point_sees_the_part_of_the_room_most_walls_are_in() {
+fn a_lamp_hanging_over_the_middle_keeps_the_point_its_distance() {
     let mut scene = Scene::new();
-    room(&mut scene, (0.0, 0.0), (16.0, 8.0));
-    // A screen across the box's middle, open at one side.
+    room(&mut scene, (0.0, 0.0), (10.0, 10.0));
     block(
         &mut scene,
-        Vec3::new(7.0, 0.0, 0.0),
-        Vec3::new(9.0, 3.0, 6.0),
+        Vec3::new(4.9, 1.9, 4.9),
+        Vec3::new(5.1, 4.0, 5.1),
+    );
+    let placed = place_on(&scene, 0.25);
+    let p = placed.fitted().next().expect("the room's");
+    let level = Level::of(&scene, (placed.spaces(), &placed.layout.rays), None);
+    assert!(level.clear(p.position) >= CLEAR, "{p:?}");
+}
+
+#[test]
+fn a_point_moves_from_behind_a_screen_to_where_the_walls_are_seen() {
+    let mut scene = Scene::new();
+    room(&mut scene, (0.0, 0.0), (12.0, 12.0));
+    block(
+        &mut scene,
+        Vec3::new(6.7, 0.0, 5.2),
+        Vec3::new(6.9, 3.2, 6.8),
     );
     let placed = place(&scene);
     let level = Level::of(&scene, (placed.spaces(), &placed.layout.rays), None);
-    let p = placed.fitted().next().expect("the room's");
-    let walls = [Vec3::new(0.1, 1.0, 4.0), Vec3::new(15.9, 1.0, 4.0)];
-    assert!(walls.iter().any(|&w| level.sees(p.position, w)), "{p:?}");
+    let space = placed
+        .spaces()
+        .at(Vec3::new(5.0, 1.5, 6.0))
+        .expect("the room");
+    let far = placed.spaces().at(Vec3::new(10.0, 1.5, 6.0));
+    assert_eq!(far, Some(space), "the screen parts no room");
+    let mut walls = around(&level, space, level.samples(space), Quat::IDENTITY);
+    walls.met = (0..40)
+        .map(|k| Vec3::new(11.9, 1.0, 4.0 + 0.1 * k as f32))
+        .collect();
+    let at = point(&level, space, level.samples(space), &walls).expect("a dry room");
+    let seen = walls.met.iter().filter(|&&w| level.sees(at, w)).count();
+    assert!(seen > 30, "{seen} of 40 from {at}");
 }
 
 #[test]
@@ -78,20 +103,17 @@ fn no_point_is_at_or_under_the_water() {
 #[test]
 fn a_pool_on_the_roof_wets_no_room_under_it() {
     let mut scene = pool();
-    let at = Vec3::new(0.0, -10.0, 0.0);
-    let storey = |scene: &mut Scene, y: f32| {
-        block(
-            scene,
-            Vec3::new(-15.0, y - 0.3, -15.0),
-            Vec3::new(15.0, y, 15.0),
-        );
-    };
-    storey(&mut scene, at.y);
+    let mut wall = |lo: [f32; 3], hi: [f32; 3]| block(&mut scene, Vec3::from(lo), Vec3::from(hi));
+    wall([-3.0, -6.3, -3.0], [3.0, -6.0, 3.0]);
+    for side in [-3.0, 2.7] {
+        wall([side, -6.0, -3.0], [side + 0.3, -1.7, 3.0]);
+        wall([-3.0, -6.0, side], [3.0, -1.7, side + 0.3]);
+    }
     let placed = place(&scene);
-    let under = placed.fitted().find(|p| p.position.y < -5.0);
+    let under = placed.fitted().find(|p| p.position.y < -2.0);
     assert!(
         under.is_some(),
-        "the storey under the pool: {:?}",
+        "the room under the pool: {:?}",
         placed.plans
     );
 }

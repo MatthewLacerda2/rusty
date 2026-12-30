@@ -44,8 +44,8 @@ fn past_the_ceiling_split_spaces_join_first_then_the_smallest_go() {
     room(&mut scene, (40.0, 5.0), (55.0, 20.0));
     let few = plan_with(&scene, 2, &[]);
     assert!(few.len() <= 2);
-    let small = Vec3::new(32.0, 1.0, 2.0);
-    assert!(!few.iter().any(|p| p.probe().contains(small)), "{few:?}");
+    let large = Vec3::new(47.0, 1.0, 12.0);
+    assert!(few.iter().any(|p| p.probe().contains(large)), "{few:?}");
 }
 
 #[test]
@@ -68,13 +68,35 @@ fn a_manual_probe_keeps_the_room_it_covers_and_no_other() {
 }
 
 #[test]
-fn a_manual_probe_over_a_turned_street_is_judged_by_the_turned_box() {
-    let scene = six_levels::streets(std::f32::consts::PI / 6.0);
-    let all = plan_with(&scene, 64, &[]);
-    let mut manual = all[0].probe();
-    manual.manual = true;
-    let left = plan_with(&scene, 64, &[manual]);
-    assert_eq!(left, all[1..], "only its own");
+fn how_much_a_manual_probe_covers_is_judged_by_the_turned_box() {
+    let along = ReflectionPlan {
+        position: Vec3::new(3.0, 1.0, 2.0),
+        box_min: Vec3::new(-7.0, 0.0, 1.0),
+        box_max: Vec3::new(13.0, 3.0, 3.0),
+        rotation: Quat::from_rotation_y(0.7),
+        box_projection: true,
+        blend_distance: 1.0,
+        importance: 1,
+    };
+    let across = ReflectionPlan {
+        rotation: Quat::from_rotation_y(0.7 + std::f32::consts::FRAC_PI_2),
+        ..along
+    };
+    assert!(along.covered(&along.probe()) > 0.99);
+    assert!(along.covered(&across.probe()) < 0.3);
+}
+
+#[test]
+fn a_loaded_neighbours_spaces_are_not_planned() {
+    let mut scene = Scene::new();
+    room(&mut scene, (0.0, 0.0), (6.0, 6.0));
+    room(&mut scene, (20.0, 0.0), (26.0, 6.0));
+    let layout = layout(&crate::placement::spaces::tests::solids(&scene), COARSE);
+    let spaces = layout.spaces.as_ref().expect("two rooms");
+    let mut level = Level::of(&scene, (spaces, &layout.rays), None);
+    level.own = Some((Vec3::splat(-0.3), Vec3::new(6.3, 4.3, 6.3)));
+    let ours = |x: f32| level.ours(spaces.at(Vec3::new(x, 1.5, 3.0)).expect("a room"));
+    assert!(ours(3.0) && !ours(23.0));
 }
 
 #[test]

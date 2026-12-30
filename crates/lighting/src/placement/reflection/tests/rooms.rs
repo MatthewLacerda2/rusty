@@ -102,3 +102,18 @@ fn a_blend_is_a_share_of_the_room_held_to_its_door() {
     let door = blend(Some(1.0));
     assert!((0.35..=0.65).contains(&door), "half of a 1 m door: {door}");
 }
+
+#[test]
+fn a_nook_in_a_room_gets_no_box_of_its_own_and_a_closet_does() {
+    let placed = place_on(&six_levels::tiers(), 0.25);
+    let small = |s: &&crate::placement::spaces::Space| !s.open && s.volume < NOOK;
+    let nook = placed.spaces().spaces.iter().find(small);
+    let nook = nook.expect("the ramp's foot").volume;
+    assert!(placed.fitted().all(|p| p.volume() > nook * 2.0), "{nook}");
+
+    let mut scene = Scene::new();
+    room(&mut scene, (0.0, 0.0), (1.3, 1.3));
+    room(&mut scene, (10.0, 0.0), (16.0, 6.0));
+    let placed = place_on(&scene, 0.25);
+    assert_eq!(placed.fitted().count(), 2, "{:?}", placed.plans);
+}

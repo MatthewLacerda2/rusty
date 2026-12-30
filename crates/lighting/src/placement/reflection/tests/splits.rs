@@ -11,7 +11,8 @@ fn a_straight_corridor_is_one_box_however_long() {
 
 #[test]
 fn a_curve_is_split_into_boxes_turned_along_it() {
-    let placed = place(&six_levels::curve());
+    // Finer than coarse, the bend is one space.
+    let placed = place_on(&six_levels::curve(), 0.25);
     let count = placed.fitted().count();
     assert!((4..=12).contains(&count), "{count} boxes");
     for p in placed.fitted() {

@@ -24,7 +24,7 @@ pub(super) struct Level<'a> {
     pub top: f32,
     floor: Option<&'a FloorGrid>,
     /// The active scene's box, with another loaded beside it.
-    own: Option<(Vec3, Vec3)>,
+    pub own: Option<(Vec3, Vec3)>,
     liquids: Vec<Liquid>,
     samples: Vec<Vec<Vec3>>,
     /// By space, each middle and width.
