@@ -1273,8 +1273,8 @@ cloud. The file appears whole, renamed into place once written.
 **One scale** holds the sky and its light: the sun above the air has an intensity of 1.5,
 so a clear noon's is about 1.4 on the ground, for an exposure of 0. The sun's disc is 0.53°
 across, at the brightness that adds up to that same light at any `size`, about 20000 at noon. **After
-sunset the sky is a twilight and nothing else:** no moon, no star, and hundreds of times
-darker than the day. Raise the exposure for it.
+sunset the sky is a twilight and nothing else:** no moon, no star, and tens to hundreds of
+times darker than the day. Raise the exposure for it.
 
 **It returns** a table of plain numbers and strings, so it survives a save to JSON:
 
@@ -1286,7 +1286,7 @@ darker than the day. Raise the exposure for it.
 | `….toward` | `{x, y, z}`, a unit vector **toward** the body, as the eye sees it; its `y` is negative once it has set |
 | `….rotation` | `{x, y, z}`, the world Euler degrees of a directional light shining from it, as `Transform.SetRotation` takes them; level, never pointing up, once it has set |
 | `….color`, `….intensity` | the directional light on the ground, through the air: `{r, g, b}` linear, its brightest channel 1; the intensity is 0 once it has set |
-| `moon.phase` | the lit share of its face, `0` new to `1` full |
+| the moon's `phase` | the lit share of its face, `0` new to `1` full |
 | `horizon` | `{r, g, b}`, the sky's mean just over the horizon, linear: a colour for the fog |
 
 The moon's intensity is its true one, at most a few millionths of the engine's unit: next to nothing.
