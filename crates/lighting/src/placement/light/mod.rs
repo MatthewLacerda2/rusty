@@ -31,7 +31,11 @@ pub fn plan_light_probes(
     let Some(spaces) = &layout.spaces else {
         return Vec::new();
     };
-    let lattice = Lattice::of(spacing.max(SPACING[0]).min(SPACING[1]) * 0.5);
+    let spacing = match spacing.is_nan() {
+        true => SPACING[0],
+        false => spacing.clamp(SPACING[0], SPACING[1]),
+    };
+    let lattice = Lattice::of(spacing * 0.5);
     let stood = floor.map(|f| stood_in(&f.grid, spaces, lattice));
     let own = own_box(scene);
     let walked = stood.as_ref().filter(|_| floor.is_some_and(|f| f.walked));

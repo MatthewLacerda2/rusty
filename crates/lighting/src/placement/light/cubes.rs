@@ -53,22 +53,7 @@ pub(super) fn share(
     air: &[(IVec3, usize)],
     (stood, lattice): (Option<&Stood>, Lattice),
 ) -> Vec<Cube> {
-    let fine = lattice.fine;
-    let sizes = each(air, |_, &(at, space)| {
-        let middle = lattice.middle(at, FINEST);
-        let stood = stood.is_some_and(|s| s.contains(&(at, space)));
-        let far = |wall: bool| {
-            let meets = |n: Vec3| !wall || n.y.abs() < WALL * n.length();
-            let hit = layout.rays.nearest(middle, |t| t.seen && meets(t.normal()));
-            hit.map_or(f32::MAX, |h| h.t)
-        };
-        match stood {
-            true if far(true) <= fine => FINEST,
-            true => NEAR,
-            false if !spaces.spaces[space].open && far(false) <= fine * 2.0 => NEAR,
-            false => COARSEST,
-        }
-    });
+    let sizes = wanted(layout, spaces, air, (stood, lattice));
     // By space too: a room's cubes halve none past its wall.
     let mut wants: [Map<(IVec3, usize), u32>; 2] = Default::default();
     for (&(at, space), size) in air.iter().zip(sizes.iter().copied()) {
@@ -110,4 +95,28 @@ pub(super) fn share(
     cubes.sort_unstable_by_key(|c| (c.size, c.at.z, c.at.y, c.at.x, c.space, c.room));
     cubes.dedup_by_key(|c| (c.size, c.at, c.space));
     cubes
+}
+
+fn wanted(
+    layout: &Layout,
+    spaces: &Spaces,
+    air: &[(IVec3, usize)],
+    (stood, lattice): (Option<&Stood>, Lattice),
+) -> Vec<u32> {
+    let fine = lattice.fine;
+    each(air, |_, &(at, space)| {
+        let middle = lattice.middle(at, FINEST);
+        let stood = stood.is_some_and(|s| s.contains(&(at, space)));
+        let far = |wall: bool| {
+            let meets = |n: Vec3| !wall || n.y.abs() < WALL * n.length();
+            let hit = layout.rays.nearest(middle, |t| t.seen && meets(t.normal()));
+            hit.map_or(f32::MAX, |h| h.t)
+        };
+        match stood {
+            true if far(true) <= fine => FINEST,
+            true => NEAR,
+            false if !spaces.spaces[space].open && far(false) <= fine * 2.0 => NEAR,
+            false => COARSEST,
+        }
+    })
 }
