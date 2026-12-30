@@ -124,23 +124,11 @@ impl Renderer {
             let ids = local_light_ids(scene, false);
             debug_assert_eq!(ids.len(), requests.len(), "an id per staged light");
             let frame = atlas::Frame { ids: &ids, ..frame };
-            let alive = |id| scene.world.contains(id);
+            // A cube face's corner is √3 as far as its centre.
+            let far = camera.far * 3f32.sqrt();
+            let lights = &staged;
             let atlas = &mut self.shadow_renderer.atlas;
-            if capture {
-                let held = Held {
-                    slots: &atlas.slots,
-                    scene: scene.id(),
-                    side: frame.side,
-                };
-                let around = Around {
-                    lights: &staged,
-                    // A cube face's corner is √3 as far as its centre.
-                    far: camera.far * 3f32.sqrt(),
-                };
-                atlas.capture.plan(held, &frame, around, alive)
-            } else {
-                atlas.slots.plan(Some(scene.id()), &frame, alive)
-            }
+            atlas.plan_live(scene, &frame, capture.then_some(Around { lights, far }))
         };
         let mut plan = plan;
         for &(light, first_tile) in &plan.shadows {
@@ -171,11 +159,7 @@ impl Renderer {
     pub(crate) fn capture_shadows_tore(&mut self, scene: &Scene) -> bool {
         let quality = self.quality.shadows;
         let atlas = &mut self.shadow_renderer.atlas;
-        let held = Held {
-            slots: &atlas.slots,
-            scene: scene.id(),
-            side: quality.lamp_atlas_resolution,
-        };
+        let held = Held::of(&atlas.slots, scene, quality.lamp_atlas_resolution);
         (atlas.capture).tore(held, quality, |id| scene.world.contains(id))
     }
 

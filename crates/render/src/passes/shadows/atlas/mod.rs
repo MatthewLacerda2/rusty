@@ -20,6 +20,7 @@ use super::LIGHT_SPACE_STRIDE;
 use blit::TileBlit;
 use cache::StaticTiles;
 use rusty_core::settings::quality::ShadowQuality;
+use rusty_scene::Scene;
 
 /// Texels a side of the atlas while no lamp needs it.
 const STAND_IN: u32 = 1;
@@ -143,6 +144,21 @@ impl ShadowAtlas {
 
     pub(super) fn is_made(&self) -> bool {
         self.texture.width() != STAND_IN
+    }
+
+    /// `around` for a realtime probe's face, `None` for the player's view.
+    pub(super) fn plan_live(
+        &mut self,
+        scene: &Scene,
+        frame: &Frame,
+        around: Option<Around>,
+    ) -> AtlasPlan {
+        let alive = |id| scene.world.contains(id);
+        let Some(around) = around else {
+            return self.slots.plan(Some(scene.id()), frame, alive);
+        };
+        let held = Held::of(&self.slots, scene, frame.side);
+        self.capture.plan(held, frame, around, alive)
     }
 
     pub(crate) fn update(&mut self, queue: &wgpu::Queue, tiles: Vec<Tile>) {

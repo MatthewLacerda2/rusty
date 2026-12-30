@@ -9,7 +9,7 @@ use super::slots::ShadowSlots;
 use super::view::Frame;
 use crate::clusters::LocalLight;
 use rusty_core::settings::quality::ShadowQuality;
-use rusty_scene::SceneId;
+use rusty_scene::{Scene, SceneId};
 
 #[derive(Clone, Copy)]
 pub(crate) struct Held<'a> {
@@ -45,7 +45,12 @@ pub(crate) struct CaptureTiles {
     torn: bool,
 }
 
-impl Held<'_> {
+impl<'a> Held<'a> {
+    pub(crate) fn of(slots: &'a ShadowSlots, scene: &Scene, side: u32) -> Self {
+        let scene = scene.id();
+        Self { slots, scene, side }
+    }
+
     fn room(&self) -> CellGrid {
         (self.slots.grid_of(self.scene, self.side)).unwrap_or_else(|| CellGrid::new(self.side))
     }

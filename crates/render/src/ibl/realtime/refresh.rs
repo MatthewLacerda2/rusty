@@ -165,9 +165,6 @@ impl Renderer {
             let Some(probe) = probes.get(job.index) else {
                 return shown;
             };
-            if (1..FACES).contains(&job.faces) && self.capture_shadows_tore(scene) {
-                job.faces = 0;
-            }
             let slicing = probe.time_slicing;
             let left = (FACES - job.faces, PREFILTER_STEPS - job.steps);
             let (faces, steps) = allowance(slicing, left, units);
@@ -222,9 +219,12 @@ impl Renderer {
     ) -> Option<Job> {
         let default = scene.lighting_settings.reflections.resolution;
         let size_of = |i: usize| probes.get(i).map(|p| super::probe_size(p, default));
-        if let Some(job) = self.realtime_probes.job.take() {
+        if let Some(mut job) = self.realtime_probes.job.take() {
             let holds = (self.realtime_probes.live(job.index)).is_some_and(|l| self.holds_slot(l));
             if holds && size_of(job.index) == Some(job.size) {
+                if (1..FACES).contains(&job.faces) && self.capture_shadows_tore(scene) {
+                    job.faces = 0;
+                }
                 return Some(job);
             }
         }
