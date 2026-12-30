@@ -130,3 +130,8 @@ pub(crate) struct LightingUniform {
     pub _pad_baked_dir_lights: f32,
     pub refl_probes: [ReflectionProbeUniform; MAX_REFLECTION_PROBES],
 }
+
+const _: () = assert!(
+    std::mem::size_of::<LightingUniform>() <= 64 << 10,
+    "past the 64 KiB a uniform binding holds: move `refl_probes` to a storage buffer"
+);

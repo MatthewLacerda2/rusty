@@ -4,6 +4,7 @@
 mod bounds;
 mod color;
 mod corpus;
+mod extras;
 mod import;
 mod malformed;
 mod uv2;

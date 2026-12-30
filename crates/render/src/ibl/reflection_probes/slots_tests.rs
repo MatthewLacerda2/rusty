@@ -1,4 +1,4 @@
-use super::{SlotTable, MAX_REFLECTION_PROBES, SPARE_SLOTS};
+use super::{cap, SlotTable, LAYERS, MAX_REFLECTION_PROBES, SPARE_SLOTS};
 
 const ROOM: usize = MAX_REFLECTION_PROBES;
 
@@ -91,4 +91,14 @@ fn the_plan_never_exceeds_the_budget() {
     let plan = table.plan(&wanted, ROOM);
     assert_eq!(plan.capacity, MAX_REFLECTION_PROBES);
     assert_eq!(plan.slot_of.len(), MAX_REFLECTION_PROBES);
+}
+
+#[test]
+fn the_cap_is_what_the_gpu_s_arrays_hold_with_the_spares() {
+    assert_eq!(LAYERS, 1548);
+    assert_eq!(cap(LAYERS), 256);
+    assert_eq!(cap(2048), 256, "never past the uniform's array");
+    assert_eq!(cap(LAYERS - 1), 255);
+    assert_eq!(cap(256), 40, "42 cubes, two of them spares");
+    assert_eq!(cap(6), 1);
 }

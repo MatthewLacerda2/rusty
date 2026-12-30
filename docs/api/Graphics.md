@@ -811,8 +811,8 @@ reflection never shows ray-traced reflections of its own. Its emission is added 
 emissive map included, read from the same copy at the same mip, as the forward pass masks
 it). Its `metallic` and `roughness` are the ones the forward pass shades with, their maps
 included, read from the same copy at the same mip; so a metal-roughness material whose
-metallic map is 0 in places reflects lit there. The copy holds as many maps as the
-device's texture array has layers, base colour maps first, then emissive, metallic and
+metallic map is 0 in places reflects lit there. The copy holds up to 256 maps,
+or as many as the device's texture array has layers if fewer, base colour maps first, then emissive, metallic and
 roughness ones: a map past that limit is not read, and its material's hit takes the scalar
 alone. Its light is the lightmap at the
 hit (every light's bounce and `Baked` lights' direct light, so an Area light, which

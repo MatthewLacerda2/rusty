@@ -1,6 +1,7 @@
 mod asset;
 mod from_lua;
 mod library;
+mod measure;
 pub(crate) mod shader;
 mod slots;
 mod surface;
@@ -24,6 +25,7 @@ pub fn register(lua: &Lua, scene: ApiCell<Scene>) -> Reg {
     register_transparency(lua, &table, scene)?;
     asset::register(lua, &table, scene)?;
     library::register(lua, &table, scene)?;
+    measure::register(lua, &table, scene)?;
     slots::register(lua, &table, scene)?;
     surface::register(lua, &table, scene)?;
     shader::params::register(lua, &table, scene)?;

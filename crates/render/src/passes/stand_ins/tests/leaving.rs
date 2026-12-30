@@ -111,9 +111,8 @@ fn gpu_a_leaving_piece_s_pages_never_unbind_the_loaded_ones() {
     let behind = Vec3::new(0.0, 0.0, 30.0);
     let mut town = Town::new(&[block(AHEAD), block(behind)]);
     shot(&mut r, &town.scene, &eye());
-    let layers = r.device.limits().max_texture_array_layers as usize;
-    // Each piece within the array's layers, the two together past them.
-    let pages = layers / 2 + 1;
+    // Each piece within the cap, the two together past it.
+    let pages = rusty_lighting::lightmap::MAX_PAGES / 2 + 1;
     let gone = lit_pages(&mut town, 0, AHEAD, [0, 128, 0], pages);
     for at in [1.25, 1.8] {
         town.scene.shader_time = at;

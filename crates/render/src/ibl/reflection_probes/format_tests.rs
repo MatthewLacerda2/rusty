@@ -17,7 +17,7 @@ fn bc6h_cubes_fit_eight_times_as_many_in_the_budget() {
     assert_eq!(array_bytes(512, 1, Bc6hRgbUfloat), 2 << 20);
     assert_eq!(array_bytes(4, 1, Bc6hRgbUfloat), 128, "one block a face");
     assert_eq!(resident(Rgba16Float), (16, 14));
-    assert_eq!(resident(Bc6hRgbUfloat), (128, 32));
+    assert_eq!(resident(Bc6hRgbUfloat), (128, 126));
 }
 
 #[test]

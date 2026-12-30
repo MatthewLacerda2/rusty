@@ -123,9 +123,9 @@ and the resolution Unity's Reflection Probe Inspector starts at; a Dust2-sized
 level's 250 probes write about 31 MiB of cubes at it, 500 MiB at 512), the **memory budget** of resident cubes
 (**256 MiB**) and the most probes `Lighting.Generate()` places (**512**). Each frame keeps the baked probes whose volumes are nearest the camera (a
 volume the camera stands in counts as distance zero; ties go to the lower index), at most
-32, while the cubes stay within the budget: a cube that would pass it is skipped and
+256 cubes, while they stay within the budget: a cube that would pass it is skipped and
 farther ones that fit are still taken; the nearest is always kept, and so is the
-fallback probe (above). They share one
+fallback probe (above). A realtime probe takes two of them (*Realtime probes*, below). They share one
 texture whose face is the largest resident cube's, so a 128 cube costs 128 KiB there and a 512 one 2 MiB
 (BC6H, a byte a texel, with its mips; 1 MiB and 16 MiB of half floats on a GPU without BC
 compression and on a software renderer (lavapipe), where cubes are decoded when they load; `Debug.Stats().reflection_bytes`
@@ -133,8 +133,11 @@ is what the texture takes) and a smaller cube rides in its
 lower mips. That
 texture is the only copy of a resident cube (a file is read, copied in and dropped), and
 it keeps two spare cubes inside the budget for the ones that just left range, so a
-256 MiB budget shades with 32 cubes, the cap, at 128 or at 512 (14 of 512 in half floats), and pacing back and forth across its
-edge reads nothing from disk. A cube is judged by
+256 MiB budget shades with 256 cubes, the cap, at 128 or with 126 at 512 (254 and 14 in half floats), and pacing back and forth across its
+edge reads nothing from disk. A full set and its spares, 258 cubes, takes about 32 MiB at 128 and
+516 MiB at 512 (eight times that in half floats), so 256 cubes of 512 need a
+`reflectionBudgetMB` of 516; fewer probes take only their own. A GPU whose texture arrays hold
+fewer than 1,548 layers has a lower cap, a sixth of its layers less the two spares (40 cubes at 256). A cube is judged by
 its file header before it is read, and once the budget is full no file is read at
 all. A cubemap whose size is not a power of two up to 2048 is skipped with
 a console warning (repeated after the next bake), and its objects reflect the skybox;
@@ -227,7 +230,7 @@ is stored as 0 or 2^-14, whichever is nearer.
   `Reflection.IsFinishedRendering(id)`. Until its first render the probe shows nothing,
   and objects reflect what they would without it.
 
-A probe that left the resident cubes (past the budget or the 32-cube cap, below) and came
+A probe that left the resident cubes (past the budget or the 256-cube cap, above) and came
 back renders again, whatever its mode. Realtime probes update in the editor's views too, as
 in Unity, and each render of the scene counts as a frame, so two open views update them twice
 as fast. The render runs in the renderer, never the sim: a headless run with no adapter

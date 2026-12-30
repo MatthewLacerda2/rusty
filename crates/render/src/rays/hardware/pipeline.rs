@@ -11,7 +11,49 @@ pub(crate) fn load(
     registry: &mut ShaderRegistry,
     file: &str,
 ) -> wgpu::ShaderModule {
-    registry.load_with(device, (file, file), Path::best(device).defines())
+    load_on(device, registry, (file, file), (Path::best(device), &[]))
+}
+
+#[cfg(test)]
+thread_local! {
+    /// As a release build loads them.
+    pub(in crate::rays) static UNTRACKED: std::cell::Cell<bool> =
+        const { std::cell::Cell::new(false) };
+}
+
+fn tracks() -> bool {
+    #[cfg(test)]
+    if UNTRACKED.get() {
+        return false;
+    }
+    cfg!(debug_assertions)
+}
+
+/// The one way to load a shader that may ask ray queries.
+pub(crate) fn load_on(
+    device: &wgpu::Device,
+    registry: &mut ShaderRegistry,
+    (file, label): (&str, &str),
+    (path, defines): (Path, &[&str]),
+) -> wgpu::ShaderModule {
+    let defines = [path.defines(), defines].concat();
+    if path == Path::Shader || tracks() {
+        return registry.load_with(device, (file, label), &defines);
+    }
+    let module = registry.compose_with(file, &defines);
+    let descriptor = wgpu::ShaderModuleDescriptor {
+        label: Some(label),
+        source: wgpu::ShaderSource::Naga(std::borrow::Cow::Owned(module)),
+    };
+    let checks = wgpu::ShaderRuntimeChecks {
+        ray_query_initialization_tracking: false,
+        ..wgpu::ShaderRuntimeChecks::checked()
+    };
+    // SAFETY: `rt/query.wgsl` alone calls ray queries (`make rules`, `ray-query`) and keeps
+    // `ShaderRuntimeChecks`' rules: it initializes, then proceeds; confirms a candidate only
+    // where that returned true (all are triangles); reads the committed hit after false; and
+    // refuses a ray that is not `rt_sound`.
+    unsafe { device.create_shader_module_trusted(descriptor, checks) }
 }
 
 /// A shader's `fs_ray` over `rt::trace`, for each path ([`RayCompute`]: its `cs_ray`). Only the
@@ -83,8 +125,7 @@ impl<P: 'static> RayPipeline<P> {
             LazyPipeline::new(device, move |device| {
                 let composed = || {
                     let mut registry = ShaderRegistry::new(rusty_shadergen::engine_shader_dir());
-                    let defines = [path.defines(), defines].concat();
-                    registry.load_with(device, (file, file), &defines)
+                    load_on(device, &mut registry, (file, file), (path, defines))
                 };
                 let module = module.clone().unwrap_or_else(composed);
                 let layout = pipeline_layout(device, file, &groups, path);
