@@ -122,14 +122,14 @@ impl Renderer {
         }
     }
 
-    /// To the preset and the lamps each frame, to what a scene casts on its first.
+    /// To the preset and the lamps each frame, to what a scene casts on its first. Gives the
+    /// staged lights' ids.
     pub(crate) fn settle_shadow_maps(
         &mut self,
         commands: &mut Commands,
         scene: &Scene,
         (camera, capture): (&Camera, bool),
-        ids: &[u32],
-    ) {
+    ) -> Vec<u32> {
         let aside = self.is_aside();
         let quality = self.shadow_quality();
         let shadows = &mut self.shadow_renderer;
@@ -146,10 +146,15 @@ impl Renderer {
                 shadows.atlas.hold(false);
             }
         }
-        self.size_lamp_atlas(commands, scene, (camera, capture), &quality, ids);
+        let ids = match self.capture.static_only {
+            true => Vec::new(),
+            false => super::local_light_ids(scene, false),
+        };
+        self.size_lamp_atlas(commands, scene, (camera, capture), &quality, &ids);
         if casting.lamps {
             self.shadow_renderer.atlas.hold(true);
         }
+        ids
     }
 
     pub(crate) fn warm_shadow_maps(&mut self, casting: Casting) {

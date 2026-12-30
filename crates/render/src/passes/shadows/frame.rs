@@ -24,11 +24,7 @@ impl Renderer {
         (settings, lod): (&ShadowSettings, &LodSelection),
     ) {
         let quality = self.shadow_quality();
-        let ids = match self.capture.static_only {
-            true => Vec::new(),
-            false => local_light_ids(scene, false),
-        };
-        self.settle_shadow_maps(commands, scene, (camera, capture), &ids);
+        let ids = self.settle_shadow_maps(commands, scene, (camera, capture));
         let at = (camera, aspect);
         let fitted = frame_cascades(scene, self.capture.static_only, at, (settings, &quality));
         self.upload_cascades(camera, &fitted);
