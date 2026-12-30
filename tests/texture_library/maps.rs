@@ -69,8 +69,7 @@ pub fn seam(img: &Image) -> Option<String> {
     seam_on(img, true).or_else(|| seam_on(img, false))
 }
 
-/// `seam` on one axis: a sky wraps left to right only.
-pub fn seam_on(img: &Image, across: bool) -> Option<String> {
+fn seam_on(img: &Image, across: bool) -> Option<String> {
     let (w, h) = (img.width() as i64, img.height() as i64);
     let (n, m) = if across { (w, h) } else { (h, w) };
     let at = |i: i64, j: i64| {

@@ -84,9 +84,12 @@ fn register_stats(
         "Stats",
         lua.create_function(move |lua, opts: Option<Table>| {
             let window = crate::stats::window_opt(opts)?;
-            stats.with(lua, |stats| match window {
-                Some(n) => crate::stats::to_lua(lua, &stats.borrow().window(n)),
-                None => crate::stats::to_lua(lua, &stats.borrow()),
+            stats.with(lua, |stats| {
+                stats.borrow_mut().ask();
+                match window {
+                    Some(n) => crate::stats::to_lua(lua, &stats.borrow().window(n)),
+                    None => crate::stats::to_lua(lua, &stats.borrow()),
+                }
             })
         }),
     )

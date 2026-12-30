@@ -40,7 +40,7 @@ pub(crate) fn drawn_by(mode: ViewMode) -> bool {
 pub(crate) struct OverdrawTarget {
     size: (u32, u32),
     counts: crate::postfx::PfxTarget,
-    depth: wgpu::TextureView,
+    depth: crate::gpu::memory::TargetView,
 }
 
 pub(crate) fn counts(view: &crate::RenderView) -> Option<&wgpu::TextureView> {

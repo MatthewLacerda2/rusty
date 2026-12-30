@@ -13,6 +13,7 @@ mod counts;
 mod remade;
 #[cfg(any(test, feature = "dev"))]
 mod sites;
+use super::memory::TargetTexture;
 pub use super::staging::STAGING_BUDGET;
 pub(crate) use super::staging::{Staging, Writes};
 use crate::draw::graph::written::{note, note_attachments, How, Target};
@@ -258,6 +259,9 @@ pub(crate) trait CountedDevice {
     fn counted_bind_group(&self, desc: &wgpu::BindGroupDescriptor<'_>) -> wgpu::BindGroup;
     #[track_caller]
     fn counted_texture(&self, desc: &wgpu::TextureDescriptor<'_>) -> wgpu::Texture;
+    /// One of the frame's targets, whose bytes `gpu::memory` counts while it is held.
+    #[track_caller]
+    fn counted_target(&self, desc: &wgpu::TextureDescriptor<'_>) -> TargetTexture;
 }
 
 impl CountedDevice for wgpu::Device {
@@ -273,5 +277,10 @@ impl CountedDevice for wgpu::Device {
     fn counted_texture(&self, desc: &wgpu::TextureDescriptor<'_>) -> wgpu::Texture {
         bump("textures_created", desc.label, |n| n.textures_created += 1);
         self.create_texture(desc)
+    }
+
+    #[track_caller]
+    fn counted_target(&self, desc: &wgpu::TextureDescriptor<'_>) -> TargetTexture {
+        TargetTexture::new(self.counted_texture(desc))
     }
 }

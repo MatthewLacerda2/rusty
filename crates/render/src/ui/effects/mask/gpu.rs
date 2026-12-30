@@ -15,7 +15,7 @@ use crate::{RenderView, Renderer};
 pub(crate) const MASK_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::R8Unorm;
 
 struct MaskTarget {
-    texture: wgpu::Texture,
+    texture: crate::gpu::memory::TargetTexture,
     view: wgpu::TextureView,
     drawn: Option<DrawnInputs>,
     stamp: u64,
@@ -64,7 +64,7 @@ impl MaskTargets {
 }
 
 fn create(device: &wgpu::Device, w: u32, h: u32) -> MaskTarget {
-    let texture = device.counted_texture(&wgpu::TextureDescriptor {
+    let texture = device.counted_target(&wgpu::TextureDescriptor {
         label: Some("UI Mask"),
         size: wgpu::Extent3d {
             width: w,

@@ -109,6 +109,11 @@ pub(super) fn ranked(frame: &Frame, seen: impl Fn(&LocalLight) -> bool) -> Vec<C
     candidates
 }
 
+pub(crate) fn wanted_texels(frame: &Frame) -> u64 {
+    let tile = |c: &Candidate| faces(&frame.lights[c.light].0) as u64 * u64::from(c.size).pow(2);
+    ranked(frame, |_| true).iter().map(tile).sum()
+}
+
 fn candidate(light: usize, l: &LocalLight, eye: Vec3) -> Candidate {
     let distance = eye.distance(l.sphere().0).max(1e-3);
     let coverage = (l.range / distance).min(1.0);

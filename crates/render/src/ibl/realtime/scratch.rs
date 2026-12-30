@@ -69,7 +69,7 @@ impl Scratch {
 
     /// Bytes, leaving out the view's post-effect targets, which a capture never runs.
     pub(super) fn gpu_bytes(&self) -> u64 {
-        let view = [
+        let view: [&wgpu::Texture; 2] = [
             &self.view.post_fx.scene_hdr.texture,
             &self.view.depth_texture,
         ];

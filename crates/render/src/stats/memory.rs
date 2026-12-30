@@ -1,4 +1,4 @@
-use super::holders::held;
+use super::holders::{held, ray_structure_bytes};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct GpuMemory {
@@ -26,6 +26,13 @@ pub fn gpu_memory(device: &wgpu::Device) -> Option<GpuMemory> {
         });
     }
     None
+}
+
+/// The hardware's, whose size only the allocator says. It lists every allocation: never each frame.
+pub(crate) fn ray_structures(device: &wgpu::Device) -> u64 {
+    let report = device.generate_allocator_report();
+    let allocations = report.iter().flat_map(|r| &r.allocations);
+    ray_structure_bytes(allocations.map(|a| (a.name.as_str(), a.size)))
 }
 
 /// On glibc, a freed block of 128 KiB or more goes back to the system; elsewhere a no-op.

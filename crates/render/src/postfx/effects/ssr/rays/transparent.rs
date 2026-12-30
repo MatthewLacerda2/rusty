@@ -88,7 +88,8 @@ pub(crate) struct TransparentRays {
     ray: wgpu::TextureView,
     bounded: wgpu::TextureView,
     pub(crate) layers: wgpu::TextureView,
-    depth: wgpu::TextureView,
+    depth: crate::gpu::memory::TargetView,
+    _layers: crate::gpu::memory::TargetTexture,
     groups: [wgpu::BindGroup; 2],
 }
 
@@ -101,7 +102,7 @@ impl TransparentRays {
             depth_or_array_layers: layers,
         };
         let texture = |label, layers, format| {
-            device.counted_texture(&wgpu::TextureDescriptor {
+            device.counted_target(&wgpu::TextureDescriptor {
                 label: Some(label),
                 size: extent(layers),
                 mip_level_count: 1,
@@ -139,7 +140,8 @@ impl TransparentRays {
                 dimension: Some(wgpu::TextureViewDimension::D2Array),
                 ..Default::default()
             }),
-            depth: depth.create_view(&Default::default()),
+            depth: depth.into_view(),
+            _layers: both,
             groups,
         }
     }
