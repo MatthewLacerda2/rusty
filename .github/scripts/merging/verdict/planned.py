@@ -115,7 +115,8 @@ def refusal(jobs: list[dict], paths: list[str]) -> str | None:
         return None
     if ran.digest != digest(paths):
         return f"its plan was made for another diff ({ran.digest}, and this one's is {digest(paths)})"
-    built = next((p for p in sorted(paths) if p.startswith(BUILT) and not p.endswith(".md")), None)
+    # A manifest may plan no test: `gate_manifest.py` reads a comment as nothing.
+    built = next((p for p in sorted(paths) if p.startswith(BUILT) and not p.endswith((".md", "/Cargo.toml"))), None)
     if ran.kind == NONE and built:
         return f"its plan ran no test, though {built} changed"
     return None
