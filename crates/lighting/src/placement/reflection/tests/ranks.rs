@@ -1,6 +1,7 @@
 use super::*;
 use crate::placement::rank::Rank;
-use crate::placement::reflection::limit::{line, Wanted};
+use crate::placement::reflection::limit::{join, line, Wanted};
+use crate::placement::reflection::split::Fitted;
 
 fn wanted(space: usize, rank: Rank, side: f32) -> Wanted {
     let plan = ReflectionPlan {
@@ -37,4 +38,21 @@ fn the_console_line_says_how_many_of_which_rank_and_where() {
     assert!(said.contains("2 (all of one rank)"), "{said}");
     let said = line((1, 2, 1), (&placed, &left[..1]), true);
     assert!(said.ends_with("left out 1, no space without one"), "{said}");
+}
+
+#[test]
+fn split_spaces_join_the_lowest_rank_first_whatever_they_lose() {
+    let split = |space: usize, gain: f32| {
+        let plan = wanted(space, Rank::Reached, 2.0).plan;
+        Fitted {
+            space,
+            parts: vec![plan; 2],
+            whole: plan,
+            gain,
+        }
+    };
+    // The one actors reach loses the least by joining.
+    let mut fitted = [split(0, 0.1), split(1, 5.0)];
+    join(&mut fitted, 1, &[Rank::Reached, Rank::Seen], |_| true);
+    assert_eq!(fitted.map(|f| f.parts.len()), [2, 1]);
 }

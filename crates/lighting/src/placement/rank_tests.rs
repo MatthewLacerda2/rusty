@@ -35,6 +35,7 @@ fn rooms(screen: bool) -> Scene {
 }
 
 const FIRST: Vec3 = Vec3::new(4.0, 1.5, 4.0);
+const MIDDLE: Vec3 = Vec3::new(9.5, 1.5, 4.0);
 const LAST: Vec3 = Vec3::new(20.0, 1.5, 4.0);
 const SEALED: Vec3 = Vec3::new(31.0, 1.5, 4.0);
 
@@ -60,22 +61,22 @@ fn first_room(scene: &Scene) -> Floors {
     floors
 }
 
-fn ranks(screen: bool, walked: bool) -> [Rank; 3] {
+fn ranks(screen: bool, walked: bool) -> [Rank; 4] {
     let scene = rooms(screen);
     let layout = layout(&scene);
     let mut floors = first_room(&scene);
     floors.walked = walked;
     let spaces = layout.spaces.as_ref().expect("rooms");
     let ranks = of(spaces, &layout.rays, Some(&floors));
-    [FIRST, LAST, SEALED].map(|at| ranks[spaces.at(at).expect("a room")])
+    [FIRST, MIDDLE, LAST, SEALED].map(|at| ranks[spaces.at(at).expect("a room")])
 }
 
 #[test]
 fn a_space_is_reached_seen_through_the_doors_or_neither() {
     use Rank::{Other, Reached, Seen};
-    assert_eq!(ranks(false, true), [Reached, Seen, Other]);
-    assert_eq!(ranks(true, true), [Reached, Other, Other]);
-    assert_eq!(ranks(true, false), [Reached; 3], "no navmesh");
+    assert_eq!(ranks(false, true), [Reached, Seen, Seen, Other]);
+    assert_eq!(ranks(true, true), [Reached, Seen, Other, Other]);
+    assert_eq!(ranks(true, false), [Reached; 4], "no navmesh");
 }
 
 fn planned(floors: &Floors, max_probes: usize) -> Vec<ReflectionPlan> {

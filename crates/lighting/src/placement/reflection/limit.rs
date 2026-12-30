@@ -47,7 +47,7 @@ pub(super) struct Wanted {
 }
 
 /// Lowest rank first, then the least lost.
-fn join(
+pub(super) fn join(
     fitted: &mut [Fitted],
     over: usize,
     ranks: &[Rank],
