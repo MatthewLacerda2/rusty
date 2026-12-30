@@ -1014,7 +1014,12 @@ is the one `make export` installed beside it.
 A **test game** is a small, complete 3D game project that a Lua recipe builds from
 nothing in seconds, headless. Coders, reviewers and CI prove a change on one instead
 of rebuilding a scene from cubes each time, and a PR's `Looked at` line names the
-game and the shots it looked at. Each lives in a folder under `games/`, and only its
+game and the shots it looked at. **A game is a signal its coder picks, not a gate**: neither
+`make gates` nor a pull request's CI plays one, unless the diff changes the game, the
+generator or the code that plays them (then `grove`, the heaviest). Read *What it is for* below and play the one that covers the change
+(`make game-test NAME=<game>`): a navigation change plays no visual game, a probe change no
+puzzle. The `Looked at` line names it, or says why none fits, and the reviewer checks the
+choice. The nightly run of `main` plays them all. Each lives in a folder under `games/`, and only its
 recipe and scripts are committed; the project is regenerable output.
 
 | Game | What it is for |
@@ -1061,7 +1066,7 @@ often for a golden image to hold, so the shots are for looking. Without a GPU or
 lavapipe a shot is logged as skipped, as every GPU test skips. The same command runs
 locally, in a worktree and in a cloud session: every clone has `games/`, and each
 worktree writes its own `target/games/`. `gpu::test_games` runs `game --test` on
-every folder under `games/` in CI, one test per game so nextest runs them side by
+every folder under `games/` in the nightly run of `main`, one test per game so nextest runs them side by
 side (#2070).
 
 **Each game has a budget of CPU time, counted in yardsticks** for `game --test` at its
@@ -2157,7 +2162,9 @@ and the table, printed and kept as `out/bench/ab/pr-<n>/table.md`, is the PR com
 as it is. Each scene's section opens with the warnings its legs' reports carry (a
 missing bake, textures drawn uncompressed, console errors), each once, a warning
 not every leg wrote marked with the legs that did: the table is what gets read, so
-a scene benched without its bake says so there, not only in a leg's output. `make test-gpu PR=<n> [FILTER='<nextest filter>']` runs GPU tests on a
+a scene benched without its bake says so there, not only in a leg's output. `make test-gpu PR=<n>` runs the GPU tests
+the diff can break (the plan of `make gates`, cut to the GPU group by `bench/gpu_plan.py`, plus the
+test that names the adapter; `ALL=1` runs the whole group, `FILTER='<nextest filter>'` what it says) on a
 PR's head **merged with `main`** (locally, never pushed) in **one tree**,
 `.claude/worktrees/test-gpu`, re-pointed to each PR in turn (`bench/gpu_tree.py`;
 `make reclaim` keeps it by name, as it keeps `bench-main`). **A green run deletes its
@@ -2186,7 +2193,8 @@ goes on. **Green** prints each pull request's `Done:` comment (its head, `main`'
 the others on the tree, the counts, that it was not run alone), and `POST=1` posts it
 where the head has not moved and the record owes a `Needs:` this run answers, in that
 line's words (`bench/gpu_done.py`): one naming `test-gpu`, no other `make` verb, this
-run's `FILTER` (or none, for the whole group) and, if it names an adapter, this one. A
+run's `FILTER` (or none, for what the plan picks or the whole group; a line that says `ALL=1`
+is answered by the whole group alone) and, if it names an adapter, this one. A
 software adapter answers nothing. **Red** posts nothing: only the failed tests run again,
 on `main` and on each pull request merged with `main` alone, and each is named as `main`'s
 (nobody's), one pull request's, or failing only together. Each of those runs rebuilds what

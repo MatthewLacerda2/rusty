@@ -102,8 +102,8 @@ jobs:
       # Whether the change can break the fuzz target's build (`fuzz-check`); empty
       # on a dispatch without `base`, where that job runs regardless.
       fuzz: ${{ steps.filter.outputs.fuzz }}
-      # The tests `build-test` runs (#3007, `ci_plan.py`): those of the changed crates
-      # and of every crate that depends on one. `engine` is 'false' when the diff can
+      # The tests `build-test` runs (#3007, `ci_plan.py`): those of the changed
+      # modules and of the files that name them. `engine` is 'false' when the diff can
       # break none, `default` and `dev` are each suite's nextest filter, and `plan` is
       # the line `ci-gate` prints for `make mergeable`. Every fallback here is the whole
       # suite: a plan that failed, was not asked, or lost an output narrows nothing.
@@ -235,8 +235,8 @@ jobs:
   # build/test steps are guarded on `code`, so a Markdown-only PR is a fast no-op
   # success (issue #218).
   #
-  # It runs the tests the change can break (#3007): the changed crates' and those of
-  # every crate that depends on one, planned once by `changes` (`ci_plan.py`). A
+  # It runs the tests the change can break (#3007): the changed modules' and those of
+  # the files that name them, planned once by `changes` (`ci_plan.py`). A
   # dispatch without `base`, the nightly run of `main` among them, runs everything.
   #
   # Five parallel jobs, not one (#2264): the default suite, and the `dev` suite

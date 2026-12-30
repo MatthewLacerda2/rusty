@@ -24,8 +24,8 @@ class Selection(unittest.TestCase):
         p = plan("crates/time/src/lib.rs", "crates/time/src/clock.rs")
         self.assertEqual(p.crates, ["rusty-time"])
 
-    def test_the_root_tests_run_for_the_root_crate(self):
-        self.assertEqual(plan("src/bin/play.rs").crates, ["rusty"])
+    def test_the_roots_library_runs_the_smoke_set(self):
+        self.assertIn("the crate's root", plan("src/lib.rs").smoke)
 
     def test_a_docs_only_diff_runs_quick_gates_alone(self):
         p = plan("docs/testing.md", "crates/render/src/CLAUDE.md", "README.md")

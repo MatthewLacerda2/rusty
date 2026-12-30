@@ -10,6 +10,7 @@ from unittest import mock
 
 import ci_plan
 from merging.verdict import planned
+from tests.ci_plan.test_trains import read_once
 
 
 def decided(*paths: str) -> dict[str, str]:
@@ -17,44 +18,35 @@ def decided(*paths: str) -> dict[str, str]:
 
 
 class Outputs(unittest.TestCase):
-    def test_an_editor_change_narrows_both_suites_and_says_what_it_skips(self):
-        got = decided("crates/editor/src/lib.rs")
+    @classmethod
+    def setUpClass(cls):  # read once: every plan here is of this checkout
+        read_once(cls)
+
+    def test_a_render_change_narrows_both_suites_and_says_what_it_skips(self):
+        got = decided("crates/render/src/ibl/realtime/refresh.rs")
         for suite in ("default", "dev"):
-            self.assertIn("package(=rusty-shell)", got[suite])
-            self.assertNotIn("rusty-render", got[suite])
+            self.assertIn("(package(=rusty-render) & test(/^ibl::realtime(::|$)/))", got[suite])
         self.assertIn("not group(gpu*) | test(=", got["default"])
-        self.assertEqual((got["engine"], got["doctests"]), ("true", "true"))
-        self.assertEqual(planned.parse(got["line"]).crates, {"rusty-editor"})
+        self.assertEqual((got["engine"], got["doctests"]), ("true", "false"))
+        self.assertEqual(planned.parse(got["line"]).kind, planned.SOME)
         report = got["report"].splitlines()
-        self.assertIn("runs rusty-editor: the diff changes it, or a page it reads", report)
-        self.assertTrue(any(l.startswith("skips rusty-render: ") for l in report))
-        self.assertFalse(any(l.startswith("skips rusty's GPU tests") for l in report))
-        self.assertTrue(planned.parse(got["line"]).gpu)
+        self.assertIn("runs rusty-render's ibl::realtime: they hold or name what the diff changes", report)
+        self.assertTrue(any(l.startswith("skips rusty-physics: ") for l in report))
+        self.assertTrue(any(l.startswith("skips the test games: ") for l in report))
 
     def test_a_root_test_alone_runs_by_name_and_says_so(self):
         got = decided("tests/tweens.rs")
-        self.assertNotIn("package(=rusty) |", got["dev"])
-        self.assertIn("runs rusty's tweens tests: tests/tweens.rs changed", got["report"])
-        self.assertEqual(planned.parse(got["line"]).tests, {"rusty::layout", "rusty::tweens"})
+        self.assertEqual(got["dev"], "(package(=rusty) & test(/^(layout|tweens)(::|$)/))")
+        self.assertIn("runs rusty's layout, tweens: ", got["report"])
 
-    def test_a_crate_no_gpu_test_reaches_skips_them_and_says_so(self):
-        with mock.patch.object(ci_plan.gate_plan.gate_gpu, "reached", return_value={"rusty-render"}):
-            got = decided("crates/editor/src/lib.rs")
-        self.assertIn("(package(=rusty) & not group(gpu*))", got["dev"])
-        self.assertIn("skips rusty's GPU tests", got["report"])
-        self.assertFalse(planned.parse(got["line"]).gpu)
-
-    def test_a_shader_runs_what_draws_it_and_skips_the_crates_that_cannot_see_it(self):
-        got = decided("engine/shaders/forward/bindings.wgsl")
-        record = planned.parse(got["line"])
-        self.assertEqual((record.crates, record.gpu), ({"rusty-render", "rusty-shadergen"}, True))
-        self.assertIn("package(=rusty-dev)", got["dev"])
-        self.assertIn("skips rusty-physics: ", got["report"])
+    def test_the_smoke_set_and_a_game_are_said(self):
+        self.assertIn("with the smoke set: crates/render/src/lib.rs", decided("crates/render/src/lib.rs")["report"])
+        self.assertNotIn("skips the test games", decided("games/city/recipe.lua")["report"])
 
     def test_every_crate_is_run_or_skipped_by_name(self):
         names = {p["name"] for p in ci_plan.gate_plan.metadata()}
-        report = decided("crates/physics/src/world.rs")["report"].splitlines()
-        self.assertEqual({l.split()[1].rstrip(":") for l in report}, names)
+        report = decided("crates/navigation/src/astar.rs")["report"].splitlines()
+        self.assertEqual({l.split()[1].rstrip(":").removesuffix("'s") for l in report} - {"the"}, names)
 
     def test_tooling_and_prose_run_no_engine_test(self):
         got = decided(".github/scripts/coder.py", "README.md")
@@ -63,13 +55,13 @@ class Outputs(unittest.TestCase):
 
     def test_an_api_page_runs_the_crate_that_embeds_it_and_no_render_test(self):
         got = decided("docs/api/Streaming.md")
-        self.assertIn("runs rusty-script: the diff changes it, or a page it reads", got["report"])
-        self.assertIn("package(=rusty) ", got["dev"])
+        self.assertIn("runs rusty-script: the diff changes it, or a file it reads", got["report"])
+        self.assertIn("api_doc_drift", got["dev"])
         self.assertNotIn("rusty-render", got["dev"])
 
     def test_a_file_read_by_tests_alone_runs_them_and_no_doctest(self):
         reader = ci_plan.gate_plan.gate_readers.Reader("tests/a.rs", "rusty", "a")
-        p = ci_plan.Plan(readers=[reader], why={"tests/a.rs": "docs/x.md"})
+        p = ci_plan.Plan(readers=[reader], modules={"rusty": ["a"]}, why={"tests/a.rs": "docs/x.md"})
         got = ci_plan.outputs(["docs/x.md"], p, ["rusty"], ci_plan.gate_run.current())
         self.assertEqual((got["engine"], got["dev"], got["doctests"]), ("true", "(package(=rusty) & test(/^a(::|$)/))", "false"))
 
