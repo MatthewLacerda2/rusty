@@ -5,8 +5,7 @@ enable wgpu_ray_query;
 // index is its place in its top, and its custom data its mesh's first triangle.
 
 #import numeric::finite3
-#import rt::tree::{rt_header, rt_tris, rt_instances, rt_faces}
-#import rt::tree::{RT_NONE, RT_RUNS, RT_FRONT, RT_BACK, RT_LOW}
+#import rt::tree::{rt_header, RT_NONE}
 
 // `rays::hardware`'s `CASTS` and `SEEN`: the instances a shadow ray meets, and any other.
 const RT_CASTS: u32 = 1u;
@@ -23,51 +22,32 @@ struct RtFound {
     bary: vec2<f32>,
 };
 
-// Whether the material of the hit's run draws the face the ray met.
-fn rt_draws(first: u32, hit: RayIntersection) -> bool {
-    let at = rt_instances[first + hit.instance_index];
-    let run = rt_tris[hit.instance_custom_data + hit.primitive_index].word_a & RT_LOW;
-    if run >= (at.runs & RT_RUNS) {
-        return false;
-    }
-    let need = select(RT_BACK, RT_FRONT, hit.front_face);
-    return (rt_faces[at.faces + run] & need) != 0u;
-}
-
 // What the hardware may be asked, unchecked in a release build (`rays::hardware::load_on`): a
 // NaN, an infinity or an end before the start could lose the GPU. On the bits, as `finite3`.
 fn rt_sound(o: vec3<f32>, d: vec3<f32>, t_max: f32) -> bool {
     return finite3(o) && finite3(d) && bitcast<u32>(t_max) <= 0x7f800000u;
 }
 
-// Every triangle opaque first, which the hardware answers alone. Only when what that met is
-// not drawn from its side does the ray run again, each triangle asked about in turn.
+// One query: a structure holds only what its materials draw, each triangle turned to the side
+// it is drawn from (`rays/hardware/worn.rs`), so the hardware culls the rest by itself.
 fn rt_query_in(top: acceleration_structure, first: u32, o: vec3<f32>, d: vec3<f32>, t_max: f32, any: bool) -> RtFound {
     if !rt_sound(o, d, t_max) {
         return RtFound(t_max, RT_NONE, RT_NONE, vec2<f32>(0.0));
     }
     let ends = select(RAY_FLAG_NONE, RAY_FLAG_TERMINATE_ON_FIRST_HIT, any);
     let meets = select(RT_SEEN, RT_CASTS, any);
+    let flags = RAY_FLAG_FORCE_OPAQUE | RAY_FLAG_CULL_BACK_FACING;
     var query: ray_query;
-    rayQueryInitialize(&query, top, RayDesc(RAY_FLAG_FORCE_OPAQUE | ends, meets, 0.0, t_max, o, d));
+    rayQueryInitialize(&query, top, RayDesc(flags | ends, meets, 0.0, t_max, o, d));
     while rayQueryProceed(&query) {}
-    var hit = rayQueryGetCommittedIntersection(&query);
-    if hit.kind != RAY_QUERY_INTERSECTION_NONE && !rt_draws(first, hit) {
-        // Nothing at all lies before the closest hit.
-        let start = select(hit.t * 0.999, 0.0, any);
-        rayQueryInitialize(&query, top, RayDesc(RAY_FLAG_FORCE_NO_OPAQUE | ends, meets, start, t_max, o, d));
-        while rayQueryProceed(&query) {
-            if rt_draws(first, rayQueryGetCandidateIntersection(&query)) {
-                rayQueryConfirmIntersection(&query);
-            }
-        }
-        hit = rayQueryGetCommittedIntersection(&query);
-    }
+    let hit = rayQueryGetCommittedIntersection(&query);
     if hit.kind == RAY_QUERY_INTERSECTION_NONE {
         return RtFound(t_max, RT_NONE, RT_NONE, vec2<f32>(0.0));
     }
     let tri = hit.instance_custom_data + hit.primitive_index;
-    return RtFound(hit.t, first + hit.instance_index, tri, hit.barycentrics);
+    // The second geometry's triangles are turned: their last two corners changed places.
+    let bary = select(hit.barycentrics, hit.barycentrics.yx, hit.geometry_index == 1u);
+    return RtFound(hit.t, first + hit.instance_index, tri, bary);
 }
 
 fn rt_query(o: vec3<f32>, d: vec3<f32>, t_max: f32, any: bool) -> RtFound {

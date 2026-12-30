@@ -10,7 +10,7 @@ use rusty_scene::SceneId;
 
 impl RayTree {
     fn need(&self) -> Need {
-        let meshes = self.meshes.values().map(|k| k.extent);
+        let meshes = self.meshes.values().map(|k| &k.extent);
         Need::of(meshes, [&self.placed, &self.moving.placed])
     }
 
@@ -71,7 +71,8 @@ impl Renderer {
             let held = gone.as_mut().and_then(|g| g.hardware.as_mut());
             if let Some((old, new)) = held.zip(made.hardware.as_mut()) {
                 new.blases = std::mem::take(&mut old.blases);
-                new.blases.retain(|mesh, _| tree.meshes.contains_key(mesh));
+                new.blases
+                    .retain(|worn, _| tree.meshes.contains_key(&worn.mesh));
             }
             (tree.gpu, tree.refused) = (Some(made), None);
         }
