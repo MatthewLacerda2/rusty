@@ -5,12 +5,12 @@ use crate::bake::report::{read, reflections, Kind, Stages};
 use rusty_edit::authoring::{create_entity, Primitive};
 use rusty_scene::Scene;
 
-fn measured(scene: &Scene, dir: &std::path::Path) -> serde_json::Value {
+pub(super) fn measured(scene: &Scene, dir: &std::path::Path) -> serde_json::Value {
     let level = rusty_lighting::placement::FitScene::of(scene);
     reflections::report(scene, (&mut Stages::start(), &[]), dir, 0, &level).to_json()
 }
 
-fn rooms() -> Scene {
+pub(super) fn rooms() -> Scene {
     let mut scene = Scene::new();
     for (x, name) in [(-2.5, "West"), (2.5, "East"), (40.0, "Outside")] {
         let id = create_entity(&mut scene, name, Some(Primitive::Box));

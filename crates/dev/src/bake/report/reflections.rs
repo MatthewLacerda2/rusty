@@ -67,7 +67,12 @@ fn probe_keys(set: &ReflectionProbeSet) -> String {
     let key = |p: &ReflectionProbe| {
         let clip = (p.near_clip, p.far_clip, p.shadows);
         let volume = (p.box_min, p.box_max, p.rotation, p.shape, p.radius);
-        format!("{:?}{volume:?}{:?}{clip:?}", p.position, p.resolution)
+        // What the blend and `fit` read beside the volume.
+        let drawn = (p.box_projection, p.fallback, p.blend_distance, p.importance);
+        format!(
+            "{:?}{volume:?}{:?}{clip:?}{drawn:?}",
+            p.position, p.resolution
+        )
     };
     set.probes.iter().map(key).collect()
 }

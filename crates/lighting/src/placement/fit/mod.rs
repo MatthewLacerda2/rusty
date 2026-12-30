@@ -2,6 +2,7 @@
 //! no navmesh, no seed. Lower is better in every number.
 
 mod boxes;
+mod closed;
 mod light;
 mod points;
 mod reflection;
@@ -11,7 +12,7 @@ use glam::Vec3;
 
 use self::points::Point;
 use crate::lightmap::{run_pool, BakeProgress, BakeScene, MapReads, Rays, UnreadScene};
-use rusty_scene::Scene;
+use rusty_scene::{ReflectionProbe, Scene};
 
 pub use self::light::LightFit;
 pub use self::reflection::ReflectionFit;
@@ -50,10 +51,18 @@ impl FitScene {
     fn traced(mut level: BakeScene) -> Self {
         level.meshes.sort_by_key(|m| m.entity);
         let rays = Rays::of(&level);
-        let two_sided: Vec<bool> = (rays.tris.iter())
-            .map(|t| level.meshes[t.mesh as usize].run_at(t.first).two_sided)
+        let closed = each(&level.meshes, |_, m| {
+            let drawn_both = m.runs.iter().any(|r| r.two_sided);
+            drawn_both.then(|| closed::closed(m))
+        });
+        let sheets: Vec<bool> = (rays.tris.iter())
+            .map(|t| {
+                let solid = |c: &Vec<bool>| c[t.first as usize / 3];
+                level.meshes[t.mesh as usize].run_at(t.first).two_sided
+                    && !closed[t.mesh as usize].as_ref().is_some_and(solid)
+            })
             .collect();
-        let points = points::sample(&rays, &two_sided);
+        let points = points::sample(&rays, &sheets);
         Self { rays, points }
     }
 
@@ -110,6 +119,11 @@ fn sees(rays: &Rays, from: Vec3, to: Vec3) -> bool {
     }
     let range = (0.0, length - GAP);
     !rays.occluded_by(from, way / length, range, |i| rays.tris[i].seen)
+}
+
+/// As `ReflectionProbeUniform::of` sends it: the scene's fallback is drawn unprojected.
+fn projects(probe: &ReflectionProbe) -> bool {
+    probe.box_projection && !probe.fallback
 }
 
 /// Metres.

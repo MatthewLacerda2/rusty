@@ -1358,7 +1358,7 @@ Every report opens with the same fields:
 | `threads` | what the bake ran on: the CPU workers it used for `lightmaps` and `occlusion` (every core; `"gpu"` for lightmaps traced on one) and for `probes`, `1` for `navmesh` (one thread), `"gpu"` for `reflections` (a GPU capture) |
 | `stages` | `{ name, seconds }` per stage, in order; `wallSeconds` is their total |
 | `settings` | the settings the bake used |
-| `inputFingerprint` | a hash of every input the bake read, hex: the same scene and settings give the same one, and a change to anything the bake reads (for the probes and reflections: the static geometry, its vertex colours, its materials' colours, emission and textures, the lights, ambient, sky, skybox, fog, the lightmaps and the lighting settings) gives another |
+| `inputFingerprint` | a hash of every input the bake read, hex: the same scene and settings give the same one, and a change to anything the bake reads (for the probes and reflections: the static geometry, its vertex colours, its materials' colours, emission and textures, the lights, ambient, sky, skybox, fog, the lightmaps and the lighting settings, and where each probe stands; for the reflections, also each probe's volume, blend, importance, projection, fallback flag and capture settings) gives another |
 | `outputBytes` | the bytes it wrote (for the light probes, the SH they carry: their sidecar is written with the scene's lighting) |
 
 Then each kind's own:
@@ -1436,7 +1436,9 @@ The probes are judged at fixed points, one a square metre of surface up to 8,192
 on the surfaces that face open air, and over each floor point two in the air, one at an actor's
 eyes (1.6 m) and one somewhere up the air to the ceiling (under the sky, to 3 m over the level's
 top). Open air is the air joined to a floor an actor could start on: the inside of a solid, the
-space under the ground and the roof of a sealed building are left out.
+space under the ground and the roof of a sealed building are left out. A mesh's closed surface is
+a solid even where its material draws both faces (`"Both"`, a glTF's `doubleSided`); an open
+`"Both"` sheet is judged on both its sides.
 
 | Field | What it holds |
 |---|---|
@@ -1448,8 +1450,9 @@ space under the ground and the roof of a sealed building are left out.
   again from the probe's capture point in the direction the shader samples its cube (box
   projection, its fade and the blend of two probes included): the error is the distance between
   the two places met, so it counts the box, its turn and the capture point together. A probe with
-  **no box projection** samples the ray's own direction and is judged by the same distance: near
-  zero for a far wall or the sky, metres in a room. No ray counts for more than 50 m; one
+  **no box projection**, and the scene's fallback probe (`Reflection.SetFallback`), which is drawn
+  without it whatever its setting, samples the ray's own direction and is judged by the same
+  distance: near zero for a far wall or the sky, metres in a room. No ray counts for more than 50 m; one
   where only one of the two meets the sky counts 50.
 - **The light probes' `error`:** the distance to the nearest probe that sees the point.
 - **Read `error` beside `unreached`:** a probe taken away can lower the error, since its points
@@ -1457,7 +1460,8 @@ space under the ground and the roof of a sealed building are left out.
 - **Where they mislead:** a drawn object picks its probes once, at its bounds' centre, while the
   points pick each their own, so a large floor under several probes looks worse than `error` says.
   A pillar from floor to ceiling reads as a wall in `throughWalls` (a crate does not). A mapped
-  Cutout stands solid. Air sealed off from every floor with 1 m of room is never judged. Over a
+  Cutout stands solid. A room made of one closed box whose faces look outward, seen from inside
+  through `"Both"`, reads as a solid and is not judged. Air sealed off from every floor with 1 m of room is never judged. Over a
   city the points are tens of metres apart: a small room's fault can fall between them.
 
 A stage baked in the editor a step a frame (the reflection probes) counts the frames between its

@@ -1,6 +1,6 @@
 use glam::Vec3;
 
-use super::{each, sees};
+use super::{each, projects, sees};
 use crate::lightmap::Rays;
 use rusty_scene::{ProbeShape, ReflectionProbe};
 
@@ -11,7 +11,7 @@ const SIDE: usize = 6;
 /// across the floor or the ceiling, passes a wall only when all its rays are stopped: over a
 /// crate one gets by.
 pub(super) fn through_walls(rays: &Rays, probes: &[ReflectionProbe]) -> Vec<f32> {
-    let faces = |_, p: &ReflectionProbe| match p.box_projection && p.shape == ProbeShape::Box {
+    let faces = |_, p: &ReflectionProbe| match projects(p) && p.shape == ProbeShape::Box {
         true => (0..6)
             .flat_map(|f| through_face(rays, p, f / 2, f % 2 == 1))
             .collect(),

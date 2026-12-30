@@ -7,6 +7,7 @@ use rusty_scene::{ReflectionProbe, ReflectionProbeSet, Scene};
 mod light;
 mod points;
 mod reflection;
+mod sheets;
 mod walls;
 
 const HALF: Vec3 = Vec3::new(5.0, 2.0, 4.0);

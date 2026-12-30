@@ -15,12 +15,12 @@ const OFF: f32 = 0.05;
 const BODY: f32 = 1.0;
 /// Metres.
 const FEET: f32 = 0.3;
-/// Metres kept from a column's ends.
+/// Metres off a column's ends.
 const MARGIN: f32 = 0.1;
 const FLOOR: f32 = 0.7;
 /// Axis rays that meet a back.
 const BURIED: usize = 3;
-/// A larger level's cells are coarser.
+/// Past it, coarser cells.
 const FILL_CELLS: usize = 32_000_000;
 
 #[derive(Clone, Copy, Debug)]
@@ -40,18 +40,14 @@ struct Open {
     start: bool,
 }
 
-pub(super) fn sample(rays: &Rays, two_sided: &[bool]) -> Vec<Point> {
-    let spots = spread(rays, two_sided);
+pub(super) fn sample(rays: &Rays, sheets: &[bool]) -> Vec<Point> {
+    let spots = spread(rays, sheets);
     let top = (rays.tris.iter().filter(|t| t.seen))
         .flat_map(|t| [t.a.y, t.a.y + t.e1.y, t.a.y + t.e2.y])
         .filter(|y| y.is_finite())
         .fold(f32::MIN, f32::max)
         + VERTICAL_HEADROOM;
-    let level = Level {
-        rays,
-        two_sided,
-        top,
-    };
+    let level = Level { rays, sheets, top };
     let open: Vec<Option<Open>> = each(&spots, |_, &(at, normal)| level.open(at, normal));
     let Some(grid) = Occupancy::build_capped(&solids(rays), CELL, FILL_CELLS) else {
         return Vec::new();
@@ -79,8 +75,8 @@ pub(super) fn sample(rays: &Rays, two_sided: &[bool]) -> Vec<Point> {
     points
 }
 
-/// Points an equal area apart.
-fn spread(rays: &Rays, two_sided: &[bool]) -> Vec<(Vec3, Vec3)> {
+/// An equal area apart.
+fn spread(rays: &Rays, sheets: &[bool]) -> Vec<(Vec3, Vec3)> {
     let (mut ends, mut total) = (Vec::new(), 0.0f64);
     for (i, t) in rays.tris.iter().enumerate() {
         let area = f64::from(t.normal().length()) * 0.5;
@@ -97,7 +93,7 @@ fn spread(rays: &Rays, two_sided: &[bool]) -> Vec<(Vec3, Vec3)> {
         let want = (k as f64 + 0.5) / count as f64 * total;
         let i = ends[ends.partition_point(|e| e.0 < want).min(ends.len() - 1)].1;
         let (t, (u, v)) = (&rays.tris[i], sequence::in_triangle(k));
-        let turned = two_sided[i] && k % 2 == 1;
+        let turned = sheets[i] && k % 2 == 1;
         let normal = t.normal().normalize_or_zero() * if turned { -1.0 } else { 1.0 };
         (t.a + t.e1 * u + t.e2 * v + normal * OFF, normal)
     };
@@ -127,7 +123,8 @@ fn solids(rays: &Rays) -> Vec<Solid> {
 
 struct Level<'a> {
     rays: &'a Rays,
-    two_sided: &'a [bool],
+    /// Open air on both sides.
+    sheets: &'a [bool],
     top: f32,
 }
 
@@ -163,7 +160,7 @@ impl Level<'_> {
     fn look(&self, from: Vec3, dir: Vec3) -> Option<(f32, bool)> {
         let hit = self.rays.closest(from, dir, 0.0, f32::MAX)?;
         let back = self.rays.tris[hit.tri].normal().dot(dir) > 0.0;
-        Some((hit.t, back && !self.two_sided[hit.tri]))
+        Some((hit.t, back && !self.sheets[hit.tri]))
     }
 
     /// A floor's sliver past its wall holds nobody.

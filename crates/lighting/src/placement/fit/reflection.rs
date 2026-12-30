@@ -1,6 +1,6 @@
 use glam::Vec3;
 
-use super::{boxes, sequence, FitScene, Point, Reach, Spread};
+use super::{boxes, projects, sequence, FitScene, Point, Reach, Spread};
 use rusty_scene::lighting::reflection_probe::ProbeFrame;
 use rusty_scene::{ReflectionProbe, ReflectionProbeSet};
 
@@ -54,7 +54,7 @@ impl FitScene {
 
     /// Metres between what `dir` meets from the point and what the probe's cube shows for it.
     fn error(&self, probe: &ReflectionProbe, p: &Point, dir: Vec3) -> f32 {
-        let shown = match probe.box_projection {
+        let shown = match projects(probe) {
             true => probe.parallax_correct(p.at, dir),
             false => dir,
         };

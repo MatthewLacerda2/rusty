@@ -56,3 +56,19 @@ fn a_probe_bake_writes_how_well_they_fit() {
     let names: Vec<_> = stages.iter().map(|s| s["name"].clone()).collect();
     assert_eq!(names, ["trace", "fit level", "fit"]);
 }
+
+#[test]
+fn all_that_moves_the_reflections_fit_moves_the_fingerprint() {
+    let dir = std::path::PathBuf::from(super::scene_path("fit_keys")).with_extension("reflections");
+    let print = |edit: fn(&mut rusty_scene::ReflectionProbe)| {
+        let mut scene = super::reflections::rooms();
+        scene.reflection_probes.edit(1, edit);
+        super::reflections::measured(&scene, &dir)["inputFingerprint"].clone()
+    };
+    let same = print(|_| {});
+    assert_eq!(same, print(|_| {}));
+    assert_ne!(same, print(|p| p.box_projection = false), "projection");
+    assert_ne!(same, print(|p| p.fallback = true), "fallback");
+    assert_ne!(same, print(|p| p.blend_distance = 0.25), "blend distance");
+    assert_ne!(same, print(|p| p.importance = 2), "importance");
+}

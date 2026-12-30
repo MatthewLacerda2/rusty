@@ -72,6 +72,23 @@ fn an_unprojected_probe_is_off_by_the_way_to_its_capture_point() {
 }
 
 #[test]
+fn the_fallback_is_judged_unprojected_as_it_is_drawn() {
+    let level = one_room();
+    let fallback = ReflectionProbe {
+        fallback: true,
+        ..exact()
+    };
+    let unprojected = ReflectionProbe {
+        box_projection: false,
+        ..exact()
+    };
+    let drawn = fit(&level, vec![fallback]);
+    assert_eq!(drawn, fit(&level, vec![unprojected]));
+    assert!(drawn.error.expect("points").median > 1.0, "{drawn:?}");
+    assert_eq!(drawn.through_walls, None);
+}
+
+#[test]
 fn two_blended_probes_are_judged_by_what_each_adds() {
     let level = one_room();
     let bad = ReflectionProbe::new(Vec3::ZERO, HALF + 3.0);
