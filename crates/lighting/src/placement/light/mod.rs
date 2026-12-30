@@ -32,10 +32,10 @@ pub fn plan_light_probes(
         return Vec::new();
     };
     let lattice = Lattice::of(spacing.max(SPACING[0]).min(SPACING[1]) * 0.5);
-    let stood = floor.map(|f| stood_in(&f.grid, lattice));
+    let stood = floor.map(|f| stood_in(&f.grid, spaces, lattice));
     let own = own_box(scene);
     let walked = stood.as_ref().filter(|_| floor.is_some_and(|f| f.walked));
-    let mut lit = lit(spaces, (walked, lattice));
+    let mut lit = lit(spaces, walked);
     for (lit, space) in lit.iter_mut().zip(&spaces.spaces) {
         *lit &= is_own(own, space.widest);
     }
@@ -47,45 +47,53 @@ pub fn plan_light_probes(
     kept.placed()
 }
 
-/// The finest cubes whose middles an actor may be at.
-fn stood_in(floor: &FloorGrid, lattice: Lattice) -> Set<IVec3> {
-    let mut out = Set::default();
+/// The finest cubes with an actor at their middles, and his space.
+type Stood = Set<(IVec3, usize)>;
+
+fn stood_in(floor: &FloorGrid, spaces: &Spaces, lattice: Lattice) -> Stood {
+    let mut out = Stood::default();
     let floors = (floor.cells.iter().enumerate())
         .filter_map(|(i, c)| c.map(|c| (i, c.floor, c.ceiling)))
         .chain(floor.upper.iter().map(|&(i, y)| (i, y, f32::INFINITY)));
     // The floor plan stops short of walls.
     let reach = floor.cell * 0.5 + floor.inset;
+    let mut missed = Vec::new();
     for (i, y, ceiling) in floors {
         let at = floor.centre(i % floor.width, i / floor.width);
         let top = ceiling.min(y + VERTICAL_HEADROOM);
-        let (lo, hi) = (
-            Vec3::new(at.x - reach, y, at.y - reach),
-            Vec3::new(at.x + reach, top, at.y + reach),
-        );
-        let cube = |at: Vec3| (at - lattice.origin) / lattice.fine - 0.5;
-        let first = cube(lo).ceil().as_ivec3();
-        let last = cube(hi).floor().as_ivec3();
+        let Some(space) = spaces.at(Vec3::new(at.x, y.midpoint(top), at.y)) else {
+            continue;
+        };
+        let cube = |by: f32, y: f32| {
+            let at = Vec3::new(at.x + by, y, at.y + by);
+            (at - lattice.origin) / lattice.fine - 0.5
+        };
+        let first = cube(-reach, y).ceil().as_ivec3();
+        let last = cube(reach, top).floor().as_ivec3();
+        if first.cmpgt(last).any() {
+            let own = cube(0.0, y).round().as_ivec3().with_y(first.y);
+            missed.push((own, space));
+        }
         for z in first.z..=last.z {
-            for y in first.y..=last.y.max(first.y) {
-                out.extend((first.x..=last.x).map(|x| IVec3::new(x, y, z)));
+            for y in first.y..=last.y {
+                out.extend((first.x..=last.x).map(|x| (IVec3::new(x, y, z), space)));
             }
         }
     }
+    // A floor between two rows of middles.
+    let beside = [IVec3::ZERO, IVec3::X, IVec3::NEG_X, IVec3::Z, IVec3::NEG_Z];
+    missed.retain(|&(own, s)| !beside.iter().any(|&by| out.contains(&(own + by, s))));
+    out.extend(missed);
     out
 }
 
-/// By space: a hollow no opening joins to the open air or to an actor is sealed. With no
-/// navmesh to tell, none is.
-fn lit(spaces: &Spaces, (walked, lattice): (Option<&Set<IVec3>>, Lattice)) -> Vec<bool> {
+/// By space: a hollow no opening joins to the open air or an actor is sealed.
+fn lit(spaces: &Spaces, walked: Option<&Stood>) -> Vec<bool> {
     let Some(walked) = walked else {
         return vec![true; spaces.spaces.len()];
     };
     let mut lit: Vec<bool> = spaces.spaces.iter().map(|s| s.open).collect();
-    for &cube in walked.iter() {
-        if let Some(s) = spaces.at(lattice.middle(cube, 0)) {
-            lit[s] = true;
-        }
-    }
+    walked.iter().for_each(|&(_, s)| lit[s] = true);
     let mut look: Vec<usize> = (0..lit.len()).filter(|&s| lit[s]).collect();
     let mut beside = vec![Vec::new(); lit.len()];
     for [a, b] in spaces.openings.iter().map(|o| o.spaces) {

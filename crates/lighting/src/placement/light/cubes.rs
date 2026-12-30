@@ -3,6 +3,7 @@ use glam::{IVec3, Vec3};
 use super::super::fit::each;
 use super::super::spaces::Spaces;
 use super::super::Layout;
+use super::Stood;
 use rusty_core::collections::{Map, Set};
 
 /// Doublings of half the spacing: by walls where actors stand, for light turns there in a step.
@@ -50,12 +51,12 @@ pub(super) fn share(
     layout: &Layout,
     spaces: &Spaces,
     air: &[(IVec3, usize)],
-    (stood, lattice): (Option<&Set<IVec3>>, Lattice),
+    (stood, lattice): (Option<&Stood>, Lattice),
 ) -> Vec<Cube> {
     let fine = lattice.fine;
     let sizes = each(air, |_, &(at, space)| {
         let middle = lattice.middle(at, FINEST);
-        let stood = stood.is_some_and(|s| s.contains(&at));
+        let stood = stood.is_some_and(|s| s.contains(&(at, space)));
         let far = |wall: bool| {
             let meets = |n: Vec3| !wall || n.y.abs() < WALL * n.length();
             let hit = layout.rays.nearest(middle, |t| t.seen && meets(t.normal()));

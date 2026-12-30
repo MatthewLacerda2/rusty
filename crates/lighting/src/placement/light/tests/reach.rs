@@ -51,12 +51,13 @@ fn probes_thin_out_from_the_walls_actors_pass_to_the_middle_of_the_air() {
 #[test]
 fn no_cube_touches_one_a_quarter_its_side() {
     let mut scene = Scene::new();
-    hall(&mut scene, [40.0, 24.0, 40.0], 0.5);
-    add(&mut scene, [18.0, 0.0, 18.0], [19.0, 3.0, 19.0]);
+    // Under the open air, whose cubes are the coarsest: those by the crate end at 8 m.
+    add(&mut scene, [0.0, 0.0, 0.0], [60.0, 5.0, 60.0]);
+    add(&mut scene, [18.0, 5.0, 18.0], [19.0, 8.0, 19.0]);
     let layout = layout(&scene);
-    let spaces = layout.spaces.as_ref().expect("a hall");
+    let spaces = layout.spaces.as_ref().expect("open air");
     let lattice = Lattice::of(2.0);
-    let stood = survey(&scene, None, 0.5).map(|f| stood_in(&f.grid, lattice));
+    let stood = survey(&scene, None, 0.5).map(|f| stood_in(&f.grid, spaces, lattice));
     let air = spaces.cubes(lattice.origin, 2.0);
     let cubes = share(&layout, spaces, &air, (stood.as_ref(), lattice));
     let ends = |c: &Cube| (c.at << c.size, (c.at + IVec3::ONE) << c.size);

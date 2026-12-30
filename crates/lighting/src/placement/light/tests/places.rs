@@ -7,10 +7,18 @@ use crate::placement::test_sites::{roofed_house, yard};
 fn no_probe_stands_in_a_solid_or_by_its_face_or_under_the_ground() {
     let mut scene = yard();
     roofed_house(&mut scene);
+    // An alley 1.1 m wide, a cube's middle in one of its walls.
+    add(&mut scene, [9.4, 0.0, -6.0], [10.4, 3.0, 6.0]);
+    add(&mut scene, [11.5, 0.0, -6.0], [12.5, 3.0, 6.0]);
     // So the grid reaches far under the ground.
     add(&mut scene, [14.0, -12.0, 14.0], [15.0, 0.0, 15.0]);
-    let placed = place(&scene);
+    let layout = Layout::of(&boxes(&scene));
+    let floor = survey(&scene, None, 0.5);
+    let probes = plan_light_probes(&scene, &layout, floor.as_ref(), SPACING, &[]);
+    let placed = Placed { layout, probes };
     assert!(placed.within([-5.0, 0.0, -5.0], [5.0, 4.0, 5.0]) > 0);
+    let alley = placed.within([10.4, 0.0, -6.0], [11.5, 2.0, 6.0]);
+    assert!(alley >= 5, "finest, for an actor fits: {alley}");
     for &p in &placed.probes {
         assert!(p.y > 0.0, "under the ground: {p}");
         for (lo, hi) in boxes(&scene).iter().filter_map(|b| b.bounds()) {
@@ -57,17 +65,19 @@ fn a_sealed_hollow_no_actor_stands_in_has_none() {
 }
 
 #[test]
-fn a_room_behind_a_doorway_no_actor_reaches_is_lit() {
+fn a_room_two_doorways_from_any_actor_is_lit() {
     let mut scene = Scene::new();
-    hall(&mut scene, [16.0, 4.0, 8.0], 0.5);
-    add(&mut scene, [8.0, 0.0, 0.0], [8.5, 4.0, 3.0]);
-    add(&mut scene, [8.0, 0.0, 5.0], [8.5, 4.0, 8.0]);
+    hall(&mut scene, [25.0, 4.0, 8.0], 0.5);
+    for x in [8.0, 16.5] {
+        add(&mut scene, [x, 0.0, 0.0], [x + 0.5, 4.0, 3.0]);
+        add(&mut scene, [x, 0.0, 5.0], [x + 0.5, 4.0, 8.0]);
+    }
     let layout = layout(&scene);
-    let spaces = layout.spaces.as_ref().expect("two rooms");
-    let stood = [IVec3::ZERO].into_iter().collect();
-    let far = spaces.at(Vec3::new(13.0, 2.0, 4.0)).expect("the far room");
-    assert_ne!(spaces.at(Vec3::ONE), Some(far));
-    assert!(lit(spaces, (Some(&stood), Lattice::of(2.0)))[far]);
+    let spaces = layout.spaces.as_ref().expect("three rooms");
+    let far = spaces.at(Vec3::new(21.0, 2.0, 4.0)).expect("the far room");
+    let near = spaces.at(Vec3::ONE).expect("the near room");
+    let stood = [(IVec3::ZERO, near)].into_iter().collect();
+    assert!(lit(spaces, Some(&stood))[far]);
 }
 
 #[test]
@@ -122,7 +132,9 @@ fn a_broken_spacing_is_held_to_what_places_some() {
 
 #[test]
 fn a_wide_spacing_still_places_by_where_actors_stand() {
-    let scene = yard();
+    let mut scene = Scene::new();
+    // No middle of a 5 m cube is within an actor's height of it.
+    add(&mut scene, [-20.0, 0.0, -20.0], [20.0, 3.0, 20.0]);
     let floor = survey(&scene, None, 0.5);
     let layout = layout(&scene);
     let count = |floor| plan_light_probes(&scene, &layout, floor, 10.0, &[]).len();
