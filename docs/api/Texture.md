@@ -1235,10 +1235,10 @@ Lighting.SetSkybox(path)
 
 ### A sky from a place and a moment — `Texture.BakeSky`
 
-`Texture.BakeSky(options, path)` writes the clear sky over a place at a moment, its sun
-where it really was, as a 2:1 panorama for the skybox. The air is computed (Rayleigh, Mie
-and ozone, with multiple scattering), so its colours follow the sun's height, through the
-sunset and the blue hour. It is made before the game runs, not each frame, and touches no
+`Texture.BakeSky(options, path)` writes the clear sky over a place at a moment, by day or
+night, its sun, moon and planets where they really were, as a 2:1 panorama for the skybox. The
+air is computed (Rayleigh, Mie and ozone, with multiple scattering), so its colours follow the
+sun's height, through the sunset and the blue hour, and a moonlit sky is the same air under the moon. It is made before the game runs, not each frame, and touches no
 scene: `Lighting.ApplySky` puts it in one ([`Lighting`](Lighting.md#a-baked-sky)).
 
 ```lua no-run
@@ -1249,7 +1249,7 @@ Lighting.ApplySky(sky)
 ```
 
 Every option is optional, and `nil` or `{}` takes them all. An unknown one is an error that
-names it: there are no clouds, weather, stars or drawn moon yet.
+names it: there are no clouds or weather yet.
 
 | Option | Meaning | Default |
 |---|---|---|
@@ -1258,9 +1258,12 @@ names it: there are no clouds, weather, stars or drawn moon yet.
 | `datetime` | an ISO 8601 moment **with its offset** from UTC, 1800 to 2200 (`2026-06-21T18:30:00-03:00`, or `Z`); time zones and daylight saving are not looked up | `"2026-06-21T12:00:00Z"`, a summer noon, never the machine's clock |
 | `haze` | how dusty or damp the air is, times a clear day's: `0` to `100` | `1` |
 | `ground` | the ground's colour, linear `{r, g, b}`, each `0` to `1`: seen under the horizon, and lighting the air from below | `{0.3, 0.3, 0.3}` |
-| `sun_disc` | draw the sun; the glow round it stays | `true` |
+| `sun_disc`, `moon_disc` | draw the sun, the moon; the glow round each stays | `true` |
+| `stars` | how many of the whole sky's stars, the brightest first, `0` to `100000`. Up to 9100 are a catalogue's, the naked eye's (**its data is not in yet**: none of them is drawn); past that come made-up ones, ever fainter and denser toward the Milky Way. `0` leaves out the planets and the Milky Way too | `9100` |
+| `light_pollution` | a city's glow, `0` in the middle of the ocean to `1` over Las Vegas: a fixed dim light, warm and brightest at the horizon, that hides the faint stars; daylight drowns it | `0` |
+| `gain` | what the whole bake is multiplied by, over `0` and up to `1e8`; `1` is true to scale (*Night*, below) | follows the sun's height |
 | `size` | `{width, height}`, always 2:1, from `{1440, 720}` to `{8192, 4096}`; any other is refused | `{8192, 4096}` |
-| `seed` | as any bake's; a clear sky draws nothing from it | `0` |
+| `seed` | as any bake's: the Milky Way's clouds and the made-up stars | `0` |
 
 **The compass:** north is **-Z**, east **+X**. A scene that wants another north turns the
 sky with `Lighting.SetSkyboxRotation` and adds the same degrees to the light's yaw.
@@ -1276,9 +1279,29 @@ little upward, as from a mountain top at sunset.
 
 **One scale** holds the sky and its light: the sun above the air has an intensity of 1.5,
 so a clear noon's is about 1.4 on the ground, for an exposure of 0. The sun's disc is 0.53°
-across, at the brightness that adds up to that same light at any `size`, about 20000 at noon. **After
-sunset the sky is a twilight and nothing else:** no moon, no star, and tens to hundreds of
-times darker than the day. Raise the exposure for it.
+across, at the brightness that adds up to that same light at any `size`, about 20000 at noon.
+
+**Night.** True to scale, a full moon lights the ground at about 0.0000035, black beside any lamp.
+So the bake opens like an eye: **one `gain` over the panorama, both lights and `horizon`**, 1 while
+any of the sun shows, rising smoothly as it sinks to 15000 at 18° under the horizon, where a high full
+moon gives the ground about 0.05. Everything inside one sky keeps its true ratio, so a moonless night is far
+darker than a moonlit one, the moon's disc is about 1000 (lower the exposure to see its seas), and
+the Milky Way is too faint to see. For the sky of a long photograph, give a gain:
+
+```lua no-run
+Texture.BakeSky({ latitude = -24.6, longitude = -70.4, altitude = 2600,
+    datetime = "2026-07-14T00:30:00-04:00", stars = 60000, gain = 1e7 },
+  "assets/textures/atacama.hdr")
+```
+
+- **The moon** has its real size (0.53°), phase and tilt, the Earth's faint light on its dark side
+  and a hint of its seas, and hides the stars behind it. It adds up to the light it casts at any `size`.
+- **Venus, Mars, Jupiter and Saturn** are drawn as stars, at their place and brightness (Saturn's
+  without its rings, up to one magnitude too dim).
+- **The Milky Way** lies along the galaxy's real plane, brightest toward its centre; its clouds and
+  dust lanes are noise, not a map.
+- **A star** has the same light at any `size`: a smaller panorama spreads it over larger texels, softer
+  and not dimmer.
 
 **It returns** a table of plain numbers and strings, so it survives a save to JSON:
 
@@ -1291,9 +1314,11 @@ times darker than the day. Raise the exposure for it.
 | `….rotation` | `{x, y, z}`, the world Euler degrees of a directional light shining from it, as `Transform.SetRotation` takes them; once it has set, from the horizon, never from under it |
 | `….color`, `….intensity` | the directional light on the ground, through the air: `{r, g, b}` linear, its brightest channel 1; the intensity falls as the horizon covers the disc and is 0 once it has set |
 | the moon's `phase` | the lit share of its face, `0` new to `1` full |
+| `gain` | what the panorama, both lights and `horizon` were multiplied by |
 | `horizon` | `{r, g, b}`, the sky's mean just over the horizon, linear: a colour for the fog |
 
-The moon's intensity is its true one, at most a few millionths of the engine's unit: next to nothing.
+With the sun and the moon both down, both intensities are 0 and `light` is `"sun"`. At dusk the light passes
+from one to the other while both are far dimmer than the sky.
 
 **Size and cost.** For one texel per pixel at the middle of the view, a 60° vertical field of
 view needs a width of about 3900 on a 720p screen and 5900 on a 1080p one, so 8192 is sharp

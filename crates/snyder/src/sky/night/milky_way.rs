@@ -57,14 +57,15 @@ impl MilkyWay {
         };
         let inward = ((1.0 + along.cos()) / 2.0).powi(3);
         let out = |width: f64| (across / width.to_radians()).powi(2);
-        let band = (0.45 + 0.55 * inward) * (0.7 * (-out(8.0)).exp() + 0.3 * (-out(20.0)).exp());
-        let bulge = 1.6 * (-out(9.0) - (along / 0.26).powi(2)).exp();
-        let clouds = (1.0 + 1.1 * noise(24.0, 5, 0x6d57)).max(0.15);
-        // Lanes are where a noise is near zero.
-        let wander = 2.5 * noise(9.0, 2, 0x7269);
-        let rift = (-((across.to_degrees() - wander) / 3.0).powi(2)).exp();
-        let lanes = (1.0 - 3.0 * noise(20.0, 6, 0x6475).abs()).max(0.0);
-        let dust = rift * (0.3 + 0.7 * inward) * (0.5 + 2.0 * lanes);
+        let band = (0.35 + 0.9 * inward) * (0.8 * (-out(6.0)).exp() + 0.2 * (-out(18.0)).exp());
+        let bulge = 2.2 * (-out(8.0) - (along / 0.24).powi(2)).exp();
+        let clouds = (2.6 * noise(32.0, 6, 0x6d57)).exp();
+        // The rift wanders off the plane; lanes are where a noise is near zero.
+        let wander = 9.0 * noise(12.0, 3, 0x7269);
+        let rift = (-((across.to_degrees() - wander) / 4.0).powi(2)).exp();
+        let lanes = (1.0 - 5.0 * noise(28.0, 6, 0x6475).abs()).max(0.0);
+        let patches = (0.3 + 2.5 * noise(20.0, 6, 0x7061)).max(0.0);
+        let dust = rift * (0.3 + 0.7 * inward) * (1.4 * lanes + 2.6 * patches);
         STARLIGHT * (REDDENING * -dust).exp() * (band + bulge) * clouds * PLANE
     }
 }

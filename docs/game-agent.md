@@ -208,10 +208,10 @@ file into `assets/materials/` and edit it for the game's own look, and use one s
 models that should match. For an older model, map its material names in the style's `names`. Read the
 console after: it names each surface the style lacks, drawn plain white (`docs/api/Material.md`).
 
-For a clear sky, `Texture.BakeSky` makes the true one of a place, a date and an hour, and
+For a clear sky, day or night, `Texture.BakeSky` makes the true one of a place, a date and an hour, and
 `Lighting.ApplySky` sets it, its ambient and the scene's sun from what that returned
 (`docs/api/Texture.md`, *A sky from a place and a moment*).
-For clouds or a night, the library also ships four (morning, afternoon, evening, night) under
+For clouds, the library also ships four (morning, afternoon, evening, night) under
 `engine/textures/library/skies/`: bake one to a `.hdr`, set it with `Lighting.SetSkybox`, and
 give the scene's sun that sky's row (the ambient comes from the sky) (`docs/api/Texture.md`, *Skies*;
 `docs/api/Lighting.md`, *Skies from the library*).

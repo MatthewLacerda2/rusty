@@ -3,10 +3,10 @@ use glam::{DVec3, Vec3};
 use super::gain::NIGHT;
 
 /// The upper air's own faint light: a dark site's 22 magnitudes to a square arcsecond.
-const AIRGLOW: DVec3 = DVec3::new(1.6e-9, 2.2e-9, 1.8e-9);
+const AIRGLOW: DVec3 = DVec3::new(1.7e-9, 2.0e-9, 2.1e-9);
 
 /// A city's at the zenith as drawn at night, sodium and warm white lamps on dust.
-const CITY: DVec3 = DVec3::new(0.030, 0.019, 0.011);
+const CITY: DVec3 = DVec3::new(0.018, 0.0115, 0.0065);
 /// How many times that it gains at the horizon, and how high up that dies, in radians.
 const LOW: f64 = 4.0;
 const LOW_HEIGHT: f64 = 0.2;

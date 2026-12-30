@@ -1623,7 +1623,9 @@ that table read back from JSON. It writes:
 
 The drawn sun adds a little to the ambient on top of that light, up to the cap above: at a clear
 noon a white surface facing it takes about 0.03 more from a 4096 × 2048 sky and 0.05 from a 1440 × 720
-one, where the light itself gives 0.45. `sun_disc = false` leaves it out.
+one, where the light itself gives 0.45. `sun_disc = false` leaves it out. The drawn moon stays under the
+cap, so the ambient takes all its light a second time, softly: bake with `moon_disc = false` where
+moonlit surfaces look too bright.
 
 The skybox's exposure and tint, the ambient's intensity and the fog are left alone, and
 each value stays an ordinary scene value, free to change afterwards. `light` is the entity to
@@ -1631,7 +1633,7 @@ turn; `nil`, as a lookup that misses answers, or one with no `Directional` light
 and nothing changes. Left out, it is the
 **brightest active directional light**, as Unity picks its sun (its colour's luminance times
 its intensity; the first of equals), so name it where a scene has two: a sky after
-sunset leaves the sun's at almost 0. With none, the rest is set and the console warns.
+sunset leaves the sun's at almost 0, and one with neither body up sets 0. With none, the rest is set and the console warns.
 A scene whose lightmaps or probes are baked needs its lighting generated again, as after any
 change to its sky or to a baked light (*Lightmaps*, *Out of date*).
 
