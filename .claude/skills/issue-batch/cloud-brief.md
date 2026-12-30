@@ -245,8 +245,11 @@ What cloud coders' run logs taught; each one cost a coder real time.
 - `make gates` (foreground, split as *The container* says) before readying, on a
   first brief and a `Round:` one alike. It runs what your diff against
   `origin/main` can break, or every gate for a change it cannot place (it says
-  which); CI and the merge queue also run the tests of the crates that depend on
-  what you changed, so a branch that readies red comes back like any red PR. **A round's session ends like any other: by
+  which): the tests of the module folders you changed and of the files that name what
+  they export, not of whole crates (`docs/linting.md`, *What the gates run*). CI and the
+  merge queue run the same plan and no more. It reads names, so a change no name shows (a
+  default, a value behind a trait) is yours to follow: run the tests you know it reaches
+  with `make loop`. **A round's session ends like any other: by
   marking the pull request ready** once its gates are green (*Ready means
   finished*), even though the brief says "add commits on top". A round that ends
   on a draft says why in a `Standing down` comment; `make queue-quiet` says a
@@ -297,9 +300,10 @@ Beyond what changed, why, the effect and the decisions:
   none were flagged. A flagged shader grew past 10% compiled: name the desktop timing
   it needs under *For a human*. A signal: it never blocks a ready.
 - **A change that is visible or plays differently is proved on the test game
-  that covers it** (`make game-test NAME=<game>`, `docs/testing.md`, *Test
-  games*), and the `Looked at` line names the game and its shots. If no game
-  covers it, say so; adding one is adding a `games/<name>/` folder plus its line
+  that covers it.** No gate plays one for you, nor does CI: read what each is for
+  (`docs/testing.md`, *Test games*), pick the one that fits, play it with
+  `make game-test NAME=<game>`, and name the game and its shots in the `Looked at` line. If
+  no game covers it, say why; adding one is adding a `games/<name>/` folder plus its line
   in `tests/gpu/test_games/mod.rs`.
 - **A `For a human` heading** for what only the operator can check (a real
   window, speakers, a repository setting, a branch to delete), each one a

@@ -15,8 +15,8 @@ GUARD = "//! guards: crates/components/src/, crates/scene/src/lib.rs\n#[test]\nf
 SUITE = {"tests/main.rs": "mod shape;", "tests/shape.rs": GUARD}
 
 
-def plan(path: str, uses=None) -> gate_plan.Plan:
-    return gate_plan.plan([path], MEMBERS, CI, sources=SUITE, uses=uses)
+def plan(path: str) -> gate_plan.Plan:
+    return gate_plan.plan([path], MEMBERS, CI, sources=SUITE)
 
 
 class Picks(unittest.TestCase):
@@ -28,11 +28,7 @@ class Picks(unittest.TestCase):
     def test_a_file_outside_them_or_no_rust_does_not(self):
         for path in ("crates/scene/src/other.rs", "crates/components/srcx/a.rs", "crates/components/src/a.md"):
             with self.subTest(path=path):
-                self.assertEqual(plan(path).readers, [])
-
-    def test_ci_plans_as_before(self):
-        uses = {name: gate_plan.Uses() for name in MEMBERS.values()}
-        self.assertEqual(plan("crates/components/src/a.rs", uses).readers, [])
+                self.assertNotIn("shape", {r.module for r in plan(path).readers})
 
 
 class Refused(unittest.TestCase):
@@ -56,4 +52,4 @@ class Today(unittest.TestCase):
     def test_a_component_file_runs_the_scene_format_test(self):
         p = gate_plan.plan(["crates/components/src/lib.rs"], MEMBERS, CI, sources=SOURCES)
         self.assertEqual(p.crates, ["rusty-components"])
-        self.assertIn("(package(=rusty) & test(/^scene_format(::|$)/))", gate_run.picked(p))
+        self.assertIn("scene_format", p.modules["rusty"])

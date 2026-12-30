@@ -91,6 +91,13 @@ impl LocalLight {
         }
     }
 
+    pub(crate) fn limit_shadow(&mut self, distance: f32) {
+        if distance.is_finite() {
+            let own = Some(self.shadow_fade).filter(|&own| own > 0.0);
+            self.shadow_fade = own.map_or(distance, |own| own.min(distance));
+        }
+    }
+
     pub(crate) fn brightness(&self) -> f32 {
         self.intensity * rusty_core::color::luminance(self.color)
     }

@@ -3,11 +3,23 @@
 //! 2)`).
 
 use super::fault::show;
-use super::fault::{args_hint, func_names, unexpected, unknown_name};
+use super::fault::{args_hint, func_names, unexpected, unknown_name, unknown_param};
 use super::lex::{tokens, Tok};
 use super::{Func, Instr, Load, Program, SyntaxError, FUNCS, INPUTS, MAX_DEPTH};
 
+/// What a formula's names read: a pixel's (`u`, the inputs, `k1`…), or fixed numbers.
+type Numbers<'a> = Option<&'a dyn Fn(&str) -> Option<f32>>;
+
 pub fn compile(src: &str) -> Result<Program, SyntaxError> {
+    program(src, None)
+}
+
+/// One number from a formula over the names `numbers` knows, `pi` and `tau`.
+pub fn constant(src: &str, numbers: &dyn Fn(&str) -> Option<f32>) -> Result<f32, SyntaxError> {
+    program(src, Some(numbers)).map(|p| p.constant())
+}
+
+fn program(src: &str, numbers: Numbers) -> Result<Program, SyntaxError> {
     let toks = tokens(src)?;
     if toks.len() == 1 {
         return Err(SyntaxError {
@@ -21,6 +33,7 @@ pub fn compile(src: &str) -> Result<Program, SyntaxError> {
         pos: 0,
         code: Vec::new(),
         inputs: [false; 4],
+        numbers,
     };
     p.comparison(0)?;
     let (tok, column) = p.peek();
@@ -52,6 +65,7 @@ struct Parser<'a> {
     pos: usize,
     code: Vec<Instr>,
     inputs: [bool; 4],
+    numbers: Numbers<'a>,
 }
 
 impl<'a> Parser<'a> {
@@ -174,11 +188,14 @@ impl<'a> Parser<'a> {
         if let Some(&(_, f)) = FUNCS.iter().find(|(n, _)| *n == name) {
             return self.call(name, f, column, depth);
         }
+        let fixed = self.numbers.and_then(|n| n(name)).map(Load::Num);
         let load = match name {
-            "u" => Load::U,
-            "v" => Load::V,
+            _ if let Some(n) = fixed => n,
             "pi" => Load::Num(std::f32::consts::PI),
             "tau" => Load::Num(std::f32::consts::TAU),
+            _ if self.numbers.is_some() => return Err(unknown_param(name, column)),
+            "u" => Load::U,
+            "v" => Load::V,
             "k1" | "k2" | "k3" | "k4" => Load::K(name.as_bytes()[1] - b'1'),
             _ => match INPUTS
                 .iter()

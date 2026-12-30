@@ -21,6 +21,7 @@ use cascades::{Cascade, MAX_CASCADES};
 use casters::{CasterBuffer, ShadowCulls};
 use clips::Clip;
 use glam::Mat4;
+use rusty_core::settings::quality::ShadowQuality;
 
 pub(crate) use casters::{shadow_runs, ShadowRun};
 pub(crate) use clips::{
@@ -41,6 +42,8 @@ const LIGHT_SPACE_STRIDE: u64 = 256;
 
 pub struct ShadowRenderer {
     device: wgpu::Device,
+    /// Texels a side of a cascade's map once made.
+    cascade_size: u32,
     settled: Option<rusty_scene::SceneId>,
     /// By `Renderer::shadow_bind_group`.
     bound: [wgpu::TextureView; 2],
@@ -84,9 +87,6 @@ pub struct ShadowRenderer {
 }
 
 impl ShadowRenderer {
-    /// Texels a side: four 1024² layers cost one 2048² map, as Unity's High tier splits it.
-    pub const CASCADE_SIZE: u32 = 1024;
-
     pub fn new(
         device: &wgpu::Device,
         [shader, atlas_shader]: [&wgpu::ShaderModule; 2],
@@ -108,6 +108,7 @@ impl ShadowRenderer {
 
         Self {
             device: device.clone(),
+            cascade_size: ShadowQuality::default().sun_resolution,
             settled: None,
             bound: [textures.active_view.clone(), atlas.view.clone()],
             static_texture: textures.static_texture,
@@ -188,7 +189,7 @@ impl ShadowRenderer {
 
     #[cfg(test)]
     pub(crate) fn first_cascade(&self, device: &wgpu::Device, queue: &wgpu::Queue) -> Vec<f32> {
-        let size = (Self::CASCADE_SIZE, Self::CASCADE_SIZE);
+        let size = (self.cascade_size, self.cascade_size);
         let map = &self.active_texture;
         let bytes = crate::readback::read_texture_bytes(device, queue, map, size, 4);
         bytemuck::pod_collect_to_vec(&bytes)
@@ -196,7 +197,7 @@ impl ShadowRenderer {
 
     #[cfg(test)]
     pub(crate) fn sun_layer(&self, device: &wgpu::Device, queue: &wgpu::Queue, i: u32) -> Vec<u8> {
-        let size = (Self::CASCADE_SIZE, Self::CASCADE_SIZE);
+        let size = (self.cascade_size, self.cascade_size);
         crate::readback::read_mip_bytes(device, queue, (&self.active_texture, 0, i), size, 4)
     }
 

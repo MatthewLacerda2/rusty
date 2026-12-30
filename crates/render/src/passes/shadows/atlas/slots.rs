@@ -2,25 +2,18 @@
 
 use std::collections::BTreeMap;
 
-use glam::{Mat4, Vec3};
+use glam::Vec3;
 
-use super::alloc::CellGrid;
+use super::alloc::{cells, CellGrid};
 use super::hysteresis::settle;
 use super::plan::{candidates, faces, light_views, texel_at_one_metre, AtlasPlan, Candidate, Tile};
 use super::share::{share, Claim, Share};
 use super::slot::Slot;
-use crate::clusters::LocalLight;
+use super::view::Frame;
 use rusty_scene::SceneId;
 
 /// Rendered frames an idle light keeps its tiles.
 pub(super) const KEEP_FRAMES: u64 = 600;
-
-pub(crate) struct Frame<'a> {
-    pub lights: &'a [(LocalLight, bool)],
-    pub ids: &'a [u32],
-    pub view_proj: Mat4,
-    pub eye: Vec3,
-}
 
 #[derive(Debug, Default)]
 pub(crate) struct ShadowSlots {
@@ -55,9 +48,10 @@ impl ShadowSlots {
         frame: &Frame,
         alive: impl Fn(u32) -> bool,
     ) -> AtlasPlan {
-        if scene != self.scene {
+        if scene != self.scene || cells(frame.side) != self.grid.cells() {
             *self = Self {
                 scene,
+                grid: CellGrid::new(frame.side),
                 ..Self::default()
             };
         }
@@ -68,8 +62,11 @@ impl ShadowSlots {
             .map(|(&id, _)| id)
             .collect();
         gone.into_iter().for_each(|id| self.free(id));
+        let far = (frame.lights.iter().zip(frame.ids))
+            .filter(|((light, _), _)| frame.distance(light) > frame.reach.keeps);
+        far.for_each(|(_, &id)| self.free(id));
 
-        let wants: Vec<Want> = candidates(frame.lights, frame.view_proj, frame.eye)
+        let wants: Vec<Want> = candidates(frame)
             .iter()
             .map(|c| self.want(frame, c))
             .collect();
@@ -107,7 +104,10 @@ impl ShadowSlots {
     fn budget(&self, wants: &[Want]) -> (Vec<Kept>, Vec<u32>) {
         let claims: Vec<Claim> = wants.iter().map(|w| self.claim(w)).collect();
         let (mut kept, mut dropped) = (Vec::new(), Vec::new());
-        for (w, given) in wants.iter().zip(share(&claims, self.idle_cells())) {
+        for (w, given) in wants
+            .iter()
+            .zip(share(&claims, self.grid.cells(), self.idle_cells()))
+        {
             match given {
                 Some(Share { size, cramped }) => kept.push(Kept {
                     light: w.light,
@@ -207,7 +207,7 @@ impl ShadowSlots {
     fn repack(&mut self, kept: &[Kept], now: u64) {
         let mut order: Vec<&Kept> = kept.iter().collect();
         order.sort_by_key(|k| std::cmp::Reverse(k.size));
-        self.grid = CellGrid::default();
+        self.grid = self.grid.emptied();
         for k in order {
             let origins = (self.try_place(k.size, k.faces))
                 .expect("the budget leaves room for every kept light, packed largest first");
@@ -264,7 +264,7 @@ impl ShadowSlots {
     #[cfg(test)]
     pub(super) fn held_cells(&self) -> (u32, u32) {
         let by_slots = self.slots.values().map(Slot::cells).sum();
-        (super::alloc::ATLAS_CELLS - self.grid.free_cells(), by_slots)
+        (self.grid.cells() - self.grid.free_cells(), by_slots)
     }
 }
 

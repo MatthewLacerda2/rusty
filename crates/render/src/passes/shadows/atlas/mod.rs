@@ -7,14 +7,20 @@ mod share;
 mod slot;
 mod slots;
 mod sweep;
+mod view;
 use crate::gpu::ops::{CountedDevice as _, CountedQueue as _};
-pub(crate) use plan::{plan, AtlasPlan, Tile, ATLAS_SIZE, MAX_TILES};
-pub(crate) use slots::{Frame, ShadowSlots};
+pub(crate) use plan::{plan, AtlasPlan, Tile, MAX_TILES};
+pub(crate) use slots::ShadowSlots;
+pub(crate) use view::{Frame, Reach};
 
 use super::casters::CasterBuffer;
 use super::LIGHT_SPACE_STRIDE;
 use blit::TileBlit;
 use cache::StaticTiles;
+use rusty_core::settings::quality::ShadowQuality;
+
+/// Texels a side of the atlas while no lamp needs it.
+const STAND_IN: u32 = 1;
 
 #[repr(C)]
 #[derive(Copy, Clone, Debug, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
@@ -27,8 +33,8 @@ pub(crate) struct ShadowTile {
 }
 
 impl ShadowTile {
-    fn new(tile: &Tile) -> Self {
-        let atlas = ATLAS_SIZE as f32;
+    fn new(tile: &Tile, side: u32) -> Self {
+        let atlas = side as f32;
         let [x, y] = tile.origin.map(|v| v as f32 / atlas);
         let size = tile.size as f32 / atlas;
         Self {
@@ -41,6 +47,8 @@ impl ShadowTile {
 
 pub(crate) struct ShadowAtlas {
     device: wgpu::Device,
+    /// Texels a side once made.
+    side: u32,
     pub(super) texture: wgpu::Texture,
     pub view: wgpu::TextureView,
     _static_texture: wgpu::Texture,
@@ -65,7 +73,7 @@ impl ShadowAtlas {
         time_buffer: &wgpu::Buffer,
         blit_shader: &wgpu::ShaderModule,
     ) -> Self {
-        let ([texture, static_texture], [view, static_view]) = depth_textures(device, 1);
+        let ([texture, static_texture], [view, static_view]) = depth_textures(device, STAND_IN);
         let blit = TileBlit::new(device, blit_shader, &static_view);
         let buffer = |label, size, usage| {
             device.create_buffer(&wgpu::BufferDescriptor {
@@ -90,6 +98,7 @@ impl ShadowAtlas {
         let global = super::layouts::global_group(device, global_layout, &light_space, time_buffer);
         Self {
             device: device.clone(),
+            side: ShadowQuality::default().lamp_atlas_resolution,
             texture,
             view,
             _static_texture: static_texture,
@@ -108,12 +117,18 @@ impl ShadowAtlas {
         }
     }
 
+    /// A made atlas of another size is made again, empty.
+    pub(super) fn resize(&mut self, side: u32) {
+        self.side = side;
+        self.hold(self.is_made());
+    }
+
     /// Makes the atlas, or lets it go for a stand-in of one texel.
     pub(super) fn hold(&mut self, made: bool) {
-        if self.is_made() == made {
+        let side = if made { self.side } else { STAND_IN };
+        if self.texture.width() == side {
             return;
         }
-        let side = if made { ATLAS_SIZE } else { 1 };
         let ([texture, static_texture], views) = depth_textures(&self.device, side);
         (self.texture, self._static_texture) = (texture, static_texture);
         [self.view, self.static_view] = views;
@@ -123,13 +138,15 @@ impl ShadowAtlas {
     }
 
     pub(super) fn is_made(&self) -> bool {
-        self.texture.width() == ATLAS_SIZE
+        self.texture.width() != STAND_IN
     }
 
     pub(crate) fn update(&mut self, queue: &wgpu::Queue, tiles: Vec<Tile>) {
         if !tiles.is_empty() {
             self.hold(true);
-            let gpu: Vec<ShadowTile> = tiles.iter().map(ShadowTile::new).collect();
+            let gpu: Vec<ShadowTile> = (tiles.iter())
+                .map(|t| ShadowTile::new(t, self.side))
+                .collect();
             queue.counted_write_buffer(&self.tiles, 0, bytemuck::cast_slice(&gpu));
             queue.counted_write_buffer(&self.light_space, 0, &light_space_bytes(&tiles));
         }
@@ -218,6 +235,8 @@ mod persist_tests;
 mod pvs_cost_tests;
 #[cfg(test)]
 mod pvs_gpu_tests;
+#[cfg(test)]
+mod reach_tests;
 #[cfg(test)]
 #[path = "settle_tests.rs"]
 mod settle_tests;

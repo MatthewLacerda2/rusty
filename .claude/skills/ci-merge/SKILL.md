@@ -39,7 +39,10 @@ The steps and the traps. `CLAUDE.md` says why merging is serialized; this is how
 All green, fastest-failing first, run
 on the committed tree: each gate that passes stamps the commit it ran on, and the
 ready hook refuses a PR whose head lacks them (`docs/linting.md`, *The ready hook*).
-A change the plan
+The plan
+picks tests by module folder and by name, the same for a coder, CI and the queue
+(`docs/linting.md`, *What the gates run*); the nightly run of `main` is what sees its
+misses. A change it
 cannot place runs every gate (`.github/scripts/gate_plan.py` says which). The
 `Makefile`'s `GATES` list mirrors `.github/workflows/{ci,lint}.yml` (`make
 scripts` fails when they drift), and `make help` names each gate.
@@ -472,6 +475,6 @@ The platform layer (`shell`, `render`, `dev`) is unfloored. CI runs on Linux onl
 and its GPU tests run on lavapipe with `RUSTY_REQUIRE_GPU=1`, so a green run means
 they rendered. Lavapipe is a software adapter, so CI proves no real-GPU behaviour:
 that check is `make test-gpu` on the operator's desktop, which the orchestrator runs
-(`make test-gpu PR=<n>`: the head merged with `main`, in one tree; four GPU tests at once on a hardware `ADAPTER`, about 22 minutes against 43; one run at a time, a second refuses naming the first, as does a live `make bench-ab`, its `BUILD=1` apart, which may compile beside it) for a pull request that changes the renderer
+(`make test-gpu PR=<n>`: the head merged with `main`, in one tree, the GPU tests its diff can break, `ALL=1` the whole group; four GPU tests at once on a hardware `ADAPTER`, about 22 minutes against 43; one run at a time, a second refuses naming the first, as does a live `make bench-ab`, its `BUILD=1` apart, which may compile beside it) for a pull request that changes the renderer
 (`crates/render/`, `engine/shaders/`, what a bake writes) or a GPU tolerance, before
 it merges (`docs/testing.md`, *Which adapters a GPU tolerance holds on*).

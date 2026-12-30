@@ -7,19 +7,19 @@
 use serde::de::Error as _;
 use serde::ser::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
-use serde_json::{Map, Value};
+use serde_json::Value;
 
 use std::collections::BTreeMap;
 
+use super::calc::{Placeholder, Values};
 use super::params::ParamDecl;
-use super::placeholder;
 use crate::recipe::{power_of_two_sides, Node, TextureRecipe};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Bound {
     pub node: String,
     pub key: String,
-    pub param: String,
+    pub value: Placeholder,
 }
 
 const WIRING: [&str; 3] = ["id", "op", "inputs"];
@@ -85,6 +85,8 @@ impl Serialize for TextureRecipe {
 
 fn bind(nodes: &mut [Value], params: &BTreeMap<String, ParamDecl>) -> Result<Vec<Bound>, String> {
     let mut bound = Vec::new();
+    let defaults = params.iter().map(|(k, d)| (k.clone(), d.default.clone()));
+    let defaults: Values = defaults.collect();
     for node in nodes.iter_mut().filter_map(Value::as_object_mut) {
         let id = node
             .get("id")
@@ -99,31 +101,22 @@ fn bind(nodes: &mut [Value], params: &BTreeMap<String, ParamDecl>) -> Result<Vec
             if instance && key == "params" {
                 continue;
             }
-            let Some(param) = placeholder(value).map(str::to_string) else {
+            let Some(placed) = Placeholder::read(value) else {
                 continue;
             };
             if instance && key == "path" {
                 return Err(format!(
-                    "node {id:?} (graph): path = {{ param = {param:?} }}: an instance's \
-                     path is a file, never a param, since its graph is read before any \
-                     param has a value"
+                    "node {id:?} (graph): path = {value}: an instance's path is a file, never \
+                     a param, since its graph is read before any param has a value"
                 ));
             }
-            *value = params
-                .get(&param)
-                .map(|d| d.default.clone())
-                .ok_or_else(|| {
-                    let declared: Vec<&str> = params.keys().map(String::as_str).collect();
-                    format!(
-                        "node {id:?}: {key} = {{ param = {param:?} }} names no param of the \
-                     recipe; it declares [{}]",
-                        declared.join(", ")
-                    )
-                })?;
+            *value = placed
+                .value(&defaults, "recipe")
+                .map_err(|e| format!("node {id:?}: {key} = {e}"))?;
             bound.push(Bound {
                 node: id.clone(),
                 key: key.clone(),
-                param,
+                value: placed,
             });
         }
     }
@@ -140,8 +133,7 @@ fn unbind(doc: &mut Value, bound: &[Bound]) {
             .filter_map(Value::as_object_mut)
             .find(|n| n.get("id").and_then(Value::as_str) == Some(&b.node));
         if let Some(node) = node {
-            let placeholder = Map::from_iter([("param".to_string(), Value::from(b.param.clone()))]);
-            node.insert(b.key.clone(), Value::Object(placeholder));
+            node.insert(b.key.clone(), b.value.written());
         }
     }
 }

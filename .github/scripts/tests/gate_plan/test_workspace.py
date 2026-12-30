@@ -28,29 +28,37 @@ def covered(p: gate_plan.Plan, file: str) -> bool:
         return True
     directory = max((d for d in MEMBERS if not d or file.startswith(d + "/")), key=len)
     module = gate_readers.module_of(file, directory, SOURCES)
-    return MEMBERS[directory] in p.crates or any(
-        r.module and r.crate == MEMBERS[directory] and f"{module}::".startswith(f"{r.module}::") for r in p.readers)
+    if not gate_readers.holds_tests(file, SOURCES):  # code a test reads through: its folder's tests stand for it
+        module = module.rpartition("::")[0]
+    ran = p.modules.get(MEMBERS[directory], [])
+    return MEMBERS[directory] in p.crates or any(f"{module}::".startswith(f"{m}::") or m.startswith(f"{module}::") for m in ran)
 
 
 class Diffs(unittest.TestCase):
     """A leaf crate, a crate `render` uses, the docs, a manifest and Markdown alone."""
 
-    def test_a_crate_change_runs_that_crate_and_no_render_test(self):
-        for path, crate, guards in (("crates/navigation/src/lib.rs", "rusty-navigation", []),
-                                    ("crates/scene/src/lib.rs", "rusty-scene", ["scene_format"])):
-            with self.subTest(path=path):
-                p = plan(path)
-                self.assertEqual((p.fallback, p.crates, [r.module for r in p.readers]), (None, [crate], guards))
-                self.assertNotIn("render", gate_run.picked(p))
+    def test_a_small_crates_change_runs_it_whole_and_who_names_it_by_name(self):
+        p = plan("crates/navigation/src/astar.rs")
+        self.assertEqual((p.fallback, p.smoke, p.crates), (None, None, ["rusty-navigation"]))
+        self.assertIn("query::spread_tests", p.modules["rusty-ai"])  # it calls `path_between`
+        self.assertNotIn("render", gate_run.picked(p))
+        self.assertIn("scene_format", plan("crates/scene/src/scene.rs").modules["rusty"])
+
+    def test_a_render_folders_change_runs_tens_of_its_tests_and_no_game(self):
+        p = plan("crates/render/src/ibl/realtime/refresh.rs", "crates/render/src/ibl/realtime/mod.rs")
+        self.assertEqual((p.fallback, p.smoke, p.crates), (None, None, []))
+        self.assertIn("ibl::realtime", p.modules["rusty-render"])
+        self.assertFalse([m for m in p.modules["rusty-render"] if m.startswith(("postfx", "passes", "grass"))])
+        self.assertNotIn("test_games", gate_run.picked(p))
 
     def test_an_api_page_runs_its_readers_and_no_render_test(self):
         p = plan("docs/api/Streaming.md")
         self.assertIsNone(p.fallback)
-        self.assertIn("test(/^api_doc_drift(::|$)/)", gate_run.picked(p))
+        self.assertIn("api_doc_drift", p.modules["rusty"])
         self.assertNotIn("rusty-render", gate_run.picked(p))
 
     def test_the_graphics_page_runs_the_root_test_that_reads_it_through_the_renderer(self):
-        self.assertIn("test(/^post_effect_layers(::|$)/)", gate_run.picked(plan("docs/api/Graphics.md")))
+        self.assertIn("post_effect_layers", plan("docs/api/Graphics.md").modules["rusty"])
 
     def test_a_round_on_a_namespace_and_its_docs_runs_no_gpu_test_of_the_root(self):
         p = plan("crates/core/src/project/game_claude.md", "crates/script/src/api/ai_perception.rs",
@@ -79,7 +87,7 @@ class Covered(unittest.TestCase):
             for file in reads:
                 with self.subTest(doc=doc, file=file):
                     self.assertTrue(covered(p, file))
-            self.assertTrue(p.fallback or p.readers, doc)
+            self.assertTrue(p.fallback or p.readers or p.crates, doc)
 
 
 if __name__ == "__main__":

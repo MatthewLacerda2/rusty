@@ -1021,6 +1021,13 @@ file is refused. Every recipe may be one; two optional fields give it an interfa
   none, and is refused: the graph files are read before any param has a value. A
   recipe with `params` baked on its own bakes at the defaults, and `Texture.ToJson`
   writes the placeholders back.
+- **A computed value**, `{ calc = "round(tile_m / brick_w_m)" }`, goes wherever a
+  placeholder does and gives a number from the graph's `number`, `integer` and `bool`
+  (1 or 0) params, `pi` and `tau`, in `expression`'s operators and functions. It is
+  worked out once, when the instance expands, so it can fill a whole count, which no
+  link can: how a graph takes sizes in metres. A whole result fills an integer; a name
+  that is no such param, or a result that is not finite, is an error naming the node
+  and the key.
 - **`inputs`**: an ordered list of names inner nodes read like node ids (in
   `inputs` and in links). A graph with inputs bakes only through an instance.
 - **Outputs** are the recipe's own `output` (or its last node) and `outputs`. An
@@ -1071,34 +1078,59 @@ file that does not parse is left out, with a warning naming it.
 
 ### The library — `engine/textures/library/`
 
-The engine ships ten tiling materials as graphs, the surfaces a shooter's levels are
+The engine ships thirteen tiling materials as graphs, the surfaces a shooter's levels are
 mostly made of. Start from one before writing a graph: instance it, set `wear`,
-`tint` and the instance `seed`, and give the material the tile's real size as its
-`world_size`, so texel density matches across a level. `Texture.Ops()` lists them
+`tint` and the instance `seed`, and give the material the graph's `tile_m` as its
+`world_size`, so everything in it has its real size. `Texture.Ops()` lists them
 (`op = "graph"`, `path = "engine/textures/library/<name>.graph.json"`).
 
-| Graph | Tile covers (`world_size`) | `tint` | Reads as |
-|---|---|---|---|
-| `concrete_poured` | 2 m | — | formwork panel seams and tie holes, pitting, stains, water streaks |
-| `brick_wall` | 1 m, running bond | brick clay | per-brick tone, chipped edges, recessed mortar, soot and efflorescence |
-| `plaster_painted` | 2 m | paint | trowel undulation, hairline cracks, paint peeling to plaster with a raised lip, scuffs |
-| `metal_painted_worn` | 1 m | paint | chips through primer to bare steel, scratches, rust blooming and running down |
-| `steel_tread_plate` | 0.5 m | — | raised lugs at ±45°, polished tops, dirt packed round their feet, brushed grain |
-| `wood_planks` | 2 m | wood | planks of varying length, staggered joints, grain and knots per plank, a worn walked centre |
-| `ceramic_tile` | 1 m, 8 × 8 tiles | glaze | glossy pillowed tiles, per-tile tone and tilt, grimy grout, cracked and chipped tiles |
-| `asphalt` | 2 m | — | mixed aggregate in dark binder, polished stone tops, cracks and tar patches |
-| `ground_sand_pebbles` | 2 m | — | packed undulating sand, clumped half-buried pebbles with sand banked against them |
-| `fabric_carpet` | 0.5 m | yarn | loop pile in the normal map, fibre fuzz in roughness, trodden paths and stains |
+| Graph | `tile_m` | `depth_m` is | `mark_m` | Its own sizes, in metres | `tint` | Reads as |
+|---|---|---|---|---|---|---|
+| `concrete_poured` | 4 | 0.015, a tie hole | 0.1 | `panel_m` 1 (twice as tall), `joints` | — | formwork panel seams and tie holes, pitting, stains, water streaks |
+| `brick_wall` | 4 | 0.008, the joint | 0.1 | `brick_w_m` 0.2, `brick_h_m` 0.0667, `joint_m` 0.01, `joints` | brick clay | per-brick tone, chipped edges, recessed mortar, soot and efflorescence |
+| `paving_slabs` | 4.5 | 0.005, the joint | 0.1 | `slab_m` 1.5, `joint_m` 0.008, `joints` | concrete | a sidewalk: square slabs, a broomed face, pits, stains, trodden gum |
+| `stone_smooth` | 2 | 0.0005, a pore | 0.025 | `joints` (off), `block_w_m` 0.8, `block_h_m` 0.4, `joint_m` 0.006, `joint_depth_m` 0.005 | stone | sawn stone for trims and sills; with `joints`, ashlar blocks |
+| `plaster_painted` | 4 | 0.001, about a crack | 0.1 | — | paint | trowel undulation, hairline cracks, paint peeling to plaster with a raised lip, scuffs |
+| `paint_smooth` | 2 | 0.0002, a chip | 0.025 | — | paint | a sprayed coat for frames, doors and rails: orange peel, fine scuffs, small chips to primer |
+| `metal_painted_worn` | 4 | 0.0002, a chip | 0.1 | — | paint | chips through primer to bare steel, scratches, rust blooming and running down |
+| `steel_tread_plate` | 2 | 0.0015, a lug | 0.05 | `lug_pitch_m` 0.03125 | — | raised lugs at ±45°, polished tops, dirt packed round their feet, brushed grain |
+| `wood_planks` | 4 | 0.004, the gap | 0.1 | `board_m` 0.125, `grain_m` 0.0003 (the grain's own depth), `joints` | wood | planks of varying length, staggered joints, grain and knots per plank, faded patches |
+| `ceramic_tile` | 2 | 0.0015, the grout | 0.1 | `unit_m` 0.125, `joint_m` 0.004, `joints` | glaze | glossy tiles, per-tile tone and tilt, grimy grout, cracked and chipped tiles |
+| `asphalt` | 4 | 0.0025, a stone | 0.1 | `stone_m` 0.01, the largest | — | packed aggregate in dark binder, polished stone tops, cracks and tar patches |
+| `ground_sand_pebbles` | 4 | 0.01, about a pebble | 0.1 | `pebble_m` 0.035, the largest | — | packed undulating sand, clumped half-buried pebbles with sand banked against them |
+| `fabric_carpet` | 2 | 0.0015, a loop | 0.1 | `loop_m` 0.006 | yarn | loop pile in the normal map, fibre fuzz in roughness, trodden patches and stains |
 
-**The interface, all ten.** `wear` (0–1, default 0.3): 0 is new, 1 is derelict.
-`tint` (a colour) where the table names one. Named outputs `normal`, `roughness`,
-`height` and `occlusion`, plus `metallic` on `metal_painted_worn` and
-`steel_tread_plate`; the graph's own output, also named `base_color`, is the albedo.
-`height` is there for a material slot that reads one; today a material bakes it as
-`data` or leaves it out. Every material is held by one test
-(`tests/texture_library/`): it bakes, tiles, changes with `wear` and the seed, keeps
-base colour in a physically plausible range, and uses its roughness, normal and
-height ranges.
+**The interface, all thirteen.** `wear` (0–1, default 0.3): 0 is new, 1 is derelict.
+`tint` (a colour) where the table names one: the colour is in the texture.
+Named outputs `normal`, `roughness`, `height` and `occlusion`, plus `metallic` on
+`metal_painted_worn` and `steel_tread_plate`; the graph's own output, also named
+`base_color`, is the albedo. `height` is there for a material slot that reads one.
+
+**Sizes are metres, and nothing stretches.** A bigger `tile_m` holds more bricks, not
+bigger ones:
+
+- `tile_m` is how much surface one repeat covers: set `world_size` to the same number
+  (or, on UVs in metres, `tiling` to `1 / tile_m`). A joint falls on the repeat only when
+  whole units fit, so a unit is rounded to fit a whole number of times (an even number of
+  rows on `brick_wall`, `wood_planks` and `stone_smooth`'s blocks): 4 m holds 20 × 60 bricks.
+- **Bake at about 512 texels a metre**: 2048² for 4 m, 1024² for 2 m. A joint or a stone
+  under two texels wide breaks up, so on a tight budget lower `tile_m` with the resolution.
+- `depth_m` is how deep the relief is; the table names what it measures.
+- `mark_m` is about how large a stain, chip or patch may be; 0 leaves them out, scratches and
+  a tread plate's packed dirt too. Match it to the part: 0.1 on a wall, 0.025 on a part under
+  a metre wide, 0 on a thin one (a window frame).
+- `joints = false` leaves out the joints, the dirt in them (which follows `wear`, whatever
+  `mark_m` is) and the tone each unit has of its own: the plain material, for a part too
+  narrow to hold three units. With both left out, `wear` changes little but the grain.
+
+Slabs that fit a sidewalk: `slab_m` = its width ÷ `round(width / 1.5)`, and `tile_m` three
+of them. `Triplanar` anchors joints to the world, not to the kerb: paving that must line up
+with one needs mesh UVs in metres.
+
+Every material is held by one test (`tests/texture_library/`): it bakes, tiles, changes
+with `wear` and the seed, keeps base colour in a physically plausible range, uses its
+roughness, normal and height ranges, tilts no more and is no rougher or smoother than its
+real surface, and has no single mark that gives the repeat away.
 
 `metal_painted_worn` also takes two mesh maps as `text` params, `curvature_map` and
 `ao_map`: paths to maps `Texture.BakeMeshMaps` baked from a model's UV0, so its chips
@@ -1116,7 +1148,8 @@ Material.DefineAsset("generator_paint", {
   uv_mapping = "UV0",                            -- the mesh maps are this model's atlas
   maps = { resolution = 1024, nodes = {
       { id = "m", op = "graph", path = "engine/textures/library/metal_painted_worn.graph.json",
-        params = { wear = 0.6, curvature_map = maps.curvature, ao_map = maps.ao } } },
+        params = { wear = 0.6, tile_m = 2,           -- about the metres UV0's square covers
+                   curvature_map = maps.curvature, ao_map = maps.ao } } },
     outputs = { base_color = "m", normal = "m.normal", roughness = "m.roughness",
                 metallic = "m.metallic", occlusion = "m.occlusion" } },
 })
@@ -1126,9 +1159,11 @@ Material.DefineAsset("generator_paint", {
 graph a game may instance too: `grunge` (`scale`, `warp`: a soft blotchy 0–1 field),
 `edge_wear` (input `height`; `amount`, `width`, `breakup`: convex edges chipped by a
 grunge), `crevice_dirt` (input `height`; `amount`, `radius`, `breakup`: dirt in the
-cavities) and `scratches` (`amount`, `scale`, `angle`: fine crossing scratches).
+cavities), `scratches` (`amount`, `scale`, `angle`, `zones`: fine crossing scratches, in
+`zones` patches across the tile) and `joints` (`tile_m`, `cols`, `rows`, `stagger`,
+`joints`: the distance to the nearest joint of a grid, in metres).
 Each `amount` is 0–1, none at 0. `brick_wall` and `ceramic_tile` chip their edges
-with `edge_wear` (its `amount` is their `wear`), and `grunge` breaks up all ten.
+with `edge_wear` (its `amount` is their `wear`), and `grunge` breaks up all thirteen.
 `metal_painted_worn` chips its own way: its edges are a model's baked
 `curvature_map`, which is curvature already, not a height for `edge_wear` to take
 curvature of, and it strips two layers from one field, the paint first, then the
@@ -1137,8 +1172,8 @@ primer down to steel.
 ```lua no-run
 local tile = "engine/textures/library/brick_wall.graph.json"
 Material.DefineAsset("alley_brick", {
-  uv_mapping = "Triplanar", world_size = 1,     -- one repeat is one metre of wall
-  maps = { resolution = 1024, nodes = {
+  uv_mapping = "Triplanar", world_size = 4,     -- one repeat is four metres of wall, its tile_m
+  maps = { resolution = 2048, nodes = {
       { id = "wall", op = "graph", path = tile, seed = 4,
         params = { wear = 0.7, tint = "#7a3f2c" } } },
     outputs = { base_color = "wall", normal = "wall.normal", roughness = "wall.roughness",
@@ -1148,7 +1183,8 @@ Debug.PreviewMaterial("alley_brick", "out/alley_brick.png", { mesh = "plane", re
 ```
 
 `make library-previews OUT=<dir>` renders every library material from the engine
-checkout (the sphere, and the plane with `repeats = 3`, at `wear` 0.3 and 1);
+checkout (the sphere, the plane with `repeats = 3`, and the plane at its real size, at `wear`
+0.3 and 1);
 `ONLY=<name>` renders one.
 
 #### Skies — `engine/textures/library/skies/`
