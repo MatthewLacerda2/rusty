@@ -2,9 +2,11 @@ use glam::Vec3;
 
 use super::*;
 
+/// Of a clear sky.
 pub fn options(datetime: &str, width: u32) -> Options {
     Options {
         datetime: datetime.into(),
+        weather: crate::sky::Weather::Clear,
         size: [width, width / 2],
         ..Options::default()
     }
@@ -131,7 +133,7 @@ fn the_ground_and_the_haze_show() {
         let base = options(NOON, 32);
         let (_, image) = baked(
             Options {
-                haze,
+                haze: Some(haze),
                 ground,
                 ..base
             },
