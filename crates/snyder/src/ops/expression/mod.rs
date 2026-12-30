@@ -8,7 +8,7 @@ mod lex;
 mod parse;
 
 pub use eval::{paint, Env};
-pub use parse::compile;
+pub use parse::{compile, constant};
 
 pub const MAX_LEN: usize = 4096;
 
