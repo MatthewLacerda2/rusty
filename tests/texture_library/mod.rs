@@ -1,11 +1,11 @@
 mod bar;
+mod hdr_skies;
 mod left_out;
 mod maps;
 mod marks;
 mod sizes;
 mod skies;
 mod sky_detail;
-mod sky_hdr;
 mod sky_streaks;
 mod surfaces;
 

@@ -204,8 +204,8 @@ pub fn bake_to_png(img: &Image, slot: Slot, path: &str) -> Result<String, String
 }
 
 #[cfg(test)]
-#[path = "bake_float_tests.rs"]
-mod float_tests;
+#[path = "radiance_tests.rs"]
+mod radiance_tests;
 #[cfg(test)]
 #[path = "bake_tests.rs"]
 mod tests;
