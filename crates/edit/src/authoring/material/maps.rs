@@ -36,8 +36,7 @@ pub fn bake_maps(
     let paths = set_paths(&loaded.recipe, &prefix).map_err(in_error)?;
     let paths = paths.iter().map(String::as_str);
     let extent = (size.width, size.height);
-    // The size check precedes the folder, so a refused bake makes none; the folder precedes the
-    // sidecars `prepare_bake` writes, which need it.
+    // Before the folder, so a refused bake makes none; `prepare_bake` needs the folder.
     check_bake_size(extent).map_err(in_error)?;
     std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     prepare_bake("Material maps", extent, paths).map_err(in_error)?;
@@ -47,11 +46,36 @@ pub fn bake_maps(
         std::fs::remove_file(&record).map_err(|e| format!("{}: {e}", record.display()))?;
     }
     let baked = bake_set(&loaded.recipe, &loaded.sources, &prefix).map_err(in_error)?;
+    drop_style_maps(asset, &baked, &prefix, dir);
     fill_empty_maps(asset, &baked);
     Ok(())
 }
 
-/// Unity's way of iterating a texture's import size: author at 256, ship at 2048.
+/// A copy of a style's material names files the style bakes over.
+fn drop_style_maps(
+    asset: &mut MaterialAsset,
+    baked: &BTreeMap<String, String>,
+    prefix: &str,
+    dir: &Path,
+) {
+    let dir = format!("{}/", to_slash(dir).trim_end_matches('/'));
+    for (slot, path) in baked {
+        let file = path.strip_prefix(prefix).unwrap_or_default();
+        let of_style = |map: &mut MapRef| {
+            let name = map.as_str().strip_prefix(dir.as_str());
+            let key = name.and_then(|n| n.strip_suffix(file));
+            key.is_some_and(super::style::is_style_key)
+        };
+        let fields = Slot::parse(slot).map(|slot| slot.material_maps());
+        for field in fields.into_iter().flatten() {
+            if let Some(target) = map_field(asset, field) {
+                target.take_if(of_style);
+            }
+        }
+    }
+}
+
+/// As Unity's import size: author at 256, ship at 2048.
 pub fn rebake_maps(
     materials: &mut MaterialLibrary,
     key: &str,

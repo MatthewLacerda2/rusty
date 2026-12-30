@@ -31,11 +31,19 @@ pub(super) struct Made {
     pub asset: MaterialAsset,
 }
 
-/// A unit laid across a floor, in tenths of a millimetre.
+/// A unit laid across a floor, in tenths of a millimetre, at a size the graph takes.
 fn laid(row: &Row, strip: &Strip) -> Laid {
-    let whole = row.value(row.units.first()?)?;
+    let unit = row.units.first()?;
+    let decl = row.graph.params.get(unit)?;
     let width = f64::from(strip.width);
-    let slab = (width / (width / whole).round().max(1.0) * 1e4).round();
+    let fewest = decl
+        .max
+        .map_or(1.0, |max| (width / max - 1e-3).ceil().max(1.0));
+    let most = decl.min.filter(|min| *min > 0.0);
+    let most = most.map_or(f64::INFINITY, |min| (width / min + 1e-3).floor());
+    let count = (width / row.value(unit)?).round().max(fewest).min(most);
+    let slab = (width / count * 1e4).round();
+    decl.check(unit, &json!(slab / 1e4)).ok()?;
     // A joint is 8 mm wide: 2 mm off its edge is on it.
     let start = strip.start.map(|low| {
         let at = low.map_or(0.0, |low| (f64::from(low) * 1e4).rem_euclid(slab).round());
@@ -49,7 +57,7 @@ fn laid(row: &Row, strip: &Strip) -> Laid {
 
 type Laid = Option<(f64, [u32; 2])>;
 
-/// The repeat in metres, and whether its joints show.
+/// The repeat, and whether joints show.
 fn layout(style: &Style, row: &Row, part: &Part, laid: Laid) -> (f64, bool) {
     let class = Class::of(part.width);
     let sizes: Vec<f64> = match laid {
@@ -67,9 +75,10 @@ fn layout(style: &Style, row: &Row, part: &Part, laid: Laid) -> (f64, bool) {
     }
     let jointed = metres(long * (class.tile() / long - 1e-3).ceil().max(1.0));
     let across = |m: f64| m * f64::from(resolution(style, jointed)) / jointed;
-    match row.value("joint_m") {
-        Some(joint) if across(joint) < LEAST_TEXELS => (class.tile(), false),
-        _ => (jointed, true),
+    let drawn = row.value("joint_m").map_or(short, |joint| joint.min(short));
+    match across(drawn) < LEAST_TEXELS {
+        true => (class.tile(), false),
+        false => (jointed, true),
     }
 }
 
@@ -121,6 +130,9 @@ pub(super) fn make(style: &Style, surface: &str, row: &Row, part: &Part) -> Resu
         let [u, v] = start.map(|at| f64::from(at) / 1e4 / tile);
         // `uv_st` turns v over, so tiling counts from the image's bottom edge.
         offset = [-u as f32, (1.0 - 1.0 / tile + v) as f32];
+    } else if !joints && !row.units.is_empty() && class != Class::Fine {
+        maps = key::plain(&maps);
+        key = maps.clone();
     }
     // A seed of 0 leaves the graph's own.
     let seed = key::pick("", surface, style.seed ^ variant.number().rotate_left(8)) | 1;
@@ -167,15 +179,29 @@ fn instance(
     serde_json::from_value(doc).map_err(|e| e.to_string())
 }
 
+fn trials(row: &Row) -> Vec<(f32, Option<Strip>)> {
+    let mut trials = vec![(0.05, None), (0.5, None), (100.0, None)];
+    let unit = row.units.first().filter(|_| row.fit);
+    if let Some((unit, whole)) = unit.and_then(|u| Some((u, row.value(u)?))) {
+        let least = row.graph.params.get(unit).and_then(|d| d.min);
+        let widths = [least, Some(whole), Some(whole * 1.49)];
+        for width in widths.into_iter().flatten().filter(|w| *w > 0.0) {
+            let (width, start) = (width as f32, [Some(0.0), None]);
+            trials.push((100.0, Some(Strip { width, start })));
+        }
+    }
+    trials
+}
+
 pub(super) fn try_all(style: &Style, roots: &ContentRoots, faults: &mut Faults) {
     for (surface, look) in &style.surfaces {
         let Look::Graph(row) = look else {
             continue;
         };
-        for width in [0.05, 0.5, 100.0] {
+        for (width, strip) in trials(row) {
             let part = Part {
                 width,
-                strip: None,
+                strip,
                 pick: 0,
             };
             let made = make(style, surface, row, &part);

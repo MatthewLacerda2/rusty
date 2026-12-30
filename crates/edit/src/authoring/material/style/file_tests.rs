@@ -88,3 +88,23 @@ fn a_graph_that_cannot_bake_is_a_fault_of_the_file() {
         "{err}"
     );
 }
+
+#[test]
+fn a_fitted_unit_is_tried_at_the_smallest_size_its_graph_says_it_takes() {
+    let root = project("small_unit");
+    let graph = r#"{ "resolution": 8, "params": {
+            "tile_m": { "type": "number", "default": 1 },
+            "joints": { "type": "bool", "default": true },
+            "slab_m": { "type": "number", "default": 1.5, "min": 0.01 } },
+        "nodes": [{ "id": "n", "op": "graph",
+            "path": "engine/textures/library/parts/joints.graph.json",
+            "params": { "cols": { "calc": "100 / slab_m" } } }] }"#;
+    std::fs::write(root.join("s.graph.json"), graph).unwrap();
+    let text = r#"{ "wear": 0, "surfaces": { "walk": { "graph": "s.graph.json",
+        "faces": "floor", "units": ["slab_m"], "fit": true } } }"#;
+    let err = refused("small_unit", text);
+    assert!(
+        err.contains("surfaces.walk: ") && err.contains("cols"),
+        "{err}"
+    );
+}

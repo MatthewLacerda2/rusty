@@ -1,10 +1,9 @@
 use glam::Vec3;
-use rusty_components::{LodGroupComponent, LodLevel};
 use rusty_scene::Scene;
 use rusty_test_support::logs;
 use serde_json::json;
 
-use super::fixture::{place, said, worn, Project};
+use super::fixture::{lay, place, said, worn, Project};
 
 #[test]
 fn a_call_reaches_every_child_and_leaves_what_no_file_made() {
@@ -58,36 +57,27 @@ fn a_part_told_in_the_file_wins_over_the_measured_one() {
 }
 
 #[test]
-fn a_wall_far_away_wears_what_it_wears_near() {
-    let project = Project::new("lod");
+fn a_floor_whose_uvs_are_not_metres_is_warned_of_and_stops_nothing() {
+    let project = Project::new("atlas");
+    project.paving();
+    let atlas = project.model("atlas", &[(said("walk", "walk"), [0.04, 0.4])]);
+    let sound = project.model("sound", &[(said("walk", "walk"), [3.0, 20.0])]);
     let mut scene = Scene::new();
-    // The coarse level's wall is one narrow face.
-    let near = project.model("tower", &[(said("wall", "brick"), [8.0, 8.0])]);
-    let (_, near) = place(&mut scene, &near);
-    let far = project.model("tower_far", &[(said("wall", "brick"), [0.4, 8.0])]);
-    let (_, far) = place(&mut scene, &far);
-    // One file holds both levels of a set.
-    let shared = scene.world.mesh(near).unwrap().asset_ref.clone();
-    scene.world.mesh_mut(far).unwrap().asset_ref = shared;
-    let own = crate::authoring::material::keys(&scene.world, near);
-    scene.world.material_mut(far).unwrap().materials = own;
-    let group = scene.add_entity("Tower".into());
-    for id in [near, far] {
-        scene.set_parent(id, Some(group)).unwrap();
+    let street = scene.add_entity("Street".into());
+    let (atlas, atlas_body) = place(&mut scene, &atlas);
+    let (sound, sound_body) = place(&mut scene, &sound);
+    scene.world.transform_mut(atlas).unwrap().scale = Vec3::splat(50.0);
+    for id in [atlas, sound] {
+        lay(&mut scene, id);
+        scene.set_parent(id, Some(street)).unwrap();
     }
-    let level = |id| LodLevel {
-        renderers: vec![id],
-        ..LodLevel::default()
-    };
-    let levels = vec![level(near), level(far)];
-    let lods = LodGroupComponent {
-        levels,
-        ..LodGroupComponent::default()
-    };
-    scene.world.set_lod_group(group, Some(lods));
-    project.apply(&mut scene, group, "old").unwrap();
-    assert!(worn(&scene, near)[0].starts_with("old.brick.broad."));
-    assert_eq!(worn(&scene, near), worn(&scene, far));
+    let notes = logs::during(|| drop(project.apply(&mut scene, street, "paving").unwrap()));
+    assert_eq!(notes.len(), 1, "{notes:?}");
+    assert!(notes[0].contains("atlas.gltf") && notes[0].contains("0.02 UV units"));
+    let key = &worn(&scene, atlas_body)[0];
+    assert!(key.ends_with(".plain"), "{key}");
+    let key = &worn(&scene, sound_body)[0];
+    assert!(key.ends_with(".15000"), "{key}");
 }
 
 #[test]

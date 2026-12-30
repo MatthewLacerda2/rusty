@@ -35,6 +35,20 @@ impl Project {
         project
     }
 
+    /// A third style, `paving`: a floor of slabs laid to fit, named `walk`.
+    pub fn paving(&self) {
+        let graph = GRAPH.replace(
+            "\"wear\":",
+            r#""joints": { "type": "bool", "default": true },
+               "slab_m": { "type": "number", "default": 1.5, "min": 0.05, "max": 8 }, "wear":"#,
+        );
+        self.write("slabs.graph.json", &graph);
+        let row = json!({ "graph": "slabs.graph.json", "faces": "floor", "units": ["slab_m"],
+            "fit": true });
+        let style = json!({ "wear": 0, "texels_per_m": 16, "surfaces": { "walk": row } });
+        self.write("paving.style.json", &style.to_string());
+    }
+
     pub fn write(&self, name: &str, text: &str) {
         std::fs::write(self.root.join(name), text).unwrap();
     }
@@ -118,4 +132,10 @@ pub fn worn(scene: &Scene, id: u32) -> Vec<String> {
 
 pub fn exists(dir: &Path, file: &str) -> bool {
     dir.join(file).is_file()
+}
+
+/// Lays a face of `Project::model` flat, its front up.
+pub fn lay(scene: &mut Scene, id: u32) {
+    let flat = glam::Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2);
+    scene.world.transform_mut(id).unwrap().rotation = flat;
 }

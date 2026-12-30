@@ -1,4 +1,5 @@
 mod by_hand;
+mod far;
 mod fixture;
 mod reuse;
 mod whole;
@@ -69,6 +70,11 @@ fn a_surface_the_style_lacks_is_white_and_named() {
         let one = |n: &&String| n.contains(named) && n.contains("bank.gltf");
         assert_eq!(notes.iter().filter(one).count(), 1, "{named} in {notes:?}");
     }
+    // An edit to a white material stays, the style applied again.
+    scene.materials.get_mut(&keys[0]).unwrap().base_color = [0.5; 3];
+    project.apply(&mut scene, root, "old").unwrap();
+    assert_eq!(worn(&scene, body)[0], keys[0]);
+    assert_eq!(scene.materials[&keys[0]].base_color, [0.5; 3]);
     // Once the style has it, the white goes.
     let mut style = std::fs::read_to_string(project.root.join("old.style.json")).unwrap();
     style = style.replace("\"glass\"", "\"marble\"");

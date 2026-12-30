@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use rusty_core::project::{checkout, ContentRoots};
 use rusty_snyder::runner::evaluate_many;
 
@@ -92,6 +94,62 @@ fn the_width_decides_the_tile_the_marks_and_the_joints() {
     }
 }
 
+/// Two recipes under one key bake over each other's maps.
+#[test]
+fn a_key_names_one_material_and_its_maps_one_recipe() {
+    let mut style = shipped();
+    for texels_per_m in [512.0, 60.0] {
+        style.texels_per_m = texels_per_m;
+        let (mut assets, mut recipes) = (BTreeMap::new(), BTreeMap::new());
+        let surfaces: Vec<String> = style.surfaces.keys().cloned().collect();
+        for surface in surfaces.iter().filter(|s| *s != "glass") {
+            for step in 1..100 {
+                let width = step as f32 * 0.05;
+                for part in [part(width, 1), walk(width, 0.0), walk(width, 0.7)] {
+                    let Made { key, maps, asset } = made(&style, surface, part);
+                    let recipe = asset.maps_recipe.clone();
+                    let named = recipes.entry(maps).or_insert_with(|| recipe.clone());
+                    assert_eq!(*named, recipe, "{key} at {width} m");
+                    let named = assets.entry(key.clone()).or_insert_with(|| asset.clone());
+                    assert_eq!(*named, asset, "{key} at {width} m");
+                }
+            }
+        }
+    }
+    let [bare, blocks] = [1.1, 1.3].map(|w| made(&shipped(), "stone", part(w, 1)).key);
+    assert_eq!(bare, "lived_in.stone.broad.1.plain");
+    assert_eq!(blocks, "lived_in.stone.broad.1");
+}
+
+#[test]
+fn a_slab_stays_in_the_sizes_its_graph_takes() {
+    let mut style = shipped();
+    let slab = |style: &Style, width: f32| {
+        // Broad in the world, whatever its UVs say.
+        let part = Part {
+            width: 2.0,
+            ..walk(width, 0.0)
+        };
+        let made = made(style, "sidewalk", part);
+        load_recipe(made.asset.maps_recipe.as_ref().unwrap(), &roots()).unwrap();
+        let (_, params) = asks(&made);
+        (params["joints"] == json!(true)).then(|| params["slab_m"].as_f64().unwrap())
+    };
+    assert_eq!(slab(&style, 0.04), None);
+    assert_eq!(slab(&style, 0.06), Some(0.06));
+    assert_eq!(slab(&style, 0.0), None);
+    let Some(Look::Graph(row)) = style.surfaces.get_mut("sidewalk") else {
+        panic!("a sidewalk has a graph")
+    };
+    row.params.insert("slab_m".into(), json!(7.8));
+    assert_eq!(
+        slab(&style, 11.0),
+        Some(5.5),
+        "one slab of 11 m is too large"
+    );
+    assert_eq!(slab(&style, 8.0), Some(8.0));
+}
+
 #[test]
 fn a_joint_under_two_texels_and_a_mark_under_two_are_left_out() {
     let mut style = shipped();
@@ -99,6 +157,12 @@ fn a_joint_under_two_texels_and_a_mark_under_two_are_left_out() {
     let (size, wall) = asks(&made(&style, "brick", part(8.0, 0)));
     assert_eq!((size, &wall["joints"]), (512, &json!(false)));
     assert_eq!(wall["mark_m"], json!(0.1));
+    // A unit under two texels goes too, whether or not its graph sizes the joint.
+    if let Some(Look::Graph(row)) = style.surfaces.get_mut("wood") {
+        row.params.insert("board_m".into(), json!(0.01));
+    }
+    let (_, boards) = asks(&made(&style, "wood", part(8.0, 0)));
+    assert_eq!(boards["joints"], json!(false));
     style.texels_per_m = 16.0;
     let (size, wall) = asks(&made(&style, "metal", part(0.5, 0)));
     assert_eq!((size, &wall["mark_m"]), (256, &json!(0.025)));

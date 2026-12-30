@@ -1,7 +1,7 @@
 use rusty_scene::Scene;
 
 use super::fixture::{exists, place, worn, Project};
-use crate::authoring::material::rebake_maps;
+use crate::authoring::material::{bake_maps, rebake_maps};
 
 #[test]
 fn a_set_is_baked_once_and_shared_by_models_scenes_and_runs() {
@@ -57,4 +57,34 @@ fn a_changed_recipe_graph_or_file_bakes_again() {
     assert!(!exists(dir, &format!("{wall}.baked")));
     assert_eq!(baked(&mut scene), 1);
     assert_eq!(baked(&mut scene), 0);
+}
+
+#[test]
+fn a_copy_under_another_name_keeps_its_look_when_the_style_changes() {
+    let project = Project::new("pinned");
+    let mut scene = Scene::new();
+    let (root, body) = place(&mut scene, &project.house("house"));
+    project.apply(&mut scene, root, "old").unwrap();
+    let key = worn(&scene, body)[0].clone();
+    let mut copy = scene.materials[&key].clone();
+    copy.normal_map = Some("by_hand.png".into());
+    bake_maps(&mut copy, "my_brick", &project.root, &project.maps()).unwrap();
+    let map = copy.base_color_map.as_ref().unwrap().to_string();
+    assert!(map.ends_with("/my_brick_base_color.png"), "{map}");
+    assert_eq!(copy.normal_map, Some("by_hand.png".into()));
+
+    let bytes = |name: &str| {
+        let file = project.maps().join(format!("{name}_base_color.png"));
+        std::fs::read(file).unwrap()
+    };
+    let (pinned, was) = (bytes("my_brick"), bytes(&key));
+    assert_eq!(pinned, was);
+    let style = std::fs::read_to_string(project.root.join("old.style.json")).unwrap();
+    let style = style
+        .replace("#803020", "#208030")
+        .replace("#604030", "#208030");
+    project.write("old.style.json", &style);
+    project.apply(&mut scene, root, "old").unwrap();
+    assert_ne!(bytes(&key), was);
+    assert_eq!(bytes("my_brick"), pinned);
 }

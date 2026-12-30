@@ -103,16 +103,16 @@ fn wear(
     assets: BTreeMap<String, MaterialAsset>,
     applied: &mut Applied,
 ) -> Result<(), String> {
-    let own: BTreeSet<&str> = (slots.iter())
+    // The model's own and white ones may have been changed since.
+    let theirs: BTreeSet<&str> = (slots.iter())
         .filter_map(|(_, _, c)| match c {
-            Choice::Own(key, _) => Some(key.as_str()),
-            _ => None,
+            Choice::Own(key, _) | Choice::White(key) => Some(key.as_str()),
+            Choice::Wear(_) => None,
         })
         .collect();
     for (key, asset) in assets {
         let held = scene.materials.get(&key);
-        // The model's own material may have been changed since: it is the user's.
-        if held.is_none() || (held != Some(&asset) && !own.contains(key.as_str())) {
+        if held.is_none() || (held != Some(&asset) && !theirs.contains(key.as_str())) {
             scene.materials.insert(key, asset);
         }
     }

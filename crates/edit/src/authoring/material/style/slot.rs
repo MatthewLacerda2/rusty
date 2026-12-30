@@ -128,8 +128,15 @@ impl Wearer<'_> {
         found: &mut Found,
     ) -> Result<Option<Choice>, String> {
         let model = &self.model;
-        let far = finest_width(self.scene, self.fine, model, slot);
-        let Some(width) = far.or_else(|| width(shape, model, slot)) else {
+        let lay = |shape: &Shape, slot| {
+            let run = shape.indices(slot);
+            let strip = || strip(&shape.positions, &shape.uvs, run);
+            row.fit.then(strip).flatten()
+        };
+        let near = finest_part(self.scene, self.fine, model, slot);
+        let near = near.map(|(shape, slot, width)| (width, lay(&shape, slot)));
+        let here = || Some((width(shape, model, slot)?, lay(shape, slot)));
+        let Some((width, strip)) = near.or_else(here) else {
             return Ok(None);
         };
         let at = Place {
@@ -140,10 +147,9 @@ impl Wearer<'_> {
             row,
         };
         notes(&at, &mut found.notes);
-        let lay = || strip(&shape.positions, &shape.uvs, shape.indices(slot));
         let part = Part {
             width,
-            strip: row.fit.then(lay).flatten(),
+            strip,
             pick: key::pick(
                 &relativize(&model.path, self.root),
                 surface,
@@ -182,8 +188,8 @@ fn width(shape: &Shape, model: &Model, slot: usize) -> Option<f32> {
     Some(told.map_or(size.w50, |m| m * shape.scale))
 }
 
-/// Coarser LODs' renderers, each with the finest level's: decimation merges parts, and a wall
-/// must not change its texture as it goes away.
+/// Coarser LODs' renderers, each with the finest level's: a wall or a walk must not change its
+/// look as it goes away.
 fn finest(scene: &Scene, ids: &[u32]) -> BTreeMap<u32, Vec<u32>> {
     let mut finest = BTreeMap::new();
     for &id in ids {
@@ -201,12 +207,19 @@ fn finest(scene: &Scene, ids: &[u32]) -> BTreeMap<u32, Vec<u32>> {
     finest
 }
 
-fn finest_width(scene: &Scene, finest: &[u32], model: &Model, slot: usize) -> Option<f32> {
+fn finest_part(
+    scene: &Scene,
+    finest: &[u32],
+    model: &Model,
+    slot: usize,
+) -> Option<(Shape, usize, f32)> {
     let index = model.told[slot].0?;
     finest.iter().find_map(|&id| {
         let fine = Model::of(scene, id).filter(|m| m.path == model.path)?;
         let run = fine.told.iter().position(|(i, _)| *i == Some(index))?;
-        width(&Shape::of(scene, id)?, &fine, run)
+        let shape = Shape::of(scene, id)?;
+        let width = width(&shape, &fine, run)?;
+        Some((shape, run, width))
     })
 }
 

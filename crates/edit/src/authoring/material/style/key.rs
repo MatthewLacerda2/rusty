@@ -1,5 +1,6 @@
-//! `<style>.<surface>.<class>.<variant>`, and for a floor laid to fit its slab in tenths of a
-//! millimetre and where the joints start. The key is all that says a style set a slot.
+//! `<style>.<surface>.<class>.<variant>`, then `plain` on a part without its surface's
+//! joints, or a fitted floor's slab (0.1 mm) and where joints start. It alone says a style set a
+//! slot.
 
 use rusty_core::hash::fnv1a64;
 
@@ -7,6 +8,8 @@ use super::class::Class;
 
 /// Where a style draws white. No class has this name.
 const MISSING: &str = "missing";
+
+const PLAIN: &str = "plain";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Variant {
@@ -36,6 +39,10 @@ pub(super) fn maps_key(style: &str, surface: &str, class: Class, variant: Varian
 
 pub(super) fn missing(style: &str, surface: Option<&str>) -> String {
     format!("{style}.{}.{MISSING}.0", surface.unwrap_or("unnamed"))
+}
+
+pub(super) fn plain(maps_key: &str) -> String {
+    format!("{maps_key}.{PLAIN}")
 }
 
 /// Joints that start elsewhere are the same maps, shifted: one set serves them all.
@@ -82,7 +89,11 @@ pub fn is_style_key(key: &str) -> bool {
         && is_name(surface)
         && (Class::ALL.iter().any(|c| c.name() == *class) || *class == MISSING)
         && (listed || per_model)
-        && more.len() <= 3
+        && (more == [PLAIN] || laid(more))
+}
+
+fn laid(more: &[&str]) -> bool {
+    more.len() <= 3
         && (more.iter().enumerate()).all(|(i, t)| match i {
             0 => digits(t),
             _ => t.strip_prefix(['u', 'v']).is_some_and(digits),

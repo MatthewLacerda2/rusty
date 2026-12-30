@@ -377,11 +377,12 @@ scale:
 
 - **Joints** show on a small or broad part at least three times as wide as the unit's short
   side, else the plain finish. The repeat is then the fewest whole units that reach the
-  class's. Joints (`joint_m`) or marks under two texels wide are left out.
+  class's. Joints (`joint_m`), whole units or marks under two texels wide are left out.
 - **`fit`** divides the width of the floor's largest strip into whole units near the size the
   row gives (a 4 m walk at 1.5 m takes three slabs of 1.33 m), and starts them at its edge, so
   slabs line up with the kerb. A strip that turns a corner or goes round a block is laid from
-  its outer corner.
+  its outer corner. One no whole number of units fits, at a size the graph takes, gets the
+  plain finish.
 - **The variant** comes from the model file's path, so copies of a model match and still
   batch, and a model looks the same in every scene and on every machine. Small and fine parts
   have one.
@@ -389,20 +390,28 @@ scale:
   is off one UV unit by more than 2 %, which a scaled object is too.
 
 **What each kind of object does.** Each mesh is measured where it stands, so one mesh at two
-scales can take two classes. A coarser level of an `LODGroup` takes the width of the finest. A
-skinned mesh is measured in its bind pose, and the texture moves with its skin. A primitive, or
+scales can take two classes. A coarser level of an `LODGroup` takes the width of the finest,
+and its slabs. A skinned mesh is measured in its bind pose, and the texture moves with its skin. A primitive, or
 a mesh a script built, comes from no file and is left alone.
 
 **A slot set by hand is kept.** A slot belongs to the style while it holds the material its
 import gave it, an untouched default, or a material some style made, which its name says:
-`<style>.<surface>.<class>.<variant>`, then the slab size and where the joints start on a fitted
-floor. Point it at anything else (`Material.SetAt`) and it is yours, through saves, prefabs and
-re-imports. So to pin a style's look, copy the material under a name of your own. Applying the
-same style again changes nothing; another replaces what the first set, and drops its materials
-that nothing wears any more.
+`<style>.<surface>.<class>.<variant>`, then `plain` on a small or broad part without the joints
+its surface has, or the slab size and where the joints start on a fitted floor. Point it at
+anything else (`Material.SetAt`) and it is yours, through saves, prefabs and re-imports. Applying
+the same style again changes nothing; another replaces what the first set, and drops its
+materials that nothing wears any more.
+
+- **To pin a style's look**, copy the material under a name of your own and point the slot at the
+  copy. The copy bakes maps of its own, so a later change to the style does not reach it:
+
+  ```lua no-run
+  Material.DefineAsset("my_brick", Material.GetAsset("city.brick.broad.1"))
+  Material.SetAt(wall, 0, "my_brick")
+  ```
 
 - A material the style already made keeps what you changed on it (its roughness, say) until the
-  style's recipe for it changes.
+  style's recipe for it changes. A white one keeps it until the style has its surface.
 - **Maps are baked once** to `assets/textures/<material>_<slot>.png` and shared by every model
   and scene. `<material>.baked` beside them notes what they were made from: a changed style,
   graph or source image bakes again, and so does a lost map or one `Material.Rebake` made.
@@ -547,8 +556,10 @@ Material.Rebake("rusty_panel", 2048)          -- iterate at 256, ship at 2048
   never below 2048 (the next of 2048, 4096 or 8192); one the developer chose no
   bake touches; a rebake above 8192 is refused (`Texture`,
   *A bake ships at its size*).
-- A map key the material **already holds** is never overwritten by a bake — set by
+- A map key the material **already holds** is not overwritten by a bake — set by
   hand in the recipe, it wins; one the bake filled points at the same file next time.
+  One exception: a map `Material.ApplyStyle` baked for the same slot gives way, so a copy
+  of a style's material gets maps of its own.
 - Everything is checked before a file is written or the library changes: a bad `maps`
   recipe (an unknown slot, node id or key), or a `name` holding `/` or `\`, is an
   error and `DefineAsset` defines nothing.
