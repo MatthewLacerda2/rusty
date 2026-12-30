@@ -11,6 +11,7 @@ pub struct Billows(Box<[f32; SIDE * SIDE * SIDE]>);
 /// Soft hills in a square that tiles, from -1 to 1.
 pub struct Hills(Box<[f32; WIDE * WIDE]>);
 
+/// Powers of two, which `read` masks by.
 const SIDE: usize = 64;
 const WIDE: usize = 256;
 /// Cells of the coarsest octave to a tile, of both.
@@ -42,7 +43,10 @@ impl Billows {
         let at = at * SIDE as f32;
         let low = at.floor();
         let f = at - low;
-        let [x, y, z] = low.as_ivec3().to_array().map(|c| c as usize);
+        // Wrapped before the cast: a texel can be under 0.
+        let [x, y, z] = (low.as_ivec3() & (SIDE as i32 - 1))
+            .as_usizevec3()
+            .to_array();
         let node =
             |x: usize, y: usize, z: usize| self.0[(z % SIDE * SIDE + y % SIDE) * SIDE + x % SIDE];
         let along = |y, z| lerp(node(x, y, z), node(x + 1, y, z), f.x);
@@ -69,7 +73,9 @@ impl Hills {
         let at = at * WIDE as f32;
         let low = at.floor();
         let f = at - low;
-        let [x, y] = low.as_ivec2().to_array().map(|c| c as usize);
+        let [x, y] = (low.as_ivec2() & (WIDE as i32 - 1))
+            .as_usizevec2()
+            .to_array();
         let node = |x: usize, y: usize| self.0[y % WIDE * WIDE + x % WIDE];
         let along = |y| lerp(node(x, y), node(x + 1, y), f.x);
         lerp(along(y), along(y + 1), f.y)
@@ -125,3 +131,7 @@ impl Scattered {
         least.sqrt()
     }
 }
+
+#[cfg(test)]
+#[path = "volume_tests.rs"]
+mod tests;

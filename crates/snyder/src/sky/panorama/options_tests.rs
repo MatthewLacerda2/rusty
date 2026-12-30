@@ -1,6 +1,7 @@
 use super::tests::options;
 use super::*;
-use crate::sky::{CloudType, Mix};
+use crate::sky::{CloudType, Mix, Name, Weather};
+use rusty_core::naming::variant_case::decode;
 
 #[test]
 fn a_bad_option_is_refused_by_name() {
@@ -42,8 +43,20 @@ fn a_bad_option_is_refused_by_name() {
             "cloud_type",
             serde_json::json!({ "cloud_type": { "nimbus": 1 } }),
         ),
+        ("cloud_type", serde_json::json!({ "cloud_type": 3 })),
     ] {
         let error = serde_json::from_value::<Options>(json).unwrap_err();
         assert!(error.to_string().contains(name), "{error}");
+    }
+}
+
+/// As a script's options are read.
+#[test]
+fn a_weather_and_a_cloud_type_are_named_in_any_case() {
+    for (weather, name) in [("Storm", "Cumulus"), ("STORM", "cumulus")] {
+        let json = serde_json::json!({ "weather": weather, "cloud_type": name });
+        let options: Options = decode(json).unwrap();
+        assert_eq!(options.weather, Weather::Storm);
+        assert_eq!(options.cloud_type, Some(CloudType::One(Name::Cumulus)));
     }
 }

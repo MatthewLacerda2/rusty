@@ -1,11 +1,9 @@
-use serde::Deserialize;
+use serde::de::Error;
+use serde::{Deserialize, Deserializer};
+use serde_json::Value;
 
 /// One, or how much of each.
-#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
-#[serde(
-    untagged,
-    expecting = "cloud_type is not cumulus, stratus, cirrus or a table of them"
-)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum CloudType {
     One(Name),
     Mix(Mix),
@@ -25,6 +23,19 @@ pub struct Mix {
     pub cumulus: f64,
     pub stratus: f64,
     pub cirrus: f64,
+}
+
+/// By hand, to keep `Name`'s error: `variant_case::decode` reads.
+impl<'de> Deserialize<'de> for CloudType {
+    fn deserialize<D: Deserializer<'de>>(from: D) -> Result<Self, D::Error> {
+        let given = Value::deserialize(from)?;
+        let read = match given {
+            Value::String(_) => Name::deserialize(given).map(Self::One),
+            Value::Object(_) => Mix::deserialize(given).map(Self::Mix),
+            _ => Err(Error::custom("not a name or a table of them")),
+        };
+        read.map_err(|e| D::Error::custom(format!("cloud_type: {e}")))
+    }
 }
 
 impl CloudType {
