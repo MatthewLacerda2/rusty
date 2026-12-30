@@ -2,7 +2,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 
 use super::MAX_RESOLUTION_DIVISOR;
 
-/// What the surface cache's knobs may hold.
+/// What a preset's knob may hold.
 #[derive(Clone, Copy, Debug)]
 pub struct Span {
     pub name: &'static str,
@@ -18,6 +18,15 @@ impl Span {
             least: 1.0,
             most: most as f32,
             whole: true,
+        }
+    }
+
+    pub(super) const fn number(name: &'static str, least: f32, most: f32) -> Self {
+        Self {
+            name,
+            least,
+            most,
+            whole: false,
         }
     }
 
@@ -65,12 +74,7 @@ pub struct SurfaceCacheQuality {
 }
 
 impl SurfaceCacheQuality {
-    pub const PATCH_SIZE: Span = Span {
-        name: "patch_size",
-        least: 0.25,
-        most: 2.0,
-        whole: false,
-    };
+    pub const PATCH_SIZE: Span = Span::number("patch_size", 0.25, 2.0);
     pub const MAX_RINGS: u32 = 6;
     pub const RINGS: Span = Span::count("rings", Self::MAX_RINGS);
     pub const RAYS: Span = Span::count("rays", 16);

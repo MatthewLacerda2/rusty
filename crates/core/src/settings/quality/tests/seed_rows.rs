@@ -24,6 +24,7 @@ fn rows(values: &QualityValues) -> [(&'static str, bool); 8] {
         gpu_cluster_culling: _,
         texture_streaming: _,
         realtime_reflection_probes: _,
+        shadows: _,
     } = values;
     [
         ("ssao", flat(ssao)),

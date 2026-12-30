@@ -55,7 +55,7 @@ impl ShadowRenderer {
         for (cascade, c) in self.cascades.iter().enumerate() {
             let key = Some((frame.statics, c.light_space, self.sun_statics));
             let patches = match self.static_cache[cascade] == key {
-                true => kept::patches(&changed, c.light_space, Self::CASCADE_SIZE),
+                true => kept::patches(&changed, c.light_space, self.cascade_size),
                 false => None,
             };
             self.static_cache[cascade] = key;
@@ -98,7 +98,7 @@ impl ShadowRenderer {
         let volumes = redraws.iter().flat_map(|r| match &r.patches {
             None => vec![LightVolume::open(light_space(r))],
             Some(patches) => {
-                let part = |p: &Patch| p.volume(light_space(r), Self::CASCADE_SIZE);
+                let part = |p: &Patch| p.volume(light_space(r), self.cascade_size);
                 patches.iter().map(|p| LightVolume::open(part(p))).collect()
             }
         });
@@ -164,8 +164,8 @@ impl ShadowRenderer {
             layer(&self.static_texture),
             layer(&self.active_texture),
             wgpu::Extent3d {
-                width: Self::CASCADE_SIZE,
-                height: Self::CASCADE_SIZE,
+                width: self.cascade_size,
+                height: self.cascade_size,
                 depth_or_array_layers: self.cascades.len() as u32,
             },
         );

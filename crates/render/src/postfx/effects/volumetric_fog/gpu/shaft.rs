@@ -1,13 +1,13 @@
 use glam::Vec3;
 
-use super::fixture::{block, draw, fog, glow, renderer, room, tinted, view};
+use super::fixture::{block, draw, fog, glow, renderer, room, settled, tinted, view};
 use crate::RenderCounters;
 use rusty_components::{LightComponent, LightMode, LightType};
 use rusty_scene::create::default_light;
+use rusty_scene::Scene;
 
-#[test]
-fn gpu_a_shadowed_spot_casts_a_shaft_with_a_dark_side() {
-    let Some(mut r) = renderer() else { return };
+/// A spot over a plank that shades the left half of its cone.
+fn shaded_shaft() -> Scene {
     let mut scene = room(fog());
     let spot = scene.add_entity("Spot".to_string());
     {
@@ -31,6 +31,13 @@ fn gpu_a_shadowed_spot_casts_a_shaft_with_a_dark_side() {
         "plank",
         (Vec3::new(-1.0, 2.5, -5.0), Vec3::new(2.0, 0.1, 4.0)),
     );
+    scene
+}
+
+#[test]
+fn gpu_a_shadowed_spot_casts_a_shaft_with_a_dark_side() {
+    let Some(mut r) = renderer() else { return };
+    let mut scene = shaded_shaft();
     // Grey, so the spot lights it whether or not the fog takes its light.
     tinted(
         &mut scene,
@@ -60,6 +67,23 @@ fn gpu_a_shadowed_spot_casts_a_shaft_with_a_dark_side() {
         lit > 2.0 * dark,
         "the plank's shadow is dark: {lit} vs {dark}; {missing}"
     );
+}
+
+#[test]
+fn gpu_a_shaft_loses_its_dark_side_by_degrees_at_the_lamp_distance() {
+    let Some(mut r) = renderer() else { return };
+    let scene = shaded_shaft();
+    // The eye is 5.59 m from the spot.
+    let mut dark = |distance| {
+        r.quality.shadows.lamp_distance = distance;
+        glow(&settled(&mut r, &scene, 1), Vec3::new(-0.8, 1.2, -5.0))
+    };
+    let [whole, half, gone] = [60.0, 5.9, 5.5].map(&mut dark);
+    eprintln!("[volumetric] shaded side: {whole}, half faded {half}, past {gone}");
+    // Measured: lavapipe 0.11, 3.70, 7.62. The bar is a quarter of the way from either end.
+    let step = (gone - whole) / 4.0;
+    assert!(step > 0.1, "{whole} to {gone}");
+    assert!(half > whole + step && half < gone - step, "{half}");
 }
 
 fn counters(c: &RenderCounters) -> String {

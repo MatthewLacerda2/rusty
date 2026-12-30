@@ -1,9 +1,10 @@
 use glam::Vec3;
 
-use super::super::persist_tests::{light, step};
+use super::super::persist_tests::{light, step, SIDE};
 use super::super::plan::{AtlasPlan, MAX_TILE};
-use super::super::{Tile, ATLAS_SIZE};
-use super::{Frame, ShadowSlots, KEEP_FRAMES};
+use super::super::view::{Frame, Reach};
+use super::super::Tile;
+use super::{ShadowSlots, KEEP_FRAMES};
 use crate::clusters::LocalLight;
 use rusty_scene::{Camera, LightType, Scene};
 
@@ -13,16 +14,23 @@ fn assert_sound(slots: &ShadowSlots, plan: &AtlasPlan) {
     let r = |t: &Tile| (t.origin[0], t.origin[1], t.size);
     for (i, a) in plan.tiles.iter().enumerate() {
         let (x, y, s) = r(a);
-        assert!(
-            x + s <= ATLAS_SIZE && y + s <= ATLAS_SIZE,
-            "{:?} spills",
-            r(a)
-        );
+        assert!(x + s <= SIDE && y + s <= SIDE, "{:?} spills", r(a));
         for b in &plan.tiles[i + 1..] {
             let (bx, by, bs) = r(b);
             let apart = x + s <= bx || bx + bs <= x || y + s <= by || by + bs <= y;
             assert!(apart, "{:?} and {:?} overlap", r(a), r(b));
         }
+    }
+}
+
+fn view<'a>(lights: &'a [(LocalLight, bool)], ids: &'a [u32], eye: Vec3) -> Frame<'a> {
+    Frame {
+        lights,
+        ids,
+        view_proj: Camera::new(eye, -90.0, 0.0).build_view_projection(16.0 / 9.0),
+        eye,
+        side: SIDE,
+        reach: Reach::ENDLESS,
     }
 }
 
@@ -61,12 +69,8 @@ fn a_long_random_run_never_overlaps_nor_leaks() {
         let eye = Vec3::new(0.0, 0.0, (lcg(&mut seed) % 30) as f32 - 5.0);
         let plan = step(&mut slots, &lights, &ids, eye);
         assert_sound(&slots, &plan);
-        let asked = super::candidates(
-            &lights.iter().map(|&l| (l, true)).collect::<Vec<_>>(),
-            Camera::new(eye, -90.0, 0.0).build_view_projection(16.0 / 9.0),
-            eye,
-        )
-        .len();
+        let requests: Vec<_> = lights.iter().map(|&l| (l, true)).collect();
+        let asked = super::candidates(&view(&requests, &ids, eye)).len();
         assert_eq!(
             plan.shadows.len() + plan.dropped as usize,
             asked,
@@ -85,12 +89,7 @@ fn a_despawned_light_or_a_new_scene_frees_its_tiles_at_once() {
         light(LightType::Point, Vec3::new(0.0, 0.0, -6.0), 1.0),
         true,
     )];
-    let frame = |lights| Frame {
-        lights,
-        ids: &[5],
-        view_proj: Camera::new(Vec3::ZERO, -90.0, 0.0).build_view_projection(1.0),
-        eye: Vec3::ZERO,
-    };
+    let frame = |lights| view(lights, &[5], Vec3::ZERO);
     let mut slots = ShadowSlots::default();
     slots.plan(None, &frame(&lamp), |_| true);
     assert_ne!(slots.held_cells().0, 0);
@@ -128,12 +127,7 @@ fn fragmentation_repacks_instead_of_dropping() {
     lights.push(near);
     kept.push(1000);
     let requests: Vec<_> = lights.iter().map(|&l| (l, true)).collect();
-    let frame = Frame {
-        lights: &requests,
-        ids: &kept,
-        view_proj: Camera::new(Vec3::ZERO, -90.0, 0.0).build_view_projection(16.0 / 9.0),
-        eye: Vec3::ZERO,
-    };
+    let frame = view(&requests, &kept, Vec3::ZERO);
     let plan = slots.plan(None, &frame, |id| id % 2 == 0 || id == 1000);
     assert_eq!(plan.dropped, 0, "repacked, not dropped");
     assert_eq!(plan.shadows.len(), 101);

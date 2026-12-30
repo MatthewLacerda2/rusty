@@ -1,17 +1,17 @@
 use glam::camera::rh::{proj::directx, view::look_to_mat4};
 use glam::{Mat4, Vec3};
 
-use crate::clusters::LocalLight;
+use super::slots::ShadowSlots;
+use super::view::Frame;
+use crate::clusters::{LocalLight, MAX_VISIBLE_LIGHTS};
 use crate::Frustum;
 
-/// Texels a side: URP's additional-light default.
-pub(crate) const ATLAS_SIZE: u32 = 2048;
 /// Texels a side of the largest tile.
 pub(crate) const MAX_TILE: u32 = 512;
 /// The smallest tile, and the packing grid's cell.
 pub(crate) const MIN_TILE: u32 = 128;
-pub(super) const CELLS: u32 = ATLAS_SIZE / MIN_TILE;
-pub(crate) const MAX_TILES: usize = (CELLS * CELLS) as usize;
+/// Every light a camera shades, all points.
+pub(crate) const MAX_TILES: usize = MAX_VISIBLE_LIGHTS * CUBE_FACES.len();
 /// In `common.wgsl`'s `local_shadow_tile` face order: change both together.
 const CUBE_FACES: [(Vec3, Vec3); 6] = [
     (Vec3::X, Vec3::NEG_Y),
@@ -58,24 +58,18 @@ pub(super) struct Candidate {
 }
 
 /// Keeps no earlier tile, as a bake capture plans, so it never moves the live tiles.
-pub(crate) fn plan(lights: &[(LocalLight, bool)], view_proj: Mat4, eye: Vec3) -> AtlasPlan {
-    let ids: Vec<u32> = (0..lights.len() as u32).collect();
-    let frame = super::slots::Frame {
-        lights,
+pub(crate) fn plan(frame: &Frame) -> AtlasPlan {
+    let ids: Vec<u32> = (0..frame.lights.len() as u32).collect();
+    let frame = Frame {
         ids: &ids,
-        view_proj,
-        eye,
+        ..*frame
     };
-    super::slots::ShadowSlots::default().plan(None, &frame, |_| true)
+    ShadowSlots::default().plan(None, &frame, |_| true)
 }
 
-pub(super) fn candidates(
-    lights: &[(LocalLight, bool)],
-    view_proj: Mat4,
-    eye: Vec3,
-) -> Vec<Candidate> {
-    let frustum = Frustum::from_view_proj(view_proj);
-    let mut candidates: Vec<Candidate> = lights
+pub(super) fn candidates(frame: &Frame) -> Vec<Candidate> {
+    let frustum = Frustum::from_view_proj(frame.view_proj);
+    let mut candidates: Vec<Candidate> = (frame.lights)
         .iter()
         .enumerate()
         .filter(|(_, (light, casts))| *casts && light.range > 0.0 && light.intensity > 0.0)
@@ -83,7 +77,8 @@ pub(super) fn candidates(
             let (center, r) = light.sphere();
             frustum.intersects_aabb(center - Vec3::splat(r), center + Vec3::splat(r))
         })
-        .map(|(i, (light, _))| candidate(i, light, eye))
+        .filter(|(_, (light, _))| frame.distance(light) < frame.reach.draws)
+        .map(|(i, (light, _))| candidate(i, light, frame.eye))
         .collect();
     // Ties break by light index: a deterministic plan.
     candidates.sort_by(|a, b| (b.importance.total_cmp(&a.importance)).then(a.light.cmp(&b.light)));

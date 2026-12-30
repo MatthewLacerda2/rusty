@@ -1,7 +1,6 @@
 use glam::Vec3;
 
 use super::gpu_fixture::{dark, lamp};
-use super::ATLAS_SIZE;
 use crate::{readback, RenderView, Renderer, OFFSCREEN_FORMAT};
 use rusty_scene::create::{create_entity, Primitive};
 use rusty_scene::{Camera, Scene};
@@ -45,7 +44,7 @@ pub(super) fn frame(r: &mut Renderer, view: &mut RenderView, scene: &Scene) -> V
     let cam = Camera::new(Vec3::new(0.0, 6.0, 6.0), -90.0, -40.0);
     r.render(view, scene, &cam, &out, false);
     let atlas = &r.shadow_renderer.atlas.texture;
-    readback::read_texture_rgba8(&r.device, &r.queue, atlas, ATLAS_SIZE, ATLAS_SIZE)
+    readback::read_texture_rgba8(&r.device, &r.queue, atlas, atlas.width(), atlas.height())
 }
 
 pub(super) fn bake(r: &Renderer) -> (u32, u32) {
