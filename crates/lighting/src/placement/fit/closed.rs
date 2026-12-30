@@ -5,13 +5,17 @@ use rusty_core::collections::Map;
 
 type Place = [u32; 3];
 
+pub(super) fn closed(mesh: &BakeMesh) -> Vec<bool> {
+    surfaces(&mesh.positions, mesh.indices.as_chunks().0)
+}
+
 /// By triangle, whether it is part of a surface with no rim: every edge is run back along by
 /// another triangle. Such a surface has a solid behind it, even drawn from both sides; a sheet,
 /// or a block with a face missing, has none.
-pub(super) fn closed(mesh: &BakeMesh) -> Vec<bool> {
+pub(in crate::placement) fn surfaces(positions: &[Vec3], triangles: &[[u32; 3]]) -> Vec<bool> {
     // By place: an import splits a corner whose normals differ.
-    let place = |&i: &u32| (mesh.positions[i as usize] + Vec3::ZERO).to_array();
-    let corners: Vec<[Place; 3]> = (mesh.indices.chunks_exact(3))
+    let place = |&i: &u32| (positions[i as usize] + Vec3::ZERO).to_array();
+    let corners: Vec<[Place; 3]> = (triangles.iter())
         .map(|t| [0, 1, 2].map(|k| place(&t[k]).map(f32::to_bits)))
         .collect();
     let edges = |t: usize| [0, 1, 2].map(|k| (corners[t][k], corners[t][(k + 1) % 3]));

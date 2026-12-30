@@ -4,6 +4,7 @@ mod voxelize;
 use glam::Vec3;
 
 pub(super) use self::open_air::OpenAir;
+pub(super) use self::voxelize::spans;
 pub use self::voxelize::Solid;
 use rusty_scene::Scene;
 
@@ -28,6 +29,17 @@ impl Occupancy {
     }
 
     pub(super) fn build_capped(solids: &[Solid], cell: f32, max_cells: usize) -> Option<Self> {
+        let mut grid = Self::frame(solids, cell, |dims| product(dims) <= max_cells)?;
+        grid.solid = voxelize::mark(&grid, solids);
+        Some(grid)
+    }
+
+    /// The grid over the solids with no cell marked, its cell grown until it fits.
+    pub(super) fn frame(
+        solids: &[Solid],
+        cell: f32,
+        fits: impl Fn([usize; 3]) -> bool,
+    ) -> Option<Self> {
         let (lo, hi) = (solids.iter().filter_map(Solid::bounds))
             .reduce(|a, b| (a.0.min(b.0), a.1.max(b.1)))?;
         if !(hi - lo).is_finite() {
@@ -41,18 +53,15 @@ impl Occupancy {
                 .to_array()
                 .map(|n| n as usize + 2)
         };
-        let count = |d: [usize; 3]| d.iter().fold(1usize, |n, &d| n.saturating_mul(d));
-        while count(dims(cell)) > max_cells {
+        while !fits(dims(cell)) {
             cell *= 1.25;
         }
-        let mut grid = Self {
+        Some(Self {
             origin: lo - Vec3::splat(cell),
             cell,
             dims: dims(cell),
             solid: Vec::new(),
-        };
-        grid.solid = voxelize::mark(&grid, solids);
-        Some(grid)
+        })
     }
 
     pub fn from_static_boxes(scene: &Scene, cell: f32) -> Option<Self> {
@@ -192,6 +201,10 @@ impl Occupancy {
         }
         solid as f32 / all as f32
     }
+}
+
+fn product(dims: [usize; 3]) -> usize {
+    dims.iter().fold(1usize, |n, &d| n.saturating_mul(d))
 }
 
 #[cfg(test)]
