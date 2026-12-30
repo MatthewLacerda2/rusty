@@ -4,8 +4,7 @@ use rusty_edit::{apply_scene_data, to_scene_data};
 use rusty_scene::Scene;
 
 /// A glTF with TWO meshes that both reference material 0: both slots hold its name. One
-/// embedded buffer holds three
-/// shared positions (both meshes point at the same accessor).
+/// embedded buffer holds three shared positions (both meshes point at the same accessor).
 const SHARED_MATERIAL_GLTF: &str = r#"{
   "asset": { "version": "2.0" },
   "scene": 0,
