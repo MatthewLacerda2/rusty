@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Which tests this `ci` run's `build-test` runs: the plan of `gate_plan.py`, with dependents (#3007).
+"""Which tests this `ci` run's `build-test` runs: the plan of `gate_plan.py` (#3007).
 
 `ci.yml`'s `changes` job asks once and every shard follows, so the shards, `ci-gate`
 and `make mergeable` read one answer. The changed paths come from what brought the run:
@@ -28,7 +28,7 @@ import sys
 import gate_plan
 import gate_run
 import ghrest
-from gate_plan import ROOT, ROOT_PACKAGE, Plan
+from gate_plan import ROOT, Plan
 from merging.verdict import planned
 from proved_tree import gh_get
 
@@ -59,24 +59,12 @@ def whole(why: str) -> dict[str, str]:
 
 def report(p: Plan, names: list[str]) -> str:
     """What runs and what is skipped, each with why."""
-    said = [f"runs {c}: {'the diff changes it, or a page it reads' if c in p.changed else 'it depends on a crate the diff changes'}"
-            for c in p.crates]
-    said += [f"runs {r.crate}'s {r.module} tests: {r.file} {'changed' if p.why[r.file] == r.file else f'reads {p.why[r.file]}'}" for r in gate_run.alone(p)]
-    if p.root_skips_gpu:
-        said.append(f"skips {ROOT_PACKAGE}'s GPU tests (tests/gpu/): neither a crate they reach nor what they "
-                    "share changed")
-    skipped = [n for n in names if n not in p.crates]
-    why = "the diff changes neither it nor a crate it depends on"
-    return "\n".join(said + [f"skips {n}: {why}" for n in skipped])
-
-
-def named(p: Plan) -> list[str]:
-    """The test modules the plan's line names: each by name, or by its crate alone when
-    that runs whole for a crate it depends on, so a smaller plan's module is found in it
-    (`planned.covers`). A changed crate is in the line already."""
-    alone = gate_run.alone(p)
-    return list(dict.fromkeys(f"{r.crate}::{r.module}" if r in alone else r.crate for r in p.readers
-                              if r.module is not None and (r in alone or r.crate not in p.changed)))
+    said = [f"runs {c}: the diff changes it, or a file it reads" for c in p.crates]
+    said += [f"runs {c}'s {', '.join(modules)}: they hold or name what the diff changes" for c, modules in p.modules.items()]
+    said += [f"with the smoke set: {p.smoke}"] if p.smoke else []
+    said += [] if p.games else ["skips the test games: a signal, which the nightly run of main plays"]
+    return "\n".join(said + [f"skips {n}: nothing in it names what the diff changes"
+                             for n in names if n not in p.crates and n not in p.modules])
 
 
 def outputs(paths: list[str], p: Plan, names: list[str], r: gate_run.Recipes) -> dict[str, str]:
@@ -85,8 +73,7 @@ def outputs(paths: list[str], p: Plan, names: list[str], r: gate_run.Recipes) ->
         return whole(p.fallback)
     filters = {name: cmds[0][cmds[0].index("-E") + 1] for name, cmds in gate_run.test_steps(p, r) if name != "test-doc"}
     dev = next((f for name, f in filters.items() if name != "test-default"), "")
-    gpu = ROOT_PACKAGE in p.crates and not p.root_skips_gpu
-    return {"line": planned.line(paths, p.changed, named(p), gpu), "engine": "true" if filters else "false",
+    return {"line": planned.line(paths, bool(filters)), "engine": "true" if filters else "false",
             "default": filters.get("test-default", ""), "dev": dev, "doctests": "true" if p.crates else "false",
             "report": report(p, names)}
 
@@ -98,8 +85,7 @@ def decide(paths: list[str] | None, base: str) -> dict[str, str]:
     if isinstance(packages, str):
         return whole(packages)
     text = gate_plan.makefile_text_change(paths, base) if base else False
-    p = gate_plan.plan(paths, gate_plan.members_of(packages), (ROOT / gate_plan.CI).read_text(), text,
-                       uses=gate_plan.uses_of(packages))
+    p = gate_plan.of(paths, packages, text)
     return outputs(paths, p, sorted(pkg["name"] for pkg in packages), gate_run.current())
 
 

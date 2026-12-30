@@ -4,6 +4,7 @@ enable wgpu_ray_query;
 // `rt::trace`'s walk done by the GPU's ray tracing hardware (`rays/hardware`). An instance's
 // index is its place in its top, and its custom data its mesh's first triangle.
 
+#import numeric::finite3
 #import rt::tree::{rt_header, rt_tris, rt_instances, rt_faces}
 #import rt::tree::{RT_NONE, RT_RUNS, RT_FRONT, RT_BACK, RT_LOW}
 
@@ -33,9 +34,18 @@ fn rt_draws(first: u32, hit: RayIntersection) -> bool {
     return (rt_faces[at.faces + run] & need) != 0u;
 }
 
+// What the hardware may be asked, unchecked in a release build (`rays::hardware::load_on`): a
+// NaN, an infinity or an end before the start could lose the GPU. On the bits, as `finite3`.
+fn rt_sound(o: vec3<f32>, d: vec3<f32>, t_max: f32) -> bool {
+    return finite3(o) && finite3(d) && bitcast<u32>(t_max) <= 0x7f800000u;
+}
+
 // Every triangle opaque first, which the hardware answers alone. Only when what that met is
 // not drawn from its side does the ray run again, each triangle asked about in turn.
 fn rt_query_in(top: acceleration_structure, first: u32, o: vec3<f32>, d: vec3<f32>, t_max: f32, any: bool) -> RtFound {
+    if !rt_sound(o, d, t_max) {
+        return RtFound(t_max, RT_NONE, RT_NONE, vec2<f32>(0.0));
+    }
     let ends = select(RAY_FLAG_NONE, RAY_FLAG_TERMINATE_ON_FIRST_HIT, any);
     let meets = select(RT_SEEN, RT_CASTS, any);
     var query: ray_query;

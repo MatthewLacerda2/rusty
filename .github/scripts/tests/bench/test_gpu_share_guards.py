@@ -62,7 +62,7 @@ class Guards(unittest.TestCase):
     def test_the_command_line_takes_each_pull_request_once(self):
         with mock.patch.object(gpu_share, "command", return_value=0) as ran:
             pr_tree.main(["--shared", "--post", "7", "9", "7", "--", "cargo", "-E", "f"])
-        ran.assert_called_once_with([7, 9], ["cargo", "-E", "f"], True)
+        ran.assert_called_once_with([7, 9], ["cargo", "-E", "f"], True, False)
         with contextlib.redirect_stderr(io.StringIO()), mock.patch.object(gpu_share, "command") as ran:
             self.assertEqual(pr_tree.main(["--shared", "7", "x", "--", "cargo", "-E", "f"]), 2)
         ran.assert_not_called()

@@ -53,13 +53,14 @@ pub fn maps_fail(maps: &[Image], metal: Option<&Image>) -> Vec<(&'static str, St
 }
 
 /// `(p1, p99)` by nearest rank, or `None` for no values.
-fn spread(mut v: Vec<f32>) -> Option<(f32, f32)> {
-    if v.is_empty() {
-        return None;
-    }
+fn spread(v: Vec<f32>) -> Option<(f32, f32)> {
+    (!v.is_empty()).then(|| (spread_at(v.clone(), 0.01), spread_at(v, 0.99)))
+}
+
+/// The value a share `q` of `v` lies below, by nearest rank.
+pub fn spread_at(mut v: Vec<f32>, q: f32) -> f32 {
     v.sort_by(f32::total_cmp);
-    let at = |q: f32| v[((v.len() - 1) as f32 * q).round() as usize];
-    Some((at(0.01), at(0.99)))
+    v[((v.len() - 1) as f32 * q).round() as usize]
 }
 
 /// Why `img` does not tile, if it doesn't: on either axis the mean jump across the

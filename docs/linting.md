@@ -118,6 +118,7 @@ it before readying a PR (`make gates ALL=1` runs everything CI blocks on). `make
 | Proptest seeds replay | `tools/lint -- --rules` (`orphan-seeds`) | **hard gate**: every `proptest-regressions/<path>.txt` under the root or a `crates/<name>/` has its `<path>.rs` in a sibling folder holding a `lib.rs` or `main.rs`, the only place proptest reads it from; a seed left behind by a module's move to its crate, or by a renamed or deleted test, fails and the message names where it goes; no allow |
 | Pushed = built | `tools/lint -- --rules` (`ignored`) | **hard gate**: no scanned `.rs` file may match a `.gitignore` pattern, tracked or not; no allow (#935) |
 | Ranged editor drags | `tools/lint -- --rules` (`drag-range`) | **hard gate**: a `DragValue` under `crates/editor/src` bounds its range with `.ranged(..)` (`editor::widgets::DragRange`), never egui's `.range(..)`, which also rewrites an out-of-range value just by selecting the entity (#1158); an editor slider is built by `editor::widgets::slider`, never a bare `egui::Slider::new(`, whose default clamping does the same (#1444); a real need takes `// lint: allow(drag-range) <why>` |
+| Ray queries in one shader | `tools/lint -- --rules` (`ray-query`) | **hard gate**: no `.wgsl` under `engine/` but `rt/query.wgsl` calls a ray query builtin, since a release build runs them without wgpu's check; trace through `rt::trace`; no allow (#3278) |
 | Root targets build no test harness | `tools/lint -- --rules` (`root-tests`) | **hard gate**: the root `Cargo.toml`'s `[lib]` and every `[[bin]]` say `test = false` and its `[package]` says `autobins = false` (a binary cargo found under `src/bin/` on its own would get a harness; undeclared, `orphan-module` names it), and no root `src/` file holds a test gate (`#[cfg(test)]`, `#[test]`), since no harness would build it; each harness was one more rustc run and link against the whole engine on every `cargo test`, running nothing; the root's tests are `tests/`; no allow (#2202) |
 | Rust API reference | rustdoc | **hard gate**: `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps` (both feature sets) — no broken intra-doc links, no public docs linking private items; name a private item as plain `code`, not a link |
 | Rust files are compiled | `tools/lint -- --rules` (`orphan-module`) | **hard gate**: every scanned `.rs` file is a crate root (a target's `src_path` in `cargo metadata` of the root, `fuzz/` and `tools/lint/` workspaces, so a `path =` target counts), is reached from one by `mod` as rustc resolves it (`name.rs` or `name/mod.rs`, under `a/` for a declaring `a.rs`, inline `mod a { mod b; }`, `#[path]`, a `mod` under `#[cfg]` included), or is named by `include!` / `include_str!`; rustc, clippy and rustfmt are silent about a file no `mod` names, and its tests stop running; a file built another way says why on its first line with `// lint: allow(orphan-module) <why>` |
@@ -206,15 +207,38 @@ so by `make scripts`).
 Nobody runs a test for what already worked and the change does not touch, so
 `make gates` plans from the branch's diff against `origin/main`
 (`.github/scripts/gate_plan.py`, run by `gate_run.py`): `quick-gates` always;
-`clippy` and `doc` over the workspace when any `.rs` changed; the tests of each
-crate holding a changed file, in `make test`'s parts; `fuzz-check` and `deny` when
+`clippy` and `doc` over the workspace when any `.rs` changed; the tests the changed files
+can break, in `make test`'s parts; `fuzz-check` and `deny` when
 their inputs changed. The root `.gitignore`
-adds no step: `tools/lint`, in `quick-gates`, is the one gate that reads it. The root
-package's integration tests run whole when `src/` changed. **What a renderer branch changes beside a crate** is placed by who can see it
-(`gate_content.py`): a shader under `engine/shaders/` runs `rusty-render` and
-`rusty-shadergen`, as their own `.rs` would, and any other test that names it; a test
-game its own play test and the tests that generate it; a file of `tests/` its module and
-the files that use it (`gate_suite.py`), or the whole suite when most of it does
+adds no step: `tools/lint`, in `quick-gates`, is the one gate that reads it. 
+
+**A crate is not the unit; the module folder is** (`gate_modules.py`). A changed `.rs` runs:
+- **its folder's tests**: `ibl/realtime/refresh.rs` runs `ibl::realtime::`. A folder's other
+  subfolders are units of their own;
+- **the tests of the files that name what it exports**, in any crate, one step out
+  (`gate_names.py`): an item only it defines, a path through its module, a Lua function it
+  registers called from a test's script, the binary it is. A name several files define is
+  followed by its path, from other crates too (`rusty::dev::screenshot`). A test helper that
+  names it runs the tests that use the helper. A dependent crate runs for a name,
+  never because it depends on the change;
+- **the smoke set in place of a name's users** when more than 30 files say the name
+  (`Renderer`), or the file is a crate's root, or no test names the change or what names it
+  elsewhere: a few whole-frame
+  and whole-session tests, listed with a reason each in `gate_modules.SMOKE`;
+- **the whole crate** where that takes under a minute: every crate but `rusty-render`,
+  `rusty-dev` and the root package (`gate_modules.NARROWED`, with the times measured).
+
+A folder with no test runs those of the nearest folder over it that has some. A file in
+`rusty-render` that builds a pipeline also runs the test that counts them all, and a file of
+any crate that derives or writes `Serialize` or `Deserialize` runs `scene_roundtrip`, which loads the
+kept scenes and names no type. Both run beside the smoke set, never in its place.
+**A shader** (`gate_shaders.py`) runs the tests of the modules that load it, through whatever
+`#import`s it, `rusty-shadergen` whole and any test that reads the file; one past 10 loaders
+(`common.wgsl`), or whose loaders no test stands for, runs the smoke set. **A test game** runs its own play test and the
+tests that generate it, `games/shared/` and the generator every game's; the code that plays
+them (`tests/gpu/test_games/mod.rs`, its budget) plays the heaviest, `grove`; **no other change
+plays one** (`docs/testing.md`, *Test games*). A file of `tests/` runs its module and
+the files that use it (`gate_suite.py`), or the smoke set when most of the suite does
 (`tests/play.rs`). **A root test that holds a list or a serde shape of another crate's**
 (the scene format's fingerprint, the Lua surface against `docs/api/`) names what it
 checks in its own source, `//! guards: crates/components/src/, crates/scene/src/`
@@ -224,22 +248,18 @@ new test of that kind carries the line; no check can tell which tests are of tha
 A `mod.rs` of only `mod` and `use` lines runs no test but the layout
 guard, so keep helpers out of `tests/gpu/mod.rs`. **Markdown that code reads** (`docs/api/`, `docs/game-agent.md`,
 `game_claude.md`) runs the tests that read it, found by the string literals naming
-it (`gate_readers.py`): a test's module, a production reader's whole crate and the
+it (`gate_readers.py`): a test's module, a production reader as if it had changed and the
 tests that name it, every gate for a shared test helper. A change it cannot place
 (a manifest, the lockfile, the toolchain, the `Makefile`, a workflow, a fixture,
 the rest of `engine/`) runs every gate, and says which path and why.
-`make gates ARGS=--plan` prints the steps, the readers chosen and the `Gates on`
+`make gates ARGS=--plan` prints the steps, what each changed path runs and the `Gates on`
 line; `make gates STEP=<step>` runs one; `make gates ALL=1` runs everything.
 
-**CI asks the same plan, with dependents** (`.github/scripts/ci_plan.py`, in `ci.yml`'s
-`changes` job): `build-test` runs the tests of the changed crates *and of every crate
-that depends on one* (`cargo metadata`), the last look before `main` and the only one
-that would see a physics change break navigation. The root package depends on every
-crate, so its integration tests run whenever a crate's do; its GPU ones (`tests/gpu/`)
-only when a crate they reach changed, and a changed one by name. The
-crates they reach are read from the sources (`gate_gpu.py`), not listed: the ones their
-files name, the helpers they use and the binaries they start (`game`, for the test
-games), with every crate those are built from; a name it cannot follow runs them. A pull request, the queue's update or dispatch, a push to `main` and a
+**Every caller asks the same plan**: a coder, CI (`.github/scripts/ci_plan.py`, in `ci.yml`'s
+`changes` job), the merge queue and `make test-gpu PR=` (cut to the GPU group,
+`bench/gpu_plan.py`). It reads names, so it misses what no name shows (a changed default, a
+value read through a trait). **The nightly run of `main` is the net**: it runs everything,
+games too, and `main-health` files what it finds, so no full run is added before a merge. A pull request, the queue's update or dispatch, a push to `main` and a
 train are each planned from their own diff; a dispatch without `base` (a proof run, the
 nightly run of `main`) runs everything. What the plan cannot place runs everything, and
 so does a change to the plan's own code or a plan that failed. A shard still builds the
@@ -247,7 +267,7 @@ whole workspace (a `-p` build unifies features differently) unless the diff can 
 engine test: then the `dev` shards end at once and the default one runs the lint
 xtask's tests alone.
 
-**A narrowed run says what it narrowed to.** `ci-gate` prints each crate run and each
+**A narrowed run says what it narrowed to.** `ci-gate` prints what runs in each crate and each
 one skipped, with why, and its first step's name is the plan in one line
 (`merging/verdict/planned.py`): `make mergeable` refuses a run whose plan was made for
 another diff than the head's, one that printed none, and one that ran no test though a
@@ -273,7 +293,7 @@ crate changed; `ci-gate` is red when the plan names tests and no shard ran, and 
   runs the same two checks on the working tree unconditionally.
   `git push --no-verify` skips it.
 - **Before readying a PR:** `make gates` (*What the gates run*, below). CI adds
-  the tests of the crates that depend on the changed ones.
+  no more tests: it runs the same plan.
 - **CI:** `.github/workflows/{ci,lint}.yml` — the durable layer; survives `--no-verify`.
 
 ## The lint policy lives in `Cargo.toml`
@@ -990,6 +1010,15 @@ must-flag case in `rules/wiring.rs`: no new flag, gate, CI step or baseline.
   exempts (`crates/script/src/api/`, one file per Lua namespace) is listed in `rules/prefix.rs`
   with the reason, and the exemption covers that directory only, not its
   subfolders.
+- **`ray-query`** (#3278) — a release build loads the shaders that ask ray queries
+  without wgpu's check of each query (`rays::hardware::load_on`), so a misused one
+  could hang or lose the GPU. The `unsafe` block that does it rests on one file
+  keeping wgpu's rules, `engine/shaders/rt/query.wgsl`: any other `.wgsl` under
+  `engine/` whose code names a `rayQuery…` builtin or a `…HitVertexPositions` one is
+  a finding (comments never count). Trace through `rt::trace`, or add what it lacks
+  to that file. WGSL inside Rust strings is out of reach, and is loaded with the
+  check on. Nothing excuses it (`Allow::Never`: an allow would leave the `unsafe`
+  block's reason false, `rules/ray_query.rs`).
 - **`root-tests`** (#2202) — the root package (the binaries and the integration
   suite; its lib only re-exports the members) builds no unit-test harness of its
   own. Cargo would otherwise build one per target on every `cargo test` and

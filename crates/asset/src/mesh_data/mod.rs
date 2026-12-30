@@ -14,9 +14,9 @@ pub use skin::{JointTransform, SkinData};
 pub use uv_span::UvSpan;
 pub use vertex::Vertex;
 
-/// glTF packs metallic (B) and roughness (G) into one `metallicRoughnessTexture`,
-/// so [`MaterialData::metallic_roughness_map`] is one path the scene layer fans
-/// out. Embedded images (`Source::View`) are left `None`.
+/// glTF packs metallic (B) and roughness (G) into one image, so
+/// `metallic_roughness_map` is one path the scene layer fans out. Embedded images
+/// are left `None`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct MaterialData {
     pub name: String,
@@ -41,6 +41,10 @@ pub struct MaterialData {
     pub specular_map: Option<MapRef>,
     pub specular_color: [f32; 3],
     pub specular_color_map: Option<MapRef>,
+    /// `extras.surface`.
+    pub surface: Option<String>,
+    /// `extras.part_m`, metres.
+    pub part_m: Option<f32>,
 }
 
 impl Default for MaterialData {
@@ -64,6 +68,8 @@ impl Default for MaterialData {
             specular_map: None,
             specular_color: [1.0; 3],
             specular_color_map: None,
+            surface: None,
+            part_m: None,
         }
     }
 }
@@ -74,11 +80,11 @@ pub struct SubMesh {
     pub id: String,
     pub vertices: Shared<Vertex>,
     pub indices: Shared<u32>,
-    /// Index order, covering every index: Unity's sub-meshes.
+    /// Index order, covering all (Unity's sub-meshes).
     pub ranges: Vec<MaterialRange>,
     pub skin: Option<SkinData>,
     pub clips: Vec<AnimationClip>,
-    /// The Blender *object* name (`id` is the mesh-data name).
+    /// Blender's *object* name (`id` is the mesh-data's).
     pub node_name: Option<String>,
     /// Building them reorders `indices` (`clusters::apply`): the two go together.
     pub clusters: Option<std::sync::Arc<super::clusters::Clusters>>,
@@ -108,7 +114,7 @@ impl SubMesh {
 pub struct ImportedAsset {
     pub sub_meshes: Vec<SubMesh>,
     pub materials: Vec<MaterialData>,
-    /// Parents before children, joints left out. Empty for `.obj`.
+    /// Parents before children, joints left out; none for `.obj`.
     pub nodes: Vec<super::model_node::ModelNode>,
 }
 

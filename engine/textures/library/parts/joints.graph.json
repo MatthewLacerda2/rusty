@@ -1,0 +1,15 @@
+{
+  "resolution": 256,
+  "params": {
+    "tile_m": { "type": "number", "default": 4, "min": 0.05, "max": 64 },
+    "cols": { "type": "number", "default": 4, "min": 1, "max": 4096 },
+    "rows": { "type": "number", "default": 8, "min": 1, "max": 4096 },
+    "stagger": { "type": "number", "default": 0, "min": 0, "max": 0.5 },
+    "joints": { "type": "bool", "default": true }
+  },
+  "nodes": [
+    { "id": "cell", "op": "expression", "r": "abs(fract(k1 * u + k3 * mod(floor(k2 * v), 2) + 0.5) - 0.5) / k1", "g": "abs(fract(k2 * v + 0.5) - 0.5) / k2", "b": "0", "k1": { "param": "cols" }, "k2": { "param": "rows" }, "k3": { "param": "stagger" } },
+    { "id": "metres", "op": "expression", "expr": "max(k1 * min(a.r, a.g), 1 - k2)", "k1": { "param": "tile_m" }, "k2": { "calc": "joints" }, "inputs": ["cell"] }
+  ],
+  "output": "metres"
+}
