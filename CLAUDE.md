@@ -109,8 +109,8 @@ steps: invoke them, name them in a brief; where they disagree, this file wins.
   or a slug of the subject when issue-less (`ci-merge`, *Draft or ready*).
 - **Merging — serialized, one tested tree at a time:** one PR green on the latest
   `main`, or a **merge train** of up to four tested together; a branch is updated by
-  **merging `main` in, never rebasing**. CI tests the changed
-  crates and their dependents; Markdown-only PRs skip its build, **except the Markdown code reads** (`docs/api/`, `docs/game-agent.md`,
+  **merging `main` in, never rebasing**. CI runs the tests the
+  diff can break, by module; Markdown-only PRs skip its build, **except the Markdown code reads** (`docs/api/`, `docs/game-agent.md`,
   `crates/core/src/project/game_claude.md`). `ci-merge`.
 - **Coding parallelises; merging does not.** **Cloud coders ≤5, local coders ≤2, read-only agents without limit**;
   **one worktree per branch** under `.claude/worktrees/`, **never a shared `CARGO_TARGET_DIR`**; split issues by

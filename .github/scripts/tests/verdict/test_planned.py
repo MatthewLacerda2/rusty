@@ -11,8 +11,8 @@ from tests.verdict.fixtures import READY, both, built, gate, verdict
 EDITOR = ["crates/editor/src/lib.rs"]
 
 
-def line(paths=EDITOR, crates=("rusty-editor",), tests=(), gpu=False) -> str:
-    return planned.line(list(paths), list(crates), list(tests), gpu)
+def line(paths=EDITOR, runs=True) -> str:
+    return planned.line(list(paths), runs)
 
 
 def judged(plan: str | None, paths=EDITOR):
@@ -23,21 +23,19 @@ def judged(plan: str | None, paths=EDITOR):
 
 class Line(unittest.TestCase):
     def test_a_plan_reads_back_as_it_was_written(self):
-        got = planned.parse(line(tests=("rusty::api_doc_drift",), gpu=True))
-        self.assertEqual(got, planned.Record("some", planned.digest(EDITOR), True, frozenset({"rusty-editor"}),
-                                             frozenset({"rusty::api_doc_drift"})))
-        self.assertEqual(planned.parse(line(crates=())).kind, planned.NONE)
+        got = planned.parse(line(["b", "a", "b"]))
+        self.assertEqual((got.kind, got.digest, len(got.paths)), ("some", planned.digest(["a", "b"]), 2))
+        self.assertEqual(planned.parse(line(runs=False)).kind, planned.NONE)
         self.assertEqual(planned.parse("Plan whole: a workflow.").kind, planned.WHOLE)
 
     def test_a_line_cut_short_is_no_plan(self):
-        for text in (line()[:-1], line()[:40], "Plan whole", "", "Plan  some."):
+        for text in (line()[:-1], line()[:30], "Plan whole", "", "Plan  some."):
             self.assertIsNone(planned.parse(text), text)
 
-    def test_a_long_or_odd_list_is_not_spelled_out(self):
-        for crates in ([f"rusty-{n:020}" for n in range(20)], ["a b"]):
-            text = line(crates=crates)
-            self.assertLess(len(text), 100)
-            self.assertEqual(planned.parse(text).crates, {planned.MANY})
+    def test_a_long_list_is_not_spelled_out(self):
+        text = line([f"crates/a/{n}.rs" for n in range(40)])
+        self.assertLess(len(text), 100)
+        self.assertEqual(planned.parse(text).paths, {planned.MANY})
 
 
 class Judged(unittest.TestCase):
@@ -56,11 +54,11 @@ class Judged(unittest.TestCase):
         self.assertIn("printed no plan", lines[0])
 
     def test_an_empty_plan_is_refused_when_a_crate_changed(self):
-        ok, lines = judged(line(crates=()))
+        ok, lines = judged(line(runs=False))
         self.assertFalse(ok)
         self.assertIn("ran no test, though crates/editor/src/lib.rs changed", lines[0])
         tooling = [".github/scripts/coder.py", "crates/render/src/CLAUDE.md"]
-        self.assertTrue(judged(line(tooling, crates=()), tooling)[0])
+        self.assertTrue(judged(line(tooling, runs=False), tooling)[0])
 
     def test_a_moved_file_counts_at_both_its_paths(self):
         files = [{"filename": "crates/b/x.rs", "previous_filename": "crates/a/x.rs", "status": "renamed"},
@@ -75,29 +73,23 @@ class Covers(unittest.TestCase):
     def covers(self, ran: str, needed: str) -> bool:
         return planned.covers(planned.parse(ran), planned.parse(needed))
 
-    def test_a_plan_of_more_crates_covers_one_of_them(self):
-        train = line(["a", "b"], ("rusty-editor", "rusty-physics"), gpu=True)
+    def test_a_plan_of_more_paths_covers_one_of_them_and_not_the_other_way(self):
+        train = line(["b", *EDITOR])
         self.assertTrue(self.covers(train, line()))
         self.assertFalse(self.covers(line(), train))
 
-    def test_a_crate_that_ran_whole_covers_its_modules_and_no_others(self):
-        needed = line(["z"], (), ("rusty::a",))
-        self.assertTrue(self.covers(line(tests=("rusty",)), needed))
-        self.assertTrue(self.covers(line(crates=("rusty",)), needed))
-        self.assertFalse(self.covers(line(tests=("rusty::b", "rusty-core")), needed))
-        self.assertFalse(self.covers(line(tests=("rusty::a",)), line(["z"], (), ("rusty",))))
-
     def test_the_same_diff_covers_itself_however_long(self):
-        self.assertTrue(self.covers(line(crates=["a b"]), line(crates=["a b"])))
-        self.assertFalse(self.covers(line(["z"], ["a b"]), line(crates=["a b"])))
+        many = [f"crates/a/{n}.rs" for n in range(40)]
+        self.assertTrue(self.covers(line(many), line(many)))
+        self.assertFalse(self.covers(line(many), line(many[:1])))
 
     def test_what_was_not_run_is_not_covered(self):
-        self.assertFalse(self.covers(line(["z"]), line(gpu=True)))
-        self.assertFalse(self.covers(line(["z"]), line(tests=("rusty::a",))))
+        self.assertFalse(self.covers(line(["z"]), line()))
         self.assertFalse(self.covers(line(), "Plan whole: x."))
-        self.assertFalse(self.covers(line(["z"], crates=()), line()))
-        self.assertFalse(planned.covers(None, planned.parse(line(crates=()))))
+        self.assertFalse(self.covers(line(["z"], runs=False), line()))
+        self.assertFalse(planned.covers(None, planned.parse(line(runs=False))))
         self.assertTrue(self.covers("Plan whole: x.", line()))
+        self.assertTrue(self.covers(line(), line(["z"], runs=False)))
 
 
 if __name__ == "__main__":

@@ -9,7 +9,7 @@ import gate_run
 
 from .fixtures import CI, RECIPES
 
-MEMBERS = {"": "rusty", "crates/a": "a"}
+MEMBERS = {"": "rusty", "crates/a": "a", "crates/dev": "rusty-dev"}
 PAGE = "docs/api/Time.md"
 
 
@@ -36,13 +36,18 @@ class Found(unittest.TestCase):
 
     def test_a_production_reader_runs_its_whole_crate(self):
         p = plan({"crates/a/src/load.rs": 'fn load() { "docs/api"; }\n#[cfg(test)]\nmod t {}'})
-        self.assertEqual((p.crates, p.readers[0].module), (["a"], None))
+        self.assertEqual((p.crates, p.readers), (["a"], []))
+
+    def test_a_production_reader_of_a_large_crate_runs_as_a_change_to_it(self):
+        p = plan({"crates/dev/src/mcp/load.rs": 'pub fn guide() { "docs/api"; }\n#[cfg(test)]\nmod t {}',
+                  "crates/dev/src/far/x.rs": "#[cfg(test)]\nmod t {}"})
+        self.assertEqual((p.crates, p.modules), ([], {"rusty-dev": ["mcp"]}))
 
     def test_the_tests_naming_a_production_reader_run_too(self):
         sources = {"crates/a/src/hooks.rs": 'fn docs() { "docs/api"; }',
                    "tests/layers.rs": "use a::hooks::docs;\n#[test]\nfn t() {}",
                    "tests/other.rs": "#[test]\nfn t() {}"}
-        self.assertEqual([r.module for r in plan(sources).readers], [None, "layers"])
+        self.assertEqual([r.module for r in plan(sources).readers], ["layers"])
 
     def test_a_literal_in_a_cfg_test_block_runs_that_module_alone(self):
         p = plan({"crates/a/src/mcp/res.rs": 'fn f() {}\n#[cfg(test)]\nmod t {\n#[test]\nfn t() { "docs/api"; } }'})
@@ -74,7 +79,7 @@ class Found(unittest.TestCase):
         self.assertIn("test-dev1", names)
         self.assertNotIn("test-doc", names)
         self.assertNotIn("clippy", names)
-        self.assertIn(f"reader: tests/drift.rs names {PAGE}, so the tests of drift", gate_run.shown(p, RECIPES))
+        self.assertIn(f"{PAGE} runs rusty::drift", gate_run.shown(p, RECIPES))
 
 
 if __name__ == "__main__":

@@ -6,7 +6,7 @@ A step is named for the stamp the ready hook asks of it: `quick-gates`, `clippy`
 and this run's are one list (`steps`), and a step run alone leaves its stamp:
 
     make gates                  every planned step; stamps `gates` when all pass
-    make gates ARGS=--plan      print the steps, the readers chosen and the PR line
+    make gates ARGS=--plan      print the steps, what each path runs and the PR line
     make gates STEP=<step>      one step, so each fits one cloud tool call
 
 A step that is a whole `make` verb runs that verb, which stamps itself; a narrowed one
@@ -30,10 +30,11 @@ import sys
 import time
 from dataclasses import dataclass
 
+import gate_content
 import gate_mirror
 import gate_plan
 import gate_stamp
-from gate_plan import CI, LINT, ROOT, ROOT_PACKAGE, Plan
+from gate_plan import CI, LINT, ROOT, Plan
 
 MAKE = ["make", "--no-print-directory"]
 NEXTEST = ["cargo", "nextest", "run", "--locked", "--no-tests=pass"]
@@ -69,20 +70,22 @@ def current() -> Recipes:
     return recipes((ROOT / "Makefile").read_text(), (ROOT / CI).read_text())
 
 
-def alone(p: Plan) -> list[gate_plan.gate_readers.Reader]:
-    """The readers whose module runs by name: its crate's tests do not run whole."""
-    whole = [c for c in p.crates if not (c == ROOT_PACKAGE and p.root_skips_gpu)]
-    return [r for r in p.readers if r.module is not None and r.crate not in whole]
+def named(p: Plan) -> list[str]:
+    """The test modules run by name, `crate::module`."""
+    return [f"{crate}::{module}" for crate, modules in p.modules.items() for module in modules]
 
 
 def picked(p: Plan) -> str:
-    """The nextest filterset of the tests the plan runs."""
-    terms = []
-    for crate in p.crates:
-        skip = " & not group(gpu*)" if crate == ROOT_PACKAGE and p.root_skips_gpu else ""
-        terms.append(f"(package(={crate}){skip})" if skip else f"package(={crate})")
-    terms += [f"(package(={r.crate}) & test(/^{r.module}(::|$)/))" for r in alone(p)]
-    return " | ".join(dict.fromkeys(terms))
+    """The nextest filterset of the tests the plan runs; no test game's unless a game asked."""
+    terms = [f"package(={crate})" for crate in p.crates]
+    for crate, modules in p.modules.items():
+        one = modules[0] if len(modules) == 1 else f"({'|'.join(modules)})"
+        terms.append(f"(package(={crate}) & test(/^{one}(::|$)/))")
+    tests = " | ".join(terms)
+    root = [""] if gate_content.ROOT_PACKAGE in p.crates else p.modules.get(gate_content.ROOT_PACKAGE, [])
+    plays = any(f"{gate_content.PLAY_TESTS}::".startswith(f"{m}::" if m else "") for m in root)
+    left_out = gate_content.unplayed(p.games) if plays else None
+    return f"({tests}) - {left_out}" if left_out else tests
 
 
 def test_steps(p: Plan, r: Recipes) -> list[tuple[str, list[list[str]]]]:
@@ -139,31 +142,31 @@ def summary(p: Plan, head: str) -> str:
     ran = ["quick-gates"] + [g for g, on in (("clippy", p.clippy), ("tools/lint clippy", p.lint_clippy),
                                               ("doc", p.doc)) if on]
     if p.crates:
-        gpu = f", {ROOT_PACKAGE}'s without its GPU tests" if p.root_skips_gpu else ""
-        ran.append(f"tests of {', '.join(p.crates)} (default + dev, nextest's package() filter over "
-                   f"the workspace build, so make test's features{gpu}) and the workspace's doctests")
-    modules = [f"{x.crate}::{x.module}" for x in alone(p)]
+        ran.append(f"every test of {', '.join(p.crates)} and the workspace's doctests")
+    modules = named(p)
     if modules:
-        ran.append(f"the tests the changed files name: {', '.join(modules)}")
+        ran.append(f"the tests that name the change: {', '.join(modules)}")
+    if p.smoke:
+        ran.append(f"the smoke set ({p.smoke})")
     ran += [g for g, on in (("fuzz-check", p.fuzz), ("deny", p.deny)) if on]
     unrun = [g for g, on in (("clippy", p.clippy), ("doc", p.doc), ("deny", p.deny)) if not on]
-    left = (unrun if p.code else []) + (["the tests of the crates that depend on those"] if p.crates else [])
-    others = "the tests of every other crate" if p.crates or modules else "every engine test"
+    left = unrun if p.code else []
+    others = "every other engine test" if p.crates or modules else "every engine test"
     skipped = ([] if p.code else unrun) + [others] + ([] if p.fuzz else ["fuzz-check"])
     line = f"Gates on {head}: ran {'; '.join(ran)}. Left to CI: {', '.join(left) or 'nothing'}."
     return line + (f" Skipped by CI too: {', '.join(skipped)}." if skipped else "")
 
 
 def shown(p: Plan, r: Recipes) -> str:
-    """What `--plan` prints: each step's command, and why each reader was chosen."""
+    """What `--plan` prints: each step's command, and what each changed path runs."""
     lines = [f"  make gates STEP={name}  # " + " && ".join(shlex.join(c) for c in cmds)
              for name, cmds in steps(p, r)]
+    by: dict[str, list[str]] = {}
     for x in p.readers:
-        runs = f"the tests of {x.module}" if x.module else f"all of {x.crate}'s tests (no test module to name)"
-        how = "guards" if x.guards else "names"
-        changed = "changed" if p.why[x.file] == x.file else f"{how} {p.why[x.file]}"
-        lines.append(f"  reader: {x.file} {changed}, so {runs}")
-    return "\n".join(lines)
+        if x.file in p.why:
+            by.setdefault(p.why[x.file], []).append(f"{x.crate}::{x.module}")
+    lines += [f"  {path} runs {', '.join(dict.fromkeys(modules))}" for path, modules in by.items()]
+    return "\n".join(lines + ([f"  the smoke set runs: {p.smoke}"] if p.smoke else []))
 
 
 def run_step(name: str, cmds: list[list[str]], seed: str) -> tuple[bool, int]:

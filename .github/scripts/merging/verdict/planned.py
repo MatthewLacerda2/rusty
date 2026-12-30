@@ -8,18 +8,16 @@ behind the job it judges. One line ([`line`]):
 
     Plan whole: <why>.
     Plan <digest> none.
-    Plan <digest> some gpu=<yes|no> crates=<a,b> tests=<c::d,e>.
+    Plan <digest> some paths=<a digest of each path, end to end>.
 
 The digest is of the changed paths the plan was made from ([`digest`]). [`refusal`]
 holds it to the pull request's own files: a run planned for another diff (a dispatch
 with a wrong `base`), one that prints no plan, and one that planned nothing though a
 crate changed are each refused. A whole run answers for any diff.
 
-`crates` are the ones the diff changes, not their dependents, which follow from them:
-so one plan [`covers`] another when it holds its crates and tests. `tests` are the
-modules the diff asks for by name (`c::d`), or the crate alone (`e`) where that crate ran
-whole anyway for one it depends on: a merge train that ran all of `rusty` answers for a
-last squash that needs `rusty::tweens`. `proved_tree.py`
+A plan is a union over its paths, each picking its tests by itself, so over one tree one
+plan [`covers`] another when it was made from all its paths: a merge train's answers for
+its last squash's. The tests themselves are too many to name here. `proved_tree.py`
 asks that before a run's tree stands in for a build: the tree is the same, but the
 run tested only what its own diff could break. The last `.` closes the line: one cut
 short parses as no plan.
@@ -39,8 +37,9 @@ WHOLE, SOME, NONE = "whole", "some", "none"
 # answers for its own diff alone.
 LONGEST = 200
 MANY = "*"
-LINE = re.compile(r"Plan (?:(?P<whole>whole): .+|(?P<digest>[0-9a-f]{16}) (?:none|some gpu=(?P<gpu>yes|no) "
-                  r"crates=(?P<crates>[\w,-]*|\*) tests=(?P<tests>[\w:,-]*|\*)))\.")
+EACH = 6  # hex digits of a path's own digest: compared only between plans of one tree
+LINE = re.compile(r"Plan (?:(?P<whole>whole): .+|(?P<digest>[0-9a-f]{16}) (?:none|some "
+                  rf"paths=(?P<paths>(?:[0-9a-f]{{{EACH}}})+|\*)))\.")
 #: Where a path can only be one some crate's tests answer for.
 BUILT = ("crates/", "engine/", "games/", "src/", "tests/")
 
@@ -49,24 +48,19 @@ BUILT = ("crates/", "engine/", "games/", "src/", "tests/")
 class Record:
     kind: str
     digest: str = ""
-    gpu: bool = False
-    crates: frozenset[str] = frozenset()
-    tests: frozenset[str] = frozenset()
+    paths: frozenset[str] = frozenset()  # each one's digest, or `MANY`
 
 
 def digest(paths: list[str]) -> str:
     return hashlib.sha256("\n".join(sorted(set(paths))).encode()).hexdigest()[:16]
 
 
-def line(paths: list[str], crates: list[str], tests: list[str], gpu: bool) -> str:
-    """The line of a plan narrowed to `paths`: the crates they change, the test modules
-    they ask for (a crate's name alone: it ran whole), and whether the root package's GPU tests run."""
-    if not crates and not tests:
+def line(paths: list[str], runs: bool) -> str:
+    """The line of a plan narrowed to `paths`, and whether it runs a test."""
+    if not runs:
         return f"Plan {digest(paths)} {NONE}."
-    held = [",".join(names) for names in (crates, tests)]
-    if sum(map(len, held)) > LONGEST or any(re.search(r"[^\w:,-]", h) for h in held):
-        held = [MANY, MANY]
-    return f"Plan {digest(paths)} {SOME} gpu={'yes' if gpu else 'no'} crates={held[0]} tests={held[1]}."
+    held = "".join(digest([p])[:EACH] for p in sorted(set(paths)))
+    return f"Plan {digest(paths)} {SOME} paths={held if len(held) <= LONGEST else MANY}."
 
 
 def parse(text: str) -> Record | None:
@@ -75,10 +69,11 @@ def parse(text: str) -> Record | None:
         return None
     if found["whole"]:
         return Record(WHOLE)
-    if found["gpu"] is None:
+    if found["paths"] is None:
         return Record(NONE, found["digest"])
-    names = [frozenset(n for n in found[k].split(",") if n) for k in ("crates", "tests")]
-    return Record(SOME, found["digest"], found["gpu"] == "yes", *names)
+    held = found["paths"]
+    each = [MANY] if held == MANY else [held[n:n + EACH] for n in range(0, len(held), EACH)]
+    return Record(SOME, found["digest"], frozenset(each))
 
 
 def printed(jobs: list[dict]) -> Record | None:
@@ -97,11 +92,9 @@ def covers(ran: Record | None, needed: Record) -> bool:
         return False
     if ran.digest == needed.digest:
         return True
-    if ran.kind == NONE or MANY in ran.crates | needed.crates:
+    if ran.kind == NONE or MANY in ran.paths | needed.paths:
         return False
-    whole = ran.crates | ran.tests  # a crate's own name in either: all its tests ran
-    tested = all(t in ran.tests or t.partition("::")[0] in whole for t in needed.tests)
-    return needed.crates <= ran.crates and tested and (ran.gpu or not needed.gpu)
+    return needed.paths <= ran.paths
 
 
 def changed(pull: dict) -> list[str]:
