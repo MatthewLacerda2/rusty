@@ -25,8 +25,8 @@ def test(literal: str) -> str:
 
 
 def plan(path: str, **sources: str) -> gate_plan.Plan:
-    """`x` is `tests/x.rs`; `files`, a source of the crate `a`."""
-    named = {f"crates/a/src/{k}.rs" if k == "files" else f"tests/{k}.rs": v for k, v in sources.items()}
+    """`x` is `tests/x.rs`; `files` and `seeder`, sources of the crate `a`."""
+    named = {f"crates/a/src/{k}.rs" if k in ("files", "seeder") else f"tests/{k}.rs": v for k, v in sources.items()}
     named[gate_content.HASHED] = test("")
     return gate_plan.plan([path], MEMBERS, CI, sources={"tests/main.rs": "", **named}, content=FILES)
 
@@ -70,7 +70,35 @@ class Readers(unittest.TestCase):
         self.assertEqual(ran(p), {"scene_roundtrip"})
 
 
+class Held(unittest.TestCase):
+    EMBED = 'pub const AXES: &[&str] = &[include_str!("engine/scripts/ui/axis.lua")];'
+    SEED = "pub fn seed() { write(AXES) }\npub fn other() {}"
+
+    def test_who_names_the_constant_holding_the_file_or_what_seeds_from_it_runs(self):
+        p = plan("engine/scripts/ui/axis.lua", files=self.EMBED, seeder=self.SEED, direct=test("AXES.len()"),
+                 seeded=test("seeder::seed()"), by_path=test("seeder::other()"))
+        self.assertEqual(ran(p), {"direct", "seeded"})
+
+    def test_a_helper_in_a_folders_mod_runs_the_folders_tests(self):
+        sources = {"tests/ui/mod.rs": "mod drag;\nfn new() { seeder::seed() }", "tests/ui/drag.rs": test("")}
+        p = gate_plan.plan(["engine/scripts/ui/axis.lua"], MEMBERS, CI, content=FILES, sources={
+            "tests/main.rs": "mod ui;", "crates/a/src/files.rs": self.EMBED, "crates/a/src/seeder.rs": self.SEED,
+            gate_content.HASHED: test(""), **sources})
+        self.assertIn("ui", ran(p))
+
+    def test_a_script_is_named_by_its_stem_where_its_instance_is_asked_for(self):
+        p = plan("engine/scripts/ui/axis.lua", asks=test('"Scene.GetScript(find(\'a\'), \'axis\').value"'),
+                 word=test('"axis"'))
+        self.assertEqual(ran(p), {"asks"})
+
+
 class Today(unittest.TestCase):
+    def test_an_embedded_script_runs_the_tests_that_reach_it_through_what_seeds_it(self):
+        for script, module in (("ui/slider", "ui::widgets"), ("ui/range_axis", "ui::widgets"),
+                               ("player_controller", "scenario_api"), ("bot", "nav::off_floor")):
+            with self.subTest(script=script):
+                self.assertIn(module, today(f"engine/scripts/{script}.lua").modules["rusty"])
+
     def test_asphalt_runs_the_librarys_readers_and_the_city(self):
         p = today(LIBRARY + "asphalt.graph.json")
         self.assertEqual((p.fallback, p.smoke, p.crates, p.games), (None, None, [], {"gpu::test_games::city"}))

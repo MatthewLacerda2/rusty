@@ -261,7 +261,11 @@ folder of one word (`"textures"`, which every project has) counts with `engine/`
 it or in a source that asks for the engine's folder. A file that names the changed one
 (a recipe that instances a part, a script that `require`s another) brings its readers
 too. A test game runs only for a file its scripts name, in full or by a folder and the
-file's name. What hashes all of `engine/` (`core::project::engine`) always runs, and a
+file's name. A file that code embeds or keeps the path of is also followed from the
+constant or function holding it (`gate_held.py`): the tests naming it run, and those naming
+a function that uses the constant (what seeds a script into a project), one step and no
+further. A script is also named by its stem where `Scene.GetScript` asks for its instance.
+What hashes all of `engine/` (`core::project::engine`) always runs, and a
 file nothing names runs the smoke set. A name no literal holds (built from parts at run
 time) is missed until the nightly run. `tests/fixtures/project/scenarios/library/`, which
 only `make library-previews` runs, adds no test.

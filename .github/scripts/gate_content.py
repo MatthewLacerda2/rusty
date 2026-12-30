@@ -13,7 +13,8 @@ tests are **found, not listed**:
 - **A content file of the engine** (`CONTENT`, `content`) runs what reads it (#3289: a
   recipe once ran every gate, an hour of a review round): the sources whose string literals
   name the file, a folder over it, or its own name beside a mention of its folder; a test
-  game whose scripts name the file; and the same for whatever names it in turn (a recipe
+  game whose scripts name the file; the tests that reach it through the code that holds it
+  (`gate_held.py`: an embedded script is run by what seeds it); and the same for whatever names it in turn (a recipe
   that instances a part, a script that `require`s another). `HASHED` runs beside them.
 - **A test of the root package** (`tests/**`, `suite`) runs its own module and those of the
   files that use it (`gate_suite.py`); a file beside the tests, the ones that name it.
@@ -27,6 +28,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+import gate_held
 import gate_modules
 import gate_names
 import gate_readers
@@ -150,6 +152,9 @@ def naming(path: str, files: dict[str, str]):
     tail = re.compile("|".join(rf"(?<![\w-]){re.escape('/'.join(parts[at:]))}(?![\w.-])"
                                for at in range(len(parts) - 1)))
     folders = ["/".join(parts[:end]) for end in range(len(parts) - 1, 0, -1)]
+    # A script's live instance is asked for by its stem: `Scene.GetScript(id, 'slider')`.
+    by_stem = re.compile(rf"""GetScript\s*\(.{{0,80}}?,\s*\\?["']{re.escape(parts[-1][:-4])}\\?["']""") \
+        if parts[0] == "scripts" and parts[-1].endswith(".lua") else None
 
     def over(body: str, of_engine: bool) -> bool:
         """Whether a literal names a folder over the file, and no other file or folder in it."""
@@ -164,7 +169,8 @@ def naming(path: str, files: dict[str, str]):
     def reads(source: str) -> list[int]:
         literals = [(at, re.sub(r"""^b?r?#*["']|["']#*$""", "", text)) for at, text in gate_readers.literals(source)]
         of_engine = OF_THE_ENGINE.search(source) is not None
-        out = [at for at, body in literals if over(body, of_engine) or tail.search(body)]
+        out = [at for at, body in literals if over(body, of_engine) or tail.search(body)
+               or by_stem and by_stem.search(body)]
         if of_engine or parts[0] in SEEDED:  # a source that joins the name onto the engine's folder
             out += [at for at, body in literals if re.search(rf"(?<![\w.-]){name}(?![\w.-])", body)]
         return out
@@ -191,17 +197,20 @@ def content(path: str, members: dict[str, str], names: gate_names.Names, files: 
     out: list[Reader] = []
     for at in users(path, files):
         parts = at.removeprefix("engine/").removesuffix(".meta").split("/")
-        said = {parts[-1], parts[-1].removesuffix(".graph.json"), *parts[:-1]}
+        said = {parts[-1], parts[-1].removesuffix(".graph.json").removesuffix(".lua"), *parts[:-1]}
         reads = naming(at, files)
         for reader in gate_readers.found(reads, members, names.sources,
                                          lambda file: any(word in names.sources[file] for word in said)):
             # A production reader's `importers` only say its module's name (`files::`), which
             # too many do: who really names it is found when it runs as a change to it.
-            if not reads(gate_readers.code(names.sources[reader.file])):
+            if not (where := reads(gate_readers.code(names.sources[reader.file]))):
                 continue
             tests = gate_modules.of_namer(reader.file, names) if reader.helper else [reader]
-            if tests is None:
+            production = reader.module is None and not gate_readers.is_test_file(reader.file)
+            through = gate_held.tests(reader.file, where, names) if production else []
+            if tests is None or through is None:
                 return None
+            tests = tests + through
             # A game is played only for a file its scripts name, not for who else does.
             out += [r for r in tests if r.file != PLAY_FILE]
         games = {f.split("/")[1] for f, text in files.items() if f.startswith(GAMES) and wears(at, text, files)}
