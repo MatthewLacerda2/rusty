@@ -93,10 +93,9 @@ class Stamps(unittest.TestCase):
 class Summary(unittest.TestCase):
     def test_it_names_what_ran_and_what_ci_still_runs(self):
         line = gate_run.summary(plan("crates/time/src/clock.rs"), "abc1234")
-        self.assertTrue(line.startswith("Gates on abc1234: ran quick-gates; clippy; doc; tests of rusty-time"))
-        self.assertIn("package() filter", line)
-        self.assertIn("Left to CI: deny, the tests of the crates that depend on those.", line)
-        self.assertIn("Skipped by CI too: the tests of every other crate, fuzz-check.", line)
+        self.assertTrue(line.startswith("Gates on abc1234: ran quick-gates; clippy; doc; every test of rusty-time"))
+        self.assertIn("Left to CI: deny.", line)
+        self.assertIn("Skipped by CI too: every other engine test, fuzz-check.", line)
 
     def test_a_diff_ci_does_not_build_leaves_nothing_to_it(self):
         line = gate_run.summary(plan("docs/testing.md"), "abc")
