@@ -13,7 +13,7 @@ from .test_workspace import SOURCES, plan
 
 class Unplaced(unittest.TestCase):
     def test_a_path_no_rule_names_runs_everything(self):
-        for path in ("Cargo.lock", "crates/editor/Cargo.toml", "engine/fonts/a.ttf", "games/notes.txt",
+        for path in ("Cargo.lock", "crates/editor/Cargo.toml", "engine/new/a.bin", "games/notes.txt",
                      ".github/workflows/ci.yml", "tests/fixtures/a.gltf", "surprise.bin"):
             with self.subTest(path=path):
                 self.assertIsNotNone(plan(path).fallback)
