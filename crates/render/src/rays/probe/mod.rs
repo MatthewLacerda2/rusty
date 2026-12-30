@@ -59,10 +59,24 @@ struct Probe {
     pipeline: wgpu::ComputePipeline,
 }
 
+#[cfg(test)]
+thread_local! {
+    /// In place of the engine's shaders.
+    pub(super) static SHADERS: std::cell::RefCell<Option<String>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+fn shader_dir() -> String {
+    #[cfg(test)]
+    if let Some(dir) = SHADERS.with_borrow(Clone::clone) {
+        return dir;
+    }
+    rusty_shadergen::engine_shader_dir().into()
+}
+
 fn probe(r: &Renderer, path: Path, entry_point: &str, io: &[wgpu::BindGroupLayoutEntry]) -> Probe {
     let device = &r.device;
-    let mut shaders =
-        crate::gpu::shaders::ShaderRegistry::new(rusty_shadergen::engine_shader_dir());
+    let mut shaders = crate::gpu::shaders::ShaderRegistry::new(shader_dir());
     let file = ("rt/probe.wgsl", "Ray Probe");
     let module = super::hardware::load_on(device, &mut shaders, file, (path, &[]));
     let io = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
