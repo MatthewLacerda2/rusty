@@ -1,4 +1,4 @@
-use rusty_scene::SkySettings;
+use rusty_scene::{SkySettings, SkyboxSettings};
 
 /// Mirrors `ProceduralSky` in `engine/shaders/common.wgsl`: change both together.
 #[repr(C)]
@@ -23,6 +23,11 @@ impl ProceduralSkyUniform {
             clouds: [sky.cloud_coverage, sky.cloud_opacity, 0.0, 0.0],
         }
     }
+}
+
+/// The panorama's settings as `sky/panorama.wgsl` reads them: rgb the gain, w the turn.
+pub(crate) fn panorama(skybox: &SkyboxSettings) -> [f32; 4] {
+    skybox.gain().extend(skybox.turn()).to_array()
 }
 
 #[cfg(test)]

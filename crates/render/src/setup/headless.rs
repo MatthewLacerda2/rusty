@@ -58,6 +58,26 @@ impl Renderer {
     }
 }
 
+/// On a device of at most `layers` a texture array.
+#[cfg(test)]
+pub(crate) fn headless_within(layers: u32) -> Option<Renderer> {
+    let permit = super::budget::acquire_headless();
+    let adapter = pollster::block_on(pick_adapter(instance()))?;
+    let mut asked = super::limits::descriptor(&adapter, WANTED, None);
+    asked.required_limits.max_texture_array_layers = layers;
+    let gpu = pollster::block_on(adapter.request_device(&asked)).ok()?;
+    let modes = vec![wgpu::PresentMode::Fifo];
+    let config = offscreen_config(4, 4);
+    Some(Renderer::from_parts(
+        gpu,
+        None,
+        config,
+        modes,
+        Some(permit),
+        None,
+    ))
+}
+
 async fn device() -> Option<(wgpu::Device, wgpu::Queue)> {
     device_with(WANTED).await
 }

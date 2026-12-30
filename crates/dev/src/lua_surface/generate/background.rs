@@ -53,7 +53,7 @@ pub(super) fn register(lua: &Lua, ctx: &ApiCtx) -> Reg {
             let status = &scene.lighting_bake_status;
             let out = lua.create_table()?;
             out.set("state", status.state())?;
-            match &scene.lighting_queue {
+            match &scene.lighting_queue.spot {
                 Some(spot) => out.set("message", spot.line(status))?,
                 None => out.set("message", status.message())?,
             }

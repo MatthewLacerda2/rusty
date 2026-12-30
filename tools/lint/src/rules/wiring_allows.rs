@@ -15,6 +15,7 @@ const UNEXCUSABLE: &[&str] = &[
     "ignored",
     "orphan-seeds",
     "patch-unused",
+    "ray-query",
     "root-tests",
 ];
 

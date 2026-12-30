@@ -167,7 +167,7 @@ pub fn scene_fingerprint(scene: &Scene) -> u64 {
             scene.ambient_color,
             scene.ambient_intensity,
         ),
-        (&scene.ambient, &scene.sky, &scene.fog),
+        (&scene.ambient, &scene.sky, &scene.skybox, &scene.fog),
         (&*scene.lightmaps, &scene.lighting_settings),
     );
     // Where the light probes stand, never the SH this bake writes into them.

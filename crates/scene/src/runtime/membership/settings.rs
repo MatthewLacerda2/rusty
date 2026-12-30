@@ -8,6 +8,7 @@ use crate::Scene;
 #[derive(Clone, Debug, PartialEq, serde::Serialize)]
 pub struct SceneSettings {
     pub skybox_path: String,
+    pub skybox: crate::SkyboxSettings,
     pub ambient_color: Vec3,
     pub ambient_intensity: f32,
     pub ambient: crate::AmbientSettings,
@@ -21,6 +22,7 @@ impl Scene {
     pub fn settings(&self) -> SceneSettings {
         SceneSettings {
             skybox_path: self.skybox_path.clone(),
+            skybox: self.skybox,
             ambient_color: self.ambient_color,
             ambient_intensity: self.ambient_intensity,
             ambient: self.ambient,
@@ -33,6 +35,7 @@ impl Scene {
 
     pub(super) fn put_settings(&mut self, settings: SceneSettings) {
         self.skybox_path = settings.skybox_path;
+        self.skybox = settings.skybox;
         self.ambient_color = settings.ambient_color;
         self.ambient_intensity = settings.ambient_intensity;
         self.ambient = settings.ambient;

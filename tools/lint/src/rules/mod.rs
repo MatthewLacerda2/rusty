@@ -39,6 +39,7 @@ mod patch_unused;
 mod physics_borrow;
 mod platform_cfg;
 mod prefix;
+mod ray_query;
 mod root_tests;
 mod sanitize;
 mod sanitize_rules;
@@ -117,6 +118,7 @@ const RULES: &[(&str, Rule, Allow)] = &[
     (physics_borrow::RULE, physics_borrow::run, Allow::Inline),
     (platform_cfg::RULE, platform_cfg::run, Allow::Inline),
     (prefix::RULE, prefix::run, Allow::Inline),
+    (ray_query::RULE, ray_query::run, Allow::Never),
     (root_tests::RULE, root_tests::run, Allow::Never),
     (sanitize::RULE, sanitize::run, Allow::Inline),
     (self_path::RULE, self_path::run, Allow::Inline),

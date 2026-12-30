@@ -3,7 +3,7 @@ use glam::{Quat, Vec3};
 use super::super::{ProbeShape, ReflectionProbe, ReflectionProbeSet};
 use super::ProbeBlend;
 
-fn mixed() -> ReflectionProbeSet {
+pub(super) fn mixed() -> ReflectionProbeSet {
     let mut set = ReflectionProbeSet::new();
     set.add(Vec3::ZERO, Vec3::new(3.0, 2.0, 4.0));
     let turned = set.add(Vec3::new(4.0, 0.5, -1.0), Vec3::new(2.5, 1.5, 1.0));
@@ -36,7 +36,7 @@ fn bits(b: Option<ProbeBlend>) -> Option<(usize, u32, Option<usize>, u32)> {
     })
 }
 
-fn agrees_over(set: &ReflectionProbeSet, centre: Vec3, half: f32, steps: i32) {
+pub(super) fn agrees_over(set: &ReflectionProbeSet, centre: Vec3, half: f32, steps: i32) {
     let prepared = set.prepared();
     let mut reached = 0;
     for x in -steps..=steps {

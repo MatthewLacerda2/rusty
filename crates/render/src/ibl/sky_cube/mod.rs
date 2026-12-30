@@ -67,7 +67,13 @@ pub(crate) struct SkyReflection {
     filter: gpu::Filter,
     procedural: [Procedural; 2],
     current: usize,
-    panorama: Option<(wgpu::Texture, gpu::Cube)>,
+    panorama: Option<Panorama>,
+}
+
+struct Panorama {
+    texture: wgpu::Texture,
+    cube: gpu::Cube,
+    look: [f32; 4],
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -92,14 +98,14 @@ impl SkyReflection {
 
     pub(crate) fn view(&self, panorama: Option<&GpuTexture>) -> &wgpu::TextureView {
         match (&self.panorama, self.procedural_slot(panorama)) {
-            (Some((_, cube)), None) => &cube.view,
+            (Some(held), None) => &held.cube.view,
             _ => &self.procedural[self.current].cube.view,
         }
     }
 
     pub(crate) fn procedural_slot(&self, panorama: Option<&GpuTexture>) -> Option<usize> {
         match (&self.panorama, panorama) {
-            (Some((held, _)), Some(p)) if *held == p.texture => None,
+            (Some(held), Some(p)) if held.texture == p.texture => None,
             _ => Some(self.current),
         }
     }
@@ -108,24 +114,34 @@ impl SkyReflection {
         &mut self,
         (device, queue): (&wgpu::Device, &wgpu::Queue),
         timer: &GpuTimer,
-        (panorama, sky): (Option<&GpuTexture>, &ProceduralSkyUniform),
+        (panorama, sky): (Option<(&GpuTexture, [f32; 4])>, &ProceduralSkyUniform),
     ) -> Prepared {
         let held = (self.panorama.as_ref(), panorama);
         let held_matches = match held {
             (_, None) => None,
-            (Some((held, _)), Some(p)) => Some(*held == p.texture),
+            (Some(held), Some((p, look))) => Some(held.texture == p.texture && held.look == look),
             (None, Some(_)) => Some(false),
         };
         let held = self.procedural.iter().any(|p| p.holds == Some(*sky));
         match (plan(held, held_matches), panorama) {
-            (Bake::Panorama, Some(p)) => {
-                let cube = gpu::Cube::new(device, "Panorama Sky Reflection");
-                self.filter
-                    .bake((device, queue), timer, &cube, (Some(p), sky));
-                self.panorama = Some((p.texture.clone(), cube));
+            (Bake::Panorama, Some((p, look))) => {
+                // Another look at the held panorama is baked into its bound cube.
+                let kept = self.panorama.take().filter(|h| h.texture == p.texture);
+                let rebind = kept.is_none();
+                let cube = kept.map_or_else(
+                    || gpu::Cube::new(device, "Panorama Sky Reflection"),
+                    |held| held.cube,
+                );
+                let source = gpu::Source::Panorama(p, look);
+                self.filter.bake((device, queue), timer, &cube, source);
+                self.panorama = Some(Panorama {
+                    texture: p.texture.clone(),
+                    cube,
+                    look,
+                });
                 Prepared {
                     baked: true,
-                    rebind: true,
+                    rebind,
                     switched: false,
                 }
             }
@@ -134,8 +150,9 @@ impl SkyReflection {
                 let (slot, prepared) = procedural_step(&holds, self.current, sky);
                 if prepared.baked {
                     let target = &mut self.procedural[slot];
+                    let source = gpu::Source::Procedural(sky);
                     self.filter
-                        .bake((device, queue), timer, &target.cube, (None, sky));
+                        .bake((device, queue), timer, &target.cube, source);
                     target.holds = Some(*sky);
                 }
                 self.current = slot;
@@ -153,6 +170,14 @@ mod tests;
 #[cfg(test)]
 #[path = "gpu_tests.rs"]
 mod gpu_tests;
+
+#[cfg(test)]
+#[path = "look_gpu_tests.rs"]
+mod look_gpu_tests;
+
+#[cfg(test)]
+#[path = "panorama_gpu_tests.rs"]
+mod panorama_gpu_tests;
 
 #[cfg(test)]
 #[path = "settings_gpu_tests.rs"]
