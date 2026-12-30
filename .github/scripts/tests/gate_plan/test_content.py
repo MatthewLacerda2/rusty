@@ -1,4 +1,4 @@
-"""What a changed shader or test game runs (`gate_content.py`)."""
+"""What a changed test game runs (`gate_content.py`)."""
 
 from __future__ import annotations
 
@@ -7,14 +7,13 @@ import unittest
 
 import gate_content
 import gate_plan
-import gate_readers
+import gate_run
 
 from .fixtures import CI
 from .test_workspace import SOURCES
 from .test_workspace import plan as today
 
-MEMBERS = {"": "rusty", "crates/a": "a", "crates/render": "rusty-render", "crates/shadergen": "rusty-shadergen"}
-SHADER = "engine/shaders/sky/look.wgsl"
+MEMBERS = {"": "rusty", "crates/a": "a"}
 
 
 def plan(path: str, **sources: str) -> gate_plan.Plan:
@@ -30,44 +29,6 @@ def ran(p: gate_plan.Plan) -> list[tuple[str, str | None]]:
 
 def test(literal: str) -> str:
     return f"#[test]\nfn t() {{ {literal}; }}"
-
-
-class Shaders(unittest.TestCase):
-    def test_a_shader_runs_the_crates_it_is_the_source_of_and_compiles_no_rust(self):
-        p = plan(SHADER)
-        self.assertEqual((p.fallback, p.crates), (None, ["rusty-render", "rusty-shadergen"]))
-        self.assertEqual((p.clippy, p.doc, p.code), (False, False, True))
-
-    def test_a_test_naming_the_file_or_the_folder_runs_by_its_module(self):
-        for literal in ('include_str!("../../../engine/shaders/sky/look.wgsl")', '"sky/look.wgsl"',
-                        '"engine/shaders"', 'root().join("engine").join("shaders")', '"../engine/shaders/"'):
-            with self.subTest(literal=literal):
-                p = plan(SHADER, a__mirror_tests=test(literal))
-                self.assertEqual((p.crates, ran(p)), (["rusty-render", "rusty-shadergen"], [("a", "mirror_tests")]))
-
-    def test_another_shader_of_the_name_is_no_reader(self):
-        for literal in ('"engine/shaders/look.wgsl"', '"dusky/look.wgsl"', '"engine/shaders/sky"', '"assets/shaders"'):
-            with self.subTest(literal=literal):
-                self.assertEqual(ran(plan(SHADER, a__mirror_tests=test(literal))), [])
-
-    def test_production_code_that_reads_it_runs_its_crate(self):
-        self.assertIn("a", plan(SHADER, a__load='fn f() { "engine/shaders"; }').crates)
-
-    def test_a_helper_that_reads_it_and_a_file_that_is_no_shader_run_everything(self):
-        self.assertIsNotNone(plan(SHADER, t__common__mod='pub fn f() { "engine/shaders"; }').fallback)
-        self.assertIsNotNone(plan("engine/shaders/notes.txt").fallback)
-
-    def test_every_file_naming_a_shader_of_today_is_in_its_plan(self):
-        # Found independently: a line of code outside the two crates holding the path.
-        root = gate_plan.ROOT / gate_content.SHADERS
-        for shader in ("common.wgsl", "sky/look.wgsl", "forward/lightmap.wgsl", "forward/specular_aa.wgsl"):
-            self.assertTrue((root / shader).is_file())
-            p = today(gate_content.SHADERS + shader)
-            for file, text in SOURCES.items():
-                if f"engine/shaders/{shader}" in "\n".join(l.split("//")[0] for l in text.splitlines()):
-                    with self.subTest(shader=shader, file=file):
-                        crate = next((c for c in p.crates if file.startswith(f"crates/{c.removeprefix('rusty-')}/")), None)
-                        self.assertTrue(crate or file in {r.file for r in p.readers})
 
 
 class Games(unittest.TestCase):
@@ -88,8 +49,41 @@ class Games(unittest.TestCase):
         self.assertNotIn(("rusty", "gpu::test_games::shots"), ran(p))
 
     def test_the_shared_scripts_run_every_game(self):
-        self.assertEqual(ran(plan("games/shared/hud.lua", a__hud_tests=test('"games/shared"'))),
-                         [("a", "hud_tests"), ("rusty", "gpu::test_games")])
+        p = plan("games/shared/hud.lua", a__hud_tests=test('"games/shared"'))
+        self.assertEqual(ran(p), [("rusty", "gpu::test_games"), ("a", "hud_tests")])
+        self.assertNotIn(" - ", gate_run.picked(p))
+
+    def test_the_shared_scripts_production_reader_runs_as_a_change_to_it(self):
+        p = plan("games/shared/hud.lua", a__copy='pub fn copy() { let from = "games/shared"; }\n#[cfg(test)]\nmod tests {\n#[test]\nfn t() {}\n}')
+        self.assertEqual((p.fallback, p.crates), (None, ["a"]))
+        self.assertIn("game", today("games/shared/hud.lua").modules["rusty-dev"])
+
+    def test_the_generator_runs_every_game_and_no_other_change_plays_one(self):
+        for path in ("crates/dev/src/game/generate.rs", "src/bin/game.rs"):
+            with self.subTest(path=path):
+                p = today(path)
+                self.assertEqual(p.games, {gate_content.PLAY_TESTS})
+                self.assertNotIn(" - ", gate_run.picked(p))
+                self.assertIn("gpu::test_games", {r.module for r in p.readers})
+        self.assertIn(self.left_out(gate_content.EVERY_GAME), gate_run.picked(gate_plan.Plan(crates=["rusty"])))
+        self.assertNotIn("test_games", gate_run.picked(today("crates/render/src/ibl/realtime/refresh.rs")))
+
+    @staticmethod
+    def left_out(*kept: str) -> str:
+        """The play tests taken out of a plan, all but `kept`."""
+        return ") - (package(=rusty) & test(/^gpu::test_games::[^:]+$/)" + "".join(f" - test(={t})" for t in sorted(kept)) + ")"
+
+    def test_the_play_tests_own_code_plays_the_heaviest_game(self):
+        for file in ("mod", "budget", "measure"):
+            with self.subTest(file=file):
+                p = today(f"tests/gpu/test_games/{file}.rs")
+                self.assertIn(self.left_out(gate_content.EVERY_GAME, "gpu::test_games::grove"), gate_run.picked(p))
+        self.assertEqual(today("tests/gpu/test_games/station_x.rs").games, set())
+        self.assertRegex(SOURCES[gate_content.PLAY_FILE], r"\n    grove,\n")
+
+    def test_a_game_beside_the_play_tests_code_plays_the_two(self):
+        p = today("games/city/recipe.lua", "tests/gpu/test_games/budget.rs")
+        self.assertIn(self.left_out(gate_content.EVERY_GAME, "gpu::test_games::city", "gpu::test_games::grove"), gate_run.picked(p))
 
     def test_a_file_of_no_game_is_not_placed(self):
         self.assertIn("no rule names it", plan("games/notes.txt").fallback)

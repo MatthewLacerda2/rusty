@@ -22,22 +22,22 @@ From the files the branch changes against its merge base with `origin/main`
   here even though only the changed crates' tests run. A change under `tools/lint`
   alone runs only `tools/lint`'s clippy, the line of the `Makefile`'s recipe that
   names it.
-- **The tests of each workspace crate that holds a changed file**, as `make test`
-  runs them: the same runs over the whole workspace, in the same parts (the `dev`
-  suite in `make test`'s partitions, so no run outgrows one cloud tool call), with
-  nextest's `package(...)` filter narrowing which tests *run*, not what is built. A
-  `-p <crate>` build is not the configuration `make test` builds: cargo unifies
-  features only across the selected packages. The doctests run whole, for the same
-  reason. The crate of a path is the deepest member directory `cargo metadata` lists
-  above it; the root package holds `src/`, so the whole integration binary runs only
-  when that changed.
-- **A shader, a test game, a test of the root package** (`engine/shaders/`, `games/`,
-  `tests/`) by what `gate_content.py` finds: the two crates a shader is the source of
-  and the tests that read it, the game's own play test, the test's own module.
-- **Markdown that code reads** (`ci.yml`'s `code` filter) runs the tests that read it,
-  found in the sources (`gate_readers.py`).
+- **The tests a changed file can break, by module** (`gate_modules.py`): those of its own
+  module folder and of the files that name what it exports, in any crate. A crate whose
+  tests take under a minute runs whole. A file everything goes through (a crate root, a
+  name most of the workspace says) runs its own and a few whole-frame tests, the smoke
+  set. They run as `make test` runs them: the same runs over the whole workspace, in the
+  same parts, with nextest's filter narrowing which tests *run*, not what is built. A
+  `-p <crate>` build is not the configuration `make test` builds: cargo unifies features
+  only across the selected packages. The doctests run, whole, when a crate does: none is
+  in a crate whose tests are narrowed. The crate of a path is the deepest member directory
+  `cargo metadata` lists above it.
+- **A shader** by the pipelines built from it (`gate_shaders.py`); **a test game, a test of
+  the root package** (`games/`, `tests/`) by what `gate_content.py` finds.
+- **Markdown that code reads** (`ci.yml`'s `code` filter), and a file beside a crate's
+  sources, runs the tests that read it, found in the sources (`gate_readers.py`).
 - **A `.rs` a test of the root package guards** (its `//! guards:` line, for a list or
-  shape of another crate's) runs that test's module too. A coder's plan alone.
+  shape of another crate's) runs that test's module too.
 - **`doc`** when any `.rs` of the workspace changed; **`fuzz-check`** when the
   diff matches `ci.yml`'s `fuzz` filter; **`deny`** when `deny.toml` changed.
 
@@ -50,13 +50,10 @@ path outside a crate that no rule here names (the rest of `engine/`: read by man
 crates), a tooling file a Rust test runs or reads, the plan's own code, and a
 `cargo metadata` that fails.
 
-**CI asks with `dependents`** (`ci_plan.py`; the crates' edges, `edges`), a coder
-without: a path means the same to both, and CI then also runs the tests of every crate
-that depends on a changed one, the last look before `main`. A crate that names a
-changed one only for its tests (`[dev-dependencies]`) is run, and what depends on
-*it* is not: nothing of the change is in what it builds for others. The root package
-depends on every crate, so its integration tests run for any of them; its GPU tests
-only when a crate they reach changed, read from their sources (`gate_gpu.py`), or as above.
+**One plan, every caller**: a coder's `make gates`, CI and the queue (`ci_plan.py`) and
+`make test-gpu PR=` (`bench/gpu_plan.py`) run what this says and no more. What it misses,
+the nightly run of `main` finds within a day (`main-health.sh`), so no full run is added
+before a merge (#3266). It is a union over the paths: a train's holds each member's.
 Stdlib only.
 """
 
@@ -70,8 +67,10 @@ from pathlib import Path
 
 import fuzz_gate
 import gate_content
-import gate_gpu
+import gate_modules
+import gate_names
 import gate_readers
+import gate_shaders
 
 ROOT = fuzz_gate.ROOT
 CI = ".github/workflows/ci.yml"
@@ -116,27 +115,11 @@ class Plan:
     deny: bool = False
     code: bool = False  # CI's `code` filter matches: CI builds, tests and denies this diff
     crates: list[str] = field(default_factory=list)  # whose tests run whole
-    changed: list[str] = field(default_factory=list)  # of those, the ones the diff itself changes
     readers: list[gate_readers.Reader] = field(default_factory=list)  # whose `module` tests run
-    why: dict[str, str] = field(default_factory=dict)  # a reader's file → what it reads
-    root_skips_gpu: bool = False
-
-
-@dataclass(frozen=True)
-class Uses:
-    """The workspace crates one crate names: to build, and for its own tests alone."""
-
-    build: frozenset[str] = frozenset()
-    tests: frozenset[str] = frozenset()
-
-
-def dependents(changed: set[str], uses: dict[str, Uses]) -> set[str]:
-    """`changed` and every crate built from one of them, then each crate whose tests
-    are (module docstring: a test-only edge is not followed further)."""
-    built = set(changed)
-    while more := {name for name, u in uses.items() if u.build & built} - built:
-        built |= more
-    return built | {name for name, u in uses.items() if u.tests & built}
+    why: dict[str, str] = field(default_factory=dict)  # a reader's file → the changed path it is there for
+    smoke: str | None = None  # why the smoke set runs
+    modules: dict[str, list[str]] = field(default_factory=dict)  # crate → what the readers run, folders folded
+    games: set[str] = field(default_factory=set)  # the play tests asked for (`gate_content.asked`)
 
 
 def matches(path: str, glob: str) -> bool:
@@ -217,10 +200,9 @@ def makefile_text_change(paths: list[str], against: str | None = None) -> bool:
 
 
 def plan(paths: list[str], members: dict[str, str], ci_yml: str, makefile_text: bool = False,
-         sources: dict[str, str] | None = None, uses: dict[str, Uses] | None = None) -> Plan:
-    """Which gates `paths` can break. Needs no git or cargo; `sources` (path → text)
-    are read from the checkout when not given, and only if the plan needs them. `uses`,
-    CI's `dependents` switch, runs the crates that depend on a changed one too.
+         sources: dict[str, str] | None = None, shaders: dict[str, str] | None = None, root: Path = ROOT) -> Plan:
+    """Which gates `paths` can break. Needs no git or cargo; `sources` and `shaders` (path →
+    text) are read from the checkout at `root` when not given, and only if the plan needs them.
 
     `makefile_text`: the `Makefile`'s change moves text only (`makefile_text_only`). Then it
     plans nothing of its own: `quick-gates` already runs `scripts`, the gate mirror that
@@ -228,13 +210,24 @@ def plan(paths: list[str], members: dict[str, str], ci_yml: str, makefile_text: 
     out = Plan()
     read_md = code_read_markdown(ci_yml)
     crates: set[str] = set()
-    found: set[gate_readers.Reader] = set()
-    loaded = [sources] if sources is not None else []
+    found: dict[gate_readers.Reader, None] = {}
+    loaded: list[gate_names.Names] = []
 
-    def all_sources() -> dict[str, str]:
+    def names() -> gate_names.Names:
         if not loaded:
-            loaded.append(gate_readers.load(ROOT, members))
+            loaded.append(gate_names.of(members, gate_readers.load(root, members) if sources is None else sources))
         return loaded[0]
+
+    def take(path: str, picked: gate_modules.Picked) -> None:
+        crates.update([picked.whole] if picked.whole else [])
+        out.smoke = out.smoke or picked.smoke
+        add(path, picked.readers)
+
+    def add(path: str, readers: list[gate_readers.Reader]) -> None:
+        out.games |= {gate_content.asked(path, readers)} - {None}
+        for r in readers:
+            found[r] = None
+            out.why.setdefault(r.file, path)
 
     def cannot(path: str, why: str) -> Plan:
         return Plan(fallback=f"the plan cannot place {path}: {why}")
@@ -244,41 +237,44 @@ def plan(paths: list[str], members: dict[str, str], ci_yml: str, makefile_text: 
             continue
         why = next((why for glob, why in FALLBACK if matches(path, glob)), None)
         crate = crate_of(path, members)
+        rust = path.endswith(".rs")
         if path == "build.rs" or (path.endswith("/build.rs") and path.rsplit("/", 1)[0] in members):
             why = "a build script"
         if why is not None:
             return cannot(path, why)
-        # CI needs no guard: it runs the whole root package for any crate that depends.
-        if uses is None and path.endswith(".rs"):
-            for r in gate_readers.guarding(path, all_sources()):
-                found.add(r)
-                out.why.setdefault(r.file, path)
-        if path.endswith(".md"):
-            glob = next((g for g in read_md if matches(path, g)), None)
-            if glob is None:
-                continue
-            these = gate_readers.readers(path, glob, members, all_sources())
+        glob = next((g for g in read_md if matches(path, g)), None)
+        if path.endswith(".md") and glob is None:
+            continue
+        out.clippy |= rust and crate is not None
+        out.doc |= rust and crate is not None
+        if rust:
+            add(path, gate_readers.guarding(path, names().sources))
+        if path.startswith(gate_content.GENERATOR):
+            add(path, gate_content.every_game())
+        if glob is not None:
+            these = gate_readers.readers(path, glob, members, names().sources)
             helper = next((r.file for r in these if r.helper), None)
             if helper or not these:
                 return cannot(path, f"{helper}, a shared test helper, reads it" if helper
                               else "code reads it and no reader is found")
-            found.update(these)
-            for r in these:
-                out.why.setdefault(r.file, path)
-            continue
-        rust = path.endswith(".rs")
-        placed = place(path, members, all_sources)
-        if placed is not None:
-            crates.update(gate_content.SHADER_CRATES if path.startswith(gate_content.SHADERS) else ())
-            out.clippy |= rust
-            out.doc |= rust
-            found.update(placed)
-            for r in placed:
-                out.why.setdefault(r.file, path)
-        elif crate is not None:
-            crates.add(crate)
-            out.clippy |= rust
-            out.doc |= rust
+            read(path, these, names(), take, add)
+        elif path.startswith(gate_shaders.SHADERS) and path.endswith(".wgsl"):
+            texts = gate_shaders.load(root) if shaders is None else shaders
+            picked = gate_shaders.select(path, names(), texts)
+            if picked is None:
+                return cannot(path, "a shared test helper reads it")
+            take(path, picked)
+        elif path.startswith(gate_content.GAMES) and (these := gate_content.games(path, members, names().sources)):
+            read(path, these, names(), take, add)
+        elif path.startswith("tests/"):
+            take(path, gate_content.suite(path, members, names()))
+        elif crate is not None and rust:
+            take(path, gate_modules.select(path, names()))
+        elif crate is not None:  # beside the sources: what names it by its file's name
+            these = gate_readers.readers(path, path, members, names().sources)
+            if not these or any(r.helper for r in these):
+                crates.add(crate)
+            read(path, these, names(), take, add)
         elif any(matches(path, g) for g in QUICK_ONLY + CLIPPY_ONLY):
             out.clippy |= path in CLIPPY_ONLY
             out.lint_clippy |= rust and path.startswith(LINT)
@@ -289,58 +285,47 @@ def plan(paths: list[str], members: dict[str, str], ci_yml: str, makefile_text: 
     out.lint_clippy &= not out.clippy  # `make clippy` runs tools/lint's too
     out.fuzz = bool(fuzz_gate.touched(paths, fuzz_gate.filter_globs(ci_yml)))
     out.code = ci_builds(paths, ci_yml)
-    out.readers = sorted(found, key=lambda r: r.file)
-    embeds = {r.crate for r in found if r.module is None}
-    out.changed = sorted(crates | embeds)
-    out.crates = out.changed if uses is None else sorted(dependents(set(out.changed), uses))
-    if uses is not None:
-        engine = set(out.changed) - {ROOT_PACKAGE}
-        reached = gate_gpu.reached(all_sources(), uses) if engine else set()
-        untouched = ROOT_PACKAGE in out.crates and ROOT_PACKAGE not in out.changed
-        out.root_skips_gpu = (untouched and ROOT_PACKAGE not in embeds
-                              and reached is not None and not engine & reached)
+    out.crates = sorted(crates)
+    out.readers = [r for r in found if r.crate not in crates]
+    if out.smoke:
+        out.readers += [r for r in gate_modules.smoke(names()) if r not in out.readers and r.crate not in crates]
+    out.modules = {c: gate_modules.folded(c, {r.module for r in out.readers if r.crate == c}, names())
+                   for c in sorted({r.crate for r in out.readers})}
     return out
 
 
-def place(path: str, members: dict[str, str], sources) -> list[gate_readers.Reader] | None:
-    """The tests `gate_content` finds for a shader, a test game or a test of the root
-    package; `None` for any other path, or one it cannot place."""
-    if path.startswith(gate_content.SHADERS) and path.endswith(".wgsl"):
-        return gate_content.shaders(path, members, sources())
-    if path.startswith(gate_content.GAMES):
-        return gate_content.games(path, members, sources())
-    if path.startswith("tests/"):
-        return gate_content.suite(path, members, sources())
-    return None
+def read(path: str, readers: list[gate_readers.Reader], names: gate_names.Names, take, add) -> None:
+    """The readers of a changed file that is no source: a test by its module, the code that
+    reads it as a change to that code."""
+    for r in readers:
+        if r.module is None and not r.helper:
+            take(path, gate_modules.select(r.file, names))
+        elif r.module is not None:
+            add(path, [r])
 
 
-def metadata() -> list[dict] | str:
+def metadata(root: Path = ROOT) -> list[dict] | str:
     """The workspace's packages, from `cargo metadata`; or why it failed."""
     run = subprocess.run(["cargo", "metadata", "--no-deps", "--format-version", "1"],
-                         cwd=ROOT, capture_output=True, text=True)
+                         cwd=root, capture_output=True, text=True)
     if run.returncode != 0:
         last = (run.stderr.strip().splitlines() or ["no output"])[-1]
         return f"cargo metadata failed: {last}"
     return json.loads(run.stdout)["packages"]
 
 
-def members_of(packages: list[dict]) -> dict[str, str]:
+def members_of(packages: list[dict], root: Path = ROOT) -> dict[str, str]:
     """Member directory → name."""
     members = {}
     for pkg in packages:
-        directory = Path(pkg["manifest_path"]).parent.relative_to(ROOT).as_posix()
+        directory = Path(pkg["manifest_path"]).parent.relative_to(root).as_posix()
         members["" if directory == "." else directory] = pkg["name"]
     return members
 
 
-def uses_of(packages: list[dict]) -> dict[str, Uses]:
-    """What each member uses of the others, whatever feature or platform turns it on."""
-    names = {pkg["name"] for pkg in packages}
-    out = {}
-    for pkg in packages:
-        named = [(d["name"], d.get("kind") == "dev") for d in pkg["dependencies"] if d["name"] in names]
-        out[pkg["name"]] = Uses(frozenset(n for n, dev in named if not dev), frozenset(n for n, dev in named if dev))
-    return out
+def of(paths: list[str], packages: list[dict], makefile_text: bool = False, root: Path = ROOT) -> Plan:
+    """The plan of `paths` over the checkout at `root`, whose workspace holds `packages`."""
+    return plan(paths, members_of(packages, root), (root / CI).read_text(), makefile_text, root=root)
 
 
 def here() -> Plan:
@@ -351,5 +336,4 @@ def here() -> Plan:
     paths = fuzz_gate.changed_paths()
     if paths is None:
         return Plan(fallback="git cannot say what the branch changes (no origin/main?)")
-    ci_yml = (ROOT / CI).read_text()
-    return plan(paths, members_of(packages), ci_yml, makefile_text_change(paths))
+    return of(paths, packages, makefile_text_change(paths))

@@ -75,7 +75,7 @@ class Gate(unittest.TestCase):
         self.assertTrue(first.startswith('      - name: "${{ needs.changes.outputs.plan }}"\n'), first[:80])
 
     def test_a_plan_with_tests_and_no_shard_that_ran_one_is_red(self):
-        some = planned.line(["a"], ["rusty"], [], False)
+        some = planned.line(["a"], True)
         self.assertTrue(agrees(some))
         self.assertFalse(agrees(some, engine="false"))
         self.assertFalse(agrees("Plan whole: x.", engine="false"))
@@ -83,7 +83,7 @@ class Gate(unittest.TestCase):
 
     def test_no_plan_is_red_and_an_empty_one_is_not(self):
         self.assertFalse(agrees(""))
-        self.assertTrue(agrees(planned.line(["a"], [], [], False), engine="false"))
+        self.assertTrue(agrees(planned.line(["a"], False), engine="false"))
 
 
 if __name__ == "__main__":

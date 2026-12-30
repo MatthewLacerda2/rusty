@@ -28,6 +28,16 @@ impl Folded {
         self.0.values().sum()
     }
 
+    /// Each function's samples as the one running.
+    pub fn own(&self) -> BTreeMap<&str, u64> {
+        let mut own = BTreeMap::new();
+        for (stack, &n) in &self.0 {
+            let leaf = stack.rsplit(';').next().unwrap_or(stack);
+            *own.entry(leaf).or_default() += n;
+        }
+        own
+    }
+
     pub fn text(&self) -> String {
         let mut out = String::new();
         for (stack, n) in &self.0 {
@@ -37,19 +47,15 @@ impl Folded {
     }
 
     pub fn tops(&self) -> (Ranked, Ranked) {
-        let mut own: BTreeMap<&str, u64> = BTreeMap::new();
         let mut total: BTreeMap<&str, u64> = BTreeMap::new();
         for (stack, &n) in &self.0 {
             let frames: Vec<&str> = stack.split(';').collect();
-            if let Some(leaf) = frames.last() {
-                *own.entry(leaf).or_default() += n;
-            }
             // A set: a recursive function counts once a sample in total time.
             for f in frames.into_iter().collect::<BTreeSet<_>>() {
                 *total.entry(f).or_default() += n;
             }
         }
-        (ranked(own), ranked(total))
+        (ranked(self.own()), ranked(total))
     }
 
     pub fn tables(&self, head: &str) -> String {
