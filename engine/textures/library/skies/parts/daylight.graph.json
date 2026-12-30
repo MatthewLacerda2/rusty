@@ -11,6 +11,7 @@
     "horizon": {"type": "color", "default": "#a9c6e4"},
     "haze_colour": {"type": "color", "default": "#c4d3e2"},
     "sunward": {"type": "color", "default": "#c4d3e2"},
+    "sun_brightness": {"type": "number", "default": 20000, "min": 0, "max": 65504},
     "sunward_amount": {"type": "number", "default": 0.0, "min": 0, "max": 1},
     "glow": {"type": "color", "default": "#fff2d6"},
     "sun_colour": {"type": "color", "default": "#fffdf4"},
@@ -39,7 +40,7 @@
     {"id": "f_glow", "op": "expression", "expr": "0.22 * pow(max(a, 0), 12) + 0.45 * pow(max(a, 0), 180)", "inputs": ["mu"]},
     {"id": "sky_glow", "op": "mix", "mode": "mix", "inputs": ["sky_hazed", "c_glow", "f_glow"]},
     {"id": "c_sun", "op": "constant", "color": {"param": "sun_colour"}},
-    {"id": "f_sun", "op": "expression", "expr": "smoothstep(0.99988, 0.99994, a) + 0.55 * smoothstep(0.9992, 0.99995, a)", "inputs": ["mu"]},
+    {"id": "f_sun", "op": "expression", "expr": "0.55 * smoothstep(0.9992, 0.99995, a)", "inputs": ["mu"]},
     {"id": "f_sun_c", "op": "expression", "expr": "clamp(a, 0, 1) * (1 - smoothstep(-0.004, 0.012, -b.g))", "inputs": ["f_sun", "dir"]},
     {"id": "sky_sun", "op": "mix", "mode": "mix", "inputs": ["sky_glow", "c_sun", "f_sun_c"]},
     {"id": "uv_high", "op": "graph", "path": "engine/textures/library/skies/parts/layer_uv.graph.json", "params": {"scale": 0.22}, "inputs": ["dir"]},
@@ -83,7 +84,8 @@
     {"id": "c_ground", "op": "constant", "color": {"param": "ground"}},
     {"id": "f_ground", "op": "expression", "expr": "smoothstep(0.0, 0.14, -a.g)", "inputs": ["dir"]},
     {"id": "land", "op": "mix", "mode": "mix", "inputs": ["sky_cloud", "c_ground", "f_ground"]},
-    {"id": "out", "op": "graph", "path": "engine/textures/library/skies/parts/dither.graph.json", "inputs": ["land"]}
+    {"id": "f_disc", "op": "expression", "expr": "smoothstep(0.999985, 0.999993, a) * (1 - smoothstep(-0.004, 0.012, -b.g)) * pow(clamp(1 - c, 0, 1), 8) * (1 - d)", "inputs": ["mu", "dir", "f_cloud", "f_high_cloud"]},
+    {"id": "out", "op": "expression", "r": "a.r + b.r * c * k1", "g": "a.g + b.g * c * k1", "b": "a.b + b.b * c * k1", "k1": {"param": "sun_brightness"}, "inputs": ["land", "c_sun", "f_disc"]}
   ],
   "output": "out"
 }
