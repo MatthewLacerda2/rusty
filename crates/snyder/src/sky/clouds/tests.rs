@@ -1,5 +1,4 @@
 use std::f64::consts::TAU;
-use std::sync::OnceLock;
 
 use super::*;
 use crate::sky::air::toward;
@@ -10,10 +9,13 @@ const CUMULUS: [f64; 3] = [0.0, 1.0, 0.0];
 const NOON: &str = "2026-06-21T12:00Z";
 const DARK: &str = "2026-08-13T00:00Z";
 
+thread_local! {
+    /// Made once a test: they are the same for every sky.
+    static NOISES: &'static Noises = Box::leak(Box::new(Noises::new()));
+}
+
 fn noises() -> &'static Noises {
-    // lint: allow(test-static-write) one constant value whoever fills it first
-    static NOISES: OnceLock<Noises> = OnceLock::new();
-    NOISES.get_or_init(Noises::new)
+    NOISES.with(|noises| *noises)
 }
 
 fn asked(cover: f64, shares: [f64; 3], seed: u64) -> Asked {
