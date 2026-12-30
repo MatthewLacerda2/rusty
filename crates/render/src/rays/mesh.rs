@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use glam::Vec3;
 
 use super::build::{build, Node};
@@ -60,7 +62,6 @@ impl Tri {
         [self.a, self.b, self.c].map(Vec3::from_array)
     }
 
-    #[cfg(any(test, feature = "dev"))]
     pub(crate) fn run(&self) -> u32 {
         self.word_a & LOW
     }
@@ -74,11 +75,28 @@ pub(crate) struct MeshTree {
     pub uvs: Vec<TriUv>,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct Runs {
+    /// Triangles, their run.
+    pub spans: Vec<(u32, u32)>,
+    pub count: u32,
+}
+
+impl Runs {
+    fn of(tris: &[Tri]) -> Self {
+        let same = tris.chunk_by(|a, b| a.run() == b.run());
+        let spans: Vec<_> = same.map(|s| (s.len() as u32, s[0].run())).collect();
+        let count = spans.iter().map(|s| s.1 + 1).max().unwrap_or(0);
+        Self { spans, count }
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct Extent {
     pub root: Option<Node>,
     pub nodes: u32,
     pub tris: u32,
+    pub runs: Arc<Runs>,
 }
 
 impl MeshTree {
@@ -87,6 +105,7 @@ impl MeshTree {
             root: self.nodes.first().copied(),
             nodes: self.nodes.len() as u32,
             tris: self.tris.len() as u32,
+            runs: Arc::new(Runs::of(&self.tris)),
         }
     }
 

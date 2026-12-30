@@ -29,7 +29,7 @@ pub(super) fn in_order(trees: &Trees) -> (Roots, u32) {
     let (mut node, mut tri) = (0, 0);
     let roots = trees.iter().map(|(&mesh, tree)| {
         let extent = tree.extent();
-        let root = Root::of(extent, node, tri);
+        let root = Root::of(extent.clone(), node, tri);
         (node, tri) = (node + extent.nodes, tri + extent.tris);
         (mesh, root)
     });
@@ -47,7 +47,7 @@ fn put<T: Copy + Default>(all: &mut Vec<T>, at: u32, items: impl ExactSizeIterat
 pub(super) fn pack(trees: &Trees, roots: &Roots, tops: [(u32, &[Placed]); 2]) -> Packed {
     let mut p = Packed::default();
     for (mesh, tree) in trees {
-        let Some(&Some(root)) = roots.get(mesh) else {
+        let Some(Some(root)) = roots.get(mesh) else {
             continue;
         };
         let nodes = tree.nodes.iter().map(|n| n.moved((root.at, root.tri)));
