@@ -9,9 +9,10 @@ use glam::Vec3;
 
 use crate::Sh9;
 use rusty_asset::convert::{source_digest, texture_ref, Seen};
-use rusty_asset::sidecar::{meta_path, TextureSettings};
+use rusty_asset::sidecar::{meta_path, TextureSettings, TextureType};
 use rusty_asset::texture_import::{self, Texels, TextureKind};
 use rusty_asset::MapRef;
+use rusty_core::color::luminance;
 use rusty_core::fs::freshness::Freshness;
 use rusty_core::fs::written::Stale;
 use rusty_core::project;
@@ -180,13 +181,40 @@ pub(crate) fn is_projected(path: &str) -> bool {
 }
 
 fn decode(file: &Path, settings: &TextureSettings) -> Option<Sh9> {
-    // Uncompressed and taken raw (bytes over 255, no sRGB decode), as the sky pass samples it.
+    // Bytes undecoded, unlike the sky pass.
     let loaded = texture_import::load(file, settings, TextureKind::Colour, false)?;
     let Texels::Image(image) = loaded.texels else {
         return None;
     };
-    let rgba = image.to_rgba8();
-    Some(project(rgba.width(), rgba.height(), rgba.as_raw()))
+    let size = (image.width(), image.height());
+    if !texture_import::is_hdr(image.color()) {
+        return Some(project(size, bytes(image.to_rgba8().as_raw())));
+    }
+    let top = match settings.texture_type {
+        TextureType::Default => f32::MAX,
+        TextureType::NormalMap | TextureType::SingleChannel => 1.0,
+    };
+    let floats = image.into_rgb32f();
+    let texels = floats
+        .pixels()
+        .map(|p| Vec3::from(p.0).min(Vec3::splat(top)));
+    Some(project(size, texels.map(capped)))
+}
+
+/// Luminance before the exposure: uncapped, a sun disc lights twice, and rings.
+pub const AMBIENT_TEXEL_CAP: f32 = 1000.0;
+
+fn capped(rgb: Vec3) -> Vec3 {
+    let luminance = luminance(rgb);
+    match luminance > AMBIENT_TEXEL_CAP {
+        true => rgb * (AMBIENT_TEXEL_CAP / luminance),
+        false => rgb,
+    }
+}
+
+pub(super) fn bytes(rgba: &[u8]) -> impl Iterator<Item = Vec3> + '_ {
+    rgba.chunks_exact(4)
+        .map(|p| Vec3::new(p[0] as f32, p[1] as f32, p[2] as f32) / 255.0)
 }
 
 #[cfg(test)]
@@ -197,11 +225,11 @@ pub(super) fn decodes() -> usize {
 /// L2 needs far fewer rows, and summing blocks is cheap.
 const ROWS: u32 = 128;
 
-pub(super) fn project(w: u32, h: u32, rgba: &[u8]) -> Sh9 {
+pub(super) fn project((w, h): (u32, u32), texels: impl Iterator<Item = Vec3>) -> Sh9 {
     let side = (h / ROWS).max(1);
     let gw = w.div_ceil(side);
     let mut sh = Sh9::zero();
-    for (i, (rgb, weight)) in blocks(w, h, rgba, side).into_iter().enumerate() {
+    for (i, (rgb, weight)) in blocks((w, h), texels, side).into_iter().enumerate() {
         let (bx, by) = (i as u32 % gw, i as u32 / gw);
         let centre = |b: u32, n: u32| ((b * side) as f32 + ((b + 1) * side).min(n) as f32) * 0.5;
         let theta = centre(by, h) / h as f32 * PI;
@@ -215,7 +243,7 @@ pub(super) fn project(w: u32, h: u32, rgba: &[u8]) -> Sh9 {
     sh
 }
 
-fn blocks(w: u32, h: u32, rgba: &[u8], side: u32) -> Vec<(Vec3, f32)> {
+fn blocks((w, h): (u32, u32), texels: impl Iterator<Item = Vec3>, side: u32) -> Vec<(Vec3, f32)> {
     let (gw, gh) = (w.div_ceil(side), h.div_ceil(side));
     // A texel's solid angle: 2π/w of its row's `cos θ` span; a constant image projects exactly.
     let band = |y: u32| (y as f32 / h as f32 * PI).cos();
@@ -223,9 +251,8 @@ fn blocks(w: u32, h: u32, rgba: &[u8], side: u32) -> Vec<(Vec3, f32)> {
         .map(|y| (band(y) - band(y + 1)) * 2.0 * PI / w as f32)
         .collect();
     let mut blocks = vec![(Vec3::ZERO, 0.0f32); (gw * gh) as usize];
-    for (i, p) in rgba.chunks_exact(4).enumerate() {
+    for (i, rgb) in texels.enumerate() {
         let (x, y) = (i as u32 % w, i as u32 / w);
-        let rgb = Vec3::new(p[0] as f32, p[1] as f32, p[2] as f32) / 255.0;
         let block = &mut blocks[((y / side) * gw + x / side) as usize];
         let weight = rows[y as usize];
         block.0 += rgb * weight;
@@ -234,6 +261,9 @@ fn blocks(w: u32, h: u32, rgba: &[u8], side: u32) -> Vec<(Vec3, f32)> {
     blocks
 }
 
+#[cfg(test)]
+#[path = "hdr_tests.rs"]
+mod hdr_tests;
 #[cfg(test)]
 #[path = "panorama_tests.rs"]
 mod tests;

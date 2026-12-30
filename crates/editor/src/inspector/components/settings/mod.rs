@@ -1,5 +1,6 @@
 mod ambient;
 mod sky;
+mod skybox;
 
 use egui_phosphor::regular as icon;
 use glam::Vec3;
@@ -37,7 +38,7 @@ pub fn draw(ui: &mut egui::Ui, scene: &mut Scene) {
     );
 }
 
-/// The skybox path and the ambient colour and intensity, each written through its
+/// The skybox path and its look, and the ambient colour and intensity, each written through its
 /// `authoring::environment` op, the one `Lighting.Set*` calls.
 fn draw_environment(ui: &mut egui::Ui, scene: &mut Scene) {
     let t = theme::from_ui(ui);
@@ -50,8 +51,11 @@ fn draw_environment(ui: &mut egui::Ui, scene: &mut Scene) {
     });
     ui.colored_label(
         t.text_secondary,
-        "Provide a path to a panoramic image\n(e.g. assets/textures/sky.png)",
+        "Provide a path to a panoramic image\n(e.g. assets/textures/sky.hdr)",
     );
+    if !scene.skybox_path.is_empty() {
+        skybox::draw(ui, scene);
+    }
     ui.add_space(8.0);
 
     ambient::draw(ui, scene);

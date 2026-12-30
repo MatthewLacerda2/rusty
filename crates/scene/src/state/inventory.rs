@@ -8,6 +8,7 @@ macro_rules! authored_fields {
         $then! {
             authored {
                 skybox_path: String => eq;
+                skybox: crate::SkyboxSettings => eq_or_bytes;
                 ambient_color: glam::Vec3 => eq_or_bytes;
                 ambient_intensity: f32 => eq_or_bytes;
                 ambient: crate::AmbientSettings => eq_or_bytes;
@@ -103,7 +104,6 @@ authored_fields!(scene_state {
         lighting_bake_running: Frame, No;
         lighting_bake_requested: Request, No;
         lighting_bake_status: Frame, No;
-        lighting_queue_requested: Request, No;
         lighting_queue: Frame, No;
     }
 });

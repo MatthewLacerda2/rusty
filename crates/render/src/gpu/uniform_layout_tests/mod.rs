@@ -98,6 +98,7 @@ fn camera_uniform_matches_wgsl_layout() {
 fn lighting_uniform_matches_wgsl_layout() {
     let pairs = [
         ("sky", offset_of!(LightingUniform, sky)),
+        ("panorama", offset_of!(LightingUniform, panorama)),
         ("dir_lights", offset_of!(LightingUniform, dir_lights)),
         (
             "num_dir_lights",

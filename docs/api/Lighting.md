@@ -908,7 +908,7 @@ lighting settings (above), whose defaults are the ones listed here.
   the texture each map names, not a texture's pixels, a surface shader's name, params, textures
   and the UVs it reads, not its module; its Cast Shadows, Scale In Lightmap and Receive Global Illumination),
   each taken light's matrix and baked fields (type, mode, colour, intensity, range, cones,
-  area size), the environment (the ambient mode and colours, the skybox path and
+  area size), the environment (the ambient mode and colours, the skybox path and look and the
   procedural sky, an Ambient light), and the settings it baked with. When the scene no
   longer matches, the lightmaps are **out of date**: they still draw, nothing is refused,
   and a rebake brings them back. The console says it once when a scene loads stale and
@@ -1430,9 +1430,10 @@ steps too. Lists of "heaviest first" keep the top 20; the counts hold them all.
 
 The scene's sky and ambient light (#1612), Unity's `RenderSettings.skybox`,
 `ambientLight`, `ambientIntensity` and `ambientMode` with its sky, equator and ground
-colours (#1647), and the procedural sky's look (#1620),
+colours (#1647), the panorama's exposure, rotation and tint, Unity's *Skybox/Panoramic*
+(#3257), and the procedural sky's look (#1620),
 Unity's *Skybox/Procedural* tint and ground with HDRP's *Cloud Layer* coverage and
-opacity. They are the scene file's `skybox_path`, `ambient_color`,
+opacity. They are the scene file's `skybox_path`, `skybox`, `ambient_color`,
 `ambient_intensity`, `ambient` and `sky` blocks, the same fields the editor's **Scene
 Settings** panel (the Inspector with nothing selected) edits, through the same
 write: **save the scene** to keep a change. Unlike the bakes they are in every build,
@@ -1443,6 +1444,12 @@ during Play goes back on Stop, as every scene edit does.
 |---|---|---|
 | `Lighting.GetSkybox` | `()` | the panorama's path, `""` for the procedural sky |
 | `Lighting.SetSkybox` | `(path)` | — |
+| `Lighting.GetSkyboxExposure` | `()` | number |
+| `Lighting.SetSkyboxExposure` | `(exposure)` | — |
+| `Lighting.GetSkyboxRotation` | `()` | degrees, from `0` up to `360` |
+| `Lighting.SetSkyboxRotation` | `(degrees)` | — |
+| `Lighting.GetSkyboxTint` | `()` | `r, g, b` |
+| `Lighting.SetSkyboxTint` | `(r, g, b)` | — |
 | `Lighting.GetAmbientColor` | `()` | `r, g, b` |
 | `Lighting.SetAmbientColor` | `(r, g, b)` | — |
 | `Lighting.GetAmbientIntensity` | `()` | number |
@@ -1471,6 +1478,21 @@ during Play goes back on Stop, as every scene edit does.
   sky's reflection cube from it, so reflections follow. `""` (or `nil`) goes back to
   the procedural sky (below). A path that loads
   nothing draws the renderer's fallback texture, as it would from the scene file.
+  An `.hdr` or `.exr` ([`Assets`](Assets.md)) is linear radiance and keeps its full range on
+  screen, in reflections and in the `"Skybox"` ambient (up to a cap, below), so its sun is far
+  brighter than its clouds. An 8-bit image is sRGB, shown on screen as its bytes are, and holds
+  nothing above 1.
+- **The panorama's look**: every texel is multiplied by the **exposure** (default `1`, clamped
+  to `≥ 0`; the editor's slider stops at Unity's `8`) and the **tint** (default white; Unity's
+  neutral tint is mid grey, rusty's is white, linear RGB, each channel `≥ 0`). The **rotation**
+  turns the sky about Y, in degrees, wrapped into `0`–`360`, counterclockwise seen from above as
+  Unity's does and as a `Transform`'s yaw does: to keep a directional light on the sun drawn in
+  the sky, add the same degrees to the light's yaw. A NaN or infinite value changes nothing. All three act
+  on the sky drawn, what reflects it, the `"Skybox"` ambient and the bakes that read them, over HDR and
+  8-bit images alike; the product is held at `65504`, the brightest a frame holds. A change
+  re-captures the reflection cube once, so a script that turns the sky every frame re-captures
+  it every frame; the ambient follows with no new projection of the image. **The procedural sky
+  reads none of the three**, and a scene at the defaults leaves the `skybox` block out of its file.
 - **The ambient colour** is linear RGB, each channel clamped to `≥ 0`; a colour with
   a NaN or infinite channel is refused and changes nothing. **The intensity** scales
   it, clamped to `≥ 0` (NaN or `math.huge` reads as 0; the editor's slider stops at
@@ -1500,8 +1522,16 @@ during Play goes back on Stop, as every scene edit does.
   procedural setting) and never saved; a rewrite is seen as a texture's is: one the
   engine makes, or one the editor's file watch sees, while a shipped game re-reads
   nothing; a scripted ambient colour tinting the procedural sky re-projects
-  nothing. A panorama is read as the sky pass draws it (8-bit, no sRGB decode), and
-  one that cannot be read lights as the procedural sky does. A scene in `Skybox` mode
+  nothing. An HDR panorama lights with the radiance it is drawn
+  with. An 8-bit one's bytes are taken as light with no sRGB decode, where the sky pass and the
+  reflections decode them, so its mid tones light brighter than they look. One that cannot be read lights as the procedural sky does.
+  **A texel's luminance counts for at most `1000`** (`AMBIENT_TEXEL_CAP`), its hue kept, in the
+  image's own units, before the exposure. A sun disc is a directional light's to cast: at full range
+  it would light the scene a second time, and ring in the three bands. Under the cap a disc of the real
+  sun's size (0.53° across) adds about `0.02` to a surface facing it, while whatever else a
+  sky holds, where plain sky is near `1`, stays below the cap and lights at its value. The cap bounds a texel, not the disc: one drawn 5° across
+  at `1000` or more still adds about `2`, so draw a sun small, or dimmer. A panorama authored in absolute units, its plain sky
+  in the thousands, is flattened by the cap: scale its values down in the file, not with the exposure. A scene in `Skybox` mode
   with default gradient colours leaves the `ambient` block out of its file. Lightmaps and light probes, both Generate Lighting's (`Probe.Bake`)
   and the analytic fill (`Probe.BakeAnalytic`), bake from the same ambient, so an
   open lightmapped or probe-lit surface takes the light an unbaked one facing the
