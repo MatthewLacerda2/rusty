@@ -1,0 +1,72 @@
+{
+  "wear": 0.25,
+  "seed": 0,
+  "surfaces": {
+    "brick": {
+      "graph": "engine/textures/library/brick_wall.graph.json",
+      "faces": "wall",
+      "units": ["brick_w_m", "brick_h_m"],
+      "colors": ["#8e4a35", "#7a3f2c", "#9a6248", "#6b4a3e"]
+    },
+    "stone": {
+      "graph": "engine/textures/library/stone_smooth.graph.json",
+      "units": ["block_w_m", "block_h_m"],
+      "colors": ["#b3a48d", "#a89f90", "#bdb19c", "#9c917f"]
+    },
+    "sandstone": {
+      "graph": "engine/textures/library/stone_smooth.graph.json",
+      "units": ["block_w_m", "block_h_m"],
+      "colors": ["#7d5a48", "#8a6a52", "#6e4f42", "#94745c"]
+    },
+    "concrete": {
+      "graph": "engine/textures/library/concrete_poured.graph.json",
+      "units": ["panel_m"]
+    },
+    "plaster": {
+      "graph": "engine/textures/library/plaster_painted.graph.json",
+      "colors": ["#b9c2b0", "#c9bfa8", "#a9b4bd", "#c4ab98"]
+    },
+    "paint": {
+      "graph": "engine/textures/library/paint_smooth.graph.json",
+      "colors": ["#3d4a3f", "#c8c2b4", "#5a3a32", "#39424d"]
+    },
+    "metal": {
+      "graph": "engine/textures/library/metal_painted_worn.graph.json",
+      "colors": ["#3c4240", "#4a5e48", "#5b4038", "#6c7175"]
+    },
+    "wood": {
+      "graph": "engine/textures/library/wood_planks.graph.json",
+      "units": ["board_m"],
+      "colors": ["#8a5a36", "#6f4a30", "#9a724c", "#5d4636"]
+    },
+    "tile": {
+      "graph": "engine/textures/library/ceramic_tile.graph.json",
+      "units": ["unit_m"],
+      "colors": ["#cfd6d2", "#a8b8b4", "#d8cfbc", "#8fa0a8"]
+    },
+    "sidewalk": {
+      "graph": "engine/textures/library/paving_slabs.graph.json",
+      "faces": "floor",
+      "units": ["slab_m"],
+      "fit": true,
+      "colors": ["#a19d94", "#949189"]
+    },
+    "asphalt": {
+      "graph": "engine/textures/library/asphalt.graph.json",
+      "faces": "floor"
+    },
+    "ground": {
+      "graph": "engine/textures/library/ground_sand_pebbles.graph.json",
+      "faces": "floor"
+    },
+    "carpet": {
+      "graph": "engine/textures/library/fabric_carpet.graph.json",
+      "faces": "floor",
+      "colors": ["#5f6672", "#6b5148"]
+    },
+    "tread_plate": {
+      "graph": "engine/textures/library/steel_tread_plate.graph.json"
+    },
+    "glass": "keep"
+  }
+}

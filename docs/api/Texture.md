@@ -1136,6 +1136,9 @@ Slabs that fit a sidewalk: `slab_m` = its width ÷ `round(width / 1.5)`, and `ti
 of them. `Triplanar` anchors joints to the world, not to the kerb: paving that must line up
 with one needs mesh UVs in metres.
 
+`Material.ApplyStyle` ([`Material`](Material.md#texturing-a-whole-model-from-a-style-materialapplystyle))
+does all of this for a model whose materials say what surface they are.
+
 Every material is held by one test (`tests/texture_library/`): it bakes, tiles, changes
 with `wear` and the seed, keeps base colour in a physically plausible range, uses its
 roughness, normal and height ranges, tilts no more and is no rougher or smoother than its
