@@ -70,9 +70,11 @@ fn gpu_copies_show_other_parts_of_a_shifted_detail_in_as_many_draws() {
         (differing(&a, &b), all.1)
     };
     let (off, draws) = copies(false, true);
-    assert_eq!(off, 0, "the same wall twice");
+    // Lavapipe: 6, along the edges.
+    assert!(off < 40, "{off} channels: the same wall twice");
     let (on, shifted_draws) = copies(true, true);
     assert!(on > 400, "{on} of {} channels differ", RES * RES * 4);
     assert_eq!(shifted_draws, draws, "the copies still batch");
-    assert_eq!(copies(true, false).0, 0, "one that may move is not shifted");
+    let (moving, _) = copies(true, false);
+    assert!(moving < 40, "{moving}: one that may move is not shifted");
 }

@@ -47,8 +47,8 @@ pub(super) fn layer(
     let marks = row
         .marks
         .filter(|_| class == Class::Broad && style.wear > 0.0)?;
-    // What a scale does to the albedo goes by its square.
-    let strength = style.wear.sqrt().sqrt() as f32;
+    // A little wear shows most of them: the albedo moves by the scale's square, 0.7 of it at 0.25.
+    let strength = style.wear.powf(0.125) as f32;
     let layer = DetailLayer {
         tiling: [(tile / REPEAT) as f32; 2],
         shift_per_object: true,
