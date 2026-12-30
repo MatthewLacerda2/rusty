@@ -240,18 +240,21 @@ doc: ## [gate] Rustdoc with warnings denied, both feature sets
 DEFAULT_SUITE := -E 'not group(gpu*) | test(=gpu::pipelines::lazy_tests::gpu_warm_pipelines_builds_every_lazy_pipeline)'
 
 # The parts of `make test`, each a run that fits one cloud tool call on a warm build
-# (cloud-brief.md, *The container*): `default` (the default suite), `dev1` to `dev8`
-# (the `dev` suite by nextest's `--partition count:k/8`: ci.yml's four `dev` shards,
-# two local parts each, `dev<k>` and `dev<k+4>` making up shard k of 4) and `doc` (both
-# doctest runs). PART=<part> (or several, space-separated) runs only those; plain
+# (cloud-brief.md, *The container*): `default<k>` (the default suite in `DEFAULT_SPLIT`
+# parts), `dev<k>` (the `dev` suite in `DEV_SPLIT`), both by nextest's `--partition
+# count:k/n`, and `doc` (both doctest runs). Each split is a multiple of ci.yml's shard
+# count for that suite (`make scripts`), so CI's shard `j` of `m` is the parts `k` with
+# `k` = `j` (mod `m`). PART=<part> (or several, space-separated) runs only those; plain
 # `make test`, so `make gates ALL=1`, runs them all. A part that took longer than
 # gate_stamp.py's `PART_LIMIT` says so.
-TEST_PARTS := default dev1 dev2 dev3 dev4 dev5 dev6 dev7 dev8 doc
+DEFAULT_SPLIT := 2
+DEV_SPLIT := 12
+TEST_PARTS := $(addprefix default,$(shell seq $(DEFAULT_SPLIT))) $(addprefix dev,$(shell seq $(DEV_SPLIT))) doc
 ifneq ($(filter-out $(TEST_PARTS),$(PART)),)
 $(error PART=$(PART): `make test`'s parts are $(TEST_PARTS); name one or more, or leave PART out to run them all)
 endif
-# `true` when PART is unset or names part $(1), for the recipe's `if`.
-test_part = $(if $(PART),$(if $(filter $(1),$(PART)),true,false),true)
+# Succeeds when PART is unset or names part $(1), for the recipe's `if`.
+test_part = echo " $(or $(PART),$(TEST_PARTS)) " | grep -q " $(1) "
 
 # Every run goes on when one fails, as nextest does inside a run (fail-fast off), so
 # one `make test` reports every failure: each run under its own header, and the last
@@ -261,15 +264,8 @@ test: ## [gate] Engine tests (nextest) and doctests, both feature sets (the GPU 
 	@command -v cargo-nextest >/dev/null 2>&1 || { \
 		echo "test: cargo-nextest is not installed — cargo install --locked cargo-nextest"; exit 1; }
 	@failed=; $(STAMP_RESET); $(STAMP) begin $(addprefix test-,$(or $(PART),$(TEST_PARTS))); \
-	if $(call test_part,default); then echo "== make test: nextest (default)"; $(TEST) $(DEFAULT_SUITE) || failed="$$failed, default"; $(STAMP) lap test-default; fi; \
-	if $(call test_part,dev1); then echo "== make test: nextest (dev, 1/8)"; $(TEST) --features dev --partition count:1/8 || failed="$$failed, dev1"; $(STAMP) lap test-dev1; fi; \
-	if $(call test_part,dev2); then echo "== make test: nextest (dev, 2/8)"; $(TEST) --features dev --partition count:2/8 || failed="$$failed, dev2"; $(STAMP) lap test-dev2; fi; \
-	if $(call test_part,dev3); then echo "== make test: nextest (dev, 3/8)"; $(TEST) --features dev --partition count:3/8 || failed="$$failed, dev3"; $(STAMP) lap test-dev3; fi; \
-	if $(call test_part,dev4); then echo "== make test: nextest (dev, 4/8)"; $(TEST) --features dev --partition count:4/8 || failed="$$failed, dev4"; $(STAMP) lap test-dev4; fi; \
-	if $(call test_part,dev5); then echo "== make test: nextest (dev, 5/8)"; $(TEST) --features dev --partition count:5/8 || failed="$$failed, dev5"; $(STAMP) lap test-dev5; fi; \
-	if $(call test_part,dev6); then echo "== make test: nextest (dev, 6/8)"; $(TEST) --features dev --partition count:6/8 || failed="$$failed, dev6"; $(STAMP) lap test-dev6; fi; \
-	if $(call test_part,dev7); then echo "== make test: nextest (dev, 7/8)"; $(TEST) --features dev --partition count:7/8 || failed="$$failed, dev7"; $(STAMP) lap test-dev7; fi; \
-	if $(call test_part,dev8); then echo "== make test: nextest (dev, 8/8)"; $(TEST) --features dev --partition count:8/8 || failed="$$failed, dev8"; $(STAMP) lap test-dev8; fi; \
+	for k in $$(seq $(DEFAULT_SPLIT)); do if $(call test_part,default$$k); then echo "== make test: nextest (default, $$k/$(DEFAULT_SPLIT))"; $(TEST) $(DEFAULT_SUITE) --partition count:$$k/$(DEFAULT_SPLIT) || failed="$$failed, default$$k"; $(STAMP) lap test-default$$k; fi; done; \
+	for k in $$(seq $(DEV_SPLIT)); do if $(call test_part,dev$$k); then echo "== make test: nextest (dev, $$k/$(DEV_SPLIT))"; $(TEST) --features dev --partition count:$$k/$(DEV_SPLIT) || failed="$$failed, dev$$k"; $(STAMP) lap test-dev$$k; fi; done; \
 	if $(call test_part,doc); then echo "== make test: doctests (default)"; cargo test --doc --locked || failed="$$failed, doc (default)"; fi; \
 	if $(call test_part,doc); then echo "== make test: doctests (dev)"; cargo test --doc --locked --features dev || failed="$$failed, doc (dev)"; $(STAMP) lap test-doc; fi; \
 	$(STAMP) end-test "$$failed" $(or $(PART),$(TEST_PARTS)); \

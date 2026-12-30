@@ -1,47 +1,73 @@
-"""`make test`'s `dev` parts add up to the whole `dev` suite, no test twice.
+"""`make test`'s parts add up to each whole suite, no test twice.
 
-`TEST_PARTS` names the parts the ready hook and `make gates` read, and the
-`test` recipe has a line per part. nextest's `--partition count:k/n` deals the
-suite out in turn, so parts `dev1` to `devN` cover it exactly once when `devK`
-runs `count:K/N`, whatever its own stamp and failure note are named after.
+nextest's `--partition count:k/n` deals a suite out in turn, so its parts cover it
+exactly once when they run `count:1/n` to `count:n/n`. The real recipe is run here,
+`cargo` stubbed to log its arguments: once whole, and once a part at a time, by the
+names `make gates` and the ready hook read (`gate_mirror.test_parts`).
 """
 
 from __future__ import annotations
 
-import re
+import os
+import subprocess
+import tempfile
 import unittest
+from pathlib import Path
 
 import gate_mirror
 
-LINE = re.compile(r"\$\(call test_part,(dev\d+)\).*?--partition count:(\d+)/(\d+) .*?"
-                  r'failed="\$\$failed, (dev\d+)".*?lap test-(dev\d+);')
+MAKEFILE = (gate_mirror.ROOT / "Makefile").read_text()
+PARTS = gate_mirror.test_parts(MAKEFILE)
 
 
-def part_gaps(makefile: str) -> list[str]:
-    """What keeps the `dev` parts `TEST_PARTS` lists from running the suite once."""
-    listed = re.search(r"^TEST_PARTS := (.*)$", makefile, re.M)[1].split()
-    parts = [p for p in listed if p.startswith("dev")]
-    n = len(parts)
-    runs = [m.groups() for m in map(LINE.search, makefile.splitlines()) if m]
-    want = [(f"dev{k}", str(k), str(n), f"dev{k}", f"dev{k}") for k in range(1, n + 1)]
-    gaps = [] if parts == [w[0] for w in want] else [f"TEST_PARTS lists {parts}; number them dev1..dev{n}"]
-    return gaps + ([] if runs == want else [f"the recipe runs {runs}; write one line per part, `devK` running "
-                                            f"count:K/{n}, noting and lapping devK"])
+def runs(makefile: str, part: str = "") -> list[str]:
+    """The `cargo` calls `make test PART=<part>` makes, one line of arguments each."""
+    with tempfile.TemporaryDirectory() as tmp:
+        log = Path(tmp, "log")
+        for name in ("cargo", "cargo-nextest"):
+            Path(tmp, name).write_text(f'#!/bin/sh\necho "$@" >> {log}\n')
+            Path(tmp, name).chmod(0o755)
+        Path(tmp, "Makefile").write_text(makefile)
+        env = {k: v for k, v in os.environ.items() if not k.startswith(("MAKE", "MFLAGS"))}
+        env["PATH"] = f"{tmp}{os.pathsep}{env['PATH']}"
+        quiet = [f"{name}=true" for name in ("STAMP", "STAMP_RESET", "STAMP_SUMMARY")]
+        subprocess.run(["make", "-s", "-f", str(Path(tmp, "Makefile")), "test", f"PART={part}",
+                        "PROPTEST_RNG_SEED=1", *quiet], cwd=gate_mirror.ROOT, env=env, check=True,
+                       capture_output=True)
+        return log.read_text().splitlines()
+
+
+def gaps(makefile: str, calls: list[str]) -> list[str]:
+    """What keeps `calls` from running each partitioned suite once, in the split."""
+    splits = gate_mirror.test_parts(makefile)
+    found = []
+    for suite, dev in (("default", False), ("dev", True)):
+        n = sum(p.startswith(suite) and p[len(suite):].isdigit() for p in splits)
+        values = [c.split("--partition ")[1].split()[0] for c in calls
+                  if "--partition" in c and ("--features dev" in c) == dev]
+        if sorted(values) != sorted(f"count:{k}/{n}" for k in range(1, n + 1)):
+            found.append(f"{suite}: runs {values}, not count:1/{n} to count:{n}/{n} once each")
+    return found
 
 
 class TestParts(unittest.TestCase):
-    def setUp(self):
-        self.makefile = (gate_mirror.ROOT / "Makefile").read_text()
+    def test_a_whole_run_runs_each_suite_once(self):
+        self.assertEqual(gaps(MAKEFILE, runs(MAKEFILE)), [])
 
-    def test_todays_parts_run_the_dev_suite_once(self):
-        self.assertEqual(part_gaps(self.makefile), [])
+    def test_the_parts_run_one_by_one_are_the_whole_run(self):
+        by_part = [call for part in PARTS for call in runs(MAKEFILE, part)]
+        self.assertEqual(sorted(by_part), sorted(runs(MAKEFILE)))
+        for part in PARTS[:-1]:
+            with self.subTest(part=part):
+                self.assertEqual(len(runs(MAKEFILE, part)), 1)
 
-    def test_flags_a_part_listed_without_its_run_or_running_anothers(self):
-        for old, new in ((" dev8 doc", " doc"), (" dev8 doc", " dev8 dev9 doc"), ("count:5/8", "count:1/8"),
-                         ("lap test-dev5;", "lap test-dev4;"), ('failed, dev5"', 'failed, dev4"')):
+    def test_flags_a_loop_that_leaves_a_part_out_or_runs_one_twice(self):
+        for old, new in (("$$(seq $(DEV_SPLIT))", "$$(seq 2 $(DEV_SPLIT))"),
+                         ("$$(seq $(DEFAULT_SPLIT))", "1 1")):
             with self.subTest(new=new):
-                self.assertIn(old, self.makefile)
-                self.assertNotEqual(part_gaps(self.makefile.replace(old, new)), [])
+                self.assertIn(f"for k in {old}", MAKEFILE)
+                broken = MAKEFILE.replace(f"for k in {old}", f"for k in {new}")
+                self.assertNotEqual(gaps(broken, runs(broken)), [])
 
 
 if __name__ == "__main__":

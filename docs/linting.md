@@ -204,8 +204,8 @@ round, so the gate list cannot silently lose a gate. `GATES` is `QUICK_GATES` pl
 `HEAVY_GATES` (the Makefile lists them), defined as exactly that and held by
 `make scripts`; a cold run passes a cloud tool call's limit, so cloud coders run
 one step at a time (`make gates STEP=<step>`), the tests in `make test`'s parts
-(`default`, `dev1` to `dev8`, `doc`; the `dev` parts nest in CI's four shards, held
-so by `make scripts`).
+(`default<k>`, `dev<k>` and `doc`, as many of each as the Makefile's `DEFAULT_SPLIT`
+and `DEV_SPLIT` say; they nest in CI's shards, held so by `make scripts`).
 
 ## What the gates run
 Nobody runs a test for what already worked and the change does not touch, so

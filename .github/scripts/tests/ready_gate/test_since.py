@@ -18,14 +18,14 @@ class SmallCommits(Branch):
     def test_the_api_docs_ask_the_tests_that_read_them(self):
         self.commit("docs/api/Debug.md", "words")
         asked = self.asked()
-        self.assertIn("test-default", asked)
+        self.assertIn("test-default1", asked)
         self.assertNotIn("clippy", asked)
         self.assertNotIn("deny", asked)
 
     def test_one_crates_rust_asks_that_crates_plan(self):
         self.commit("crates/time/src/lib.rs", "more")
         asked = self.asked()
-        self.assertEqual(asked[:4], ["quick-gates", "clippy", "doc", "test-default"])
+        self.assertEqual(asked[:4], ["quick-gates", "clippy", "doc", "test-default1"])
         self.assertNotIn("deny", asked)
 
     def test_the_plans_own_code_voids_everything(self):

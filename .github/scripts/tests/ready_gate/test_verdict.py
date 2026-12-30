@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import unittest
 
 import gate_mirror
@@ -83,12 +84,14 @@ class Stamps(unittest.TestCase):
         self.assertEqual(gate_stamp.passed_parts(", doc (default)", ["doc"]), [])
 
     def test_every_makefile_failure_label_names_a_part(self):
-        labels = [l.split('failed="$$failed, ')[1].split('"')[0]
-                  for l in gate_plan.ROOT.joinpath("Makefile").read_text().splitlines() if 'failed="$$failed, ' in l]
-        self.assertTrue(labels)
+        lines = gate_plan.ROOT.joinpath("Makefile").read_text().splitlines()
+        variables = dict(re.findall(r"^([A-Z_]+) := (\d+)$", "\n".join(lines), re.M))
+        written = [gate_mirror.unroll(re.sub(r"\$\((\w+)\)", lambda m: variables.get(m[1], m[0]), l)) for l in lines]
+        labels = re.findall(r'failed="\$\$failed, ([^"]+)"', "\n".join(written))
+        parts = list(RECIPES.parts)
         for label in labels:
-            self.assertEqual(gate_stamp.passed_parts(", " + label, list(RECIPES.parts)).__len__(),
-                             len(RECIPES.parts) - 1, label)
+            self.assertEqual(len(gate_stamp.passed_parts(", " + label, parts)), len(parts) - 1, label)
+        self.assertEqual({label.split()[0] for label in labels}, set(parts))
 
     def test_the_stamp_lines_are_not_gate_commands_ci_owes(self):
         self.assertTrue(gate_mirror.STAMP.match("python3 .github/scripts/gate_stamp.py end clippy"))

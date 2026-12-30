@@ -30,7 +30,7 @@ class Planned(unittest.TestCase):
     def test_the_crates_it_reaches_run_whole_with_clippy_and_doc(self):
         p = plan({MANIFEST: {"rusty-time", "rusty-physics"}})
         self.assertEqual((p.fallback, p.crates), (None, ["rusty-physics", "rusty-time"]))
-        self.assertLessEqual({"clippy", "doc", "test-default", "test-dev1", "test-doc"}, set(names(p)))
+        self.assertLessEqual({"clippy", "doc", "test-default1", "test-dev1", "test-doc"}, set(names(p)))
         self.assertIn(MANIFEST, gate_run.summary(p, "abc"))
 
     def test_a_comment_plans_the_quick_gates(self):
