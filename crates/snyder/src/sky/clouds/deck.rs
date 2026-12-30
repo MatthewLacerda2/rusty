@@ -55,7 +55,7 @@ impl Marched {
 
 const OPAQUE: f32 = 0.006;
 /// A step that shows less is as lit as the one before it.
-const FAINT: f32 = 0.06;
+const FAINT: f32 = 0.02;
 /// Over the shell's thickness.
 const LIGHT_STEPS: [f32; 4] = [0.04, 0.12, 0.26, 0.54];
 
@@ -114,14 +114,16 @@ impl<'a> Deck<'a> {
             ..Marched::default()
         };
         let whole = self.field.extinction * self.field.thick;
-        let mut sunward = 0.0;
+        let mut last = None;
         for step in Walk::new(self, ray) {
             let kept = (-step.density * self.field.extinction * step.length).exp();
             let share = seen.left * (1.0 - kept);
             seen.left *= kept;
-            if share > FAINT {
-                sunward = self.sunward(step.point, light);
-            }
+            let sunward = match last.filter(|_| share < FAINT) {
+                Some(depth) => depth,
+                None => self.sunward(step.point, light),
+            };
+            last = Some(sunward);
             let y = step.point.y;
             seen.once += share * (-sunward).exp();
             seen.often += share * diffused(sunward);
