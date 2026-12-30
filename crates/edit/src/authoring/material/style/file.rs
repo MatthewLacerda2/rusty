@@ -11,6 +11,7 @@ use rusty_snyder::TextureRecipe;
 use serde_json::{Map, Value};
 
 use super::key::is_name;
+use super::marks::Marks;
 use super::rows::row;
 
 const EXTENSION: &str = ".style.json";
@@ -41,6 +42,7 @@ pub(super) struct Row {
     pub colors: Vec<Value>,
     pub variants: Variants,
     pub params: BTreeMap<String, Value>,
+    pub marks: Option<Marks>,
 }
 
 impl Row {

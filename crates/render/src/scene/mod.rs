@@ -5,6 +5,8 @@ mod classes_gpu_tests;
 mod cull;
 #[cfg(all(test, feature = "dev"))]
 mod density_record_gpu_tests;
+#[cfg(test)]
+mod detail_shift_gpu_tests;
 mod draw;
 #[cfg(test)]
 mod equivalence_ops;

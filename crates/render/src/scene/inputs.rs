@@ -12,6 +12,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::records::{library_diff, params_moved, rekeys};
+use super::{ObjectTable, RenderScene};
+use crate::draw::detail::place_hash;
+use crate::gpu::uniforms::{pack_detail_shift, DETAIL_MASK};
 use crate::lod::LodDirty;
 use rusty_components::{
     GrassRendererComponent, LightComponent, LodGroupComponent, MaterialAsset, MaterialComponent,
@@ -67,6 +70,7 @@ pub(super) struct Inputs {
     pub render_textures_seen: u64,
     pub regroup: bool,
     lod: LodDirty,
+    pub regrouped: BTreeSet<u32>,
 }
 
 impl Inputs {
@@ -101,6 +105,7 @@ impl Inputs {
             render_textures_seen: 0,
             regroup: true,
             lod: LodDirty::Rebuild,
+            regrouped: BTreeSet::new(),
         }
     }
 
@@ -117,7 +122,8 @@ impl Inputs {
         self.regroup = !(meshes.is_empty() && groups.is_empty());
         let relisted = !groups.is_empty();
         take(meshes, &mut whole);
-        take(groups, &mut BTreeSet::new());
+        self.regrouped.clear();
+        take(groups, &mut self.regrouped);
         take(w.changes(&mut self.material), &mut whole);
         take(w.changes(&mut self.light), &mut whole);
         take(w.changes(&mut self.activity), &mut whole);
@@ -154,6 +160,19 @@ impl Inputs {
         }
         posed.retain(|id| !whole.contains(id));
         (Dirty::Some { whole, posed }, library)
+    }
+}
+
+impl RenderScene {
+    pub(super) fn shifted_anew(&self, scene: &Scene, held: &ObjectTable) -> Vec<u32> {
+        let groups = self.inputs.iter().flat_map(|i| &i.regrouped);
+        let below = groups.flat_map(|&g| scene.world.self_and_descendants(g));
+        let moved = below.filter(|id| {
+            let now = || pack_detail_shift(place_hash(scene, *id));
+            let object = self.objects.get(id);
+            object.is_some_and(|o| held.get(o.slot).in_bake & DETAIL_MASK != now())
+        });
+        moved.collect()
     }
 }
 

@@ -1,6 +1,6 @@
 use super::coordinates::{MAP_COORD_RANGE, WORLD_SIZE_RANGE};
 use super::field::{no_hint, SurfaceField, SurfaceKind, SurfaceValue};
-use super::surface::number;
+use super::surface::{boolean, number};
 use super::{fit_data_slot, fit_single_channel_slot, MaterialLibrary};
 use rusty_asset::MapRef;
 use rusty_components::{DetailLayer, MaterialAsset, UvMapping};
@@ -103,6 +103,16 @@ pub static DETAIL_FIELDS: &[SurfaceField] = &[
         get: |m| SurfaceValue::Vec2(layer(m).offset),
         hint: no_hint,
         put: |m, v| layer_mut(m).offset = pair(v),
+    },
+    SurfaceField {
+        key: "detail_shift_per_object",
+        api: "DetailShiftPerObject",
+        label: "Detail Shift Per Object",
+        kind: SurfaceKind::Toggle,
+        shown: |m| has_map(m) && m.uv_mapping == UvMapping::Uv0,
+        get: |m| SurfaceValue::Bool(layer(m).shift_per_object),
+        hint: |_| Some("Each static object shows another part of the map, by where it stands."),
+        put: |m, v| layer_mut(m).shift_per_object = boolean(v),
     },
     SurfaceField {
         key: "detail_world_size",
@@ -235,6 +245,6 @@ mod tests {
             "no world size under UV0"
         );
         m.uv_mapping = UvMapping::Planar;
-        assert_eq!(shown(&m), DETAIL_FIELDS.len());
+        assert_eq!(shown(&m), DETAIL_FIELDS.len() - 1, "no shift");
     }
 }

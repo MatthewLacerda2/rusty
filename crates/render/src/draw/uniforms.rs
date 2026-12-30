@@ -2,7 +2,7 @@ use glam::{Mat4, Vec3};
 
 use crate::gpu::lightmaps::Lightmaps;
 use crate::gpu::uniforms::{
-    pack_in_bake, DetailUniform, MappingUniform, ObjectData, SurfaceUniform,
+    pack_detail_shift, pack_in_bake, DetailUniform, MappingUniform, ObjectData, SurfaceUniform,
 };
 use crate::postfx::effects::ssr;
 use crate::MaterialData;
@@ -152,7 +152,7 @@ pub(crate) fn solid_object(
         in_bake: pack_in_bake(
             scene.lightmaps.holds_bake() && bakes_mesh(scene, id),
             density,
-        ),
+        ) | pack_detail_shift(super::detail::place_hash(scene, id)),
         sh,
         occlusion: probe_occlusion_at(scene, centre),
     }

@@ -1,0 +1,19 @@
+{
+  "resolution": 256,
+  "params": { "tile_m": { "type": "number", "default": 17, "min": 1, "max": 64 } },
+  "nodes": [
+    { "id": "fade_raw", "op": "noise", "kind": "fbm", "scale": { "calc": "max(1, tile_m / 2.8)" }, "octaves": 4, "distortion": 0.4, "seed": 1 },
+    { "id": "fade", "op": "auto_levels", "inputs": ["fade_raw"] },
+    { "id": "soot_raw", "op": "noise", "kind": "fbm", "scale": { "calc": "max(1, tile_m / 1.5)" }, "octaves": 6, "distortion": 0.8, "seed": 2 },
+    { "id": "soot", "op": "auto_levels", "inputs": ["soot_raw"] },
+    { "id": "runs_raw", "op": "anisotropic_noise", "scale": { "calc": "max(1, tile_m / 0.25)" }, "anisotropy": 7, "angle": 0.25, "seed": 31 },
+    { "id": "runs", "op": "auto_levels", "inputs": ["runs_raw"] },
+    { "id": "wet_raw", "op": "noise", "kind": "fbm", "scale": { "calc": "max(1, tile_m / 1.9)" }, "octaves": 4, "distortion": 0.4, "seed": 14 },
+    { "id": "wet", "op": "auto_levels", "inputs": ["wet_raw"] },
+    { "id": "dark", "op": "expression", "expr": "clamp(1.5 * (0.45 * smoothstep(0.42, 0.85, b) + 0.6 * (0.5 + 0.5 * b) * smoothstep(0.35, 0.75, d) * smoothstep(0.35, 0.8, c) + 0.35 * smoothstep(0.42, 0.85, a)), 0, 1)", "inputs": ["fade", "soot", "runs", "wet"] },
+    { "id": "light", "op": "expression", "expr": "clamp(1.4 * smoothstep(0.55, 0.25, a) * (1 - 0.5 * b), 0, 1)", "inputs": ["fade", "soot"] },
+    { "id": "detail", "op": "expression", "r": "0.5 - 0.135 * sqrt(max(a - b, 0)) + 0.07 * sqrt(max(b - a, 0))", "g": "0.5", "b": "0.5 + 0.5 * (0.06 * b - 0.12 * a)", "a_out": "0.5", "inputs": ["dark", "light"] }
+  ],
+  "output": "detail",
+  "outputs": { "detail": "detail" }
+}

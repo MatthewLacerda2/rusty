@@ -21,12 +21,13 @@ pub enum Slot {
     Occlusion,
     Specular,
     Height,
+    Detail,
     Data,
 }
 
 impl Slot {
     /// Every slot: a test hook for `edit`'s material-maps test.
-    pub const ALL: [Slot; 11] = [
+    pub const ALL: [Slot; 12] = [
         Slot::BaseColor,
         Slot::Emissive,
         Slot::Normal,
@@ -37,11 +38,12 @@ impl Slot {
         Slot::Occlusion,
         Slot::Specular,
         Slot::Height,
+        Slot::Detail,
         Slot::Data,
     ];
 
     const NAMES: &'static str =
-        "base_color (albedo), emissive, normal, normal16, roughness, metallic, metallic_roughness (orm), occlusion (ao), specular, height, data";
+        "base_color (albedo), emissive, normal, normal16, roughness, metallic, metallic_roughness (orm), occlusion (ao), specular, height, detail, data";
 
     /// Parse a slot name (case-insensitive, `-`/`_` ignored). An unknown name is an
     /// error listing the valid ones: a typo like `basecolour` must not
@@ -60,6 +62,7 @@ impl Slot {
                 "occlusion" | "ao" => Slot::Occlusion,
                 "specular" => Slot::Specular,
                 "height" => Slot::Height,
+                "detail" => Slot::Detail,
                 "data" => Slot::Data,
                 _ => {
                     return Err(format!(
@@ -83,6 +86,7 @@ impl Slot {
             Slot::Occlusion => "occlusion",
             Slot::Specular => "specular",
             Slot::Height => "height",
+            Slot::Detail => "detail",
             Slot::Data => "data",
         }
     }
@@ -98,6 +102,7 @@ impl Slot {
             Slot::Occlusion => &["occlusion_map"],
             Slot::Specular => &["specular_map"],
             Slot::Height => &["height_map"],
+            Slot::Detail => &["detail_map"],
             Slot::Data => &[],
         }
     }

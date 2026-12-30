@@ -13,15 +13,15 @@ fn a_set_is_baked_once_and_shared_by_models_scenes_and_runs() {
     let mut scene = Scene::new();
     let (a, a_body) = place(&mut scene, &project.house("a"));
     let (b, b_body) = place(&mut scene, &project.house("b"));
-    assert_eq!(project.apply(&mut scene, a, "old").unwrap().baked.len(), 2);
+    assert_eq!(project.apply(&mut scene, a, "old").unwrap().baked.len(), 3);
     let second = project.apply(&mut scene, b, "old").unwrap();
-    assert_eq!((second.baked.len(), second.reused), (0, 2));
+    assert_eq!((second.baked.len(), second.reused), (0, 3));
     assert_eq!(worn(&scene, a_body)[..2], worn(&scene, b_body)[..2]);
 
     let mut later = Scene::new();
     let (c, c_body) = place(&mut later, &project.house("a"));
     let third = project.apply(&mut later, c, "old").unwrap();
-    assert_eq!((third.baked.len(), third.reused), (0, 2));
+    assert_eq!((third.baked.len(), third.reused), (0, 3));
     let key = &worn(&later, c_body)[0];
     assert_eq!(later.materials[key], scene.materials[key]);
 }
@@ -35,7 +35,7 @@ fn a_changed_recipe_graph_or_file_bakes_again() {
         let applied = project.apply(scene, root, "old").unwrap();
         applied.baked.len()
     };
-    assert_eq!(baked(&mut scene), 2);
+    assert_eq!(baked(&mut scene), 3, "two sets and the marks");
     let edit = |file: &str, from: &str, to: &str| {
         let text = std::fs::read_to_string(project.root.join(file)).unwrap();
         assert!(text.contains(from), "{from}");

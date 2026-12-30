@@ -5,13 +5,15 @@ use std::collections::BTreeMap;
 use rusty_core::project::ContentRoots;
 use rusty_snyder::graph::ParamType;
 use rusty_snyder::recipe::color::from_hex;
+use rusty_snyder::TextureRecipe;
 use serde_json::{Map, Value};
 
 use super::file::{Faces, Faults, Look, Row, Variants};
+use super::marks::Marks;
 use crate::authoring::material::read_graph;
 
-const KEYS: [&str; 7] = [
-    "graph", "faces", "units", "fit", "colors", "variants", "params",
+const KEYS: [&str; 8] = [
+    "graph", "faces", "units", "fit", "colors", "variants", "params", "marks",
 ];
 
 /// The style works these out for each part.
@@ -48,6 +50,7 @@ pub(super) fn row(
         }
     };
     let faces = faces(at, given, faults);
+    let marks = marks(at, given, faces, &graph, faults);
     let mut row = Row {
         path: path.to_string(),
         graph,
@@ -57,6 +60,7 @@ pub(super) fn row(
         colors: Vec::new(),
         variants: Variants::Count(if faces == Faces::Floor { 2 } else { 4 }),
         params: BTreeMap::new(),
+        marks,
     };
     if !row.takes("tile_m", ParamType::Number) {
         let what = format!("{path:?} has no number `tile_m`: its sizes are not in metres");
@@ -79,6 +83,28 @@ fn faces(at: &str, given: &Map<String, Value>, faults: &mut Faults) -> Faces {
             Faces::Any
         }
     }
+}
+
+fn marks(
+    at: &str,
+    given: &Map<String, Value>,
+    faces: Faces,
+    graph: &TextureRecipe,
+    faults: &mut Faults,
+) -> Option<Marks> {
+    let Some(value) = given.get("marks") else {
+        return Some(match faces {
+            Faces::Floor => Marks::Ground,
+            _ if graph.outputs.contains_key("metallic") => Marks::Metal,
+            _ => Marks::Wall,
+        });
+    };
+    let named = value.as_str().filter(|v| *v != "none");
+    let marks = named.and_then(|v| Marks::ALL.into_iter().find(|m| m.name() == v));
+    if marks.is_none() && value.as_str() != Some("none") {
+        faults.add(&format!("{at}.marks"), "is wall, ground, metal or none");
+    }
+    marks
 }
 
 fn variants(at: &str, given: &Map<String, Value>, row: &mut Row, faults: &mut Faults) {
