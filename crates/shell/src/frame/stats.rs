@@ -13,6 +13,11 @@ pub fn measured(
     draw: impl FnOnce(&mut Shell, &mut GameWorld),
 ) {
     let frames_before = shell.renderer.frame_cost().frames;
+    #[cfg(feature = "dev")]
+    {
+        let stats = game.script_manager().stats_cell();
+        shell.renderer.ask_video_memory(stats.borrow().is_asked());
+    }
     draw(shell, game);
     #[cfg(feature = "dev")]
     {
@@ -69,6 +74,7 @@ pub fn window_frame(
     let render = (cost.frames != frames_before).then(|| RenderedFrame {
         counters: renderer.frame_counters,
         occlusion_cameras: renderer.occlusion_cameras.clone(),
+        video_memory: renderer.video_memory(),
         cpu_ms: cost.cpu_ms,
         // Copied for a level change alone, never on every live frame.
         stages: match cost.level_change {

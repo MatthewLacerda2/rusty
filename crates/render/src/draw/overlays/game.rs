@@ -16,7 +16,7 @@ impl Renderer {
             .as_ref()
             .is_none_or(|(kept, _)| kept.size() != size);
         if stale {
-            let texture = self.device.counted_texture(&wgpu::TextureDescriptor {
+            let texture = self.device.counted_target(&wgpu::TextureDescriptor {
                 label: Some("Game Gizmo Depth"),
                 size,
                 mip_level_count: 1,

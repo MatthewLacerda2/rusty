@@ -29,7 +29,8 @@ no harm. The answer is one of:
 reads is never typed by a model. A `round` names its `Brief` comment on its own
 line ([`ROUND_BRIEF`]), which the quiet watch reads to relaunch the coder
 (`merging/view/shepherding.py`). It refuses a text that `reviewed.decides` would
-not take as a record, a review record without its `Findings:` line ([`findings`]), and a
+not take as a record, a review record without its `Findings:` line ([`findings`]), a `queue`
+whose line counts a blocker or a `round` whose line counts none (a `hold` may do either), and a
 verdict word outside `queue|round|hold`.
 
 Pure; `shepherd.py` reads GitHub for it.
@@ -59,7 +60,7 @@ ROUNDS = 2
 REVIEWS = 3
 
 
-#: The kinds a review record classifies its must-fix findings by (`make model-report` counts them):
+#: The kinds a review record classifies its blockers (what made it a no) by (`make model-report` counts them):
 #: `bug` a case the issue asked for and the code missed, `edge` one it did not spell out.
 FINDING_KINDS = ("bug", "edge", "tests", "paperwork", "scope", "perf")
 
@@ -147,10 +148,17 @@ def record(text: str, word: str, head: str, brief: str | None = None) -> str:
     if not reviewed.decides(text):
         raise ValueError("the record's first line must be `Independent review…` or `No review: <why>`"
                          " (`merging/verdict/reviewed.py`), or the queue does not read it")
-    if reviewed.REVIEWED.match(reviewed.first_line(text)) and findings(text) is None:
-        raise ValueError("a review record carries a `Findings:` line counting its must-fix findings by kind: "
+    counts = findings(text)
+    if reviewed.REVIEWED.match(reviewed.first_line(text)) and counts is None:
+        raise ValueError("a review record carries a `Findings:` line counting its blockers by kind: "
                          f"`Findings: {', '.join(f'{kind} 0' for kind in FINDING_KINDS)}` (all zeros when it has none); "
                          "`bug` is a case the issue asked for and the code missed, `edge` one it did not spell out")
+    if counts is not None and word == standing.QUEUE and any(counts.values()):
+        raise ValueError("a `queue` is a yes, so its `Findings:` line is all zeros: it counts only what makes "
+                         "a no; list the rest under `Improvements:`, or answer `round`")
+    if counts is not None and word == standing.ROUND and not any(counts.values()):
+        raise ValueError("a `round` is a no, so its `Findings:` line counts at least one blocker; "
+                         "with none, answer `queue` and keep the rest under `Improvements:`")
     if standing.VERDICT.search(text) or ROUND_BRIEF.search(text):
         raise ValueError("the text carries its own `Verdict:` or `Round brief:` line; leave both to this script")
     if (word == standing.ROUND) != bool(brief):

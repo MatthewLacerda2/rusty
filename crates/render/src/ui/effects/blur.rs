@@ -10,13 +10,13 @@ use rusty_ui::CanvasSpace;
 
 /// `view` is sRGB, so blur taps filter in linear light; the UI pass reads `raw`, display-encoded.
 struct Level {
-    view: wgpu::TextureView,
+    view: crate::gpu::memory::TargetView,
     raw: wgpu::TextureView,
 }
 
 fn level(device: &wgpu::Device, format: wgpu::TextureFormat, (w, h): (u32, u32)) -> Level {
     let raw_format = format.remove_srgb_suffix();
-    let texture = device.counted_texture(&wgpu::TextureDescriptor {
+    let texture = device.counted_target(&wgpu::TextureDescriptor {
         label: Some("UI Backdrop Blur"),
         size: wgpu::Extent3d {
             width: w,
@@ -30,11 +30,11 @@ fn level(device: &wgpu::Device, format: wgpu::TextureFormat, (w, h): (u32, u32))
         usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
         view_formats: &[raw_format],
     });
-    let view = texture.create_view(&Default::default());
     let raw = texture.create_view(&wgpu::TextureViewDescriptor {
         format: Some(raw_format),
         ..Default::default()
     });
+    let view = texture.into_view();
     Level { view, raw }
 }
 

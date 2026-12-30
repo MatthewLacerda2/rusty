@@ -109,6 +109,7 @@ impl Renderer {
         let budget = self.texture_budget_mb(editor_mode);
         self.stream_mips(scene, view.scene_size().height, (bias, budget));
         self.finish_counters(view);
+        self.note_video_memory(scene, budget);
     }
 
     fn settle_residency(&mut self, scene: &Scene) {

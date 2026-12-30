@@ -176,7 +176,7 @@ a `.wgsl` there too.** The root `CLAUDE.md` keeps the project-wide rules;
 - `render::gpu::kept::Kept`: a bind group or draw kept across frames, rebuilt only
   when a resource its key names was replaced (the Hi-Z cull's, SSR's targets).
 - `render::gpu::fullscreen::Fullscreen`: any fullscreen-triangle pass (post-FX, SSAO,
-  the UI blur, the shadow-atlas blit).
+  the UI blur, the shadow-atlas blit). A target a view draws into is made with `counted_target` (`PostFx::target` does) and held as the `TargetTexture` or `TargetView` it gives, or `Debug.Stats`' `video_memory` puts it in `other`.
 - `render::passes::blended`: the globals uniform and the alpha and additive pipelines
   into the HDR target that test depth without writing it (particles, ribbons).
 - `render::gpu::pipelines::LazyPipeline`: a pipeline a frame may not draw (an

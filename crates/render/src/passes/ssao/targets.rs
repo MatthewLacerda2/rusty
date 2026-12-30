@@ -1,4 +1,5 @@
 use super::{SsaoUniform, AO_FORMAT};
+use crate::gpu::memory::TargetTexture;
 use crate::gpu::ops::CountedDevice as _;
 use crate::Renderer;
 
@@ -7,7 +8,7 @@ use crate::Renderer;
 pub(crate) struct SsaoTargets {
     key: (u32, u32, u32),
     pub(super) raw_size: (u32, u32),
-    _textures: Vec<wgpu::Texture>,
+    _textures: Vec<TargetTexture>,
     pub(super) raw: wgpu::TextureView,
     pub(super) blurred: Option<wgpu::TextureView>,
     pub(super) ao: wgpu::TextureView,
@@ -72,8 +73,8 @@ fn target(
     device: &wgpu::Device,
     label: &str,
     (width, height): (u32, u32),
-) -> (wgpu::Texture, wgpu::TextureView) {
-    let texture = device.counted_texture(&wgpu::TextureDescriptor {
+) -> (TargetTexture, wgpu::TextureView) {
+    let texture = device.counted_target(&wgpu::TextureDescriptor {
         label: Some(label),
         size: wgpu::Extent3d {
             width,

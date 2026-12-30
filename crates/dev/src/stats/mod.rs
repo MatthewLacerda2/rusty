@@ -14,6 +14,7 @@ mod clock;
 mod counters;
 mod level;
 mod load;
+mod memory;
 pub mod verbs;
 mod window;
 pub use clock::{ms_between, ms_since, now};
@@ -159,6 +160,9 @@ pub fn record_render_into(drawn: &mut DrawnFrame<'_>, frame: &RenderedFrame) {
         drawn.record(key, value);
     }
     drawn.record_occlusion(&frame.occlusion_cameras);
+    if let Some(memory) = frame.video_memory {
+        drawn.record_video_memory(memory);
+    }
     drawn.record("renderer_ms", frame.cpu_ms);
     drawn.rendered();
     level::record(drawn, frame);
@@ -205,6 +209,9 @@ pub fn to_lua(lua: &mlua::Lua, stats: &FrameStats) -> mlua::Result<mlua::Table> 
         });
         let cameras = cameras.collect::<mlua::Result<Vec<_>>>()?;
         out.set("occlusion_cameras", cameras)?;
+    }
+    if let Some(memory) = &stats.video_memory {
+        out.set("video_memory", memory::to_lua(lua, memory)?)?;
     }
     if !stats.gpu_passes.is_empty() {
         let passes = lua.create_table()?;
