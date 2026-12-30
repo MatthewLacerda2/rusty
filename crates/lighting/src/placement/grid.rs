@@ -1,14 +1,9 @@
 use glam::Vec3;
 
-use super::VERTICAL_HEADROOM;
 use rusty_scene::Scene;
 
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct ProbeGridPlan {
-    pub min: Vec3,
-    pub max: Vec3,
-    pub spacing: f32,
-}
+/// Metres.
+const ABOUT: f32 = 4.0;
 
 /// The active scene's static solids' box: a loaded neighbour plans its own probes.
 pub fn static_scene_aabb(scene: &Scene) -> Option<(Vec3, Vec3)> {
@@ -38,37 +33,13 @@ pub fn static_scene_aabb(scene: &Scene) -> Option<(Vec3, Vec3)> {
     found.then_some((min, max))
 }
 
-fn actor_volume((min, mut max): (Vec3, Vec3)) -> (Vec3, Vec3) {
-    max.y += VERTICAL_HEADROOM;
-    (min, max)
+/// The active scene's box, with another loaded beside it.
+pub(super) fn own_box(scene: &Scene) -> Option<(Vec3, Vec3)> {
+    let several = scene.loaded.several();
+    several.then(|| static_scene_aabb(scene)).flatten()
 }
 
-fn placement_bounds(scene: &Scene, walkable: Option<(Vec3, Vec3)>) -> Option<(Vec3, Vec3)> {
-    let scene_aabb = static_scene_aabb(scene);
-    let nav_aabb = walkable.map(actor_volume);
-    match (nav_aabb, scene_aabb) {
-        (Some((nmin, nmax)), Some((smin, smax))) => {
-            let min = nmin.max(smin);
-            let max = nmax.min(smax);
-            let min = Vec3::new(min.x, nmin.y, min.z);
-            let max = Vec3::new(max.x, nmax.y, max.z);
-            (max.cmpgt(min).all()).then_some((min, max))
-        }
-        (Some(b), None) => Some(b),
-        (None, Some(b)) => Some(b),
-        (None, None) => None,
-    }
-}
-
-pub fn plan_light_probes(
-    scene: &Scene,
-    walkable: Option<(Vec3, Vec3)>,
-    spacing: f32,
-) -> Option<ProbeGridPlan> {
-    let (min, max) = placement_bounds(scene, walkable)?;
-    Some(ProbeGridPlan {
-        min,
-        max,
-        spacing: spacing.max(0.5),
-    })
+/// Whether a place is about that box: a loaded neighbour plans its own.
+pub(super) fn is_own(own: Option<(Vec3, Vec3)>, at: Vec3) -> bool {
+    own.is_none_or(|(lo, hi)| at.cmpge(lo - ABOUT).all() && at.cmple(hi + ABOUT).all())
 }

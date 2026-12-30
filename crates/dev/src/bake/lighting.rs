@@ -4,7 +4,7 @@ use super::steps::LightingBake;
 use glam::Vec3;
 
 use rusty_lighting::lightmap::{BakeMesh, BakeScene};
-use rusty_lighting::placement::{self, Layout, ReflectionPlacement, Site, Solid};
+use rusty_lighting::placement::{self, Floors, Layout, ReflectionPlacement, Solid};
 use rusty_navigation::NavigationGraph;
 use rusty_physics::collider_world_triangles;
 use rusty_scene::lighting::probe::ProbeVolume;
@@ -84,22 +84,21 @@ pub(super) fn plan_probes(
     params: LightingBakeParams,
 ) -> (PlannedProbes, LightingBakeReport) {
     let solids = static_solids(scene);
-    let site = survey(scene, nav, &solids, params.reflection.cell);
+    let floor = survey(scene, nav, params.reflection.cell);
     let mut planned = PlannedProbes {
         light: scene.probes.clone(),
         reflections: scene.reflection_probes.clone(),
         kept: Vec::new(),
     };
-    let spacing = params.probe_spacing;
-    let site = site.as_ref();
-    // The spaces take several times as long as the light probes, which need none.
-    let (layout, auto_placed_light) = std::thread::scope(|s| {
-        let layout = s.spawn(|| Layout::of(&solids));
-        let light = auto_place_light(&mut planned.light, scene, site, nav, spacing);
-        (layout.join().expect("the spaces are found"), light)
-    });
+    let floor = floor.as_ref();
+    let layout = Layout::of(&solids);
+    let auto_placed_light = auto_place_light(
+        &mut planned.light,
+        (scene, &layout, floor),
+        params.probe_spacing,
+    );
     let auto_placed_reflection =
-        auto_place_reflection(&mut planned, scene, (&layout, site), &params.reflection);
+        auto_place_reflection(&mut planned, scene, (&layout, floor), &params.reflection);
     let report = LightingBakeReport {
         auto_placed_light,
         auto_placed_reflection,
@@ -117,14 +116,9 @@ pub struct PlannedProbes {
     pub kept: Vec<usize>,
 }
 
-fn survey(
-    scene: &Scene,
-    nav: Option<&NavigationGraph>,
-    solids: &[Solid],
-    floor_cell: f32,
-) -> Option<Site> {
+fn survey(scene: &Scene, nav: Option<&NavigationGraph>, floor_cell: f32) -> Option<Floors> {
     let floor = nav.and_then(|nav| nav.floor_grid(scene, Some(&actor_starts(scene))));
-    Site::survey(scene, floor, Some(solids), floor_cell)
+    placement::survey(scene, floor, floor_cell)
 }
 
 pub(in crate::bake) fn actor_starts(scene: &Scene) -> Vec<Vec3> {
@@ -172,27 +166,14 @@ fn opaque_triangles(mesh: &BakeMesh) -> Vec<[u32; 3]> {
 
 fn auto_place_light(
     volume: &mut ProbeVolume,
-    scene: &Scene,
-    site: Option<&Site>,
-    nav: Option<&NavigationGraph>,
+    (scene, layout, floor): (&Scene, &Layout, Option<&Floors>),
     spacing: f32,
 ) -> bool {
     let manual: Vec<Vec3> = (volume.probes().iter())
         .filter(|p| p.manual)
         .map(|p| p.position)
         .collect();
-    let placed = match site {
-        Some(site) => site.plan_light_probes(spacing, &manual),
-        None if manual.is_empty() => {
-            let walkable = nav.and_then(NavigationGraph::walkable_aabb);
-            if let Some(plan) = placement::plan_light_probes(scene, walkable, spacing) {
-                volume.fill_grid(plan.min, plan.max, plan.spacing);
-                return true;
-            }
-            Vec::new()
-        }
-        None => Vec::new(),
-    };
+    let placed = placement::plan_light_probes(scene, layout, floor, spacing, &manual);
     let any = !placed.is_empty();
     volume.replace_placed(placed);
     any
@@ -201,7 +182,7 @@ fn auto_place_light(
 fn auto_place_reflection(
     planned: &mut PlannedProbes,
     scene: &Scene,
-    (layout, site): (&Layout, Option<&Site>),
+    (layout, floor): (&Layout, Option<&Floors>),
     params: &ReflectionPlacement,
 ) -> bool {
     let set = &mut planned.reflections;
@@ -215,8 +196,8 @@ fn auto_place_reflection(
         ..*params
     };
     let manual = set.probes.clone();
-    let floor = site.map(|s| &s.floor);
-    let plans = placement::plan_reflection_probes(scene, layout, floor, &params, &manual);
+    let plans =
+        placement::plan_reflection_probes(scene, layout, floor.map(|f| &f.grid), &params, &manual);
     for plan in &plans {
         let index = set.add(plan.position, Vec3::ZERO);
         set.edit(index, |p| *p = plan.probe());

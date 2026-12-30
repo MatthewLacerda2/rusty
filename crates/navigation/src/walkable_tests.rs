@@ -1,7 +1,6 @@
 use super::test_support::{add_box, add_floor};
 use super::*;
 use glam::Vec3;
-use rusty_lighting::placement::plan_light_probes;
 use rusty_scene::Scene;
 
 fn room_scene() -> Scene {
@@ -56,28 +55,19 @@ fn a_baked_floor_bounds_its_eroded_surface() {
     );
 }
 
+/// Agent-radius erosion must tighten, never grow, the walkable bounds.
 #[test]
-fn probe_placement_through_walkable_bounds_is_unchanged() {
-    let g = NavigationGraph::new(-4.0, 4.0, -4.0, 4.0, 1.0);
-    let plan = plan_light_probes(&room_scene(), g.walkable_aabb(), 4.0).expect("a plan");
-    assert_eq!(plan.min, Vec3::new(-4.0, 0.0, -4.0));
-    assert_eq!(plan.max, Vec3::new(4.0, 3.0, 4.0));
-    assert_eq!(plan.spacing, 4.0);
-}
-
-/// Agent-radius erosion must tighten, never grow, the probe bounds.
-#[test]
-fn erosion_tightens_light_probe_bounds() {
+fn erosion_tightens_the_walkable_bounds() {
     let bake_with = |radius: f32| {
         let mut scene = room_scene();
         scene.nav_settings.agent_radius = radius;
         scene.nav_settings.bounds = Some(NavBounds::new(-10.0, 10.0, -10.0, 10.0));
         let mut nav = NavigationGraph::new(-10.0, 10.0, -10.0, 10.0, 1.0);
         nav.bake(&scene);
-        plan_light_probes(&scene, nav.walkable_aabb(), 4.0).expect("a plan from the bake")
+        nav.walkable_aabb().expect("a walkable top")
     };
     let (wide, eroded) = (bake_with(0.0), bake_with(2.0));
-    let (ws, es) = (wide.max - wide.min, eroded.max - eroded.min);
+    let (ws, es) = (wide.1 - wide.0, eroded.1 - eroded.0);
     assert!(es.x <= ws.x + 1e-4 && es.z <= ws.z + 1e-4, "never grows");
     assert!(
         es.x < ws.x - 1e-4 || es.z < ws.z - 1e-4,
