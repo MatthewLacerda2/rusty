@@ -8,6 +8,14 @@ and this run's are one list (`steps`), and a step run alone leaves its stamp:
     make gates                  every planned step; stamps `gates` when all pass
     make gates ARGS=--plan      print the steps, what each path runs and the PR line
     make gates STEP=<step>      one step, so each fits one cloud tool call
+    ARGS=--since=<sha>          plan the branch's own commits after `<sha>` alone (#3335)
+
+**`--since`** is for a commit made after a full run: `since_steps` plans only what the
+branch's commits after `<sha>` can break (what `main` brought aside), and the ready hook
+holds the other gates' stamps at `<sha>`. A narrowed step stamps `<step>.since`, which
+says the commit it ran on *and* `<sha>`, so it is never read as a full run. `None`, and
+nothing narrowed, when in doubt: `<sha>` not an ancestor, a merge of `main` that
+conflicts, or a diff the plan falls back on.
 
 A step that is a whole `make` verb runs that verb, which stamps itself; a narrowed one
 (a test run's filter, `tools/lint`'s clippy alone) is stamped here. The `Gates on
@@ -29,7 +37,10 @@ import subprocess
 import sys
 import time
 from dataclasses import dataclass
+from pathlib import Path
 
+import fuzz_gate
+import gate_config
 import gate_content
 import gate_mirror
 import gate_plan
@@ -135,6 +146,49 @@ def steps(p: Plan, r: Recipes) -> list[tuple[str, list[list[str]]]]:
     return out
 
 
+def git(*args: str, cwd: Path = ROOT) -> str | None:
+    run = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True)
+    return run.stdout.strip() if run.returncode == 0 else None
+
+
+def own_paths(sha: str, head: str = "HEAD", root: Path = ROOT) -> tuple[list[str], bool] | None:
+    """The paths the branch's own commits after `sha` change, and whether `head` also holds
+    more of `main` than `sha` does; `None` when git cannot tell the two apart."""
+    if git("merge-base", "--is-ancestor", sha, head, cwd=root) is None:
+        return None
+    main = git("merge-base", head, "origin/main", cwd=root)
+    # `sha` with the `main` that `head` holds, merged with no hand edit: what differs from it is the branch's own.
+    tree = git("merge-tree", "--write-tree", sha, main, cwd=root) if main else None
+    paths = fuzz_gate.diff_paths(tree, head=head, root=root) if tree else None
+    return None if paths is None else (paths, tree != git("rev-parse", f"{sha}^{{tree}}", cwd=root))
+
+
+def plan_since(paths: list[str], sha: str, main_moved: bool) -> Plan:
+    """`paths`' plan, a `Makefile`, manifest or nextest config read against `sha`. With `main`
+    merged since, `sha` is not their old side, so none of them is narrowed."""
+    packages = gate_plan.metadata()
+    if isinstance(packages, str):
+        return Plan(fallback=packages)
+    if main_moved:
+        return gate_plan.plan(paths, gate_plan.members_of(packages), (ROOT / CI).read_text())
+    return gate_plan.of(paths, packages, gate_plan.makefile_text_change(paths, sha),
+                        printed_only=gate_config.printed_change(paths, sha), against=sha)
+
+
+def since_steps(sha: str, r: Recipes, head: str = "HEAD", root: Path = ROOT,
+                planner=plan_since) -> list[tuple[str, list[list[str]]]] | None:
+    """The steps the commits after `sha` ask again: none for no change of the branch's own,
+    `None` in doubt, which asks every stamp again."""
+    found = own_paths(sha, head, root)
+    if found is None:
+        return None
+    paths, main_moved = found
+    if not paths:
+        return []
+    p = planner(paths, sha, main_moved)
+    return None if p.fallback else steps(p, r)
+
+
 def summary(p: Plan, head: str) -> str:
     """The one line for the PR: what ran, what it left to CI, and what CI skips too."""
     if p.fallback:
@@ -171,11 +225,18 @@ def shown(p: Plan, r: Recipes) -> str:
     return "\n".join(lines + ([f"  {p.let_through}"] if p.let_through else []))
 
 
-def run_step(name: str, cmds: list[list[str]], seed: str) -> tuple[bool, int]:
-    """One step's commands, and its stamp; whether it passed, and its seconds."""
+def run_step(name: str, cmds: list[list[str]], seed: str, since: str | None = None) -> tuple[bool, int]:
+    """One step's commands, and its stamp; whether it passed, and its seconds. `since`: the
+    commit a narrowed step's diff starts at."""
     own = cmds[0][0] != "make"  # a `make` verb stamps itself
+    stamp = name + gate_stamp.SINCE if since else name
+
+    def state() -> str | None:
+        now = gate_stamp.state()
+        return f"{now} {since}" if now and since else now
+
     if own:
-        gate_stamp.begin([name], gate_stamp.state())
+        gate_stamp.begin([stamp], state())
     env = {"PROPTEST_RNG_SEED": seed, **os.environ}  # `make` exports it; a direct run too
     started = time.time()
     for cmd in cmds:
@@ -183,12 +244,21 @@ def run_step(name: str, cmds: list[list[str]], seed: str) -> tuple[bool, int]:
         if subprocess.run(cmd, cwd=ROOT, env=env).returncode != 0:
             return False, round(time.time() - started)
     if own:
-        gate_stamp.end([name], gate_stamp.state(), timed=False)
+        gate_stamp.end([stamp], state(), timed=False)
     return True, round(time.time() - started)
 
 
 def main(argv: list[str]) -> int:
     r = current()
+    asked = next((a.split("=", 1)[1] for a in argv if a.startswith("--since=")), None)
+    since = None
+    if asked is not None:
+        since = git("rev-parse", "--verify", f"{asked}^{{commit}}")
+        narrowed = since_steps(since, r) if since else None
+        if narrowed is None:
+            print(f"gates: cannot narrow to the commits since {asked} (not an ancestor, a merge of main that "
+                  "conflicts, or a diff the plan cannot place); run without `--since`.")
+            return 2
     p = gate_plan.here()
     head = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT,
                           capture_output=True, text=True).stdout.strip() or "HEAD"
@@ -197,10 +267,14 @@ def main(argv: list[str]) -> int:
     if only in (None, "quick-gates"):  # before any build (#3121); a run of its own, not the planner's import
         subprocess.run([sys.executable, str(ROOT / ".github/scripts/fix_proof.py"), "--early"], cwd=ROOT)
     if "--plan" in argv:
+        if since:
+            lines = [f"  make gates STEP={name} ARGS=--since={since[:10]}" for name, _ in narrowed]
+            print("\n".join(lines) or f"  nothing: every stamp at {since[:10]} still holds")
+            return 0
         print(shown(p, r))
         print(line)
         return 0
-    todo = steps(p, r)
+    todo = narrowed if since else steps(p, r)
     if only is not None:
         if only not in [name for name, _ in full(r)]:
             print(f"gates: no step `{only}`; `make gates ARGS=--plan` lists this branch's.")
@@ -212,17 +286,18 @@ def main(argv: list[str]) -> int:
     if any(c[:2] == ["cargo", "nextest"] for _, cmds in todo for c in cmds) and shutil.which("cargo-nextest") is None:
         print(r.hint)
         return 1
-    if only is None:
+    whole = only is None and since is None  # a narrowed run never touches the `gates` stamp
+    if whole:
         gate_stamp.begin(["gates"], gate_stamp.state())  # the ready hook reads it
     laps: list[tuple[str, int]] = []
     for name, cmds in todo:
-        passed, seconds = run_step(name, cmds, r.seed)
+        passed, seconds = run_step(name, cmds, r.seed, since)
         laps.append((name, seconds))
         print(f"gate-time: {name} {seconds}s")
         if not passed:
             print(f"gates: {name} failed (above); fix it and run `make gates STEP={name}` again.")
             return 1
-    if only is None:
+    if whole:
         gate_stamp.end(["gates"], gate_stamp.state(), timed=False)
         print(line)
     print(gate_stamp.summary_line(laps, gate_stamp.cache_part()))  # last, so a `| tail` keeps it

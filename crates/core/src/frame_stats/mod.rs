@@ -7,9 +7,11 @@ use std::collections::{BTreeMap, VecDeque};
 mod keys;
 mod occlusion;
 mod recent;
+mod video_memory;
 
 pub use keys::{is_counter, is_timing};
 pub use occlusion::{CullWhy, OcclusionCamera};
+pub use video_memory::{CardMemory, MemoryPart, VideoMemory, MEMORY_PARTS};
 
 use recent::{bounded, fold_recent, push, Recent, Stamp};
 use serde::Serialize;
@@ -53,6 +55,8 @@ pub struct FrameStats {
     pub gpu_passes: BTreeMap<String, Series>,
     /// The newest drawn frame's alone.
     pub occlusion_cameras: Vec<OcclusionCamera>,
+    pub video_memory: Option<VideoMemory>,
+    asked: u32,
     recent: Recent,
 }
 
@@ -82,6 +86,13 @@ impl DrawnFrame<'_> {
         }
     }
 
+    pub fn record_video_memory(&mut self, memory: VideoMemory) {
+        self.stats.recent.video_memory = Some(memory);
+        if self.in_session {
+            self.stats.video_memory = Some(memory);
+        }
+    }
+
     pub fn ends_as(&mut self, key: &'static str) {
         self.stats.recent.ends_as = Some(key);
     }
@@ -92,6 +103,21 @@ impl DrawnFrame<'_> {
 }
 
 impl FrameStats {
+    pub fn ask(&mut self) {
+        self.asked = video_memory::ASKED_FRAMES;
+    }
+
+    pub fn is_asked(&self) -> bool {
+        self.asked > 0
+    }
+
+    pub fn restart(&mut self) {
+        *self = Self {
+            asked: self.asked,
+            ..Self::default()
+        };
+    }
+
     pub fn record(&mut self, key: &str, value: f64) {
         let at = self.recent.stamp(true);
         push(
@@ -139,6 +165,7 @@ impl FrameStats {
         };
         f(&mut frame);
         if frame.rendered {
+            self.asked = self.asked.saturating_sub(1);
             let at = self.recent.stamp(false);
             bounded(&mut self.recent.drawn_marks, at);
             self.drawn_frames += u64::from(in_session);
@@ -182,6 +209,8 @@ impl FrameStats {
             systems: fold_recent(r, &r.systems, n, &keep),
             gpu_passes: fold_recent(r, &r.gpu_passes, n, &keep),
             occlusion_cameras: r.occlusion_cameras.clone(),
+            video_memory: r.video_memory,
+            asked: 0,
             tick_systems: Vec::new(),
             tick_closed: false,
             recent: Recent::default(),
@@ -224,6 +253,9 @@ impl FrameStats {
             out["systems"] = json!(self.systems);
             if !self.occlusion_cameras.is_empty() {
                 out["occlusion_cameras"] = json!(self.occlusion_cameras);
+            }
+            if let Some(memory) = &self.video_memory {
+                out["video_memory"] = json!(memory);
             }
             if !self.gpu_passes.is_empty() {
                 out["gpu_passes"] = json!(self.gpu_passes);

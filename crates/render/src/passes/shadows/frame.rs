@@ -121,6 +121,12 @@ impl Renderer {
             side: quality.lamp_atlas_resolution,
             reach: Reach::of(quality.lamp_distance),
         };
+        if self.memory.asked() && !capture && !self.capture.static_only && !self.is_aside() {
+            // Not cut to the lights this camera shades: turning round shades the others.
+            let lights = if casts { staged.as_slice() } else { &[] };
+            let texels = atlas::wanted_texels(&atlas::Frame { lights, ..frame });
+            self.shadow_renderer.atlas.wanted = atlas::texel_bytes(texels);
+        }
         let plan = if self.capture.static_only || !casts {
             atlas::plan(&frame)
         } else {

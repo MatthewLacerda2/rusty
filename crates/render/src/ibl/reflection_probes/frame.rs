@@ -143,7 +143,7 @@ impl Renderer {
 }
 
 impl ProbeArray {
-    fn shape(&mut self, path: &str) -> Option<CubeShape> {
+    pub(super) fn shape(&mut self, path: &str) -> Option<CubeShape> {
         if let Some(&known) = self.shapes.get(path) {
             return known;
         }

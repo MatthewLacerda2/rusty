@@ -34,8 +34,18 @@ impl Default for PostParams {
 }
 
 pub struct PfxTarget {
-    pub texture: wgpu::Texture,
+    pub texture: crate::gpu::memory::TargetTexture,
     pub view: wgpu::TextureView,
+}
+
+impl PfxTarget {
+    /// One the `surface_cache` row of the memory table counts, so `targets` does not.
+    pub(crate) fn uncounted(self) -> Self {
+        Self {
+            texture: self.texture.uncounted(),
+            view: self.view,
+        }
+    }
 }
 
 pub struct PostFx {

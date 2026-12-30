@@ -125,7 +125,7 @@ def handed_back(number: int, why: str, waits: str | None = None) -> str:
     elif waits == outcomes.AWAITS_REVIEW:
         fix = ("Review it (`independent-review`) or waive it with `No review: <why>`; no push needed:"
                " passed over until such a comment appears (or its description, labels or head change)."
-               " Take the `queue` label off while must-fix findings are open: any `Independent review`"
+               " Take the `queue` label off while its review says no: any `Independent review`"
                " comment puts it back in line, whatever the record says")
     elif waits == outcomes.STALLED:
         fix = ("Nothing failed, so nothing to re-run: while a watch runs, it comes back by itself when the runs it"

@@ -129,7 +129,7 @@ impl PostFx {
             *t = RayTargets::new(device, layouts, size, divisor);
         }
         let mut t = t.clone();
-        let own = [&t.march[0], &t.march[1]];
+        let own = t.march.each_ref().map(|m| &**m);
         t.cached = self.cached_group((device, &passes.rays.ray, &own), light, |g| &mut g.opaque);
         t
     }

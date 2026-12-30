@@ -37,7 +37,7 @@ impl Candidate {
     }
 
     /// Levels beyond its need; negative when short.
-    fn spare(&self, dropped: u32) -> f32 {
+    pub(super) fn spare(&self, dropped: u32) -> f32 {
         match self.pixels {
             None => UNSEEN - dropped as f32,
             Some(px) => {

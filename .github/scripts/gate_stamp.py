@@ -16,7 +16,8 @@ one run for its `gates-summary:` line, which is the last line `make gates`,
 (`begin`, which also deletes the old stamp, so a gate that fails leaves none) and
 the stamp is written when it passes (`end`) only if the state is the same then: a
 commit or an edit made while it ran leaves no stamp, since the gate tested
-neither tree.
+neither tree. A step run over the commits since `<sha>` alone (`gate_run.py`'s
+`--since`) stamps `<gate>.since`, its line ending in `<sha>`, beside the full run's.
 
     gate_stamp.py begin <gate>...         delete each stamp, note the state
     gate_stamp.py end <gate>...           stamp each begun gate, if the state held
@@ -49,6 +50,7 @@ LAST = DIR / ".last"  # when the last lap ended
 #: The seconds past which a part of `make test` is close to a cloud tool call's ten
 #: minutes. A signal: it never fails the run.
 PART_LIMIT = 420
+SINCE = ".since"  # the suffix of a narrowed run's stamp
 
 
 def git(*args: str) -> str | None:
@@ -64,15 +66,18 @@ def state() -> str | None:
     return f"{head.strip()} {'dirty' if status.strip() else 'clean'}"
 
 
-def parse(text: str | None) -> tuple[str, bool] | None:
-    """A stamp's (sha, clean), or `None` for a stamp that is missing or malformed."""
+def parse(text: str | None) -> tuple | None:
+    """A stamp's (sha, clean), a narrowed one's (sha, clean, since), or `None` for a stamp
+    that is missing or malformed."""
     parts = (text or "").split()
-    if len(parts) != 2 or parts[1] not in ("clean", "dirty"):
+    if len(parts) not in (2, 3) or parts[1] not in ("clean", "dirty"):
         return None
-    return parts[0], parts[1] == "clean"
+    if len(parts) == 3 and not re.fullmatch(r"[0-9a-f]{40}", parts[2]):
+        return None
+    return (parts[0], parts[1] == "clean", *parts[2:])
 
 
-def read(gate: str, where: Path = DIR) -> tuple[str, bool] | None:
+def read(gate: str, where: Path = DIR) -> tuple | None:
     path = where / gate
     return parse(path.read_text()) if path.is_file() else None
 

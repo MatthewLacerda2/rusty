@@ -210,10 +210,8 @@ console after: it names each surface the style lacks, drawn plain white (`docs/a
 For a sky, day or night, `Texture.BakeSky` makes the true one of a place, a date and an hour under the `weather` you name
 (`clear`, `fair`, `cloudy`, `overcast`, `rain`, `storm`, `fog`), and `Lighting.ApplySky` sets it, its ambient and the scene's sun from what that returned
 (`docs/api/Texture.md`, *A sky from a place and a moment*).
-The library also ships four painted ones (morning, afternoon, evening, night) under
-`engine/textures/library/skies/`: bake one to a `.hdr`, set it with `Lighting.SetSkybox`, and
-give the scene's sun that sky's row (the ambient comes from the sky) (`docs/api/Texture.md`, *Skies*;
-`docs/api/Lighting.md`, *Skies from the library*).
+For a time of day with no place in mind, `{ sky = "morning" }` (or `afternoon`, `evening`, `night`) is one of the engine's
+four (`docs/api/Texture.md`, *The engine's four skies*).
 
 ## Look at a material before it goes into a level
 

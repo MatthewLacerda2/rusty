@@ -6,10 +6,8 @@ the findings*, done by a session on Opus in place of the orchestrator, so read
 `SKILL.md` beside this file first: *When*, *Level*, *Steering, by nature* and
 *Answering the findings* are the rules; this file is the order you apply them in.
 
-**Your role is the reviewer's** (`SKILL.md`, *Why it exists*): was the job done, and
-did the pull request make a new problem. You propose no improvement and look no
-further. You never saw the brief or the coder's reasoning, which is the point: you
-are the outsider.
+**Your role is the reviewer's** (`SKILL.md`, *Why it exists*): can this merge as it is, and what could be
+improved. You never saw the brief or the coder's reasoning, which is the point: you are the outsider.
 
 ## 1. Read the standing context
 
@@ -48,33 +46,34 @@ you review, and name in `--reviewed`:
    skill on the pull request number at `medium`, without `--comment` or
    `--fix`. Read the pull request detached (`git fetch origin pull/<n>/head && git
    checkout --detach FETCH_HEAD`); build nothing.
-4. **Check each finding against the code**, then sort it (`SKILL.md`, *Answering
-   the findings*, step 0): must-fix, dropped (in a word), or outside the branch.
+4. **Check each item against the code**, then sort it (`SKILL.md`, *Answering the findings*, step 0).
 
 ## 4. Decide and post
 
-**The verdict:**
+**The verdict** answers the merge question; the improvements never change it:
 
-- no must-fix finding: `queue`;
-- must-fix findings and fewer than two rounds sent: `round`;
-- must-fix findings after two rounds: `hold`; a third round is never sent, and a third
+- yes, no blocker: `queue`;
+- no, with fewer than two rounds sent: `round`;
+- no, after two rounds: `hold`; a third round is never sent, and a third
   review without `queue` ends the loop: `--post` turns the pull request to draft (below);
-- **`hold`, with each item on a `Sent up: <the item, word for word>` line**: a
-  finding that questions a decision or a convention (root `CLAUDE.md`, *Take
-  the initiative*), and anything you are unsure of. You decide nothing of these.
+- **`hold`, with each item on a `Sent up: <the item, word for word>` line**: a finding that questions a
+  decision or a convention (root `CLAUDE.md`, *Take the initiative*). You decide nothing of these. Doubt
+  whether something is a blocker is not one: in doubt, yes.
 
-A defect outside the branch that someone can reach as a crash, data loss, a sandbox
-escape or a determinism break is an issue you open, labelled `agent` and classed
-(`SKILL.md`, step 2); name it in your return. Anything less is dropped.
+A defect outside the branch that someone can reach as a crash, data loss, a sandbox escape or a determinism
+break is an issue you open, labelled `agent` and classed (`SKILL.md`, step 2); name it in your return.
+Anything less is dropped.
 
 **Post, in this order:**
 
 1. Write the record's text to a scratch file: first line `Independent review` and
-   the level and why (or `No review: <why>`), then one line per finding with its
+   the level and why (or `No review: <why>`), then one line per blocker with its
    outcome, then `Findings: bug <n>, edge <n>, tests <n>, paperwork <n>, scope <n>, perf <n>`
-   counting the must-fix ones (`bug`: the issue asked for the case and the code missed it;
+   counting the blockers (`bug`: the issue asked for the case and the code missed it;
    `edge`: the issue did not spell it out; zeros when none; a `No review:` needs no line,
-   and `--record` refuses a review without it); a measurement that must exist before the merge is a `Needs: <what>` line,
+   and `--record` refuses a review without it, a `queue` that counts one and a `round`
+   that counts none), then `Improvements:` and one `- medium: <path>, <symbol>: <what>`
+   line each, or `- none`; a measurement that must exist before the merge is a `Needs: <what>` line,
    and so is each one the PR description asks for (its own `Needs` lines or heading),
    copied word for word, except one a `Done:` by someone who can push already
    answered (copied again, it is owed again): the queue reads a record's lines, not the
@@ -84,8 +83,9 @@ escape or a determinism break is an issue you open, labelled `agent` and classed
    human*, which never holds a merge (`SKILL.md`, step 2).
    Report, never instruct ("sent back to the coder", not "fix this").
 2. **A `round` only:** post the `Brief` on the issue: first line `Brief`, then
-   `Round: review`, the branch, the must-fix findings, each with its path,
-   symbol, defect and failure scenario, and the round's standing line: **add
+   `Round: review`, the branch, the blockers, each with its path,
+   symbol, defect and failure scenario, apart from them the `Improvements:`
+   list (optional for the coder, a wrong doc aside), and the round's standing line: **add
    commits on top, merge `origin/main` in only if the pull request conflicts,
    never rebase** (`issue-batch`, *The brief is a comment on the issue*).
    Nothing else: the coder reads the issue and the pull request itself.
@@ -106,16 +106,17 @@ escape or a determinism break is an issue you open, labelled `agent` and classed
 
 ## 5. Reread (a round came back)
 
-Ask only whether the new commits deliver what the last record sent back, and whether
-they made a new problem. Read the record and `git log --no-merges <verdict
+Ask only whether the new commits fix the last record's blockers, and whether they made a
+new problem; an improvement left undone is never a second no. Read the record and `git log --no-merges <verdict
 sha>..<head>`. **When the round changed code**, dispatch a fresh `reviewer`
 (`SKILL.md`, *Dispatch*: the `Agent` tool, the `subagent_type` `make review-level` printed, no `model`)
 with the template's *Reread* prompt, scoped to that range, and check its findings as
 in step 3.4. The whole pull request was read once; a reread that reads it all again
 finds what the first read let pass, one finding a round, and never settles.
 A round that changed only tests or wording you read yourself. Then step 4, with a
-record headed `Independent review` again: each earlier finding fixed (its commit) or
-not, each new one.
+record headed `Independent review` again: each earlier blocker fixed (its commit) or
+not, each new one. Its `Improvements:` carries over every earlier item still undone,
+with the new ones: only the newest record's list is read.
 
 ## Never
 

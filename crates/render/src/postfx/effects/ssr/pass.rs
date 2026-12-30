@@ -246,7 +246,7 @@ fn trace_and_resolve(
 ) {
     // Under *Mixed* the march writes its own targets, which the merge folds into the tops.
     let hits = match rays {
-        Some((_, t)) => [&t.march[0], &t.march[1]],
+        Some((_, t)) => t.march.each_ref().map(|m| &**m),
         None => pyramids.tops(),
     };
     passes.march.record(encoder, (group, blocks), hits, timer);

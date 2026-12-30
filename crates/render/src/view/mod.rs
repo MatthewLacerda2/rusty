@@ -1,3 +1,4 @@
+use crate::gpu::memory::TargetTexture;
 use crate::gpu::shaders::ShaderRegistry;
 use crate::postfx::PostFx;
 use rusty_core::settings::render_scale::RenderScale;
@@ -13,9 +14,9 @@ pub struct RenderView {
     size: PixelSize,
     scene_size: PixelSize,
     render_scale: RenderScale,
-    upscale_source: Option<wgpu::Texture>,
+    upscale_source: Option<TargetTexture>,
     format: wgpu::TextureFormat,
-    pub(crate) depth_texture: wgpu::Texture,
+    pub(crate) depth_texture: TargetTexture,
     pub(crate) depth_view: wgpu::TextureView,
     pub(crate) post_fx: PostFx,
     pub(crate) scene_depth_bind_group: Option<wgpu::BindGroup>,
@@ -24,7 +25,7 @@ pub struct RenderView {
     pub(crate) hiz: crate::passes::hiz::HiZView,
     /// By camera.
     pub(crate) grass: Vec<crate::grass::cull::CameraGrass>,
-    color_target: Option<wgpu::Texture>,
+    color_target: Option<TargetTexture>,
     forward_override: Option<crate::gpu::pipelines::FacedPipeline>,
     ui_format: Option<wgpu::TextureFormat>,
     ui_output: Option<(wgpu::TextureView, wgpu::TextureFormat)>,
@@ -35,7 +36,7 @@ pub struct RenderView {
     pub(crate) wireframe: Option<crate::passes::wireframe::WireframeTargets>,
     pub gizmos: rusty_core::application::SceneGizmos,
     pub game_gizmos: bool,
-    pub(crate) gizmo_depth: Option<(wgpu::Texture, wgpu::TextureView)>,
+    pub(crate) gizmo_depth: Option<(TargetTexture, wgpu::TextureView)>,
     pub(crate) gizmo_upscale_told: bool,
 }
 
