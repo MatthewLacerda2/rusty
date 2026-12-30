@@ -387,9 +387,9 @@ nothing. Without a GPU/software adapter only the reflection probes are skipped: 
 their old cubes, and the light probes are replaced and traced all the same.
 
 **Auto-placement** (deterministic — a pure function of the static scene, no RNG/clock,
-so the same level always yields the same layout). It reads two pictures of the level
-(#1737, #3294, #3295): both kinds of probe fill its spaces, and the floor plan says where
-actors stand in them.
+so the same level always yields the same layout). It reads two pictures of the level: both
+kinds of probe fill its spaces, and the floor plan says where actors stand in them, which
+ranks them.
 
 - the **floor plan**: where actors stand. With a baked **nav surface** it holds only
   **reachable** floor: the **main floor**, always, which is the largest area joined
@@ -418,6 +418,18 @@ actors stand in them.
   closed) and the opaque triangles of every static mesh whose entity has no solid collider,
   so a ceiling built as a render mesh roofs its room; water and glass, drawn transparent,
   are not. The inside of a closed solid and the air under the ground are no space.
+- the spaces' **ranks**, told by a baked nav surface, for what gets probes first:
+  1. **reached**: it holds floor an actor can get to;
+  2. **seen**: a line of sight reaches it from a reached one through the doorways, arches and
+     mouths between them. The next space past an opening always is; further on, a few lines
+     are tried, from where actors' eyes are and the openings on the way to each opening of
+     the far space and its widest place, so a view only through some other gap, or over a
+     wall with no opening there, is missed;
+  3. **the rest**.
+
+  Light probes are sparser outside the first rank, and the reflection probe ceiling cuts the
+  last first. With no nav surface, or one with no floor in any space, all spaces are of one
+  rank.
 
 - **Light probes** — after Unity's Adaptive Probe Volumes (#3295): the spaces' air is shared
   out in cubes, one probe to each, **at any height**, so an object beside a tower's upper
@@ -425,10 +437,10 @@ actors stand in them.
   the light turns and double away from there, by `probeSpacing` (default `4.0`, held to
   `1.0`–`16.0`):
   - **half the spacing** within that of a wall, up to 3 m over a floor actors stand on;
-  - **the spacing** over the rest of those floors, and in a room or a street within that of
-    any surface;
-  - **twice the spacing** elsewhere: the middle of a tall hall, the open air over a roof.
-    That is 8 m at the default, as far as a probe is taken to light (*GetBakeReport*,
+  - **the spacing** over the rest of those floors, and in a room or a street of the first
+    rank within that of any surface;
+  - **twice the spacing** elsewhere: the middle of a tall hall, the open air over a roof, a
+    room actors only see into or never see. That is 8 m at the default, as far as a probe is taken to light (*GetBakeReport*,
     `reach`). The open air is a space up to 4 m from its surfaces, and past that there is
     no probe: an object higher up blends the nearest ones.
 
@@ -451,6 +463,7 @@ actors stand in them.
     `Lighting.GetBakeReport("probes")` measures it (a point is unreached when under half of
     its light comes from probes that see it); a wall that still leaks wants a manual probe
     on each side, or a smaller `probeSpacing`.
+  - **No ceiling.** Nothing caps their count, so the ranks thin them and leave none out.
   - **What it costs:** 144 bytes a probe, and its rays in the bake. A Dust2-sized level of
     800 rooms gets about 19,700 (2.8 MB, 10 to 20 s to trace on 4 cores in a release build), a
     1 km grid of streets and towers about 270,000 (39 MB). `probeSpacing` 8 is the knob for a
@@ -484,18 +497,28 @@ actors stand in them.
     where actors stand in the open.
   - A space under 8 m³ inside another's box (the nook under a ramp) gets none of its own.
   - `reflectionMaxProbes` is a ceiling the manual probes count against. Past it, split
-    spaces go back to one box each, those that lose the least by it first, every face
-    pulled in to pass no wall by more than 2 m (so round a long bend a box holds only part of
-    the space), and then the largest boxes stay; a console warning says how many were wanted and placed. With the
-    manual probes already at it, none is placed.
+    spaces go back to one box each, the lowest rank first and inside a rank those that lose
+    the least by it, every face pulled in to pass no wall by more than 2 m (so round a long
+    bend a box holds only part of the space). Then the lowest rank's boxes are left out
+    first, the smallest first inside a rank; the open air's probe ranks as the best of the
+    open air's spaces. One console warning says how many were wanted, placed and left out,
+    how many spaces of each rank have none, and the middle of the largest of those. With
+    the manual probes already at the ceiling, none is placed.
 
-  A level re-baked with nothing changed gets the same probes, and a wall moved inside it
-  changes only the probes of the spaces it touches, and the open air's.
+  A level re-baked with nothing changed gets the same probes. A wall moved inside it changes
+  only the boxes of the spaces it touches and the open air's, unless the ceiling bites,
+  where it can change which spaces are left out.
 
-  **When to place by hand:** a room whose mirror must be exact and that no box fits (a round
-  hall, a cave), a booth inside a larger room, whose box and the room's blend evenly, or an
-  object that needs its own capture point. Mark that probe manual, and give it a higher
-  importance where its box lies inside another.
+  **When to place by hand:**
+  - a room whose mirror must be exact and that no box fits: a round hall, a cave;
+  - a booth inside a larger room, whose box and the room's blend evenly;
+  - an object that needs its own capture point;
+  - a space the warning left out that matters, when raising `reflectionMaxProbes` costs too
+    much: one seen only from afar, through a gap that is no doorway, or with no nav surface;
+  - a thin wall that leaks light (*Beside a wall*).
+
+  Mark that probe manual, and give a reflection probe a higher importance where its box lies
+  inside another.
 
 **Manual vs. placed** (#1737): every probe is either **manual** (`Probe.Add`,
 `Probe.FillGrid`, `Reflection.Add`, the Inspector's *Add probe*, or marked with
