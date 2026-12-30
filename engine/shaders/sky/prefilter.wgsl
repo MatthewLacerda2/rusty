@@ -5,10 +5,11 @@
 // sampling), so a few taps blur without sparkle. `common::procedural_sky` is affine in the
 // ambient colour, so a procedural cube stores two terms (rgb: ambient 0, a: what ambient 1 adds)
 // and the forward pass applies the ambient: an ambient change never rebakes it, a sky-settings
-// change does.
+// change does, and so does a change of the panorama's exposure, rotation or tint.
 
-#import common::{PI, ProceduralSky, equirect_uv, procedural_sky}
+#import common::{PI, ProceduralSky, procedural_sky}
 #import ibl::ggx::{ggx_light, tangent_frame}
+#import sky::panorama::{panorama_light, panorama_uv}
 
 struct Params {
     // x roughness, y face size in texels, z 1 for the panorama (0: procedural), w the importance
@@ -16,6 +17,8 @@ struct Params {
     // metal alike.
     p: vec4<f32>,
     sky: ProceduralSky,
+    // `sky::panorama`'s.
+    panorama: vec4<f32>,
 };
 
 @group(0) @binding(0) var<uniform> params: Params;
@@ -46,7 +49,8 @@ fn procedural_terms(dir: vec3<f32>) -> vec4<f32> {
 
 fn source(dir: vec3<f32>, lod: f32) -> vec4<f32> {
     if (params.p.z > 0.5) {
-        return vec4<f32>(textureSampleLevel(t_panorama, s_panorama, equirect_uv(dir), lod).rgb, 1.0);
+        let texel = textureSampleLevel(t_panorama, s_panorama, panorama_uv(params.panorama, dir), lod).rgb;
+        return vec4<f32>(panorama_light(params.panorama, texel), 1.0);
     }
     return procedural_terms(dir);
 }

@@ -78,6 +78,7 @@ struct LightingUniforms {
     ambient: AmbientLight,
     // `sky_gradient.wgsl` reads `ambient`, `sky` as a prefix.
     sky: ProceduralSky,
+    panorama: vec4<f32>,
     dir_lights: array<DirectionalLight, 4>,
     num_dir_lights: u32,
     sky_textured: f32,
@@ -88,7 +89,7 @@ struct LightingUniforms {
     // Suns a bake holds, after the live ones.
     num_baked_dir_lights: u32,
     _pad_baked_dir_lights: f32,
-    refl_probes: array<ReflectionProbe, 32>,
+    refl_probes: array<ReflectionProbe, 256>,
 };
 
 // Mirrors `lights::LocalLight`.

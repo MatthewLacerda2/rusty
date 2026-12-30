@@ -120,6 +120,7 @@ fn carried(data: &SceneData) -> SceneData {
         next_entity_id: data.next_entity_id,
         selected_entity_id: data.selected_entity_id,
         skybox_path: data.skybox_path.clone(),
+        skybox: data.skybox,
         ambient_color: data.ambient_color,
         ambient_intensity: data.ambient_intensity,
         ambient: data.ambient,

@@ -2,10 +2,15 @@ use glam::Vec3;
 
 use super::assert_common;
 use crate::bake::report::probes::{report, scene_fingerprint, Timeline, FAR};
-use crate::bake::report::Kind;
+use crate::bake::report::{Kind, Stages};
 use crate::bake::steps::Stage;
 use rusty_edit::authoring::{create_entity, Primitive};
 use rusty_scene::Scene;
+
+fn measured(scene: &Scene) -> serde_json::Value {
+    let level = rusty_lighting::placement::FitScene::of(scene);
+    report(scene, &mut Stages::start(), 0, &level).to_json()
+}
 
 #[test]
 fn a_dynamic_object_far_from_every_probe_is_listed() {
@@ -21,7 +26,7 @@ fn a_dynamic_object_far_from_every_probe_is_listed() {
         scene.world.transform_mut(id).expect("new").position = Vec3::new(x, 0.0, 0.0);
         scene.world.set_static(id, is_static);
     }
-    let report = report(&scene, &crate::bake::report::Stages::start(), 0).to_json();
+    let report = measured(&scene);
     assert_common(&report, Kind::Probes);
     let workers = crate::bake::report::threads();
     assert_eq!(report["threads"], workers, "traced on the CPU");
@@ -45,7 +50,7 @@ fn a_dynamic_object_far_from_every_probe_is_listed() {
 fn a_probe_set_with_no_probes_reports_nothing_near() {
     let mut scene = Scene::new();
     create_entity(&mut scene, "Crate", Some(Primitive::Box));
-    let report = report(&scene, &crate::bake::report::Stages::start(), 0).to_json();
+    let report = measured(&scene);
     assert!(report["bounds"]["min"].is_null());
     assert!(
         report["farObjects"]["list"][0]["nearest"].is_null(),
@@ -112,6 +117,9 @@ fn the_fingerprint_moves_with_a_colour_the_bake_reads() {
     assert_ne!(glowing, red, "so does an emission change");
     scene.ambient_intensity += 0.5;
     assert_ne!(scene_fingerprint(&scene), glowing, "and the ambient");
+    let ambient = scene_fingerprint(&scene);
+    scene.skybox.rotation = 90.0;
+    assert_ne!(scene_fingerprint(&scene), ambient, "and the sky's look");
     scene.lighting_settings.reflections.resolution = 16;
     assert_ne!(
         scene_fingerprint(&scene),

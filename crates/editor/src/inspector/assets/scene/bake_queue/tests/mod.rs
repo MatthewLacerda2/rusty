@@ -38,7 +38,7 @@ fn editor(tag: &str) -> (PathBuf, EditorUi, Scene) {
 fn ask(root: &Path, scene: &mut Scene, paths: &[&str]) {
     let paths = paths.iter().map(|p| p.to_string()).collect();
     drop(Runner::start(root, paths).unwrap());
-    scene.lighting_queue_requested = true;
+    scene.lighting_queue.requested = true;
 }
 
 fn frames(editor: &mut EditorUi, scene: &mut Scene, until: impl Fn(&EditorUi) -> bool) {
@@ -77,7 +77,7 @@ fn gpu_the_editor_bakes_each_scene_in_turn_then_reopens_the_first() {
     assert!(root.join("a.scene.lightmaps").is_dir() && root.join("b.scene.lightmaps").is_dir());
     let open = editor.current_scene_path().unwrap();
     assert!(open.ends_with("start.scene"), "{open}");
-    assert!(!scene.bake_busy() && scene.lighting_queue.is_none());
+    assert!(!scene.bake_busy() && scene.lighting_queue.spot.is_none());
     let BakeStatus::Failed(line) = &scene.lighting_bake_status else {
         panic!("{:?}", scene.lighting_bake_status)
     };
@@ -99,7 +99,7 @@ fn gpu_a_cancel_stops_the_queue_leaving_the_rest_pending() {
         BakeStatus::Cancelled(_)
     ));
     // Resume continues it from its first scene.
-    scene.lighting_queue_requested = true;
+    scene.lighting_queue.requested = true;
     frames(&mut editor, &mut scene, |e| {
         e.dev.bake_queue.running.is_some()
     });
@@ -112,7 +112,7 @@ fn gpu_a_cancel_stops_the_queue_leaving_the_rest_pending() {
 #[test]
 fn a_request_with_nothing_to_resume_reads_refused() {
     let (_root, mut editor, mut scene) = editor("editor_queue_none");
-    scene.lighting_queue_requested = true;
+    scene.lighting_queue.requested = true;
     frames(&mut editor, &mut scene, |_| true);
     assert!(editor.dev.bake_queue.running.is_none());
     let BakeStatus::Refused(why) = &scene.lighting_bake_status else {

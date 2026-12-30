@@ -170,6 +170,11 @@ impl HitMaps {
     }
 }
 
+/// 256 take 87 MiB.
+fn map_limit(layers: u32) -> usize {
+    layers.min(256) as usize
+}
+
 /// Keeps the first `limit` resident `keys`, returning their textures.
 fn layered<K: Copy, T>(
     keys: &mut Vec<K>,
@@ -213,7 +218,7 @@ impl Renderer {
             .flat_map(|(name, m)| Role::ALL.map(|role| Some((name, (role, role.map(m)?)))))
             .flatten()
             .collect();
-        let limit = self.device.limits().max_texture_array_layers as usize;
+        let limit = map_limit(self.device.limits().max_texture_array_layers);
         let mut keys: Vec<_> = worn.iter().map(|&(_, key)| key).collect();
         keys.sort();
         keys.dedup();
@@ -268,7 +273,12 @@ impl Renderer {
 
 #[cfg(test)]
 mod tests {
-    use super::{layered, Role};
+    use super::{layered, map_limit, Role};
+
+    #[test]
+    fn the_maps_stay_at_256_on_a_gpu_with_more_layers() {
+        assert_eq!([128, 1548].map(map_limit), [128, 256]);
+    }
 
     #[test]
     fn past_the_layer_limit_a_metallic_map_goes_without_before_a_base_colour_map() {

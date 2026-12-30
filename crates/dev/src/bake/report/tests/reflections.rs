@@ -5,7 +5,12 @@ use crate::bake::report::{read, reflections, Kind, Stages};
 use rusty_edit::authoring::{create_entity, Primitive};
 use rusty_scene::Scene;
 
-fn rooms() -> Scene {
+pub(super) fn measured(scene: &Scene, dir: &std::path::Path) -> serde_json::Value {
+    let level = rusty_lighting::placement::FitScene::of(scene);
+    reflections::report(scene, (&mut Stages::start(), &[]), dir, 0, &level).to_json()
+}
+
+pub(super) fn rooms() -> Scene {
     let mut scene = Scene::new();
     for (x, name) in [(-2.5, "West"), (2.5, "East"), (40.0, "Outside")] {
         let id = create_entity(&mut scene, name, Some(Primitive::Box));
@@ -72,7 +77,7 @@ fn a_turned_l_picks_the_probe_the_renderer_does() {
 fn the_report_lists_each_probe_with_its_overlaps() {
     let scene = rooms();
     let dir = std::path::PathBuf::from(scene_path("overlaps")).with_extension("reflections");
-    let report = reflections::report(&scene, (&Stages::start(), &[]), &dir, 0).to_json();
+    let report = measured(&scene, &dir);
     assert_common(&report, Kind::Reflections);
     assert_eq!(report["count"], 2);
     assert_eq!(report["probes"][0]["overlaps"], serde_json::json!([1]));
@@ -83,7 +88,7 @@ fn the_report_lists_each_probe_with_its_overlaps() {
     turned
         .reflection_probes
         .edit(1, |p| p.shape = rusty_scene::ProbeShape::Sphere);
-    let sphere = reflections::report(&turned, (&Stages::start(), &[]), &dir, 0).to_json();
+    let sphere = measured(&turned, &dir);
     assert_ne!(sphere["inputFingerprint"], report["inputFingerprint"]);
     assert_eq!(sphere["probes"][1]["radius"], 5.0);
     assert!(sphere["probes"][1]["boxMin"].is_null());

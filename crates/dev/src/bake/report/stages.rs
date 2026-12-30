@@ -33,6 +33,13 @@ impl Stages {
         self.last = Instant::now();
     }
 
+    pub fn time<T>(&mut self, name: &str, f: impl FnOnce() -> T) -> T {
+        let start = Instant::now();
+        let out = f();
+        self.push(name, start.elapsed());
+        out
+    }
+
     pub fn total(&self) -> Duration {
         self.laps.iter().map(|(_, d)| *d).sum()
     }

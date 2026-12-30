@@ -811,8 +811,8 @@ reflection never shows ray-traced reflections of its own. Its emission is added 
 emissive map included, read from the same copy at the same mip, as the forward pass masks
 it). Its `metallic` and `roughness` are the ones the forward pass shades with, their maps
 included, read from the same copy at the same mip; so a metal-roughness material whose
-metallic map is 0 in places reflects lit there. The copy holds as many maps as the
-device's texture array has layers, base colour maps first, then emissive, metallic and
+metallic map is 0 in places reflects lit there. The copy holds up to 256 maps,
+or as many as the device's texture array has layers if fewer, base colour maps first, then emissive, metallic and
 roughness ones: a map past that limit is not read, and its material's hit takes the scalar
 alone. Its light is the lightmap at the
 hit (every light's bounce and `Baked` lights' direct light, so an Area light, which
@@ -1135,7 +1135,8 @@ Graphics.SetCustomEffects({})           -- off again
   binding 3 is **the previous frame's** result of this chain, for feedback effects
   (black on the first frame, after a resize and in a newly loaded scene; after the list
   was empty for a while, the last frame it ran); bindings 0, 4 and 5 are the post
-  params, scene depth and skybox, as for the built-in passes; group 1 is the
+  params, scene depth and skybox (the panorama as its file holds it, without the scene's
+  exposure, rotation and tint), as for the built-in passes; group 1 is the
   module's runtime params (see *Post params* below).
 - **Where it lives.** The list is saved with the volume, and the Inspector's
   **Custom Effects** section (add by name, reorder, remove) edits the same field. No

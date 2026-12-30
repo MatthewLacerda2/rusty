@@ -816,10 +816,10 @@ lighting settings (above), whose defaults are the ones listed here.
   texels, a power of two from `32` to `4096`, default `1024`; any other value is held to
   the next power of two in that range, when set and when a scene file is loaded. It caps
   both the page and, through it, the largest lightmap a mesh can get. A bake that would
-  take more than **256 pages** (the layers one GPU texture array holds) is refused before
+  take more than **256 pages** (the most a lightmap array holds, whatever the GPU) is refused before
   it encodes, with a message naming the page count: raise Max Lightmap Size, or lower
   `texelsPerUnit` or Scale In Lightmap. The scene keeps its previous lightmaps. A scene
-  file that already holds more pages than the GPU takes loads unlit by lightmaps, with a
+  file that already holds more pages than that loads unlit by lightmaps, with a
   warning, until it is rebaked.
 - **Scale In Lightmap** (Unity's *MeshRenderer* setting, #1704): a per-mesh multiplier
   on `texelsPerUnit`, the Mesh component's `scale_in_lightmap` field (default `1`, `0`–`64`),
@@ -908,7 +908,7 @@ lighting settings (above), whose defaults are the ones listed here.
   the texture each map names, not a texture's pixels, a surface shader's name, params, textures
   and the UVs it reads, not its module; its Cast Shadows, Scale In Lightmap and Receive Global Illumination),
   each taken light's matrix and baked fields (type, mode, colour, intensity, range, cones,
-  area size), the environment (the ambient mode and colours, the skybox path and
+  area size), the environment (the ambient mode and colours, the skybox path and look and the
   procedural sky, an Ambient light), and the settings it baked with. When the scene no
   longer matches, the lightmaps are **out of date**: they still draw, nothing is refused,
   and a rebake brings them back. The console says it once when a scene loads stale and
@@ -1358,7 +1358,7 @@ Every report opens with the same fields:
 | `threads` | what the bake ran on: the CPU workers it used for `lightmaps` and `occlusion` (every core; `"gpu"` for lightmaps traced on one) and for `probes`, `1` for `navmesh` (one thread), `"gpu"` for `reflections` (a GPU capture) |
 | `stages` | `{ name, seconds }` per stage, in order; `wallSeconds` is their total |
 | `settings` | the settings the bake used |
-| `inputFingerprint` | a hash of every input the bake read, hex: the same scene and settings give the same one, and a change to anything the bake reads (for the probes and reflections: the static geometry, its vertex colours, its materials' colours, emission and textures, the lights, ambient, sky, skybox, fog, the lightmaps and the lighting settings) gives another |
+| `inputFingerprint` | a hash of every input the bake read, hex: the same scene and settings give the same one, and a change to anything the bake reads (for the probes and reflections: the static geometry, its vertex colours, its materials' colours, emission and textures, the lights, ambient, sky, skybox, fog, the lightmaps and the lighting settings, and where each probe stands; for the reflections, also each probe's volume, blend, importance, projection, fallback flag and capture settings) gives another |
 | `outputBytes` | the bytes it wrote (for the light probes, the SH they carry: their sidecar is written with the scene's lighting) |
 
 Then each kind's own:
@@ -1380,10 +1380,11 @@ Then each kind's own:
   `invalidTexels` (the backface texels the bake filled) is `nil`: only the tracer knows it.
 - **`probes`:** `count`, `manual`, `bounds` (`{ min, max }`), `settings.samples` (the rays
   each probe traced), `sampling` (`"grid"`, trilinear, or `"nearest"`, the four nearest
-  blended: there is no tetrahedral mesh, so no tetrahedra to count) and `farObjects`
+  blended: there is no tetrahedral mesh, so no tetrahedra to count), `farObjects`
   (`{ count, list }`: the active dynamic drawn objects whose centre (as the renderer takes
   it: the mesh's local bounds under its world matrix, halved) is over
-  8 m from the nearest probe, farthest first, each `{ entity, name, centre, nearest }`).
+  8 m from the nearest probe, farthest first, each `{ entity, name, centre, nearest }`)
+  and `fit` (*How well the probes fit*, below).
 - **`reflections`:** `count`, `probes` (`{ index, position, shape, boxMin, boxMax,
   rotation, radius, resolution, importance, manual, bytes, seconds, overlaps }`, `shape`
   `"Box"` or `"Sphere"`, a box carrying `boxMin`, `boxMax` and `rotation` (a quaternion,
@@ -1394,6 +1395,7 @@ Then each kind's own:
   it (the mesh's local bounds under its world matrix) (`{ entity, name, centre, probe, weight,
   second, secondWeight }`, `probe` `nil` for the sky). The picks rank the scene's whole
   set: a probe the memory budget leaves out at runtime is not skipped here.
+  `fit` says how well they stand (*How well the probes fit*, below).
 - **`occlusion`:** `cells`, `bakedCells` and `unbakedCells` (of them, the cells
   sampled and the cells left seeing every object), `floorSource` (`"navmesh"` or
   `"everywhere"`: where the bake found the floor, *Occlusion culling*),
@@ -1423,6 +1425,45 @@ Then each kind's own:
   not timed cell by cell, as for a PVS Generate Lighting kept unchanged, whose
   bake stage is `skipped: unchanged`.
 
+**How well the probes fit.** The `probes` and `reflections` reports carry `fit`: numbers that
+judge a level's probe placement, manual probes included, without looking at a picture. **Lower is
+better in every one.** They come from the static drawn geometry and the probes alone, by the ray
+tracing the CPU bakes use, with no seed, so the same scene gives the same numbers. What they
+cost is the report's `fit level` stage (tracing the level and laying the points) and its `fit`
+stage (judging the probes).
+
+The probes are judged at fixed points, one a square metre of surface up to 8,192 surface points:
+on the surfaces that face open air, and over each floor point two in the air, one at an actor's
+eyes (1.6 m) and one somewhere up the air to the ceiling (under the sky, to 3 m over the level's
+top). Open air is the air joined to a floor an actor could start on: the inside of a solid, the
+space under the ground and the roof of a sealed building are left out. A mesh's closed surface is
+a solid even where its material draws both faces (`"Both"`, a glTF's `doubleSided`); an open
+`"Both"` sheet is judged on both its sides.
+
+| Field | What it holds |
+|---|---|
+| `reach` | `{ points, unreached, surfaces, air }`: how many points, the share of them (0 to 1) that **no fitting probe serves**, and that share of the surface points and of the air ones; `nil` with no such points. A **reflection** probe fits a point inside its volume (the turned box or the sphere, 0.1 m of slack). The **light** probes fit where at least half of the light blended there comes from probes that see the point and stand within 8 m |
+| `error` | `{ median, p95, worst }` in metres, **over the points reached**; `nil` when none is |
+| `throughWalls` | `reflections` only: `{ median, p95, worst }`, metres **a projected box's face passes a wall** that stands before it; `nil` with no projected box |
+
+- **A reflection's `error`:** four mirrored rays a point. Each is traced from the point, and
+  again from the probe's capture point in the direction the shader samples its cube (box
+  projection, its fade and the blend of two probes included): the error is the distance between
+  the two places met, so it counts the box, its turn and the capture point together. A probe with
+  **no box projection**, and the scene's fallback probe (`Reflection.SetFallback`), which is drawn
+  without it whatever its setting, samples the ray's own direction and is judged by the same
+  distance: near zero for a far wall or the sky, metres in a room. No ray counts for more than 50 m; one
+  where only one of the two meets the sky counts 50.
+- **The light probes' `error`:** the distance to the nearest probe that sees the point.
+- **Read `error` beside `unreached`:** a probe taken away can lower the error, since its points
+  leave it. A box wrong on one side alone moves `p95` and `worst`, not the median.
+- **Where they mislead:** a drawn object picks its probes once, at its bounds' centre, while the
+  points pick each their own, so a large floor under several probes looks worse than `error` says.
+  A pillar from floor to ceiling reads as a wall in `throughWalls` (a crate does not). A mapped
+  Cutout stands solid. A room made of one closed box whose faces look outward, seen from inside
+  through `"Both"`, reads as a solid and is not judged. Air sealed off from every floor with 1 m of room is never judged. Over a
+  city the points are tens of metres apart: a small room's fault can fall between them.
+
 A stage baked in the editor a step a frame (the reflection probes) counts the frames between its
 steps too. Lists of "heaviest first" keep the top 20; the counts hold them all.
 
@@ -1430,9 +1471,10 @@ steps too. Lists of "heaviest first" keep the top 20; the counts hold them all.
 
 The scene's sky and ambient light (#1612), Unity's `RenderSettings.skybox`,
 `ambientLight`, `ambientIntensity` and `ambientMode` with its sky, equator and ground
-colours (#1647), and the procedural sky's look (#1620),
+colours (#1647), the panorama's exposure, rotation and tint, Unity's *Skybox/Panoramic*
+(#3257), and the procedural sky's look (#1620),
 Unity's *Skybox/Procedural* tint and ground with HDRP's *Cloud Layer* coverage and
-opacity. They are the scene file's `skybox_path`, `ambient_color`,
+opacity. They are the scene file's `skybox_path`, `skybox`, `ambient_color`,
 `ambient_intensity`, `ambient` and `sky` blocks, the same fields the editor's **Scene
 Settings** panel (the Inspector with nothing selected) edits, through the same
 write: **save the scene** to keep a change. Unlike the bakes they are in every build,
@@ -1443,6 +1485,12 @@ during Play goes back on Stop, as every scene edit does.
 |---|---|---|
 | `Lighting.GetSkybox` | `()` | the panorama's path, `""` for the procedural sky |
 | `Lighting.SetSkybox` | `(path)` | — |
+| `Lighting.GetSkyboxExposure` | `()` | number |
+| `Lighting.SetSkyboxExposure` | `(exposure)` | — |
+| `Lighting.GetSkyboxRotation` | `()` | degrees, from `0` up to `360` |
+| `Lighting.SetSkyboxRotation` | `(degrees)` | — |
+| `Lighting.GetSkyboxTint` | `()` | `r, g, b` |
+| `Lighting.SetSkyboxTint` | `(r, g, b)` | — |
 | `Lighting.GetAmbientColor` | `()` | `r, g, b` |
 | `Lighting.SetAmbientColor` | `(r, g, b)` | — |
 | `Lighting.GetAmbientIntensity` | `()` | number |
@@ -1471,6 +1519,21 @@ during Play goes back on Stop, as every scene edit does.
   sky's reflection cube from it, so reflections follow. `""` (or `nil`) goes back to
   the procedural sky (below). A path that loads
   nothing draws the renderer's fallback texture, as it would from the scene file.
+  An `.hdr` or `.exr` ([`Assets`](Assets.md)) is linear radiance and keeps its full range on
+  screen, in reflections and in the `"Skybox"` ambient (up to a cap, below), so its sun is far
+  brighter than its clouds. An 8-bit image is sRGB, shown on screen as its bytes are, and holds
+  nothing above 1.
+- **The panorama's look**: every texel is multiplied by the **exposure** (default `1`, clamped
+  to `≥ 0`; the editor's slider stops at Unity's `8`) and the **tint** (default white; Unity's
+  neutral tint is mid grey, rusty's is white, linear RGB, each channel `≥ 0`). The **rotation**
+  turns the sky about Y, in degrees, wrapped into `0`–`360`, counterclockwise seen from above as
+  Unity's does and as a `Transform`'s yaw does: to keep a directional light on the sun drawn in
+  the sky, add the same degrees to the light's yaw. A NaN or infinite value changes nothing. All three act
+  on the sky drawn, what reflects it, the `"Skybox"` ambient and the bakes that read them, over HDR and
+  8-bit images alike; the product is held at `65504`, the brightest a frame holds. A change
+  re-captures the reflection cube once, so a script that turns the sky every frame re-captures
+  it every frame; the ambient follows with no new projection of the image. **The procedural sky
+  reads none of the three**, and a scene at the defaults leaves the `skybox` block out of its file.
 - **The ambient colour** is linear RGB, each channel clamped to `≥ 0`; a colour with
   a NaN or infinite channel is refused and changes nothing. **The intensity** scales
   it, clamped to `≥ 0` (NaN or `math.huge` reads as 0; the editor's slider stops at
@@ -1500,8 +1563,16 @@ during Play goes back on Stop, as every scene edit does.
   procedural setting) and never saved; a rewrite is seen as a texture's is: one the
   engine makes, or one the editor's file watch sees, while a shipped game re-reads
   nothing; a scripted ambient colour tinting the procedural sky re-projects
-  nothing. A panorama is read as the sky pass draws it (8-bit, no sRGB decode), and
-  one that cannot be read lights as the procedural sky does. A scene in `Skybox` mode
+  nothing. An HDR panorama lights with the radiance it is drawn
+  with. An 8-bit one's bytes are taken as light with no sRGB decode, where the sky pass and the
+  reflections decode them, so its mid tones light brighter than they look. One that cannot be read lights as the procedural sky does.
+  **A texel's luminance counts for at most `1000`** (`AMBIENT_TEXEL_CAP`), its hue kept, in the
+  image's own units, before the exposure. A sun disc is a directional light's to cast: at full range
+  it would light the scene a second time, and ring in the three bands. Under the cap a disc of the real
+  sun's size (0.53° across) adds about `0.02` to a surface facing it, while whatever else a
+  sky holds, where plain sky is near `1`, stays below the cap and lights at its value. The cap bounds a texel, not the disc: one drawn 5° across
+  at `1000` or more still adds about `2`, so draw a sun small, or dimmer. A panorama authored in absolute units, its plain sky
+  in the thousands, is flattened by the cap: scale its values down in the file, not with the exposure. A scene in `Skybox` mode
   with default gradient colours leaves the `ambient` block out of its file. Lightmaps and light probes, both Generate Lighting's (`Probe.Bake`)
   and the analytic fill (`Probe.BakeAnalytic`), bake from the same ambient, so an
   open lightmapped or probe-lit surface takes the light an unbaked one facing the

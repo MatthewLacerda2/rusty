@@ -2,10 +2,12 @@ use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
 
+use super::fit::{FIT, FIT_LEVEL};
 use super::{entity_name, point, Kind, Report, Stages, TOP};
 use crate::bake::steps::Stage;
 use rusty_components::mesh::Vertex;
 use rusty_components::RenderMode;
+use rusty_lighting::placement::FitScene;
 use rusty_scene::lighting::probe::{ProbeVolume, BLEND_PROBES};
 use rusty_scene::Scene;
 
@@ -51,9 +53,10 @@ impl Timeline {
 
 /// The reflection probes' only when they were baked, so a skipped bake leaves their last one.
 pub fn keep_both(scene: &Scene, path: &str, timeline: &Timeline, reflections: bool) {
-    let (light, reflection) = timeline.stages();
+    let (mut light, mut reflection) = timeline.stages();
     let print = scene_fingerprint(scene);
-    super::keep(path, report(scene, &light, print));
+    let level = light.time(FIT_LEVEL, || FitScene::of(scene));
+    super::keep(path, report(scene, &mut light, print, &level));
     if !reflections {
         return;
     }
@@ -61,12 +64,13 @@ pub fn keep_both(scene: &Scene, path: &str, timeline: &Timeline, reflections: bo
     let times = &timeline.reflections;
     super::keep(
         path,
-        super::reflections::report(scene, (&reflection, times), &dir, print),
+        super::reflections::report(scene, (&mut reflection, times), &dir, print, &level),
     );
 }
 
-pub fn report(scene: &Scene, stages: &Stages, scene_print: u64) -> Report {
+pub fn report(scene: &Scene, stages: &mut Stages, scene_print: u64, level: &FitScene) -> Report {
     let volume = &scene.probes;
+    let fit = stages.time(FIT, || level.light(volume));
     let probes = volume.probes();
     let keys: String = probes.iter().map(|p| format!("{:?}", p.position)).collect();
     let fingerprint = keyed(scene_print, &keys);
@@ -87,6 +91,7 @@ pub fn report(scene: &Scene, stages: &Stages, scene_print: u64) -> Report {
         "bounds": { "min": min.map(point), "max": max.map(point) },
         "sampling": if volume.grid().is_some() { "grid" } else { "nearest" },
         "farObjects": far_objects(scene, volume),
+        "fit": super::fit::light(&fit),
     }))
 }
 
@@ -162,7 +167,7 @@ pub fn scene_fingerprint(scene: &Scene) -> u64 {
             scene.ambient_color,
             scene.ambient_intensity,
         ),
-        (&scene.ambient, &scene.sky, &scene.fog),
+        (&scene.ambient, &scene.sky, &scene.skybox, &scene.fog),
         (&*scene.lightmaps, &scene.lighting_settings),
     );
     // Where the light probes stand, never the SH this bake writes into them.

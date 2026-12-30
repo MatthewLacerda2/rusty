@@ -9,6 +9,7 @@ use rusty_scene::Scene;
 pub fn register(lua: &Lua, scene: ApiCell<Scene>) -> Reg {
     let table = lua.create_table().map_err(|e| e.to_string())?;
     register_skybox(lua, &table, scene)?;
+    register_skybox_look(lua, &table, scene)?;
     register_ambient(lua, &table, scene)?;
     register_ambient_gradient(lua, &table, scene)?;
     register_sky_colors(lua, &table, scene)?;
@@ -32,6 +33,49 @@ fn register_skybox(lua: &mlua::Lua, table: &mlua::Table, scene: ApiCell<Scene>) 
                 &mut scene.get(lua)?.borrow_mut(),
                 path.as_deref().unwrap_or(""),
             );
+            Ok(())
+        }),
+    )
+}
+
+/// Unity's *Skybox/Panoramic* `_Exposure`, `_Rotation` and `_Tint`.
+fn register_skybox_look(lua: &mlua::Lua, table: &mlua::Table, scene: ApiCell<Scene>) -> Reg {
+    use rusty_scene::SkyboxSettings;
+    type Read = fn(&SkyboxSettings) -> f32;
+    type Write = fn(&mut SkyboxSettings, f32);
+    let knobs: [(&str, Read, Write); 2] = [
+        ("Exposure", |s| s.exposure, env_ops::set_skybox_exposure),
+        ("Rotation", |s| s.rotation, env_ops::set_skybox_rotation),
+    ];
+    for (name, read, write) in knobs {
+        put(
+            table,
+            &format!("GetSkybox{name}"),
+            lua.create_function(move |lua, ()| Ok(read(&scene.get(lua)?.borrow().skybox))),
+        )?;
+        put(
+            table,
+            &format!("SetSkybox{name}"),
+            lua.create_function(move |lua, v: f32| {
+                write(&mut scene.get(lua)?.borrow_mut().skybox, v);
+                Ok(())
+            }),
+        )?;
+    }
+    put(
+        table,
+        "GetSkyboxTint",
+        lua.create_function(move |lua, ()| {
+            let c = scene.get(lua)?.borrow().skybox.tint;
+            Ok((c.x, c.y, c.z))
+        }),
+    )?;
+    put(
+        table,
+        "SetSkyboxTint",
+        lua.create_function(move |lua, (r, g, b): (f32, f32, f32)| {
+            let tint = Vec3::new(r, g, b);
+            env_ops::set_skybox_tint(&mut scene.get(lua)?.borrow_mut().skybox, tint);
             Ok(())
         }),
     )
