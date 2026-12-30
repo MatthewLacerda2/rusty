@@ -201,9 +201,19 @@ are that model's UV0 atlas, so its material maps by `uv_mapping = "UV0"`, with n
 from the library's parts (`grunge`, `edge_wear`, `crevice_dirt`, `scratches`, `joints`) where
 they fit.
 
-For a sky, the library also ships four (morning, afternoon, evening, night) under
-`engine/textures/library/skies/`: bake one, set it with `Lighting.SetSkybox`, and
-give the scene's sun and ambient that sky's row (`docs/api/Texture.md`, *Skies*;
+**A whole model takes one call.** When a model's materials say what surface they are (glTF
+`extras`, `docs/api/Assets.md`), `Material.ApplyStyle(model, "engine/materials/lived_in.style.json")`
+textures all of it: it picks the graph, the size, the colour and the wear for each part. Copy that
+file into `assets/materials/` and edit it for the game's own look, and use one style for all the
+models that should match. For an older model, map its material names in the style's `names`. Read the
+console after: it names each surface the style lacks, drawn plain white (`docs/api/Material.md`).
+
+For a clear sky, `Texture.BakeSky` makes the true one of a place, a date and an hour, and
+`Lighting.ApplySky` sets it, its ambient and the scene's sun from what that returned
+(`docs/api/Texture.md`, *A sky from a place and a moment*).
+For clouds or a night, the library also ships four (morning, afternoon, evening, night) under
+`engine/textures/library/skies/`: bake one to a `.hdr`, set it with `Lighting.SetSkybox`, and
+give the scene's sun that sky's row (the ambient comes from the sky) (`docs/api/Texture.md`, *Skies*;
 `docs/api/Lighting.md`, *Skies from the library*).
 
 ## Look at a material before it goes into a level

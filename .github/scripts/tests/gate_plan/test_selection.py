@@ -73,7 +73,7 @@ class Fallback(unittest.TestCase):
         for path in ("Makefile", ".github/workflows/ci.yml", "Cargo.lock", "Cargo.toml",
                      "crates/core/Cargo.toml", "build.rs", "crates/core/build.rs",
                      ".config/nextest.toml", "rust-toolchain.toml",
-                     ".cargo/config.toml", "engine/materials/a.mat", "games/notes.txt"):
+                     ".cargo/config.toml", "engine/new/a.bin", "games/notes.txt"):
             with self.subTest(path=path):
                 p = plan("crates/time/src/clock.rs", path)
                 self.assertIn(path, p.fallback)

@@ -8,6 +8,7 @@ mod occupancy;
 mod reflection;
 mod room_probes;
 mod rooms;
+pub mod spaces;
 #[doc(hidden)]
 pub mod test_level;
 

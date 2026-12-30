@@ -15,6 +15,8 @@ From the files the branch changes against its merge base with `origin/main`
 - **`quick-gates`, always.** Seconds, and the only gates a diff of prose gets.
 - **`quick-gates` alone** for a `Makefile` change that moves text only (comments, the
   help after `##`). Any other `Makefile` change falls back.
+- **Nothing for `.config/nextest.toml`** when only the filter of its printed list
+  (`success-output`) or a comment moved (`gate_config.py`); the plan says so.
 - **`quick-gates` alone** for the root `.gitignore`: of the gates only `tools/lint` reads
   it, and `quick-gates` runs that.
 - **`clippy`** when any `.rs` of the workspace changed: it compiles every crate's
@@ -34,6 +36,8 @@ From the files the branch changes against its merge base with `origin/main`
   `cargo metadata` lists above it.
 - **A shader** by the pipelines built from it (`gate_shaders.py`); **a test game, a test of
   the root package** (`games/`, `tests/`) by what `gate_content.py` finds.
+- **The engine's content files** (`engine/textures/` and its siblings) by their readers
+  (`gate_content.content`); one nothing names, the smoke set.
 - **Markdown that code reads** (`ci.yml`'s `code` filter), and a file beside a crate's
   sources, runs the tests that read it, found in the sources (`gate_readers.py`).
 - **A `.rs` a test of the root package guards** (its `//! guards:` line, for a list or
@@ -46,8 +50,7 @@ workflow or action, `Cargo.lock`, a manifest (it moves features and dependencies
 across the graph), a build script, the toolchain or cargo/nextest config, any file
 under a `fixtures/` directory (tests of crates its path does not name read them),
 Markdown that code reads with no reader found or one in a shared test helper, any
-path outside a crate that no rule here names (the rest of `engine/`: read by many
-crates), a tooling file a Rust test runs or reads, the plan's own code, and a
+path outside a crate that no rule here names (a new folder of `engine/`), a tooling file a Rust test runs or reads, the plan's own code, and a
 `cargo metadata` that fails.
 
 **One plan, every caller**: a coder's `make gates`, CI and the queue (`ci_plan.py`) and
@@ -66,6 +69,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import fuzz_gate
+import gate_config
 import gate_content
 import gate_modules
 import gate_names
@@ -97,6 +101,9 @@ FALLBACK = [
     (".github/scripts/gate_*.py", "it decides what runs"),
     (".github/scripts/fuzz_gate.py", "it decides what runs"),
 ]
+#: A fixture no test reads: `make library-previews` alone runs it (`test_engine_content.py`
+#: holds that no source names it).
+UNREAD_FIXTURES = "tests/fixtures/project/scenarios/library/**"
 # Paths whose every gate is in `quick-gates`; `tools/lint`'s `.rs` adds its clippy.
 QUICK_ONLY = [".cargo/mutants.toml", ".github/scripts/**", "tools/**", ".claude/**", ".githooks/**", ".gitignore", "rustfmt.toml", "fuzz/**"]
 CLIPPY_ONLY = ["clippy.toml"]
@@ -108,6 +115,7 @@ class Plan:
     """What a diff can break. `fallback` set means every gate, for that reason."""
 
     fallback: str | None = None
+    let_through: str | None = None  # why a path that would run everything does not
     clippy: bool = False
     lint_clippy: bool = False
     doc: bool = False
@@ -200,13 +208,16 @@ def makefile_text_change(paths: list[str], against: str | None = None) -> bool:
 
 
 def plan(paths: list[str], members: dict[str, str], ci_yml: str, makefile_text: bool = False,
-         sources: dict[str, str] | None = None, shaders: dict[str, str] | None = None, root: Path = ROOT) -> Plan:
-    """Which gates `paths` can break. Needs no git or cargo; `sources` and `shaders` (path →
-    text) are read from the checkout at `root` when not given, and only if the plan needs them.
+         sources: dict[str, str] | None = None, shaders: dict[str, str] | None = None, root: Path = ROOT,
+         content: dict[str, str] | None = None, printed_only: bool = False) -> Plan:
+    """Which gates `paths` can break. Needs no git or cargo; `sources`, `shaders` and
+    `content` (path → text) are read from the checkout at `root` when not given, and only if the plan needs them.
 
     `makefile_text`: the `Makefile`'s change moves text only (`makefile_text_only`). Then it
     plans nothing of its own: `quick-gates` already runs `scripts`, the gate mirror that
-    reads the `Makefile`, and no recipe or variable is changed for any other gate to read."""
+    reads the `Makefile`, and no recipe or variable is changed for any other gate to read.
+
+    `printed_only`: nextest's config moves only what it prints (`gate_config.printed_only`)."""
     out = Plan()
     read_md = code_read_markdown(ci_yml)
     crates: set[str] = set()
@@ -233,7 +244,10 @@ def plan(paths: list[str], members: dict[str, str], ci_yml: str, makefile_text: 
         return Plan(fallback=f"the plan cannot place {path}: {why}")
 
     for path in sorted(paths):
-        if path == "Makefile" and makefile_text:
+        if path == "Makefile" and makefile_text or matches(path, UNREAD_FIXTURES):
+            continue
+        if path == gate_config.NEXTEST and printed_only:
+            out.let_through = gate_config.LET_THROUGH
             continue
         why = next((why for glob, why in FALLBACK if matches(path, glob)), None)
         crate = crate_of(path, members)
@@ -264,6 +278,15 @@ def plan(paths: list[str], members: dict[str, str], ci_yml: str, makefile_text: 
             if picked is None:
                 return cannot(path, "a shared test helper reads it")
             take(path, picked)
+        elif path.startswith(gate_content.CONTENT):
+            files = gate_content.load(root) if content is None else content
+            these = gate_content.content(path, members, names(), files)
+            if these is None:
+                return cannot(path, "a shared test helper reads it")
+            out.games |= {r.module for r in these if r.file == gate_content.PLAY_FILE}
+            out.smoke = out.smoke or (None if these else f"{path}: nothing names it")
+            read(path, these, names(), take, add)
+            add(path, gate_content.hashed(names()))
         elif path.startswith(gate_content.GAMES) and (these := gate_content.games(path, members, names().sources)):
             read(path, these, names(), take, add)
         elif path.startswith("tests/"):
@@ -323,9 +346,11 @@ def members_of(packages: list[dict], root: Path = ROOT) -> dict[str, str]:
     return members
 
 
-def of(paths: list[str], packages: list[dict], makefile_text: bool = False, root: Path = ROOT) -> Plan:
+def of(paths: list[str], packages: list[dict], makefile_text: bool = False, root: Path = ROOT,
+       printed_only: bool = False) -> Plan:
     """The plan of `paths` over the checkout at `root`, whose workspace holds `packages`."""
-    return plan(paths, members_of(packages, root), (root / CI).read_text(), makefile_text, root=root)
+    return plan(paths, members_of(packages, root), (root / CI).read_text(), makefile_text, root=root,
+                printed_only=printed_only)
 
 
 def here() -> Plan:
@@ -336,4 +361,4 @@ def here() -> Plan:
     paths = fuzz_gate.changed_paths()
     if paths is None:
         return Plan(fallback="git cannot say what the branch changes (no origin/main?)")
-    return of(paths, packages, makefile_text_change(paths))
+    return of(paths, packages, makefile_text_change(paths), printed_only=gate_config.printed_change(paths))

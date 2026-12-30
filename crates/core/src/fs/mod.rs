@@ -5,7 +5,8 @@
 pub mod freshness;
 pub mod written;
 
-use std::io;
+use std::fs::File;
+use std::io::{self, BufWriter, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -15,34 +16,34 @@ pub const TEMP_SUFFIX: &str = "tmp";
 /// The rename replaces the file's folder entry, so it needs the folder writable,
 /// and a file read-only or linked there becomes a plain file of the default mode.
 pub fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    replace(path, bytes, write_synced)?;
+    write_atomic_with(path, |file| file.write_all(bytes))
+}
+
+/// [`write_atomic`] for a file made as it is written.
+pub fn write_atomic_with(
+    path: &Path,
+    write: impl FnOnce(&mut BufWriter<File>) -> io::Result<()>,
+) -> io::Result<()> {
+    replace(path, |temp| {
+        let mut file = BufWriter::new(File::create(temp)?);
+        write(&mut file)?;
+        file.into_inner()?.sync_all()
+    })?;
     sync_folder(path);
     Ok(())
 }
 
 pub fn write_cache(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    replace(path, bytes, |temp, bytes| std::fs::write(temp, bytes))
+    replace(path, |temp| std::fs::write(temp, bytes))
 }
 
-fn replace(
-    path: &Path,
-    bytes: &[u8],
-    write: impl FnOnce(&Path, &[u8]) -> io::Result<()>,
-) -> io::Result<()> {
+fn replace(path: &Path, write: impl FnOnce(&Path) -> io::Result<()>) -> io::Result<()> {
     let temp = unique_sibling(path, TEMP_SUFFIX);
-    let result = write(&temp, bytes).and_then(|()| std::fs::rename(&temp, path));
+    let result = write(&temp).and_then(|()| std::fs::rename(&temp, path));
     if result.is_err() {
         let _ = std::fs::remove_file(&temp);
     }
     result
-}
-
-/// Synced before the rename publishes it.
-fn write_synced(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    use std::io::Write;
-    let mut file = std::fs::File::create(path)?;
-    file.write_all(bytes)?;
-    file.sync_all()
 }
 
 /// A failure is ignored: some file systems refuse to sync a folder.
@@ -51,7 +52,7 @@ pub fn sync_folder(path: &Path) {
         Some(p) if !p.as_os_str().is_empty() => p,
         _ => Path::new("."),
     };
-    if let Ok(dir) = std::fs::File::open(folder) {
+    if let Ok(dir) = File::open(folder) {
         let _ = dir.sync_all();
     }
 }

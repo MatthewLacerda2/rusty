@@ -1,4 +1,5 @@
 mod bar;
+mod hdr_skies;
 mod left_out;
 mod maps;
 mod marks;

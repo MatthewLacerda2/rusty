@@ -23,7 +23,7 @@ pub(super) struct Lamp {
 
 /// Metres along a first level's cell.
 const CELL: f32 = 8.0;
-/// Its patches', past which cells grow.
+/// Past its patches', cells grow.
 const REACH: f32 = 128.0;
 /// Each of cells twice as long.
 const LEVELS: usize = 2;
@@ -131,7 +131,7 @@ fn at_cell(lamp: &Lamp, lo: Vec3, size: f32) -> Option<f32> {
     (far < range).then(|| lamp.light.brightness() * area * rusty_components::falloff(far, range))
 }
 
-/// Lamps, glows.
+/// `lamps.wgsl`'s `LAMPS`, `GLOWS`.
 type Lists = [Vec<(f32, u32)>; 2];
 
 fn fitted(reach: f32) -> f32 {
@@ -182,7 +182,7 @@ fn cells(lamps: &[Lamp], corners: [IVec3; LEVELS], cell: f32) -> Vec<u32> {
     let head = corners.into_iter().flat_map(|c| [c.x, c.y, c.z, ACROSS]);
     let mut words: Vec<u32> = head.map(|v| v as u32).collect();
     words.push(cell.to_bits());
-    let mut end = found.len() as u32 + 1;
+    let mut end = 2 * found.len() as u32 + 1;
     words.push(end);
     for lists in &mut found {
         for list in lists {
@@ -191,8 +191,8 @@ fn cells(lamps: &[Lamp], corners: [IVec3; LEVELS], cell: f32) -> Vec<u32> {
                 list.truncate(LISTED);
             }
             end += list.len() as u32;
+            words.push(end);
         }
-        words.push(end);
     }
     words.extend(found.iter().flatten().flatten().map(|&(_, index)| index));
     words

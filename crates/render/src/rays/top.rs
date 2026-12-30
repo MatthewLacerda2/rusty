@@ -1,10 +1,12 @@
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use glam::{Mat4, Vec3};
 
 use super::build::{build, Leaf, Node, INSTANCES};
+use super::hardware::Worn;
 pub(crate) use super::mesh::face;
-use super::mesh::{slot_face, Extent};
+use super::mesh::{slot_face, Extent, Runs};
 use crate::frustum::transform_aabb;
 use crate::scene::{MeshHandle, RayMeshes, RenderObject};
 
@@ -101,7 +103,7 @@ pub(crate) struct Bases {
     pub face: u32,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Root {
     /// `node`'s index.
     pub at: u32,
@@ -109,6 +111,7 @@ pub(crate) struct Root {
     pub nodes: u32,
     pub tri: u32,
     pub tris: u32,
+    pub runs: Arc<Runs>,
 }
 
 impl Root {
@@ -119,15 +122,16 @@ impl Root {
             nodes: extent.nodes,
             tri,
             tris: extent.tris,
+            runs: extent.runs,
         })
     }
 }
 
 pub(crate) type Roots = BTreeMap<MeshHandle, Option<Root>>;
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Place {
-    pub mesh: MeshHandle,
+    pub worn: Worn,
     pub world: Mat4,
     pub casts: bool,
     pub seen: bool,
@@ -169,12 +173,12 @@ pub(crate) fn top(roots: &Roots, placed: &[Placed], at: Bases) -> Top {
     let (mut instances, mut bounds, mut faces) = (Vec::new(), Vec::new(), Vec::new());
     let mut places = Vec::new();
     for o in placed {
-        let Some(&Some(root)) = roots.get(&o.mesh) else {
+        let Some(Some(root)) = roots.get(&o.mesh) else {
             continue;
         };
         let (instance, bound) = instance(o, root, at.face + faces.len() as u32);
         places.push(Place {
-            mesh: o.mesh,
+            worn: Worn::of(o.mesh, &root.runs, &o.faces),
             world: o.world,
             casts: o.casts,
             seen: o.seen,
@@ -189,7 +193,7 @@ pub(crate) fn top(roots: &Roots, placed: &[Placed], at: Bases) -> Top {
     let (tree, order) = build(&bounds, top_leaf());
     let nodes = tree.iter().map(|n| n.moved((at.node, at.instance)));
     let mut instances: Vec<Instance> = order.iter().map(|&i| instances[i as usize]).collect();
-    let places = order.iter().map(|&i| places[i as usize]).collect();
+    let places = order.iter().map(|&i| places[i as usize].clone()).collect();
     for leaf in tree.iter().filter(|n| n.count > 1) {
         let followed = leaf.first as usize..(leaf.first + leaf.count - 1) as usize;
         instances[followed].iter_mut().for_each(|i| i.runs |= MORE);
@@ -203,7 +207,7 @@ pub(crate) fn top(roots: &Roots, placed: &[Placed], at: Bases) -> Top {
     }
 }
 
-fn instance(o: &Placed, root: Root, faces: u32) -> (Instance, (Vec3, Vec3)) {
+fn instance(o: &Placed, root: &Root, faces: u32) -> (Instance, (Vec3, Vec3)) {
     let (lo, hi) = (
         Vec3::from_array(root.node.lo),
         Vec3::from_array(root.node.hi),

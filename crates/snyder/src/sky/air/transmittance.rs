@@ -1,8 +1,10 @@
+use std::f64::consts::PI;
+
 use glam::DVec3;
 
 use super::grid::Grid;
-use super::medium::{climb, steps, to_top, Medium, GROUND_KM, TOP_KM};
-use super::risen;
+use super::medium::{climb, dip, steps, to_top, Medium, GROUND_KM, TOP_KM};
+use super::DISC_RADIUS;
 
 /// What is left of light after the air between a point and space, laid out as Bruneton and
 /// Neyret's table: by the distance to the horizon and the distance to the top.
@@ -42,13 +44,16 @@ impl Transmittance {
 
     /// Light from a sun or moon there, dimmed too as the Earth covers its disc.
     pub fn light(&self, radius: f64, up: f64) -> DVec3 {
-        let dip = (GROUND_KM / radius).min(1.0).acos();
-        let height = up.asin() + dip;
-        match risen(height) {
+        match share_risen(up.asin() + dip(radius)) {
             0.0 => DVec3::ZERO,
             shown => self.toward(radius, up) * shown,
         }
     }
+}
+
+fn share_risen(over_horizon: f64) -> f64 {
+    let x = (over_horizon / DISC_RADIUS).clamp(-1.0, 1.0);
+    0.5 + (x * (1.0 - x * x).sqrt() + x.asin()) / PI
 }
 
 /// To the horizon from `radius`, and from the horizon to the top of the air.

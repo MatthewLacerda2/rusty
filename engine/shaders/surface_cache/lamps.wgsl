@@ -1,7 +1,7 @@
 #define_import_path surface_cache::lamps
 
-// Point, spot and Area lights at a ray's hit: a few of those that reach it, each picked by how
-// much it could light it. A ray traced again picks the same ones.
+// Point, spot and Area lights at a ray's hit: a few, each picked by how much it could light it. A
+// ray traced again picks the same ones.
 
 #import common::{local_light_radiance, LocalLight, PI}
 #import rt::shade::RAY_OFFSET
@@ -24,7 +24,7 @@ struct Cells {
     corners: array<vec4<i32>, 2>,
     // Metres, the first level's.
     size: f32,
-    // Of each cell its first lamp's place and past its last's, then the lamps by cell.
+    // Of each cell where its lamps start, then its small glows; then all by cell.
     lists: array<u32>,
 };
 
@@ -46,8 +46,12 @@ fn inside(cell: vec3<i32>, across: i32) -> bool {
     return all(cell >= vec3<i32>(0)) && all(cell < vec3<i32>(across));
 }
 
-// Where the lamps that reach `p` are listed, and where they end.
-fn list_at(p: vec3<f32>) -> vec2<u32> {
+// `lamps::Lists`' order.
+const LAMPS: u32 = 0u;
+const GLOWS: u32 = 1u;
+
+// Where `p`'s cell lists those of `kind`, and where they end.
+fn list_at(p: vec3<f32>, kind: u32) -> vec2<u32> {
     let across = lamp_cells.corners[0].w;
     let near = inside(cell_at(0u, p), across);
     let level = select(1u, 0u, near);
@@ -56,7 +60,14 @@ fn list_at(p: vec3<f32>) -> vec2<u32> {
         return vec2<u32>(0u);
     }
     let at = (((i32(level) * across + cell.z) * across) + cell.y) * across + cell.x;
-    return vec2<u32>(lamp_cells.lists[u32(at)], lamp_cells.lists[u32(at) + 1u]);
+    let first = u32(at) * 2u + kind;
+    return vec2<u32>(lamp_cells.lists[first], lamp_cells.lists[first + 1u]);
+}
+
+// `sent` is 0, whatever the lamp's kind: each lights a hit as from its middle.
+fn unlit(at: vec3<f32>, range: f32, p: vec3<f32>, n: vec3<f32>) -> bool {
+    let to = at - p;
+    return length(to) >= range || dot(n, to) <= 0.0;
 }
 
 fn sent(lamp: Lamp, p: vec3<f32>, n: vec3<f32>) -> vec3<f32> {
@@ -76,19 +87,18 @@ fn reaches(lamp: Lamp, p: vec3<f32>, n: vec3<f32>) -> bool {
     return reach <= 0.0 || !trace_any(from_p, to / far, reach);
 }
 
-// `paged`: a lamp baked into the surface's page is left out.
-fn counts(lamp: Lamp, paged: bool) -> bool {
-    return lamp.radius <= 0.0 && !(paged && lamp.light.baked > 0.5);
-}
-
-// E / pi at `p` of every lamp listed there (`lamps::LISTED` at most), a shadow ray each: where a
-// pick would show as a dot.
+// E / pi at `p` of its cell's lamps (`lamps::LISTED` at most), a shadow ray each: where a pick
+// would show as a dot. `paged`: one baked into the surface's page is left out.
 fn every_lamps_light(p: vec3<f32>, n: vec3<f32>, paged: bool) -> vec3<f32> {
-    let list = list_at(p);
+    let list = list_at(p, LAMPS);
     var light = vec3<f32>(0.0);
     for (var i = list.x; i < list.y; i++) {
-        let lamp = lamps[lamp_cells.lists[i]];
-        if (!counts(lamp, paged)) {
+        let index = lamp_cells.lists[i];
+        if (unlit(lamps[index].light.position, lamps[index].light.range, p, n)) {
+            continue;
+        }
+        let lamp = lamps[index];
+        if (paged && lamp.light.baked > 0.5) {
             continue;
         }
         let c = sent(lamp, p, n);
@@ -101,7 +111,7 @@ fn every_lamps_light(p: vec3<f32>, n: vec3<f32>, paged: bool) -> vec3<f32> {
 
 // `every_lamps_light` by a few of them, picked.
 fn lamp_light(p: vec3<f32>, n: vec3<f32>, paged: bool, ray: vec2<u32>) -> vec3<f32> {
-    let list = list_at(p);
+    let list = list_at(p, LAMPS);
     // Each pick a race the brighter win more often, by lamp: one gone changes no other's.
     var picked = array<u32, PICKS>();
     var least = array<f32, PICKS>(3.4e38, 3.4e38);
@@ -109,8 +119,11 @@ fn lamp_light(p: vec3<f32>, n: vec3<f32>, paged: bool, ray: vec2<u32>) -> vec3<f
     var all = 0.0;
     for (var i = list.x; i < list.y; i++) {
         let index = lamp_cells.lists[i];
+        if (unlit(lamps[index].light.position, lamps[index].light.range, p, n)) {
+            continue;
+        }
         let lamp = lamps[index];
-        if (!counts(lamp, paged)) {
+        if (paged && lamp.light.baked > 0.5) {
             continue;
         }
         let c = sent(lamp, p, n);

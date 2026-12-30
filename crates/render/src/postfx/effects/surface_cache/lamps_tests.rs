@@ -21,13 +21,22 @@ fn lamp(at: Vec3, range: f32, intensity: f32) -> Lamp {
     }
 }
 
-/// As `list_at` reads it.
 fn list(words: &[u32], p: Vec3) -> Vec<u32> {
+    list_of(words, p, LAMPS)
+}
+
+/// `lamps.wgsl`'s.
+const LAMPS: usize = 0;
+const GLOWS: usize = 1;
+
+/// As `list_at` reads it.
+fn list_of(words: &[u32], p: Vec3, kind: usize) -> Vec<u32> {
     let inside = |cell: IVec3| cell.min_element() >= 0 && cell.max_element() < ACROSS;
     let cells = (0..LEVELS).map(|l| (l, (p / size(CELL, l)).floor().as_ivec3() + ACROSS / 2));
     let (level, cell) = cells.into_iter().find(|c| inside(c.1)).expect("listed");
     let at = ((cell.z * ACROSS + cell.y) * ACROSS + cell.x) as usize;
     let at = at + level * (ACROSS * ACROSS * ACROSS) as usize;
+    let at = 2 * at + kind;
     let lists = &words[4 * LEVELS + 1..];
     lists[lists[at] as usize..lists[at + 1] as usize].to_vec()
 }
@@ -75,7 +84,7 @@ fn a_far_lamp_is_listed_by_the_wider_cells_as_far_as_the_patches_reach() {
 
 /// So what a hit reads has an end, whatever a room holds.
 #[test]
-fn a_cell_of_a_hundred_lamps_and_glows_lists_the_brightest_of_each() {
+fn a_cell_of_a_hundred_lamps_and_glows_lists_the_brightest_of_each_apart() {
     let lamps: Vec<_> = (0..200)
         .map(|i| {
             let mut lamp = lamp(Vec3::splat(4.0), 3.0, 1.0 + (i / 2) as f32);
@@ -83,9 +92,13 @@ fn a_cell_of_a_hundred_lamps_and_glows_lists_the_brightest_of_each() {
             lamp
         })
         .collect();
-    let listed = list(&cells(&lamps, CORNERS, CELL), Vec3::splat(4.0));
-    assert_eq!(listed.len(), 2 * LISTED);
-    assert!(listed.iter().all(|&i| i >= 200 - 2 * LISTED as u32));
+    let words = cells(&lamps, CORNERS, CELL);
+    for kind in [LAMPS, GLOWS] {
+        let listed = list_of(&words, Vec3::splat(4.0), kind);
+        assert_eq!(listed.len(), LISTED);
+        assert!(listed.iter().all(|&i| i >= 200 - 2 * LISTED as u32));
+        assert!(listed.iter().all(|&i| i as usize % 2 == kind), "{kind}");
+    }
 }
 
 /// Forty of radius 0.02 against a sign's 0.9, of half their glow.
@@ -100,7 +113,7 @@ fn a_cell_ranks_its_glows_by_size_too() {
             }
         })
         .collect();
-    let listed = list(&cells(&glows, CORNERS, CELL), Vec3::splat(4.0));
+    let listed = list_of(&cells(&glows, CORNERS, CELL), Vec3::splat(4.0), GLOWS);
     assert_eq!((listed.len(), listed[0]), (LISTED, 40));
 }
 
