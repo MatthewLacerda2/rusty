@@ -50,9 +50,8 @@ pub(crate) fn load_on(
         ..wgpu::ShaderRuntimeChecks::checked()
     };
     // SAFETY: `rt/query.wgsl` alone calls ray queries (`make rules`, `ray-query`) and keeps
-    // `ShaderRuntimeChecks`' rules: it initializes, then proceeds; confirms a candidate only
-    // where that returned true (all are triangles); reads the committed hit after false; and
-    // refuses a ray that is not `rt_sound`.
+    // `ShaderRuntimeChecks`' rules: it initializes, then proceeds; reads the committed
+    // hit after that returned false; and refuses a ray that is not `rt_sound`.
     unsafe { device.create_shader_module_trusted(descriptor, checks) }
 }
 
