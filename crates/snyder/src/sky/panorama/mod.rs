@@ -169,4 +169,6 @@ mod options_tests;
 #[cfg(test)]
 pub mod tests;
 #[cfg(test)]
+mod time_of_day_tests;
+#[cfg(test)]
 mod weather_tests;

@@ -14,7 +14,7 @@ mod space;
 
 use std::sync::Mutex;
 
-use glam::Vec3;
+use glam::{IVec3, Vec3};
 
 use self::air::Air;
 use self::columns::Columns;
@@ -89,6 +89,29 @@ impl Spaces {
         (self.label.iter().enumerate())
             .filter(|(_, &l)| l != cut::NONE)
             .map(|(c, &l)| (self.air.centre(c), l as usize))
+    }
+
+    /// Each with a space it holds air of.
+    pub fn cubes(&self, origin: Vec3, side: f32) -> Vec<(IVec3, usize)> {
+        let all = Mutex::new(Vec::new());
+        let blocks = self.label.chunks(air::CELLS).enumerate();
+        share(blocks.collect(), |(block, label): (usize, &[u32])| {
+            let mut own: Vec<(IVec3, usize)> = Vec::new();
+            for (i, &l) in label.iter().enumerate().filter(|(_, &l)| l != cut::NONE) {
+                let at = self.air.centre(block * air::CELLS + i);
+                let one = (((at - origin) / side).floor().as_ivec3(), l as usize);
+                if !own.contains(&one) {
+                    own.push(one);
+                }
+            }
+            all.lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .append(&mut own);
+        });
+        let mut all = all.into_inner().unwrap_or_else(|e| e.into_inner());
+        all.sort_unstable_by_key(|&(at, s)| (s, at.z, at.y, at.x));
+        all.dedup();
+        all
     }
 }
 

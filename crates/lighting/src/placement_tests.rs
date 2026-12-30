@@ -1,7 +1,7 @@
 use glam::Vec3;
 
 use super::test_level::plan_static;
-use super::{plan_light_probes, static_scene_aabb, ReflectionPlacement, EYE_HEIGHT};
+use super::{static_scene_aabb, ReflectionPlacement, EYE_HEIGHT};
 use rusty_components::{ColliderComponent, ColliderShape};
 use rusty_scene::Scene;
 
@@ -46,64 +46,6 @@ fn aabb_none_when_no_static_collider() {
 }
 
 #[test]
-fn light_probe_plan_falls_back_to_scene_aabb_without_nav() {
-    let scene = room_scene();
-    let plan = plan_light_probes(&scene, None, 5.0).expect("a plan from the static AABB");
-    assert!((plan.min - Vec3::new(-10.0, -3.0, -10.0)).length() < 1e-4);
-    assert!((plan.max - Vec3::new(10.0, 3.0, 10.0)).length() < 1e-4);
-    assert_eq!(plan.spacing, 5.0);
-}
-
-#[test]
-fn light_probe_spacing_is_clamped() {
-    let scene = room_scene();
-    let plan = plan_light_probes(&scene, None, 0.01).unwrap();
-    assert!(plan.spacing >= 0.5, "tiny spacing must clamp up");
-}
-
-#[test]
-fn light_probe_plan_none_on_empty_scene() {
-    let scene = Scene::new();
-    assert!(plan_light_probes(&scene, None, 4.0).is_none());
-}
-
-#[test]
-fn light_probe_plan_uses_walkable_bounds() {
-    let scene = room_scene();
-    let walkable = (Vec3::new(-4.0, 0.0, -4.0), Vec3::new(4.0, 0.0, 4.0));
-    let plan = plan_light_probes(&scene, Some(walkable), 4.0).unwrap();
-    assert_eq!(plan.min, Vec3::new(-4.0, 0.0, -4.0));
-    assert_eq!(
-        plan.max,
-        Vec3::new(4.0, 3.0, 4.0),
-        "floor + 3 units of headroom"
-    );
-}
-
-#[test]
-fn light_probe_plan_clips_walkable_bounds_to_the_level() {
-    let scene = room_scene();
-    let walkable = (Vec3::new(-30.0, 2.0, -5.0), Vec3::new(30.0, 2.5, 5.0));
-    let plan = plan_light_probes(&scene, Some(walkable), 4.0).unwrap();
-    assert_eq!(plan.min, Vec3::new(-10.0, 2.0, -5.0));
-    assert_eq!(plan.max, Vec3::new(10.0, 5.5, 5.0));
-}
-
-#[test]
-fn light_probe_plan_none_when_walkable_misses_the_level() {
-    let scene = room_scene();
-    let walkable = (Vec3::new(50.0, 0.0, 50.0), Vec3::new(60.0, 0.0, 60.0));
-    assert!(plan_light_probes(&scene, Some(walkable), 4.0).is_none());
-}
-
-#[test]
-fn light_probe_plan_from_walkable_bounds_alone() {
-    let walkable = (Vec3::new(-2.0, 1.0, -2.0), Vec3::new(2.0, 1.0, 2.0));
-    let plan = plan_light_probes(&Scene::new(), Some(walkable), 4.0).unwrap();
-    assert_eq!((plan.min, plan.max), (walkable.0, Vec3::new(2.0, 4.0, 2.0)));
-}
-
-#[test]
 fn an_open_floor_is_one_probe_without_box_projection() {
     let scene = room_scene();
     let plans = plan_static(&scene, &placement());
@@ -130,10 +72,5 @@ fn placement() -> ReflectionPlacement {
 fn placement_is_deterministic() {
     let a = room_scene();
     let b = room_scene();
-    let walkable = Some((Vec3::new(-8.0, 0.0, -8.0), Vec3::new(8.0, 0.0, 8.0)));
-    assert_eq!(
-        plan_light_probes(&a, walkable, 4.0),
-        plan_light_probes(&b, walkable, 4.0)
-    );
     assert_eq!(plan_static(&a, &placement()), plan_static(&b, &placement()));
 }

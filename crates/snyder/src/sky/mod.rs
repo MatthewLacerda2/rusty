@@ -9,10 +9,12 @@ pub mod astronomy;
 mod clouds;
 mod night;
 mod panorama;
+mod time_of_day;
 mod weather;
 
 pub use air::{Air, Dome, GroundLight, SUN_INTENSITY};
 pub use astronomy::{Almanac, Moment, Moon, Place, Planet, Planets};
 pub use clouds::{CloudType, Mix, Name};
 pub use panorama::{Body, BodyLight, MoonLight, Options, Sky, SkyBake};
+pub use time_of_day::TimeOfDay;
 pub use weather::Weather;
