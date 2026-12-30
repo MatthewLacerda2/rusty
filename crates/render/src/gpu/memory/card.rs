@@ -4,7 +4,8 @@
 use ash::vk;
 use rusty_core::frame_stats::CardMemory;
 
-/// The largest device-local heap, in bytes.
+/// The largest device-local heap, in bytes, as a bake reads it.
+#[cfg(feature = "dev")]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Vram {
     pub total: u64,
