@@ -143,6 +143,8 @@ fn a_second_capture_in_the_frame_has_the_firsts_room() {
     rig.player(&lamps, Vec3::ZERO);
     assert_eq!(rig.face(&lamps, PosX).tiles.len(), 6);
     rig.capture.begin(rig.quality);
-    let lamps = [by_player(1), by_probe(3)];
+    let mut brighter = by_probe(3);
+    brighter.1.intensity = 2.0;
+    let lamps = [by_player(1), by_probe(2), brighter];
     assert_eq!(shadowed(&rig.face(&lamps, PosX), &lamps), [3]);
 }
