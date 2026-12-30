@@ -1,7 +1,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use glam::{Quat, Vec3};
+use glam::{Mat4, Quat, Vec3};
 use mlua::Lua;
 
 use crate::api::bind;
@@ -65,6 +65,25 @@ fn turning_the_object_over_or_mirroring_it_moves_what_faces_up() {
         surfaces(&scene, id)[0].ends_with("1.000"),
         "a mirrored floor is a floor"
     );
+}
+
+#[test]
+fn a_skinned_mesh_is_measured_in_its_bind_pose() {
+    // Authored in centimetres with Z up, stood up by the armature above its joints.
+    let mut mesh = strip();
+    for v in mesh.vertices_mut() {
+        let [x, y, z] = v.position;
+        v.position = [x * 100.0, -z * 100.0, y * 100.0];
+        v.joint_weights = [1.0, 0.0, 0.0, 0.0];
+    }
+    let stand = Mat4::from_rotation_x(-std::f32::consts::FRAC_PI_2);
+    mesh.bind_palette = vec![stand * Mat4::from_scale(Vec3::splat(0.01))];
+    let (scene, id) = scene_with(mesh);
+    assert_eq!(surfaces(&scene, id)[0], "- - 0.909 0.909 1.000");
+    let flip = Mat4::from_scale(Vec3::new(-1.0, 1.0, 1.0));
+    let mirrored = flip * scene.borrow().world.mesh(id).unwrap().bind_palette[0];
+    scene.borrow_mut().world.mesh_mut(id).unwrap().bind_palette[0] = mirrored;
+    assert!(surfaces(&scene, id)[0].ends_with("1.000"), "mirrored");
 }
 
 #[test]
