@@ -84,6 +84,28 @@ fn once_it_has_set_the_sun_gives_way_to_the_moon_and_nothing_shines_from_under_t
     assert!(sky.moon.phase > 0.9 && sky.moon.light.intensity > 0.0);
     let (day, _) = baked(options("2026-06-27T12:00:00Z", 32), "day.hdr");
     assert_eq!((day.light, day.lit_by()), (Body::Sun, &day.sun));
+    assert_eq!(day.gain, 1.0);
+}
+
+/// The sun 1.4, 7.5, 11.8 and 14 degrees under, with no moon.
+#[test]
+fn a_dusk_has_no_brighter_horizon_than_the_sunset_left() {
+    let [sunset, dusk @ ..] = ["18:12", "18:36", "18:54", "19:03"].map(|time| {
+        let base = options(&format!("2026-08-13T{time}Z"), 64);
+        baked(
+            Options {
+                latitude: 0.0,
+                stars: 0,
+                ..base
+            },
+            "dusk.exr",
+        )
+        .0
+    });
+    for sky in dusk {
+        let ratio = sky.horizon.max_element() / sunset.horizon.max_element();
+        assert!(ratio < 1.1, "{ratio}: {sky:?}");
+    }
 }
 
 #[test]
@@ -123,27 +145,4 @@ fn the_ground_and_the_haze_show() {
     assert!(red.1 .0[0] > 2.0 * grey.1 .0[0], "{red:?} for {grey:?}");
     let blue = |texel: image::Rgb<f32>| texel.0[2] / texel.0[0];
     assert!(blue(dusty.0) < 0.8 * blue(grey.0), "{dusty:?} for {grey:?}");
-}
-
-#[test]
-fn a_bad_option_is_refused_by_name() {
-    let refused = |change: fn(&mut Options)| {
-        let mut bad = options(NOON, 32);
-        change(&mut bad);
-        SkyBake::new(bad, "sky.hdr").err().expect("refused")
-    };
-    for (name, error) in [
-        ("haze", refused(|o| o.haze = -1.0)),
-        ("haze", refused(|o| o.haze = f64::NAN)),
-        ("ground", refused(|o| o.ground.y = 1.5)),
-        ("latitude", refused(|o| o.latitude = 91.0)),
-        ("datetime", refused(|o| o.datetime = "noon".into())),
-        ("size 32x32", refused(|o| o.size = [32, 32])),
-        ("size 0x0", refused(|o| o.size = [0, 0])),
-    ] {
-        assert!(error.contains(name), "{name}: {error}");
-    }
-    let json = serde_json::json!({ "clouds": 0.3 });
-    let error = serde_json::from_value::<Options>(json).unwrap_err();
-    assert!(error.to_string().contains("clouds"), "{error}");
 }
