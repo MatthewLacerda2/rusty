@@ -10,7 +10,42 @@ from .test_workspace import MEMBERS, ROOT
 
 GRAPH = gate_manifest.workspace(MEMBERS, ROOT)
 RENDER = "crates/render/Cargo.toml"
-TEXT = (ROOT / RENDER).read_text()
+#: Manifests of the test's own, so an edit to the real ones never breaks it.
+TEXT = """\
+[package]
+name = "rusty-render"
+
+[features]
+dev = ["dep:ash", "rusty-asset/dev", "rusty-core/dev", "rusty-physics/dev"]
+editor = ["rusty-asset/editor", "rusty-core/editor", "rusty-physics/editor"]
+
+[lints]
+workspace = true
+
+[dependencies]
+rusty-asset = { workspace = true }
+rusty-core = { workspace = true }
+ash = { workspace = true, optional = true }
+block_compression = { workspace = true, features = ["wgpu"] }
+
+[dev-dependencies]
+ktx2 = { workspace = true }
+"""
+TEXTS = {RENDER: TEXT, "Cargo.toml": """\
+[package]
+name = "rusty"
+
+[features]
+default = ["editor"]
+editor = []
+
+# Every external crate is named once, here.
+[workspace.dependencies]
+ash = { version = "0.38", default-features = false }
+
+[profile.dev]
+opt-level = 2
+"""}
 
 
 def runs(path: str, old: str | None, new: str | None) -> set[str] | None:
@@ -19,7 +54,7 @@ def runs(path: str, old: str | None, new: str | None) -> set[str] | None:
 
 def edited(a: str, b: str, path: str = RENDER) -> set[str] | None:
     """What replacing `a` with `b` in the manifest at `path` runs."""
-    text = (ROOT / path).read_text()
+    text = TEXTS[path]
     assert a in text, a
     return runs(path, text, text.replace(a, b, 1))
 
