@@ -30,7 +30,7 @@ fn the_console_line_says_how_many_of_which_rank_and_where() {
     let said = line((3, 5, 1), (&placed, &left), true);
     assert_eq!(
         said,
-        "[Lighting] the level's 3 spaces want 5 reflection probes, past the 1-probe ceiling; \
+        "the level's 3 spaces want 5 reflection probes, past the 1-probe ceiling; \
          placed 1, left out 4; spaces with none: 2 (0 reached, 1 seen, 1 other), the largest \
          about (14.0, 2.0, 4.0)"
     );

@@ -35,7 +35,8 @@ pub(super) fn cut(
         plan,
     }));
     let left = keep(&mut plans, max);
-    log::warn!("{}", line((spaces, count, max), (&plans, &left), ranked));
+    let said = line((spaces, count, max), (&plans, &left), ranked);
+    log::warn!("[Lighting] {said}");
     plans.into_iter().map(|w| w.plan).collect()
 }
 
@@ -93,7 +94,7 @@ pub(super) fn line(
     ranked: bool,
 ) -> String {
     let mut out = format!(
-        "[Lighting] the level's {spaces} spaces want {count} reflection probes, past the \
+        "the level's {spaces} spaces want {count} reflection probes, past the \
          {max}-probe ceiling; placed {}, left out {}",
         placed.len(),
         count.saturating_sub(placed.len())
