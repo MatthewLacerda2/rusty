@@ -53,7 +53,7 @@ const SMALL: f32 = 1.0;
 /// Metres.
 const FARTHEST: f32 = 64.0;
 
-/// Small objects a ray meets glowing, each once. `movers`: the mask the moving ones are traced on.
+/// Small glowing objects a ray meets, once. `movers`: the mask the moving ones are traced on.
 pub(super) fn glows(
     scene: &Scene,
     (drawn, records): (&RenderScene, &MaterialRecords),
@@ -173,6 +173,17 @@ fn level(lamps: &[Lamp], corner: IVec3, size: f32) -> Vec<Lists> {
     found
 }
 
+/// As `sphere_of` reads it.
+fn sphere(lamp: &Lamp) -> [u32; 4] {
+    let ([x, y, z], range) = (lamp.light.position, lamp.light.range);
+    let reach = if lamp.radius > 0.0 {
+        lamp.radius
+    } else {
+        range
+    };
+    [x, y, z, reach].map(f32::to_bits)
+}
+
 /// `Cells`' words.
 fn cells(lamps: &[Lamp], corners: [IVec3; LEVELS], cell: f32) -> Vec<u32> {
     let levels = corners.into_iter().enumerate();
@@ -181,8 +192,10 @@ fn cells(lamps: &[Lamp], corners: [IVec3; LEVELS], cell: f32) -> Vec<u32> {
         .collect();
     let head = corners.into_iter().flat_map(|c| [c.x, c.y, c.z, ACROSS]);
     let mut words: Vec<u32> = head.map(|v| v as u32).collect();
-    words.push(cell.to_bits());
-    let mut end = 2 * found.len() as u32 + 1;
+    let first = 4 * lamps.len() as u32;
+    words.extend([cell.to_bits(), first, 0, 0]);
+    words.extend(lamps.iter().flat_map(sphere));
+    let mut end = first + 2 * found.len() as u32 + 1;
     words.push(end);
     for lists in &mut found {
         for list in lists {

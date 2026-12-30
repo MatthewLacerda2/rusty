@@ -1,7 +1,7 @@
 #define_import_path surface_cache::lamps
 
-// Point, spot and Area lights at a ray's hit: a few, each picked by how much it could light it. A
-// ray traced again picks the same ones.
+// Point, spot and Area lights at a ray's hit: a few, picked by how much each could light it. A ray
+// traced again picks the same.
 
 #import common::{local_light_radiance, LocalLight, PI}
 #import rt::shade::RAY_OFFSET
@@ -24,8 +24,12 @@ struct Cells {
     corners: array<vec4<i32>, 2>,
     // Metres, the first level's.
     size: f32,
-    // Of each cell where its lamps start, then its small glows; then all by cell.
-    lists: array<u32>,
+    // The lists' first word.
+    first: u32,
+    spare: vec2<u32>,
+    // Each lamp's place and range (a glow's radius), all a walk need read. Then where each cell's
+    // lamps start, then its glows; then all by cell.
+    words: array<vec4<u32>>,
 };
 
 @group(1) @binding(4) var<storage, read> lamps: array<Lamp>;
@@ -50,7 +54,15 @@ fn inside(cell: vec3<i32>, across: i32) -> bool {
 const LAMPS: u32 = 0u;
 const GLOWS: u32 = 1u;
 
-// Where `p`'s cell lists those of `kind`, and where they end.
+fn word(at: u32) -> u32 {
+    return lamp_cells.words[at >> 2u][at & 3u];
+}
+
+fn sphere_of(index: u32) -> vec4<f32> {
+    return bitcast<vec4<f32>>(lamp_cells.words[index]);
+}
+
+// `p`'s cell's of `kind`: from, and up to.
 fn list_at(p: vec3<f32>, kind: u32) -> vec2<u32> {
     let across = lamp_cells.corners[0].w;
     let near = inside(cell_at(0u, p), across);
@@ -60,14 +72,14 @@ fn list_at(p: vec3<f32>, kind: u32) -> vec2<u32> {
         return vec2<u32>(0u);
     }
     let at = (((i32(level) * across + cell.z) * across) + cell.y) * across + cell.x;
-    let first = u32(at) * 2u + kind;
-    return vec2<u32>(lamp_cells.lists[first], lamp_cells.lists[first + 1u]);
+    let first = lamp_cells.first + u32(at) * 2u + kind;
+    return vec2<u32>(word(first), word(first + 1u));
 }
 
 // `sent` is 0, whatever the lamp's kind: each lights a hit as from its middle.
-fn unlit(at: vec3<f32>, range: f32, p: vec3<f32>, n: vec3<f32>) -> bool {
-    let to = at - p;
-    return length(to) >= range || dot(n, to) <= 0.0;
+fn unlit(sphere: vec4<f32>, p: vec3<f32>, n: vec3<f32>) -> bool {
+    let to = sphere.xyz - p;
+    return length(to) >= sphere.w || dot(n, to) <= 0.0;
 }
 
 fn sent(lamp: Lamp, p: vec3<f32>, n: vec3<f32>) -> vec3<f32> {
@@ -93,8 +105,8 @@ fn every_lamps_light(p: vec3<f32>, n: vec3<f32>, paged: bool) -> vec3<f32> {
     let list = list_at(p, LAMPS);
     var light = vec3<f32>(0.0);
     for (var i = list.x; i < list.y; i++) {
-        let index = lamp_cells.lists[i];
-        if (unlit(lamps[index].light.position, lamps[index].light.range, p, n)) {
+        let index = word(i);
+        if (unlit(sphere_of(index), p, n)) {
             continue;
         }
         let lamp = lamps[index];
@@ -118,8 +130,8 @@ fn lamp_light(p: vec3<f32>, n: vec3<f32>, paged: bool, ray: vec2<u32>) -> vec3<f
     var share = array<f32, PICKS>();
     var all = 0.0;
     for (var i = list.x; i < list.y; i++) {
-        let index = lamp_cells.lists[i];
-        if (unlit(lamps[index].light.position, lamps[index].light.range, p, n)) {
+        let index = word(i);
+        if (unlit(sphere_of(index), p, n)) {
             continue;
         }
         let lamp = lamps[index];
