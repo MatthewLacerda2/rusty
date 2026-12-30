@@ -250,8 +250,13 @@ guard, so keep helpers out of `tests/gpu/mod.rs`. **Markdown that code reads** (
 `game_claude.md`) runs the tests that read it, found by the string literals naming
 it (`gate_readers.py`): a test's module, a production reader as if it had changed and the
 tests that name it, every gate for a shared test helper. A change it cannot place
-(a manifest, the lockfile, the toolchain, the `Makefile`, a workflow, a fixture,
-a new folder of `engine/`) runs every gate, and says which path and why.
+(a manifest, the lockfile, the toolchain, cargo's or nextest's config, the `Makefile`, a
+workflow, a fixture, a new folder of `engine/`) runs every gate, and says which path and
+why. **One change to `.config/nextest.toml` adds no test** (`gate_config.py`): to the filter
+of an override whose only other key is `success-output` (the printed list a new GPU
+tolerance test joins), or to its comments; the plan says so. A timeout, a test group, a
+profile, an override added, moved or with another key, or a side that cannot be read or
+parsed, still runs every gate.
 
 **The engine's content** (`engine/textures/`, `materials/`, `models/`, `scripts/`, `fonts/`,
 `icon/`; `gate_content.py`) is placed by who reads it, as a code-read page is, since no
@@ -624,8 +629,8 @@ must-flag case in `rules/wiring.rs`: no new flag, gate, CI step or baseline.
   text heuristic: `.save(path)` also matches a project type's own saver, so its
   callers carry the allow too (`rules/asset_write.rs`).
 - **`atomic-write`** (#1129) — a file another process (or thread) may read is
-  written through `core::fs::write_atomic` (or `write_cache`, the same without
-  the syncs, for a cache the engine re-makes): a temp name unique to the process and
+  written through `core::fs::write_atomic` (`write_atomic_with` for one made as it is
+  written; `write_cache`, the same without the syncs, for a cache the engine re-makes): a temp name unique to the process and
   the call, renamed into place, the temp removed on any failure. Hand-rolled copies
   drifted (a fixed `.part` name, a pid-only one, litter on failure), so a line of
   `src/` outside `crates/core/src/fs/` whose code names `fs::rename` fails. A rename that

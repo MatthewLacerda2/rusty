@@ -3,7 +3,7 @@ use std::f64::consts::{FRAC_PI_2, PI};
 use glam::DVec3;
 
 use super::grid::{logarithm, signed_root, signed_square, Grid};
-use super::medium::{climb, gathered, steps, to_ground, to_top, Medium, GROUND_KM, TOP_KM};
+use super::medium::{climb, dip, gathered, steps, to_ground, to_top, Medium, GROUND_KM, TOP_KM};
 use super::transmittance::Transmittance;
 
 /// The paper's multiple scattering: the light that has scattered twice or more at a point, taken
@@ -68,7 +68,7 @@ impl Point<'_> {
 
     /// Closest at the horizon: its thin band gives a twilight.
     fn rings(&self) -> impl Iterator<Item = (f64, f64)> {
-        let dip = (GROUND_KM / self.radius).acos();
+        let dip = dip(self.radius);
         let over = steps(FRAC_PI_2 + dip, RINGS).map(move |(at, width)| (at - dip, width));
         let under = steps(FRAC_PI_2 - dip, RINGS).map(move |(at, width)| (-dip - at, width));
         over.chain(under)

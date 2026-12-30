@@ -6,6 +6,7 @@ mod from_lua;
 mod inspect;
 mod mesh_maps;
 mod ops;
+mod sky;
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -42,6 +43,7 @@ pub fn register(lua: &Lua) -> Reg {
     )?;
 
     mesh_maps::register(lua, &table)?;
+    sky::register(lua, &table)?;
 
     put(
         &table,
