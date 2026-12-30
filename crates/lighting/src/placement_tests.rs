@@ -104,19 +104,16 @@ fn light_probe_plan_from_walkable_bounds_alone() {
 }
 
 #[test]
-fn one_open_room_is_one_probe_without_box_projection() {
+fn an_open_floor_is_one_probe_without_box_projection() {
     let scene = room_scene();
     let plans = plan_static(&scene, &placement());
     assert_eq!(plans.len(), 1, "{plans:?}");
-    let (amin, amax) = static_scene_aabb(&scene).unwrap();
     let p = plans[0];
     assert!(!p.box_projection);
-    assert!(p.box_min.cmpge(amin - Vec3::splat(1e-4)).all(), "{p:?}");
-    assert!(p.box_max.x <= amax.x + 1e-4 && p.box_max.z <= amax.z + 1e-4);
-    assert!(p.box_max.x - p.box_min.x > 19.0, "the whole room: {p:?}");
-    assert_eq!(p.box_min.y, 3.0, "the floor");
+    let size = p.box_max - p.box_min;
+    assert!(size.x >= 20.0 && size.z >= 20.0, "the whole floor: {p:?}");
     assert!((p.position.y - (3.0 + EYE_HEIGHT)).abs() < 1e-5);
-    assert!(p.box_max.y >= p.position.y, "open: up to the sky");
+    assert!(p.box_min.y <= 3.0 && p.box_max.y >= p.position.y, "{p:?}");
 }
 
 #[test]

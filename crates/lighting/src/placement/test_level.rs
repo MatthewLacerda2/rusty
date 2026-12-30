@@ -99,11 +99,18 @@ pub fn grid_of_rooms(n: usize, size: f32) -> Scene {
     scene
 }
 
+/// The static colliders' bounds, solid.
+pub fn boxes(scene: &Scene) -> Vec<super::Solid> {
+    (rusty_scene::lighting::floor::static_boxes(scene).into_iter())
+        .map(|(_, (lo, hi))| super::Solid::cuboid(lo, hi))
+        .collect()
+}
+
 pub fn plan_static(
     scene: &Scene,
     params: &super::ReflectionPlacement,
 ) -> Vec<super::ReflectionPlan> {
-    super::Site::survey(scene, None, None, params.cell).map_or_else(Vec::new, |site| {
-        super::plan_reflection_probes(scene, &site, params, &[])
-    })
+    let site = super::Site::survey(scene, None, None, params.cell);
+    let floor = site.as_ref().map(|s| &s.floor);
+    super::plan_reflection_probes(scene, &super::Layout::of(&boxes(scene)), floor, params, &[])
 }

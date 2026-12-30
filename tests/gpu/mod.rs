@@ -55,6 +55,7 @@ mod probe_ambient_screenshot;
 mod probe_normalisation_screenshot;
 mod proxy_volume_clamp;
 mod proxy_volume_screenshot;
+mod reflection_probe_off_centre_screenshot;
 mod reflection_probe_per_object_screenshot;
 mod reflection_probe_seam_screenshot;
 mod render_texture_scene;

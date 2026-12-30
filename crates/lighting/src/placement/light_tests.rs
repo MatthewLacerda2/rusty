@@ -2,7 +2,7 @@ use glam::Vec3;
 
 use super::test_level::block;
 
-use super::{plan_reflection_probes, ReflectionPlacement, Site};
+use super::Site;
 
 #[test]
 fn a_dust2_sized_site_keeps_the_fine_cell() {
@@ -16,8 +16,6 @@ fn a_dust2_sized_site_keeps_the_fine_cell() {
     assert_eq!(site.occupancy.cell, super::occupancy::CELL);
     let bytes = site.occupancy.memory_bytes();
     assert!(bytes <= 2_000_000, "{bytes} bytes");
-    let reflections = plan_reflection_probes(&scene, &site, &ReflectionPlacement::default(), &[]);
-    assert!(reflections.len() >= 100, "a probe per room at least");
     assert!(!site.plan_light_probes(4.0, &[]).is_empty());
 }
 

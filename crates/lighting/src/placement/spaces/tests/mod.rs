@@ -13,7 +13,7 @@ mod sizes;
 mod streets;
 
 /// The level's boxes, turned as they stand.
-fn solids(scene: &Scene) -> Vec<Solid> {
+pub(in crate::placement) fn solids(scene: &Scene) -> Vec<Solid> {
     let world = &scene.world;
     let mut ids = world.ids_with_collider();
     ids.sort_unstable();

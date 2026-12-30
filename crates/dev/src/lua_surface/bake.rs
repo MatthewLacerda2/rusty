@@ -6,7 +6,6 @@ use super::super::{
     bake::progress::BakeLog, bake::reflection as reflection_bake,
 };
 use super::generate::{bake_ask, Overrides};
-use rusty_lighting::placement::MIN_REGION;
 use rusty_script::api::{global_table, put, ApiCtx, Reg};
 
 pub(super) fn register(lua: &Lua, ctx: &ApiCtx) -> Reg {
@@ -99,12 +98,11 @@ fn register_reflection(lua: &Lua, ctx: &ApiCtx) -> Reg {
 }
 
 fn register_lighting(lua: &Lua, ctx: &ApiCtx) -> Reg {
-    type BakeArgs = (Option<f32>, Option<f32>);
     let (scene, scene_path, nav, console) = (ctx.scene, ctx.scene_path, ctx.nav, ctx.console);
     put(
         &global_table(lua, "Lighting")?,
         "Bake",
-        lua.create_function(move |lua, (spacing, region): BakeArgs| {
+        lua.create_function(move |lua, spacing: Option<f32>| {
             let scene = &*scene.get(lua)?;
             let scene_path = &*scene_path.get(lua)?;
             let nav = &*nav.get(lua)?;
@@ -112,7 +110,8 @@ fn register_lighting(lua: &Lua, ctx: &ApiCtx) -> Reg {
             let mut scene = scene.borrow_mut();
             let path = scene_path.borrow();
             let nav = nav.borrow();
-            let params = bake_params(spacing, region)?;
+            let mut params = lighting_bake::LightingBakeParams::default();
+            params.probe_spacing = spacing.unwrap_or(params.probe_spacing);
             let mut say = |line| console.borrow_mut().info(line);
             let mut log = BakeLog::to_console(console);
             let report = lighting_bake::bake_lighting(
@@ -127,22 +126,6 @@ fn register_lighting(lua: &Lua, ctx: &ApiCtx) -> Reg {
             Ok(report.ran_reflection_bake)
         }),
     )
-}
-
-fn bake_params(
-    spacing: Option<f32>,
-    region: Option<f32>,
-) -> mlua::Result<lighting_bake::LightingBakeParams> {
-    let mut params = lighting_bake::LightingBakeParams::default();
-    params.probe_spacing = spacing.unwrap_or(params.probe_spacing);
-    let region = region.unwrap_or(params.reflection.region);
-    if region.is_nan() || region < MIN_REGION {
-        return Err(mlua::Error::runtime(format!(
-            "Lighting.Bake: reflectionRegion {region} is under the {MIN_REGION} m minimum"
-        )));
-    }
-    params.reflection.region = region;
-    Ok(params)
 }
 
 fn register_lightmaps(lua: &Lua, ctx: &ApiCtx) -> Reg {

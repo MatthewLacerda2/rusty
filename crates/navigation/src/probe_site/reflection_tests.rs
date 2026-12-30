@@ -6,7 +6,8 @@ use rusty_lighting::placement::ReflectionPlan;
 
 fn assert_in_the_room(plans: &[ReflectionPlan]) {
     assert!(!plans.is_empty());
-    for p in plans {
+    // The open air over the roof has the one drawn under the others.
+    for p in plans.iter().filter(|p| p.box_projection) {
         assert!(p.position.y < 3.0, "a probe on the roof: {p:?}");
     }
     let inside = |p: &&ReflectionPlan| p.position.x.abs() < 5.0 && p.position.z.abs() < 5.0;
@@ -17,7 +18,7 @@ fn assert_in_the_room(plans: &[ReflectionPlan]) {
 }
 
 #[test]
-fn an_indoor_roof_gets_no_probe_with_or_without_an_actor() {
+fn an_indoor_roof_gets_no_box_with_or_without_an_actor() {
     let scene = indoor_house();
     for starts in [&[][..], &[Vec3::new(0.0, 0.1, 0.0)]] {
         assert_in_the_room(&plan_on_nav_from(&scene, starts));
@@ -28,7 +29,7 @@ fn an_indoor_roof_gets_no_probe_with_or_without_an_actor() {
 }
 
 #[test]
-fn an_unreachable_roof_gets_no_probe() {
+fn an_unreachable_roof_gets_no_box() {
     let mut scene = yard();
     roofed_house(&mut scene);
     assert_in_the_room(&plan_on_nav(&scene));
