@@ -119,7 +119,7 @@ fn an_event_the_recording_lacks_says_why_and_one_it_holds_does_not() {
     );
 }
 
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 #[test]
 fn a_refused_event_is_left_out_and_the_others_are_still_recorded() {
     use std::os::unix::fs::PermissionsExt;
