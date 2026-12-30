@@ -269,6 +269,14 @@ an outside crate is asked to build (`features`, `default-features`, a `crate/fea
 cargo unifies over crates that do not depend on the one edited. `fuzz-check` still follows
 `ci.yml`'s `fuzz` filter, which names every manifest.
 
+**The plan's own scripts** (`ci_plan.py`, `gate_*.py`, `fuzz_gate.py`) decide what runs, so a
+change to one's code runs every gate. Their two sides are compared as syntax trees
+(`gate_code.py`): an edit to comments, docstrings (the first statement of a module, class or
+function) or layout alone is placed as any other script under `.github/scripts/` is. A changed
+list entry or string that is no docstring is code; a new or deleted script, or a side that does
+not parse, runs every gate. CI asks no plan when one of these scripts changed, so there it
+still runs everything.
+
 **The engine's content** (`engine/textures/`, `materials/`, `models/`, `scripts/`, `fonts/`,
 `icon/`; `gate_content.py`) is placed by who reads it, as a code-read page is, since no
 such file can break a build: the sources whose string literals name the file, a folder
@@ -295,7 +303,8 @@ value read through a trait). **The nightly run of `main` is the net**: it runs e
 games too, and `main-health` files what it finds, so no full run is added before a merge. A pull request, the queue's update or dispatch, a push to `main` and a
 train are each planned from their own diff; a dispatch without `base` (a proof run, the
 nightly run of `main`) runs everything. What the plan cannot place runs everything, and
-so does a change to the plan's own code or a plan that failed. A shard still builds the
+so does a change to the plan's own code, a plan that failed, and, on CI, any edit to the
+plan's scripts. A shard still builds the
 whole workspace (a `-p` build unifies features differently) unless the diff can break no
 engine test: then the `dev` shards end at once and the default one runs the lint
 xtask's tests alone.
