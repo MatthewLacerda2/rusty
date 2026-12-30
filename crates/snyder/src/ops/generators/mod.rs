@@ -1,7 +1,7 @@
 pub mod anisotropic;
 mod brick;
 mod image;
-mod noise;
+pub mod noise;
 mod shape;
 mod voronoi;
 mod wave;

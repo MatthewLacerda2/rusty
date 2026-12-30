@@ -23,6 +23,7 @@ fn sky(light: Body) -> Sky {
             light: body(Vec3::new(half, half, 0.0), Vec3::new(-45.0, 90.0, 0.0), 0.2),
             phase: 1.0,
         },
+        gain: 1.0,
         horizon: Vec3::ONE,
     }
 }

@@ -56,6 +56,11 @@ impl<'a> Disc<'a> {
 
     /// The mean over a patch, in the unit of [`super::Dome::radiance`].
     pub fn over(&self, patch: &Patch) -> DVec3 {
+        self.over_shaded(patch, |_| 1.0)
+    }
+
+    /// `shade` is the face's share toward a direction.
+    pub fn over_shaded(&self, patch: &Patch, shade: impl Fn(DVec3) -> f64) -> DVec3 {
         let [tall, wide] = [patch.down, patch.round].map(|[from, to]| to - from);
         let middle = toward(patch.down[0] + tall / 2.0, patch.round[0] + wide / 2.0);
         let across = DISC_RADIUS + (tall + wide) / 2.0;
@@ -75,18 +80,21 @@ impl<'a> Disc<'a> {
             if down.cos().asin() < horizon {
                 continue;
             }
-            let inside = (0..columns).filter(|column| {
-                let round = patch.round[0] + wide * (*column as f64 + 0.5) / columns as f64;
-                self.light.distance_squared(toward(down, round)) <= near
+            let views = (0..columns).map(|column| {
+                let round = patch.round[0] + wide * (column as f64 + 0.5) / columns as f64;
+                toward(down, round)
             });
-            let inside = inside.count();
-            if inside > 0 {
+            let inside: f64 = views
+                .filter(|view| self.light.distance_squared(*view) <= near)
+                .map(&shade)
+                .sum();
+            if inside > 0.0 {
                 let through = self
                     .air
                     .tables
                     .transmittance
                     .toward(self.air.eye, down.cos());
-                light += through * area * inside as f64;
+                light += through * area * inside;
             }
         }
         light * self.face / whole
