@@ -54,7 +54,7 @@ fn gpu_a_capture_started_over_with_no_budget_left_follows_the_next_preset() {
     (0..2).for_each(|_| drop(draw(&mut r, &scene, -90.0)));
     let c = r.frame_counters;
     let texels = (2 * ATLAS as u64).pow(2);
-    let left = (texels - c.shadow_atlas_texels as u64) / (128 * 128);
+    let left = (texels - c.shadow_atlas_texels) / (128 * 128);
     assert!((6..12).contains(&left), "control: room for one, {left}");
 
     r.quality.shadows.lamp_atlas_resolution = ATLAS;
