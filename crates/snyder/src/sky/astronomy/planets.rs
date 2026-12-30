@@ -18,12 +18,12 @@ pub struct Planets {
     pub saturn: Planet,
 }
 
-/// Meeus 41, after Müller: magnitude one au from sun and eye, and what the phase angle's powers
-/// add.
-const VENUS_DIMS: [f64; 4] = [-4.00, 0.013_22, 0.0, 0.000_000_424_7];
-const MARS_DIMS: [f64; 4] = [-1.30, 0.014_86, 0.0, 0.0];
-const JUPITER_DIMS: [f64; 4] = [-8.93, 0.0, 0.0, 0.0];
-const SATURN_DIMS: [f64; 4] = [-8.68, 0.0, 0.0, 0.0];
+/// Meeus 41, the Almanac's since 1984: one au from sun and eye, then what the phase angle's
+/// powers add.
+const VENUS_DIMS: [f64; 4] = [-4.40, 0.000_9, 0.000_239, -0.000_000_65];
+const MARS_DIMS: [f64; 4] = [-1.52, 0.016, 0.0, 0.0];
+const JUPITER_DIMS: [f64; 4] = [-9.40, 0.005, 0.0, 0.0];
+const SATURN_DIMS: [f64; 4] = [-8.88, 0.0, 0.0, 0.0];
 
 /// A Kepler orbit in J2000's ecliptic after Standish, *Approximate Positions of the Planets*
 /// (JPL): semi-major axis (au), eccentricity, then inclination and the longitudes of the mean,

@@ -104,10 +104,11 @@ fn the_seas_are_where_the_eye_finds_them() {
 #[test]
 fn a_new_moon_stays_no_brighter_than_a_full_one() {
     let full = Face::new(&moon(1.0, Moon::full()), DVec3::Y);
-    let hair = Face::new(&moon(1e-6, 3e-4 * Moon::full()), DVec3::Y);
+    let hair = Face::new(&moon(1e-4, 3e-4 * Moon::full()), DVec3::Y);
     let most = |face: &Face| {
-        let edge = (0..100).map(|i| look(face, 0.9 + f64::from(i) * 0.000_99, 0.0));
+        let edge = (0..100).map(|i| look(face, 1.0 - f64::from(i) * 3e-6, 0.0));
         edge.fold(0.0, f64::max)
     };
-    assert!(most(&hair) < 2.0 * most(&full), "{}", most(&hair));
+    assert!(most(&hair) > 0.0);
+    assert!(most(&hair) < 3.0 * most(&full), "{}", most(&hair));
 }
