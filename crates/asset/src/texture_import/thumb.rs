@@ -4,7 +4,7 @@ use block_compression::decode::decompress_blocks_as_rgba8;
 use block_compression::{BC7Settings, CompressionVariant};
 use glam::Vec3;
 
-use super::{imported_size, is_linear, load_skipping, BlockFormat, Compressed, Texels};
+use super::{imported_size, is_linear, load_skipping, to_rgba8, BlockFormat, Compressed, Texels};
 use super::{TextureKind, TextureSettings};
 use rusty_core::color::srgb_to_linear;
 
@@ -23,6 +23,7 @@ pub fn thumb(source: &Path, settings: &TextureSettings) -> Option<Thumb> {
     let (_, (w, h)) = imported_size(source, settings)?;
     let skip = (w.max(h) / EDGE).checked_ilog2().unwrap_or(0);
     let read = |compress| load_skipping(source, settings, TextureKind::Colour, compress, skip);
+    let whole = |image| whole(image, TextureKind::Colour.reading(settings));
     let (size, bytes) = match read(true)?.texels {
         Texels::Blocks(blocks) if blocks.format == BlockFormat::Bc7 => unpacked(&blocks)?,
         Texels::Blocks(_) => match read(false)?.texels {
@@ -41,8 +42,9 @@ pub fn thumb(source: &Path, settings: &TextureSettings) -> Option<Thumb> {
 
 type Bytes = ((u32, u32), Vec<u8>);
 
-fn whole(image: &image::DynamicImage) -> Bytes {
-    ((image.width(), image.height()), image.to_rgba8().into_raw())
+fn whole(image: &image::DynamicImage, kind: TextureKind) -> Bytes {
+    let size = (image.width(), image.height());
+    (size, to_rgba8(image, kind).into_raw())
 }
 
 fn unpacked(blocks: &Compressed) -> Option<Bytes> {

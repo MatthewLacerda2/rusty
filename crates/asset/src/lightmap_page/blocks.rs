@@ -35,26 +35,36 @@ pub fn encode_bc6h(
 
 /// A level under a block (a cube's 2×2 and 1×1 mips) is padded to one 4×4 block
 /// by repeating its last row and column, as wgpu stores it. Panics when `edge` is
-/// neither under 4 nor a multiple of 4. Bands of block rows encode alone: the blocks
-/// never depend on `threads`.
+/// neither under 4 nor a multiple of 4.
 pub fn bc6h_level(edge: u32, texels: &[Vec3], threads: usize) -> Vec<u8> {
     let w = edge.max(4);
     assert!(
         w.is_multiple_of(4),
         "a {edge}-texel level is not whole blocks"
     );
-    let e = edge.max(1) as usize;
-    let at = |x: usize, y: usize| texels[y.min(e - 1) * e + x.min(e - 1)];
-    let halves: Vec<f16> = (0..(w * w) as usize)
-        .flat_map(|i| {
-            let c = at(i % w as usize, i / w as usize);
-            let [r, g, b] = c.to_array().map(|v| f16::from_f32(clean(v)));
+    let edge = edge.max(1);
+    let at = |x: u32, y: u32| texels[(y * edge + x) as usize];
+    bc6h_rect(BC6H, (edge, edge), at, threads)
+}
+
+/// Any size but zero, padded as [`bc6h_level`] is.
+pub(crate) fn bc6h_rect(
+    variant: CompressionVariant,
+    (width, height): (u32, u32),
+    at: impl Fn(u32, u32) -> Vec3,
+    threads: usize,
+) -> Vec<u8> {
+    let (w, h) = (width.next_multiple_of(4), height.next_multiple_of(4));
+    let halves: Vec<f16> = (0..h)
+        .flat_map(|y| (0..w).map(move |x| (x.min(width - 1), y.min(height - 1))))
+        .flat_map(|(x, y)| {
+            let [r, g, b] = at(x, y).to_array().map(|v| f16::from_f32(clean(v)));
             [r, g, b, f16::ONE]
         })
         .collect();
-    banded(w, w, 16, threads, |out, rows, row0| {
+    banded(w, h, 16, threads, |out, rows, row0| {
         let start = (row0 * w * 4) as usize;
-        compress_rgba16(BC6H, &halves[start..], out, w, rows, w * 4);
+        compress_rgba16(variant, &halves[start..], out, w, rows, w * 4);
     })
 }
 
@@ -62,17 +72,21 @@ pub fn decode_bc6h(page: &Page, level: usize) -> Vec<Vec3> {
     bc6h_texels(page.edge >> level, &page.levels[level])
 }
 
+pub fn bc6h_texels(edge: u32, blocks: &[u8]) -> Vec<Vec3> {
+    bc6h_rect_texels((edge.max(1), edge.max(1)), blocks)
+}
+
 /// `block_compression` 0.11.0 decodes BC6H wrong: the `f32` decoder overruns, and the
 /// half-float one writes RGB into an RGBA-pitched buffer, read as such here.
-pub fn bc6h_texels(edge: u32, blocks: &[u8]) -> Vec<Vec3> {
-    let w = edge.max(4);
+pub fn bc6h_rect_texels((width, height): (u32, u32), blocks: &[u8]) -> Vec<Vec3> {
+    let (w, h) = (width.next_multiple_of(4), height.next_multiple_of(4));
     let pitch = (w * 4) as usize;
-    let mut out = vec![f16::ZERO; pitch * w as usize];
-    decompress_blocks_as_rgba16f(BC6H, w, w, blocks, &mut out);
-    let edge = edge.max(1) as usize;
-    let mut texels = Vec::with_capacity(edge * edge);
-    for y in 0..edge {
-        for x in 0..edge {
+    let mut out = vec![f16::ZERO; pitch * h as usize];
+    decompress_blocks_as_rgba16f(BC6H, w, h, blocks, &mut out);
+    let (width, height) = (width as usize, height as usize);
+    let mut texels = Vec::with_capacity(width * height);
+    for y in 0..height {
+        for x in 0..width {
             let at = y * pitch + (x / 4) * 16 + (x % 4) * 3;
             texels.push(Vec3::new(
                 out[at].to_f32(),
@@ -95,7 +109,7 @@ pub fn to_rgba16f(texels: &[Vec3]) -> Vec<u8> {
         .collect()
 }
 
-fn clean(v: f32) -> f32 {
+pub(crate) fn clean(v: f32) -> f32 {
     if v.is_nan() {
         0.0
     } else {

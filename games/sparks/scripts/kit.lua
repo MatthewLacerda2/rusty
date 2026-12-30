@@ -39,6 +39,7 @@ return function(p)
             local lamp = Scene.CreateEntity(name .. " " .. part, "PointLight")
             Transform.SetPosition(lamp, x + l[1], l[2], l[3])
             Light.SetMode(lamp, "Realtime")
+            Light.SetCastShadows(lamp, false)
             Light.SetIntensity(lamp, l[4])
         end
     end

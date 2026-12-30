@@ -5,7 +5,7 @@
 
 mod identity;
 
-use super::super::texture_file::{self, file_name, relative_uri, sniff, unique};
+use super::super::texture_file::{self, file_name, relative_uri, sniff_file, unique};
 use super::super::{glb, Dependency, Seen, Skip, Staging};
 use crate::gltf::uri;
 use crate::{is_image_path, ImportError, IMAGE_EXTENSIONS};
@@ -174,20 +174,18 @@ enum Usable {
 /// The renderer decodes by extension, so the extension must be an image format and
 /// the bytes' magic number must agree with it.
 fn usable(file: &Path) -> Usable {
-    use std::io::Read;
     let shown = file.display();
     if !is_image_path(file) {
         return Usable::No(format!("{shown} is not an image format the importer reads"));
     }
-    let mut head = [0u8; 8];
-    let Ok(read) = std::fs::File::open(file).and_then(|mut f| f.read(&mut head)) else {
+    let Ok(sniffed) = sniff_file(file) else {
         return Usable::Unopened;
     };
     let ext = paths::extension(file);
-    match sniff(&head[..read]) {
-        _ if read == 0 => Usable::No(format!("{shown} is empty")),
-        Some("jpg") if ext == "jpeg" => Usable::Yes,
-        Some(sniffed) if sniffed != ext => Usable::No(format!(
+    match sniffed {
+        None => Usable::No(format!("{shown} is empty")),
+        Some(Some("jpg")) if ext == "jpeg" => Usable::Yes,
+        Some(Some(sniffed)) if sniffed != ext => Usable::No(format!(
             "{shown} holds `.{sniffed}` bytes under a `.{ext}` name"
         )),
         _ => Usable::Yes,

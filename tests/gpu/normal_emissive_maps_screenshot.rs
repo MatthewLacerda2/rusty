@@ -38,6 +38,7 @@ fn vc() -> PostProcessingComponent {
 /// ambient term sits at the sky pole, maximizing the normal-map signal.
 pub(super) fn scene(material: MaterialAsset) -> Scene {
     let mut s = Scene::new();
+    s.flat_ambient();
     s.ambient_intensity = 1.0;
     let id = s.add_entity("Plane".to_string());
     let (vertices, indices) = rusty::components::mesh::primitives::generate_plane(16.0, 16.0);
