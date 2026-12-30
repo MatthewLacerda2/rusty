@@ -19,7 +19,8 @@ fn environment_brdf(F0: vec3<f32>, F90: f32, dielectric_reflectivity: f32, metal
     return mix(F0, vec3<f32>(grazing), fresnel) / (alpha * alpha + 1.0);
 }
 
-// Unity's Blend Probes, as `render::ibl::reflection_probes::pack_blend` packs them.
+// Unity's Blend Probes, as `render::ibl::reflection_probes::pack_blend` packs them:
+// slots, unread at weight 0.
 struct ProbeBlend {
     first: u32,
     second: u32,
@@ -28,14 +29,9 @@ struct ProbeBlend {
 };
 
 fn unpack_blend(blend: u32) -> ProbeBlend {
-    let first_weight = f32((blend >> 12u) & 1023u) / 1023.0;
-    let second_weight = f32((blend >> 22u) & 1023u) / 1023.0;
-    return ProbeBlend(blend & 63u, (blend >> 6u) & 63u, first_weight, second_weight);
-}
-
-// Slot 0 where `index` names none: never read.
-fn probe_slot(index: u32) -> u32 {
-    return max(index, 1u) - 1u;
+    let first_weight = f32((blend >> 16u) & 255u) / 255.0;
+    let second_weight = f32(blend >> 24u) / 255.0;
+    return ProbeBlend(blend & 255u, (blend >> 8u) & 255u, first_weight, second_weight);
 }
 
 // Else the procedural alpha takes the ambient colour.
@@ -49,13 +45,13 @@ struct SkyFill {
 fn blended_reflection(k: ProbeBlend, first: ReflectionProbe, second: ReflectionProbe, fallback: ReflectionProbe, cubes: texture_cube_array<f32>, sky: texture_cube<f32>, fill: SkyFill, s: sampler, world_pos: vec3<f32>, R: vec3<f32>, N: vec3<f32>, roughness: f32, baked: vec2<f32>) -> vec3<f32> {
     let b = sh_basis(N);
     var out = vec3<f32>(0.0);
-    if (k.first > 0u) {
+    if (k.first_weight > 0.0) {
         out += probe_reflection(first, cubes, s, world_pos, R, b, roughness, baked) * k.first_weight;
     }
-    if (k.second > 0u) {
+    if (k.second_weight > 0.0) {
         out += probe_reflection(second, cubes, s, world_pos, R, b, roughness, baked) * k.second_weight;
     }
-    let rest = select(1.0, max(1.0 - k.first_weight - k.second_weight, 0.0), k.first > 0u);
+    let rest = max(1.0 - k.first_weight - k.second_weight, 0.0);
     if (rest > 0.002) {
         if (fallback.params.z > 0.5) {
             out += probe_reflection(fallback, cubes, s, world_pos, R, b, roughness, baked) * rest;

@@ -816,10 +816,10 @@ lighting settings (above), whose defaults are the ones listed here.
   texels, a power of two from `32` to `4096`, default `1024`; any other value is held to
   the next power of two in that range, when set and when a scene file is loaded. It caps
   both the page and, through it, the largest lightmap a mesh can get. A bake that would
-  take more than **256 pages** (the layers one GPU texture array holds) is refused before
+  take more than **256 pages** (the most a lightmap array holds, whatever the GPU) is refused before
   it encodes, with a message naming the page count: raise Max Lightmap Size, or lower
   `texelsPerUnit` or Scale In Lightmap. The scene keeps its previous lightmaps. A scene
-  file that already holds more pages than the GPU takes loads unlit by lightmaps, with a
+  file that already holds more pages than that loads unlit by lightmaps, with a
   warning, until it is rebaked.
 - **Scale In Lightmap** (Unity's *MeshRenderer* setting, #1704): a per-mesh multiplier
   on `texelsPerUnit`, the Mesh component's `scale_in_lightmap` field (default `1`, `0`–`64`),
