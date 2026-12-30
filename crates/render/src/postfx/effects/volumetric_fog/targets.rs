@@ -10,7 +10,7 @@ pub(crate) struct History {
 
 pub(crate) struct VolumetricTargets {
     grid: [u32; 3],
-    pub(super) scatter: [wgpu::TextureView; 2],
+    pub(super) scatter: [crate::gpu::memory::TargetView; 2],
     pub(super) uniform: wgpu::Buffer,
     pub(super) current: usize,
     pub(super) index: u32,
@@ -22,7 +22,7 @@ const PERIOD: u32 = 64;
 
 impl VolumetricTargets {
     pub(super) fn new(device: &wgpu::Device, grid: [u32; 3]) -> Self {
-        let make = |label| froxel_grid(device, grid, label).create_view(&Default::default());
+        let make = |label| froxel_grid(device, grid, label).into_view();
         Self {
             grid,
             scatter: [make("Volumetric Scatter A"), make("Volumetric Scatter B")],

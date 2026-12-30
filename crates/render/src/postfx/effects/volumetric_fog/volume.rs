@@ -1,5 +1,6 @@
 //! One texel stands in while no camera runs the fog; a grid of another size
 //! replaces it and the caller rebuilds group 0.
+use crate::gpu::memory::TargetTexture;
 use crate::gpu::ops::CountedDevice as _;
 
 /// Renders without a camera running volumetric fog before the grid is let go.
@@ -11,7 +12,7 @@ pub(crate) const FROXEL_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba1
 /// Shared by every view: each camera refills it in its own commands before its passes,
 /// so none reads another's.
 pub(crate) struct SharedVolume {
-    texture: wgpu::Texture,
+    texture: TargetTexture,
     view: wgpu::TextureView,
     grid: Option<[u32; 3]>,
     used: bool,
@@ -76,8 +77,8 @@ pub(crate) fn froxel_grid(
     device: &wgpu::Device,
     [w, h, d]: [u32; 3],
     label: &str,
-) -> wgpu::Texture {
-    device.counted_texture(&wgpu::TextureDescriptor {
+) -> TargetTexture {
+    device.counted_target(&wgpu::TextureDescriptor {
         label: Some(label),
         size: wgpu::Extent3d {
             width: w,
@@ -96,6 +97,6 @@ pub(crate) fn froxel_grid(
     })
 }
 
-fn stand_in(device: &wgpu::Device) -> wgpu::Texture {
+fn stand_in(device: &wgpu::Device) -> TargetTexture {
     froxel_grid(device, [1, 1, 1], "Volumetric Fog Stand-in")
 }

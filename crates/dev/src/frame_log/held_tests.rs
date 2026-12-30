@@ -8,6 +8,7 @@ fn record(n: u64, drew: bool) -> FrameRecord {
     let render = drew.then(|| crate::capture::RenderedFrame {
         counters: Default::default(),
         occlusion_cameras: Vec::new(),
+        video_memory: None,
         cpu_ms: 1.0,
         stages: Vec::new(),
         level_change: false,

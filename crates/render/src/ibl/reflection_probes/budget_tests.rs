@@ -111,3 +111,20 @@ fn gpu_pacing_across_the_budget_edge_reads_nothing_again() {
     }
     assert_eq!(renderer.reflection_probes.loads, 7, "the seventh read once");
 }
+
+#[test]
+fn gpu_the_cubes_a_budget_keeps_out_are_wanted_and_with_room_only_what_is_held() {
+    let Some(mut renderer) = uncompressed() else {
+        return;
+    };
+    let mut scene = level(20, "wanted");
+    let mut held = |scene: &Scene| {
+        renderer.update_reflection_probes(scene, Vec3::ZERO);
+        let held = renderer.reflection_probes.gpu_bytes();
+        (held, renderer.wanted_reflections(scene, held))
+    };
+    let (few, wanted) = held(&scene);
+    assert!(few <= 2 << 20 && wanted > 2 << 20, "{few} held, {wanted}");
+    scene.lighting_settings.reflections.budget_mb = 64;
+    assert_eq!(held(&scene), (wanted, wanted), "all twenty resident");
+}

@@ -85,6 +85,7 @@ impl Editor {
             frame: RenderedFrame {
                 counters,
                 occlusion_cameras: Vec::new(),
+                video_memory: None,
                 cpu_ms,
                 stages,
                 gpu,

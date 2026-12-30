@@ -71,7 +71,7 @@ impl March {
         };
         let (open, close) = timer.render_span(GpuPass::Ssr);
         {
-            let targets = [(&b.hits, clear), (&b.spread, clear)];
+            let targets = [(&*b.hits, clear), (&*b.spread, clear)];
             let mut pass = begin(encoder, "SSR Trace Blocks", &targets, open);
             pass.set_bind_group(INPUTS, inputs, &[]);
             pass.set_pipeline(self.blocks.get());
@@ -91,8 +91,8 @@ impl March {
 pub(crate) struct Blocks {
     size: (u32, u32),
     divisor: u32,
-    hits: wgpu::TextureView,
-    spread: wgpu::TextureView,
+    hits: crate::gpu::memory::TargetView,
+    spread: crate::gpu::memory::TargetView,
     group: wgpu::BindGroup,
 }
 

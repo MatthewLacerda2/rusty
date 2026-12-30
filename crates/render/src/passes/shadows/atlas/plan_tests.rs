@@ -1,7 +1,7 @@
 use glam::{Vec3, Vec4};
 
 use super::persist_tests::SIDE;
-use super::plan::{plan, AtlasPlan, MAX_TILE, MIN_TILE};
+use super::plan::{plan, wanted_texels, AtlasPlan, MAX_TILE, MIN_TILE};
 use super::view::{Frame, Reach};
 use crate::clusters::LocalLight;
 use rusty_components::LightComponent;
@@ -52,6 +52,31 @@ fn only_casting_lights_in_view_get_tiles() {
     assert!(owners.contains(&0) && owners.contains(&1));
     assert_eq!(p.tiles.len(), 1 + 6, "a spotlight's tile and a point's six");
     assert_eq!(p.dropped, 0, "out of view or not casting is not dropped");
+}
+
+#[test]
+fn every_casting_lamp_in_reach_wants_its_tiles_in_view_or_not() {
+    let at = |z| light(LightType::Point, Vec3::new(0.0, 0.0, z), 1.0);
+    let spot = light(LightType::Spotlight, Vec3::new(0.0, 0.0, -3.0), 1.0);
+    let lights = [
+        (spot, true),
+        (at(3.0), true),
+        (at(-3.0), false),
+        (at(-16.0), true),
+        (at(-60.0), true),
+    ];
+    let reach = Reach::of(50.0);
+    let wanted = wanted_texels(&Frame {
+        lights: &lights,
+        ids: &[],
+        view_proj: camera().build_view_projection(16.0 / 9.0),
+        eye: Vec3::ZERO,
+        side: MIN_TILE,
+        reach,
+    });
+    let texels = |size: u32| u64::from(size).pow(2);
+    // The near spot and the point behind at the largest size, the far point at the smallest.
+    assert_eq!(wanted, 7 * texels(MAX_TILE) + 6 * texels(MIN_TILE));
 }
 
 #[test]

@@ -114,6 +114,7 @@ fn register_harness_stats(lua: &Lua, harness: &Shared, t: &mlua::Table) -> LuaRe
         "Stats",
         lua.create_function(move |lua, ()| {
             let stats = Rc::clone(&h.borrow().stats);
+            stats.borrow_mut().ask();
             let stats = stats.borrow();
             super::stats::to_lua(lua, &stats)
         })?,

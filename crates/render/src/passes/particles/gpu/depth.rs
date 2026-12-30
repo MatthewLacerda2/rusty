@@ -34,7 +34,7 @@ struct Seen {
 }
 
 struct Target {
-    texture: wgpu::Texture,
+    texture: crate::gpu::memory::TargetTexture,
     uniform: wgpu::Buffer,
     group: wgpu::BindGroup,
 }
@@ -47,7 +47,7 @@ pub(crate) struct KeptDepth {
 
 impl KeptDepth {
     pub(crate) fn texture(&self) -> Option<&wgpu::Texture> {
-        self.target.as_ref().map(|t| &t.texture)
+        self.target.as_ref().map(|t| &*t.texture)
     }
 }
 
@@ -66,7 +66,7 @@ pub(crate) fn layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
 }
 
 fn target(device: &wgpu::Device, layout: &wgpu::BindGroupLayout, size: wgpu::Extent3d) -> Target {
-    let texture = device.counted_texture(&wgpu::TextureDescriptor {
+    let texture = device.counted_target(&wgpu::TextureDescriptor {
         label: Some("GPU Particle Depth"),
         size,
         mip_level_count: 1,

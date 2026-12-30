@@ -34,7 +34,7 @@ impl RenderView {
     }
 
     pub fn color_target(&self) -> Option<&wgpu::Texture> {
-        self.color_target.as_ref()
+        self.color_target.as_deref()
     }
 
     pub fn ensure_offscreen<'a>(

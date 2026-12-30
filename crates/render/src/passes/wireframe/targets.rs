@@ -5,7 +5,7 @@ use crate::gpu::ops::CountedDevice as _;
 /// A view's ID target and its depth, kept while the view's size holds.
 pub(crate) struct WireframeTargets {
     size: (u32, u32),
-    _textures: [wgpu::Texture; 2],
+    _textures: [crate::gpu::memory::TargetTexture; 2],
     pub(super) ids: wgpu::TextureView,
     pub(super) depth: wgpu::TextureView,
     pub(super) group: wgpu::BindGroup,
@@ -23,7 +23,7 @@ impl WireframeTargets {
         height: u32,
     ) -> Self {
         let target = |label, format| {
-            let texture = device.counted_texture(&wgpu::TextureDescriptor {
+            let texture = device.counted_target(&wgpu::TextureDescriptor {
                 label: Some(label),
                 size: wgpu::Extent3d {
                     width,

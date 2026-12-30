@@ -4,7 +4,7 @@ use crate::gpu::ops::CountedDevice as _;
 
 pub(crate) struct SelectionMask {
     size: (u32, u32),
-    _textures: [wgpu::Texture; 2],
+    _textures: [crate::gpu::memory::TargetTexture; 2],
     pub(super) mask: wgpu::TextureView,
     pub(super) rows: wgpu::TextureView,
     pub(super) uniform: wgpu::Buffer,
@@ -24,7 +24,7 @@ impl SelectionMask {
         height: u32,
     ) -> Self {
         let target = |label| {
-            let texture = device.counted_texture(&wgpu::TextureDescriptor {
+            let texture = device.counted_target(&wgpu::TextureDescriptor {
                 label: Some(label),
                 size: wgpu::Extent3d {
                     width,
