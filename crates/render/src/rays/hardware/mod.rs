@@ -9,7 +9,7 @@ use std::cell::{Cell, OnceCell};
 
 pub(super) use compact::Blases;
 use compact::{Held, Stage, Structure};
-pub(crate) use pipeline::{load, RayCompute, RayPipeline};
+pub(crate) use pipeline::{load, load_on, RayCompute, RayPipeline};
 
 use super::mesh::Tri;
 use super::top::{Place, Roots};
@@ -40,7 +40,7 @@ impl Path {
         }
     }
 
-    pub(crate) fn defines(self) -> &'static [&'static str] {
+    fn defines(self) -> &'static [&'static str] {
         match self {
             Self::Shader => &[],
             Self::Hardware => &[rusty_shadergen::compose::HARDWARE_RAYS],
@@ -286,3 +286,6 @@ mod submit_gpu_tests;
 #[cfg(test)]
 #[path = "switch_gpu_tests.rs"]
 mod switch_gpu_tests;
+#[cfg(test)]
+#[path = "untracked_gpu_tests.rs"]
+mod untracked_gpu_tests;

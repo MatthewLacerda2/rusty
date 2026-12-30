@@ -63,7 +63,8 @@ fn probe(r: &Renderer, path: Path, entry_point: &str, io: &[wgpu::BindGroupLayou
     let device = &r.device;
     let mut shaders =
         crate::gpu::shaders::ShaderRegistry::new(rusty_shadergen::engine_shader_dir());
-    let module = shaders.load_with(device, ("rt/probe.wgsl", "Ray Probe"), path.defines());
+    let file = ("rt/probe.wgsl", "Ray Probe");
+    let module = super::hardware::load_on(device, &mut shaders, file, (path, &[]));
     let io = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("Ray Probe"),
         entries: io,
