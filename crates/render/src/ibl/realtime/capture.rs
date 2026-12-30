@@ -41,6 +41,7 @@ impl Renderer {
         let mut scratch = self.take_scratch(size);
         if scratch.owner != Some(id) {
             (scratch.owner, scratch.done) = (Some(id), [false; 6]);
+            self.begin_capture_shadows();
         }
         let lens = CaptureLens {
             near: probe.near_clip,

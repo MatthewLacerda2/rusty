@@ -1,6 +1,7 @@
 mod alloc;
 mod blit;
 mod cache;
+mod capture;
 mod hysteresis;
 mod plan;
 mod share;
@@ -9,6 +10,7 @@ mod slots;
 mod sweep;
 mod view;
 use crate::gpu::ops::{CountedDevice as _, CountedQueue as _};
+pub(crate) use capture::{Around, CaptureTiles, Held};
 pub(crate) use plan::{plan, AtlasPlan, Tile, MAX_TILES};
 pub(crate) use slots::ShadowSlots;
 pub(crate) use view::{Frame, Reach};
@@ -18,6 +20,7 @@ use super::LIGHT_SPACE_STRIDE;
 use blit::TileBlit;
 use cache::StaticTiles;
 use rusty_core::settings::quality::ShadowQuality;
+use rusty_scene::Scene;
 
 /// Texels a side of the atlas while no lamp needs it.
 const STAND_IN: u32 = 1;
@@ -57,6 +60,7 @@ pub(crate) struct ShadowAtlas {
     clean_tiles: StaticTiles,
     fresh: bool,
     pub(crate) slots: ShadowSlots,
+    pub(crate) capture: CaptureTiles,
     pub(super) blit: TileBlit,
     pub tiles: wgpu::Buffer,
     light_space: wgpu::Buffer,
@@ -107,6 +111,7 @@ impl ShadowAtlas {
             clean_tiles: StaticTiles::default(),
             fresh: true,
             slots: ShadowSlots::default(),
+            capture: CaptureTiles::default(),
             blit,
             tiles,
             light_space,
@@ -139,6 +144,21 @@ impl ShadowAtlas {
 
     pub(super) fn is_made(&self) -> bool {
         self.texture.width() != STAND_IN
+    }
+
+    /// `around` for a realtime probe's face, `None` for the player's view.
+    pub(super) fn plan_live(
+        &mut self,
+        scene: &Scene,
+        frame: &Frame,
+        around: Option<Around>,
+    ) -> AtlasPlan {
+        let alive = |id| scene.world.contains(id);
+        let Some(around) = around else {
+            return self.slots.plan(Some(scene.id()), frame, alive);
+        };
+        let held = Held::of(&self.slots, scene, frame.side);
+        self.capture.plan(held, frame, around, alive)
     }
 
     pub(crate) fn update(&mut self, queue: &wgpu::Queue, tiles: Vec<Tile>) {

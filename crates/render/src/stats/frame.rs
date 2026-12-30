@@ -123,6 +123,7 @@ impl Renderer {
         c.lightmap_bytes = self.lightmaps.gpu_bytes();
         c.reflection_bytes = self.reflection_probes.gpu_bytes() + self.realtime_probes.gpu_bytes();
         c.realtime_probe_faces = self.realtime_probes.stats.faces;
+        c.realtime_probe_tiles_baked = self.realtime_probes.stats.tiles_baked;
         c.realtime_probes_waiting = self.realtime_probes.stats.waiting;
         c.history_passes += u32::from(self.realtime_probes.stats.pending);
         c.mesh_count = self.gpu_meshes.len() as u32;
