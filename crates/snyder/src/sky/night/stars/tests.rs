@@ -2,7 +2,6 @@ use std::f64::consts::{PI, TAU};
 
 use glam::{DVec3, Vec3};
 
-use super::catalogue::read;
 use super::*;
 use crate::sky::air::toward;
 use crate::sky::{Moment, Place};
@@ -63,45 +62,6 @@ fn a_star_gives_all_its_light_where_it_stands_at_any_size() {
 }
 
 #[test]
-fn a_catalogue_reads_as_it_was_packed() {
-    // Half a turn, -60.5 degrees, magnitude -1.46, B-V 0.65; then half a star.
-    let bytes = [0, 128, 94, 232, 110, 255, 65, 0, 1, 2, 3];
-    let stars: Vec<_> = read(&bytes).collect();
-    let star = Star {
-        place: [180.0, -60.5],
-        magnitude: -1.46,
-        color_index: 0.65,
-    };
-    assert_eq!(stars, [star]);
-}
-
-#[test]
-fn stars_past_the_catalogue_are_faint_and_crowd_the_milky_way() {
-    assert_eq!(faint::past_the_catalogue(NAKED_EYE, 0).count(), 0);
-    let stars: Vec<_> = faint::past_the_catalogue(NAKED_EYE * 10, 0).collect();
-    assert_eq!(stars.len() as u32, NAKED_EYE * 9);
-    assert!(stars
-        .windows(2)
-        .all(|two| two[0].magnitude < two[1].magnitude));
-    assert!(stars[0].magnitude > 6.5 && (stars[stars.len() - 1].magnitude - 8.5).abs() < 0.01);
-    let galaxy = crate::sky::night::milky_way::galactic();
-    let near = stars.iter().filter(|star| {
-        let [ra, dec] = star.place.map(f64::to_radians);
-        let there = DVec3::new(dec.cos() * ra.cos(), dec.cos() * ra.sin(), dec.sin());
-        (galaxy * there).z.abs() < 0.1
-    });
-    let share = near.count() as f64 / stars.len() as f64;
-    assert!(
-        (0.17..0.3).contains(&share),
-        "{share} in a tenth of the sky"
-    );
-    assert_ne!(
-        stars[0],
-        faint::past_the_catalogue(NAKED_EYE + 1, 1).next().unwrap()
-    );
-}
-
-#[test]
 fn only_what_is_up_and_not_hidden_is_drawn_and_none_at_all_for_no_stars() {
     let (air, almanac) = (air(), almanac());
     let size = Size::new(512, 256);
@@ -135,4 +95,29 @@ fn a_blue_star_is_blue_an_orange_one_orange_and_a_sun_white() {
         "{blue} {orange}"
     );
     assert!((sun / sun.y - 1.0).abs().max_element() < 0.05, "{sun}");
+}
+
+#[test]
+fn a_made_up_sky_turns_with_the_hour_and_the_place() {
+    let size = Size::new(1024, 512);
+    let brightest = |latitude, time: &str| {
+        let place = Place::new(latitude, 0.0, 0.0).unwrap();
+        let almanac = Almanac::new(&place, &Moment::parse(time).unwrap());
+        let up = made::stars(200, 0).map(|star| almanac.star(star.place[0], star.place[1]));
+        let up: Vec<_> = up.collect();
+        let drawn = Stars::new(&air(), &almanac, (200, 0), size, |_| false).0;
+        (up, drawn.len())
+    };
+    let (evening, _) = brightest(45.0, "2026-12-10T00:00Z");
+    // A sidereal day later the same sky; six hours later or from the south, another.
+    let (next, _) = brightest(45.0, "2026-12-10T23:56:04Z");
+    let (later, drawn) = brightest(45.0, "2026-12-10T06:00Z");
+    let (south, _) = brightest(-45.0, "2026-12-10T00:00Z");
+    let moved = |sky: &[DVec3]| {
+        let apart = evening.iter().zip(sky).map(|(a, b)| a.angle_between(*b));
+        apart.sum::<f64>() / evening.len() as f64
+    };
+    assert!(moved(&next) < 1e-3, "{}", moved(&next));
+    assert!(moved(&later) > 0.5 && moved(&south) > 0.5);
+    assert!(drawn > 0);
 }

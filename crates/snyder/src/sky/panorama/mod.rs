@@ -10,7 +10,7 @@ pub use lights::{Body, BodyLight, MoonLight, Sky};
 pub use options::Options;
 
 use super::air::{toward, Disc, Dome, Patch};
-use super::night::{self, Night};
+use super::night::Night;
 use super::{Air, Almanac, Moment, Place};
 use crate::image_buf::{Rgba, Size};
 use file::Format;
@@ -51,10 +51,8 @@ impl SkyBake {
         let options = &self.options;
         let air = Air::new(options.altitude, options.haze, options.ground);
         let dome = air.dome(almanac.sun, 1.0);
-        let gain = options
-            .gain
-            .unwrap_or_else(|| night::gain(night::sunk(&air, almanac.sun)));
         let night = Night::new(&air, &almanac, options, self.size);
+        let gain = options.gain.unwrap_or_else(|| night.gain(&almanac));
         let picture = Picture {
             size: self.size,
             gain: gain as f32,

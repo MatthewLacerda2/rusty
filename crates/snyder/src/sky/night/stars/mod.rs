@@ -1,14 +1,13 @@
 //! The stars and bright planets as points: each spreads the light it has over the texels it
 //! falls between, so a panorama of any size has as much of it.
 
-mod catalogue;
 mod color;
-mod faint;
+mod made;
 mod spread;
 
 use glam::{DVec3, Vec3};
 
-pub use catalogue::NAKED_EYE;
+pub use made::NAKED_EYE;
 
 use crate::image_buf::Size;
 use crate::sky::air::SUN_INTENSITY;
@@ -47,9 +46,7 @@ impl Stars {
         size: Size,
         hidden: impl Fn(DVec3) -> bool,
     ) -> Self {
-        let real = catalogue::brightest(count);
-        let stars = real.chain(faint::past_the_catalogue(count, seed));
-        let stars = stars.map(|star| {
+        let stars = made::stars(count, seed).map(|star| {
             let [ra, dec] = star.place;
             (almanac.star(ra, dec), star.magnitude, star.color_index)
         });
@@ -85,5 +82,7 @@ fn planets(almanac: &Almanac) -> [(DVec3, f64, f64); 4] {
     ]
 }
 
+#[cfg(test)]
+mod made_tests;
 #[cfg(test)]
 mod tests;

@@ -11,6 +11,21 @@ fn sky_light(image: &image::Rgb32FImage) -> f32 {
     texels.map(|(.., p)| p.0[1]).sum::<f32>() / (rows * image.width()) as f32
 }
 
+/// The mean radiance level ground sees, green: each texel by its height and its size.
+fn on_the_ground(image: &image::Rgb32FImage) -> f32 {
+    let step = PI as f32 / image.height() as f32;
+    let (mut light, mut whole) = (0.0, 0.0);
+    for (_, y, texel) in image
+        .enumerate_pixels()
+        .filter(|(_, y, _)| 2 * y < image.height())
+    {
+        let (level, up) = ((y as f32 + 0.5) * step).sin_cos();
+        light += texel.0[1] * up * level;
+        whole += up * level;
+    }
+    light / whole
+}
+
 fn no_moon(datetime: &str, width: u32) -> Options {
     Options {
         moon_disc: false,
@@ -25,11 +40,12 @@ fn a_high_full_moon_lights_the_ground_and_a_moonless_night_is_darker() {
     assert_eq!(moonlit.light, Body::Moon);
     let light = moonlit.lit_by().intensity;
     assert!((0.04..0.06).contains(&light), "{light}");
-    assert_eq!(moonlit.gain, moonless.gain);
-    assert!((moonlit.gain - 15_000.0).abs() < 1.0);
-    assert!(moonless.lit_by().intensity < 0.01 * light, "{moonless:?}");
-    assert!(sky_light(&dark) < 0.2 * sky_light(&bright));
-    assert!(sky_light(&dark) > 0.0);
+    assert!(moonless.gain > 50.0 * moonlit.gain, "{moonless:?}");
+    assert_eq!(moonless.lit_by().intensity, 0.0);
+    // On level ground, a light's `intensity` counts as a sky of it over pi.
+    let direct = light * moonlit.moon.light.toward.y / PI as f32;
+    let [lit, unlit] = [direct + on_the_ground(&bright), on_the_ground(&dark)];
+    assert!(unlit > 0.0 && unlit < 0.2 * lit, "{unlit} beside {lit}");
 }
 
 #[test]

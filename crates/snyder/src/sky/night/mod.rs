@@ -11,7 +11,6 @@ mod stars;
 
 use glam::{DVec3, Vec3};
 
-pub use gain::{gain, sunk};
 pub use stars::NAKED_EYE;
 
 use super::air::{Dome, Patch, DISC_RADIUS};
@@ -46,7 +45,7 @@ impl<'a> Night<'a> {
         let hides = |star: DVec3| {
             options.moon_disc && star.distance_squared(moon.direction) < DISC_RADIUS * DISC_RADIUS
         };
-        let dark = options.stars > 0 && sunk(air, almanac.sun) > 0.0;
+        let dark = options.stars > 0 && gain::sunk(air, almanac.sun) > 0.0;
         Self {
             air,
             moonlit: air.dome(moon.direction, moon.strength),
@@ -60,6 +59,11 @@ impl<'a> Night<'a> {
     /// The air's own light: all but what is behind it.
     pub fn air(&self, view: DVec3) -> Vec3 {
         self.moonlit.radiance(view) + self.glow.radiance(view)
+    }
+
+    /// What the bake is multiplied by when no option says.
+    pub fn gain(&self, almanac: &Almanac) -> f64 {
+        gain::gain(self.air, almanac, &self.glow)
     }
 
     pub fn row(&self, y: u32, down: [f64; 2]) -> Row<'_> {

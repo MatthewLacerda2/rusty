@@ -11,6 +11,7 @@ mod skylight;
 mod transmittance;
 
 use glam::{DVec3, Vec3};
+use rusty_core::color::luminance;
 
 pub use disc::{toward, Disc, Patch};
 pub use dome::Dome;
@@ -60,8 +61,7 @@ impl Air {
         }
     }
 
-    /// `light` points at the sun or moon, above the horizon or below; `strength` is 1 for the
-    /// sun and [`crate::sky::Moon::strength`] for the moon.
+    /// `light` points at the sun or moon, up or set; `strength` is over the sun's.
     pub fn dome(&self, light: DVec3, strength: f64) -> Dome {
         Dome::new(self, light.normalize_or(DVec3::Y), strength)
     }
@@ -81,6 +81,13 @@ impl Air {
     /// The horizon's depth under level, in radians.
     pub fn dip(&self) -> f64 {
         dip(self.eye)
+    }
+
+    /// Its and its sky's luminance at sea level.
+    pub fn on_level_ground(&self, light: DVec3, strength: f64) -> f64 {
+        let up = light.normalize_or(DVec3::NEG_Y).y;
+        let given = self.shown(up.asin()) * up.max(0.0) + self.skylight.at(up);
+        f64::from(luminance((given * strength * SUN_INTENSITY).as_vec3()))
     }
 
     pub fn ground_light(&self, light: DVec3, strength: f64) -> GroundLight {

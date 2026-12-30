@@ -21,10 +21,10 @@ pub struct Options {
     /// How many, the brightest first; 0 draws no planet and no Milky Way either.
     pub stars: u32,
     pub light_pollution: f64,
-    /// The whole bake's; none follows the sun's height (`night::gain`).
+    /// The whole bake's; none follows the light there is (`Night::gain`).
     pub gain: Option<f64>,
     pub size: [u32; 2],
-    /// The clouds of the Milky Way and the stars past the catalogue's.
+    /// The stars, and the clouds of the Milky Way.
     pub seed: u64,
 }
 
