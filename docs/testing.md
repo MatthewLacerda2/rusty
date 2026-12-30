@@ -788,7 +788,8 @@ first, so a number tuned there is first seen failing on the second, by whoever r
   prints what it measured (`eprintln!`, as the prefilter and TAA shimmer tests do).
   nextest shows both after every run, passing too, CI's included, for the tests its
   `success-output` override in `.config/nextest.toml` lists; a new tolerance test adds
-  itself there.
+  itself there, and that line makes the gates run no extra test (`docs/linting.md`,
+  *What the gates run*).
 - **Before a new or moved GPU tolerance merges**, it is run on a real desktop GPU:
   `make test-gpu ADAPTER=<gpu>` on the branch's head, on the operator's machine (a
   local coder, or the orchestrator for a cloud branch), and the PR's `Gates` line names

@@ -15,6 +15,8 @@ From the files the branch changes against its merge base with `origin/main`
 - **`quick-gates`, always.** Seconds, and the only gates a diff of prose gets.
 - **`quick-gates` alone** for a `Makefile` change that moves text only (comments, the
   help after `##`). Any other `Makefile` change falls back.
+- **Nothing for `.config/nextest.toml`** when only the filter of its printed list
+  (`success-output`) or a comment moved (`gate_config.py`); the plan says so.
 - **`quick-gates` alone** for the root `.gitignore`: of the gates only `tools/lint` reads
   it, and `quick-gates` runs that.
 - **`clippy`** when any `.rs` of the workspace changed: it compiles every crate's
@@ -67,6 +69,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import fuzz_gate
+import gate_config
 import gate_content
 import gate_modules
 import gate_names
@@ -112,6 +115,7 @@ class Plan:
     """What a diff can break. `fallback` set means every gate, for that reason."""
 
     fallback: str | None = None
+    let_through: str | None = None  # why a path that would run everything does not
     clippy: bool = False
     lint_clippy: bool = False
     doc: bool = False
@@ -205,13 +209,15 @@ def makefile_text_change(paths: list[str], against: str | None = None) -> bool:
 
 def plan(paths: list[str], members: dict[str, str], ci_yml: str, makefile_text: bool = False,
          sources: dict[str, str] | None = None, shaders: dict[str, str] | None = None, root: Path = ROOT,
-         content: dict[str, str] | None = None) -> Plan:
+         content: dict[str, str] | None = None, printed_only: bool = False) -> Plan:
     """Which gates `paths` can break. Needs no git or cargo; `sources`, `shaders` and
     `content` (path → text) are read from the checkout at `root` when not given, and only if the plan needs them.
 
     `makefile_text`: the `Makefile`'s change moves text only (`makefile_text_only`). Then it
     plans nothing of its own: `quick-gates` already runs `scripts`, the gate mirror that
-    reads the `Makefile`, and no recipe or variable is changed for any other gate to read."""
+    reads the `Makefile`, and no recipe or variable is changed for any other gate to read.
+
+    `printed_only`: nextest's config moves only what it prints (`gate_config.printed_only`)."""
     out = Plan()
     read_md = code_read_markdown(ci_yml)
     crates: set[str] = set()
@@ -239,6 +245,9 @@ def plan(paths: list[str], members: dict[str, str], ci_yml: str, makefile_text: 
 
     for path in sorted(paths):
         if path == "Makefile" and makefile_text or matches(path, UNREAD_FIXTURES):
+            continue
+        if path == gate_config.NEXTEST and printed_only:
+            out.let_through = gate_config.LET_THROUGH
             continue
         why = next((why for glob, why in FALLBACK if matches(path, glob)), None)
         crate = crate_of(path, members)
@@ -337,9 +346,11 @@ def members_of(packages: list[dict], root: Path = ROOT) -> dict[str, str]:
     return members
 
 
-def of(paths: list[str], packages: list[dict], makefile_text: bool = False, root: Path = ROOT) -> Plan:
+def of(paths: list[str], packages: list[dict], makefile_text: bool = False, root: Path = ROOT,
+       printed_only: bool = False) -> Plan:
     """The plan of `paths` over the checkout at `root`, whose workspace holds `packages`."""
-    return plan(paths, members_of(packages, root), (root / CI).read_text(), makefile_text, root=root)
+    return plan(paths, members_of(packages, root), (root / CI).read_text(), makefile_text, root=root,
+                printed_only=printed_only)
 
 
 def here() -> Plan:
@@ -350,4 +361,4 @@ def here() -> Plan:
     paths = fuzz_gate.changed_paths()
     if paths is None:
         return Plan(fallback="git cannot say what the branch changes (no origin/main?)")
-    return of(paths, packages, makefile_text_change(paths))
+    return of(paths, packages, makefile_text_change(paths), printed_only=gate_config.printed_change(paths))
