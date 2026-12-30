@@ -462,7 +462,9 @@ ranks them.
     first probe than the wall does. Things square to the wall (a crate, a bench) do not matter.
     `Lighting.GetBakeReport("probes")` measures it (a point is unreached when under half of
     its light comes from probes that see it); a wall that still leaks wants a manual probe
-    on each side, or a smaller `probeSpacing`.
+    on each side, or a smaller `probeSpacing`. In a space outside the first rank probes stand
+    further apart, so this reaches further: an object in a room actors only see into may take
+    light from outside it.
   - **No ceiling.** Nothing caps their count, so the ranks thin them and leave none out.
   - **What it costs:** 144 bytes a probe, and its rays in the bake. A Dust2-sized level of
     800 rooms gets about 19,700 (2.8 MB, 10 to 20 s to trace on 4 cores in a release build), a
