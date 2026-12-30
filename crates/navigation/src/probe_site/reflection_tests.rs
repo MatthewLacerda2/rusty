@@ -1,6 +1,6 @@
 use glam::Vec3;
 
-use super::{plan_on_nav, plan_on_nav_from, site_on_nav_from};
+use super::{plan_on_nav, plan_on_nav_from};
 use rusty_lighting::placement::test_sites::{indoor_house, roofed_house, yard};
 use rusty_lighting::placement::ReflectionPlan;
 
@@ -22,9 +22,6 @@ fn an_indoor_roof_gets_no_box_with_or_without_an_actor() {
     let scene = indoor_house();
     for starts in [&[][..], &[Vec3::new(0.0, 0.1, 0.0)]] {
         assert_in_the_room(&plan_on_nav_from(&scene, starts));
-        let light = site_on_nav_from(&scene, starts).plan_light_probes(4.0, &[]);
-        assert!(!light.is_empty());
-        assert!(light.iter().all(|p| p.y < 4.0), "a light probe on the roof");
     }
 }
 

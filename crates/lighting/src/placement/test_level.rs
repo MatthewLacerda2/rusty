@@ -110,7 +110,12 @@ pub fn plan_static(
     scene: &Scene,
     params: &super::ReflectionPlacement,
 ) -> Vec<super::ReflectionPlan> {
-    let site = super::Site::survey(scene, None, None, params.cell);
-    let floor = site.as_ref().map(|s| &s.floor);
-    super::plan_reflection_probes(scene, &super::Layout::of(&boxes(scene)), floor, params, &[])
+    let floor = super::survey(scene, None, params.cell);
+    super::plan_reflection_probes(
+        scene,
+        &super::Layout::of(&boxes(scene)),
+        floor.as_ref().map(|f| &f.grid),
+        params,
+        &[],
+    )
 }

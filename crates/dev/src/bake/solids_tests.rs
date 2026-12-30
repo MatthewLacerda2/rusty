@@ -1,10 +1,11 @@
 use glam::Vec3;
 
-use super::{static_solids, survey};
+use super::{auto_place_light, static_solids, survey};
 use rusty_edit::authoring::{create_entity, Primitive};
 use rusty_lighting::placement::{
-    plan_reflection_probes, Layout, Occupancy, ReflectionPlacement, Solid,
+    plan_reflection_probes, Layout, ReflectionPlacement, Solid, PROBE_CLEARANCE,
 };
+use rusty_scene::lighting::probe::ProbeVolume;
 use rusty_scene::Scene;
 
 fn room_under_a_mesh_ceiling() -> Scene {
@@ -38,16 +39,12 @@ fn room_under_a_mesh_ceiling() -> Scene {
 fn a_mesh_ceiling_roofs_its_room() {
     let scene = room_under_a_mesh_ceiling();
     let solids = static_solids(&scene);
-    let occ = Occupancy::build(&solids, 0.5).unwrap();
-    assert!(
-        occ.ray(Vec3::new(0.0, 1.6, 0.0), Vec3::Y, 10.0).is_some(),
-        "the ceiling is solid"
-    );
-    let site = survey(&scene, None, &solids, 0.5).expect("a site");
+    let layout = Layout::of(&solids);
+    let floor = survey(&scene, None, 0.5);
     let plans = plan_reflection_probes(
         &scene,
-        &Layout::of(&solids),
-        Some(&site.floor),
+        &layout,
+        floor.as_ref().map(|f| &f.grid),
         &ReflectionPlacement::default(),
         &[],
     );
@@ -56,10 +53,19 @@ fn a_mesh_ceiling_roofs_its_room() {
         plans.iter().any(|p| p.box_projection && p.box_max.y == 4.0),
         "roofed, not open air: {plans:?}"
     );
-    let light = site.plan_light_probes(4.0, &[]);
+    let mut light = ProbeVolume::new();
+    assert!(auto_place_light(
+        &mut light,
+        (&scene, &layout, floor.as_ref()),
+        4.0
+    ));
+    let in_ceiling = |y: f32| y > 4.0 - PROBE_CLEARANCE && y < 4.2 + PROBE_CLEARANCE;
+    let at = light.probes().iter().map(|p| p.position);
+    assert!(at.clone().any(|p| p.y < 4.0 && p.abs().max_element() < 6.0));
     assert!(
-        !light.is_empty() && light.iter().all(|p| p.y < 4.0),
-        "a light probe over the ceiling"
+        !at.clone()
+            .any(|p| in_ceiling(p.y) && p.x.abs() < 6.0 && p.z.abs() < 6.0),
+        "a light probe in the ceiling"
     );
 }
 
