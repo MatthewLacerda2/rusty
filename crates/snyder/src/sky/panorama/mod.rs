@@ -118,6 +118,8 @@ mod disc_tests;
 #[path = "file_tests.rs"]
 mod file_tests;
 #[cfg(test)]
+mod milky_way_tests;
+#[cfg(test)]
 mod night_tests;
 #[cfg(test)]
 mod options_tests;

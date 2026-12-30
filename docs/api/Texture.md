@@ -1259,11 +1259,11 @@ names it: there are no clouds or weather yet.
 | `haze` | how dusty or damp the air is, times a clear day's: `0` to `100` | `1` |
 | `ground` | the ground's colour, linear `{r, g, b}`, each `0` to `1`: seen under the horizon, and lighting the air from below | `{0.3, 0.3, 0.3}` |
 | `sun_disc`, `moon_disc` | draw the sun, the moon; the glow round each stays | `true` |
-| `stars` | how many of the whole sky's stars, the brightest first, `0` to `100000`. Up to 9100 are a catalogue's, the naked eye's (**its data is not in yet**: none of them is drawn); past that come made-up ones, ever fainter and denser toward the Milky Way. `0` leaves out the planets and the Milky Way too | `9100` |
+| `stars` | how many of the whole sky's stars, the brightest first, `0` to `100000`: 9100 is what the naked eye sees. **They are made up from `seed`** (*Night*, below). `0` leaves out the planets and the Milky Way too | `9100` |
 | `light_pollution` | a city's glow, `0` in the middle of the ocean to `1` over Las Vegas: a fixed dim light, warm and brightest at the horizon, that hides the faint stars; daylight drowns it | `0` |
-| `gain` | what the whole bake is multiplied by, over `0` and up to `1e8`; `1` is true to scale (*Night*, below) | follows the sun's height |
+| `gain` | what the whole bake is multiplied by, over `0` and up to `1e8`; `1` is true to scale (*Night*, below) | follows the light there is |
 | `size` | `{width, height}`, always 2:1, from `{1440, 720}` to `{8192, 4096}`; any other is refused | `{8192, 4096}` |
-| `seed` | as any bake's: the Milky Way's clouds and the made-up stars | `0` |
+| `seed` | as any bake's: the stars, and the Milky Way's clouds | `0` |
 
 **The compass:** north is **-Z**, east **+X**. A scene that wants another north turns the
 sky with `Lighting.SetSkyboxRotation` and adds the same degrees to the light's yaw.
@@ -1283,10 +1283,19 @@ across, at the brightness that adds up to that same light at any `size`, about 2
 
 **Night.** True to scale, a full moon lights the ground at about 0.0000035, black beside any lamp.
 So the bake opens like an eye: **one `gain` over the panorama, both lights and `horizon`**, 1 while
-any of the sun shows, rising smoothly as it sinks to 15000 at 18° under the horizon, where a high full
-moon gives the ground about 0.05. Everything inside one sky keeps its true ratio, so a moonless night is far
-darker than a moonlit one, the moon's disc is about 1000 (lower the exposure to see its seas), and
-the Milky Way is too faint to see. For the sky of a long photograph, give a gain:
+any of the sun shows, then rising smoothly until the sun is 12° under the horizon, to what the light there is
+asks for: the moon's by its height and phase, a city's, the last of the twilight. Two bakes a minute
+apart never jump, through moonrise and moonset too.
+
+| A night | `gain` | What shows |
+|---|--:|---|
+| a high full moon | 15000 | the ground lit at about 0.05; the brighter stars. The moon's disc is about 1000: lower the exposure to see its seas |
+| no moon, `light_pollution = 1` | 15000 | a brown glow and a few stars |
+| no moon, `light_pollution = 0` | 1200000 | every star, and the Milky Way, faintly; the ground is over five times darker than under the full moon |
+
+Everything inside one sky keeps its true ratio. Because the eye opens as the light goes, a moonless night looks about
+as dim as the minutes after sunset, and a dusk under a full moon brightens again as the moon takes over.
+Give one `gain` to every bake of a set that must compare, and a larger one for the sky of a long photograph:
 
 ```lua no-run
 Texture.BakeSky({ latitude = -24.6, longitude = -70.4, altitude = 2600,
@@ -1298,6 +1307,10 @@ Texture.BakeSky({ latitude = -24.6, longitude = -70.4, altitude = 2600,
   and a hint of its seas, and hides the stars behind it. It adds up to the light it casts at any `size`.
 - **Venus, Mars, Jupiter and Saturn** are drawn as stars, at their place and brightness (Saturn's
   without its rings, up to one magnitude too dim).
+- **The stars are not the real ones, so neither are the constellations**: `seed` makes them up, as many of
+  each brightness and colour as the real sky has, the brightest at magnitude -1.46 and the faint ones crowding toward the
+  Milky Way. One seed is one sky, which rises, sets and turns with the hour, the date and the place as the real one
+  does. The sun, the moon, the planets and the Milky Way are where they truly are.
 - **The Milky Way** lies along the galaxy's real plane, brightest toward its centre; its clouds and
   dust lanes are noise, not a map.
 - **A star** has the same light at any `size`: a smaller panorama spreads it over larger texels, softer
