@@ -30,6 +30,8 @@ fn the_bytes_format_wins_over_the_name() {
     assert_eq!(named("wood.jpg", png), ("wood".into(), "png".into()));
     assert_eq!(named("sky.png", &exr), ("sky".into(), "exr".into()));
     assert_eq!(named("sky.exr", &exr), ("sky".into(), "exr".into()));
+    let hdr = b"#?RADIANCE\n";
+    assert_eq!(named("sky.exr", hdr), ("sky".into(), "hdr".into()));
     assert_eq!(named("scan.JPEG", &jpeg), ("scan".into(), "jpeg".into()));
     assert_eq!(
         named("skin.tga", b"\0\0\x02"),

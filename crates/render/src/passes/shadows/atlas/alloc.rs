@@ -1,27 +1,34 @@
 //! A tile of n² cells sits only at a Z-order index that is a multiple of n², an aligned square;
 //! the first free run wins, so placement is deterministic.
 
-use super::plan::{CELLS, MIN_TILE};
+use super::plan::MIN_TILE;
 
-pub(super) const ATLAS_CELLS: u32 = CELLS * CELLS;
-
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub(super) struct CellGrid {
     used: Vec<bool>,
 }
 
-impl Default for CellGrid {
-    fn default() -> Self {
+impl CellGrid {
+    /// Of an atlas `side` texels a side.
+    pub(super) fn new(side: u32) -> Self {
         Self {
-            used: vec![false; ATLAS_CELLS as usize],
+            used: vec![false; cells(side) as usize],
         }
     }
-}
 
-impl CellGrid {
+    pub(super) fn emptied(&self) -> Self {
+        Self {
+            used: vec![false; self.used.len()],
+        }
+    }
+
+    pub(super) fn cells(&self) -> u32 {
+        self.used.len() as u32
+    }
+
     pub(super) fn place(&mut self, size: u32) -> Option<[u32; 2]> {
         let run = cells(size);
-        let start = (0..ATLAS_CELLS)
+        let start = (0..self.cells())
             .step_by(run as usize)
             .find(|&i| (i..i + run).all(|c| !self.used[c as usize]))?;
         self.mark(start, run, true);

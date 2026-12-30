@@ -79,7 +79,7 @@ impl std::error::Error for ImportError {}
 pub const MODEL_EXTENSIONS: &[&str] = &["gltf", "glb", "obj", "fbx", "blend"];
 
 /// Matches the `image` features in `Cargo.toml`.
-pub const IMAGE_EXTENSIONS: &[&str] = &["png", "tga", "jpg", "jpeg"];
+pub const IMAGE_EXTENSIONS: &[&str] = &["png", "tga", "jpg", "jpeg", "hdr", "exr"];
 
 /// A `.png` is a LUT only as a strip (`N² × N` pixels).
 pub const LUT_EXTENSIONS: &[&str] = &["cube", "png"];

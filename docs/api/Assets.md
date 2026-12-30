@@ -350,7 +350,8 @@ sidecar. Each material map (albedo, metallic, roughness, normal, emissive, a
 shader's `mask`) samples through its own texture's settings, and so do particle and
 ribbon textures. A UI Image takes its texture's filter and mips but always clamps,
 as Unity imports a UI sprite, so its edge never bleeds the opposite side into its
-border (a `Point` image draws crisp pixel art). Decals do not: a decal's maps are copied into the one decal atlas, which
+border (a `Point` image draws crisp pixel art). An image is a `.png`, `.tga`, `.jpg`/`.jpeg`,
+or a float image (`.hdr`, `.exr`: *HDR images*, below). Decals do not: a decal's maps are copied into the one decal atlas, which
 always builds a full mip chain and samples every decal through one trilinear,
 clamped sampler.
 
@@ -370,6 +371,7 @@ clamped sampler.
   |---|---|---|
   | `"Default"` | BC7 (a byte a texel), alpha kept, mips averaged in linear light (raw with `sRGB` off) | colour, packed data (glTF's occlusion-roughness-metallic, with `sRGB` off) |
   | `"NormalMap"` | BC5 (a byte a texel): x and y; the shader rebuilds z. A 16-bit file (`Texture.Bake`'s `normal16`) is never compressed: it uploads as half floats (`Rgba16Float`, eight bytes a texel) holding x, y and z signed, where half floats are finest near flat: up to a tilt of about 3.5° (a slope of 1/16) they keep every step the file holds (0.0017°); x and y then step coarser as they grow, 2^-12 below 0.5 and 2^-11 above it, which turns the normal by 0.014° at a tilt of 15°, 0.040° at 45°, 0.056° at 60° and 0.16° at 80°, where 8 bits (and BC5) step every 0.45° near flat | tangent-space normal maps |
+  | `"Default"`, a float image | BC6H (a byte a texel): linear RGB in half floats, no alpha, mips averaged in linear light; `sRGB` changes nothing | radiance above 1: an emissive map, a panorama |
   | `"SingleChannel"` | BC4 (half a byte): red only | roughness, metallic, masks, height maps |
 
   Assigning a `"Default"` image to a material's normal slot (`Material.SetNormalMap`,
@@ -395,8 +397,8 @@ clamped sampler.
   the inspector, a model's import) turns it off and says so in the console; never
   during Play. `"NormalMap"` and `"SingleChannel"` are always data.
 - `compression` — how it is block-compressed on the GPU (#1574), Unity's
-  *Compression*: `"None"` (RGBA8, four bytes a texel), `"Normal"` (the default) or
-  `"HighQuality"`, which encodes BC7 slower and closer to the source. Unity's
+  *Compression*: `"None"` (RGBA8, four bytes a texel; a float image as half floats, eight), `"Normal"` (the default) or
+  `"HighQuality"`, which encodes BC7 and BC6H slower and closer to the source. Unity's
   `Normal` picks BC1 (half a byte) for an opaque colour map; rusty does not, because
   the pure-Rust BC1 encoders flatten a block of two contrasting colours (red beside
   blue) to one. The blocks and every mip are made at import, never at a draw, into
@@ -448,6 +450,24 @@ clamped sampler.
   hand). The inspector shows it under *Generate Mipmaps*. In the `.meta` it is
   `"stream_mipmaps": false`, written only when off. A texture a UI image, a
   particle, a trail, a line or the sky also draws never streams, whatever this says.
+
+**HDR images.** A `.hdr` (Radiance RGBE) or `.exr` (OpenEXR, half or full float) file
+holds linear radiance, as in Unity, so a texel may be far above 1. As it is read, a
+texel that is not a number or is negative becomes 0, and one above 65504 (a half
+float's largest, infinity included) becomes 65504; alpha is dropped. Every texture
+slot takes one, an emissive map at its full range (`Material.SetEmissiveMap`), and it
+is imported, sized by `maxSize`, streamed and shipped like any other image. As a
+`"NormalMap"` it is kept as half floats like a 16-bit one, its values read as 0–1;
+as a `"SingleChannel"` map, and in a decal or a `GrassRenderer`'s maps, it is read at 8 bits, clamped at 1
+(a `"SingleChannel"` or `"NormalMap"` one that no block format fits, in a colour slot say, as half floats clamped at 1).
+While a static material wears one, the maps that traced rays read (SSR's `"Mixed"`, the surface cache) take twice the memory.
+A lightmap bake lights with the map's unclamped average. An `.exr` needs R, G and B channels
+(one holding a single grey channel is refused), and DWAA/DWAB compression is not read.
+A file whose decoded floats pass 512 MB (twelve bytes a texel, sixteen with alpha: a
+16384×8192 panorama does) is refused. A file refused or damaged is named in the console,
+listed in `Assets.Refresh`'s `failed`, and draws as a missing texture does. As a skybox,
+one is drawn, and reflected, at its unclamped values, but the `"Skybox"` ambient taken from it
+still reads the image as 8-bit values, clamped at 1, so the sky lights a scene dimmer than it looks.
 
 `SetTextureImportSettings` changes only the keys it is given, writes the sidecar (a
 file with none gets one), and the texture is re-uploaded with the new settings on the

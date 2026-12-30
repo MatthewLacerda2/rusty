@@ -3,7 +3,8 @@ use glam::Vec3;
 use super::cache::StaticTiles;
 use super::hysteresis::SETTLE_FRAMES;
 use super::plan::{AtlasPlan, MIN_TILE};
-use super::slots::{Frame, ShadowSlots};
+use super::slots::ShadowSlots;
+use super::view::{Frame, Reach};
 use super::Tile;
 use crate::clusters::LocalLight;
 use rusty_components::LightComponent;
@@ -23,6 +24,9 @@ pub(super) fn light(kind: LightType, at: Vec3, intensity: f32) -> LocalLight {
     LocalLight::new(at, Vec3::NEG_Z, &light).expect("a local light")
 }
 
+/// The `Medium` preset's atlas, texels a side.
+pub(super) const SIDE: u32 = 2048;
+
 pub(super) fn step(
     slots: &mut ShadowSlots,
     lights: &[LocalLight],
@@ -35,6 +39,8 @@ pub(super) fn step(
         ids,
         view_proj: Camera::new(eye, -90.0, 0.0).build_view_projection(16.0 / 9.0),
         eye,
+        side: SIDE,
+        reach: Reach::ENDLESS,
     };
     slots.plan(None, &frame, |_| true)
 }

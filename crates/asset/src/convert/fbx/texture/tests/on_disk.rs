@@ -116,6 +116,20 @@ fn an_embedded_copy_stands_in_for_an_unusable_file_on_disk() {
     assert!(map(red).starts_with(dir.join("out.glb.textures")));
 }
 
+/// Radiance's signature is the longest there is.
+#[test]
+fn an_embedded_copy_stands_in_for_a_radiance_file_under_another_name() {
+    let radiance = b"#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y 1 +X 1\n\x80\x80\x80\x81";
+    for (name, embedded) in [("sky.exr", true), ("sky.hdr", false)] {
+        let rewrites = [("skin.png", name)];
+        let (_, materials, dir) =
+            convert_in("embedded_textures.fbx", &rewrites, &[(name, radiance)]);
+        let red = materials.iter().find(|m| m.name == "Red").unwrap();
+        let extracted = map(red).starts_with(dir.join("out.glb.textures"));
+        assert_eq!(extracted, embedded, "{name}: {:?}", map(red));
+    }
+}
+
 fn map(material: &MaterialData) -> PathBuf {
     let map = material.base_color_map.as_ref().and_then(MapRef::file);
     map.expect("a base colour map")

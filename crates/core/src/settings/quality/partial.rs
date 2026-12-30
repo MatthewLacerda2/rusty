@@ -3,7 +3,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 
 use super::{
-    seeds, Levels, RealtimeReflectionProbes, SsaoQuality, SsilQuality, SsrQuality,
+    seeds, Levels, RealtimeReflectionProbes, ShadowQuality, SsaoQuality, SsilQuality, SsrQuality,
     SurfaceCacheQuality, TextureStreaming, VolumetricFogQuality,
 };
 
@@ -99,6 +99,11 @@ pub(super) fn texture_streaming<'de, D: Deserializer<'de>>(
     d: D,
 ) -> Result<TextureStreaming, D::Error> {
     over(d, seeds::medium().texture_streaming, "texture_streaming.")
+}
+
+pub(super) fn shadows<'de, D: Deserializer<'de>>(d: D) -> Result<ShadowQuality, D::Error> {
+    let check = |written: &Value| ShadowQuality::check(written).map_err(|e| format!("shadows.{e}"));
+    over_checked(d, seeds::medium().shadows, "shadows.", check)
 }
 
 pub(super) fn realtime_reflection_probes<'de, D: Deserializer<'de>>(
