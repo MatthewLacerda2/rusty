@@ -30,11 +30,10 @@ fn gpu_auto_places_both_sets_on_empty_scene() {
     let scene_path = scene_path.to_str().unwrap();
 
     let mut scene = room_scene();
-    let mut coarse = LightingBakeParams {
+    let coarse = LightingBakeParams {
         probe_spacing: 10.0,
         ..Default::default()
     };
-    coarse.reflection.region = 40.0;
     scene.lighting_settings.reflections.resolution = 16;
     let report = bake_lighting(
         &mut scene,

@@ -12,15 +12,19 @@ const SIDE: usize = 6;
 /// crate one gets by.
 pub(super) fn through_walls(rays: &Rays, probes: &[ReflectionProbe]) -> Vec<f32> {
     let faces = |_, p: &ReflectionProbe| match projects(p) && p.shape == ProbeShape::Box {
-        true => (0..6)
-            .flat_map(|f| through_face(rays, p, f / 2, f % 2 == 1))
-            .collect(),
+        true => (0..6).flat_map(|f| through_face(rays, p, f)).collect(),
         false => Vec::new(),
     };
     each(probes, faces).concat()
 }
 
-fn through_face(rays: &Rays, p: &ReflectionProbe, axis: usize, far: bool) -> Vec<f32> {
+/// Faces go two to an axis, the near one first.
+pub(in crate::placement) fn through_face(
+    rays: &Rays,
+    p: &ReflectionProbe,
+    face: usize,
+) -> Vec<f32> {
+    let (axis, far) = (face / 2, face % 2 == 1);
     let (lo, hi) = (p.box_min, p.box_max);
     if !(lo.is_finite() && hi.is_finite() && lo.cmplt(hi).all()) {
         return Vec::new();

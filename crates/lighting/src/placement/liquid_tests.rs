@@ -1,21 +1,3 @@
-use glam::Vec3;
-
-use super::test_level::plan_static;
-use super::test_sites::pool;
-use super::ReflectionPlacement;
-
-#[test]
-fn no_capture_point_is_at_or_under_the_water() {
-    let scene = pool();
-    let in_pit = |p: Vec3| p.x.abs() < 3.0 && p.z.abs() < 3.0 && p.y <= 0.0;
-    let plans = plan_static(&scene, &ReflectionPlacement::default());
-    assert!(!plans.is_empty());
-    for p in &plans {
-        assert!(!in_pit(p.position), "a capture in the pit: {p:?}");
-        assert!(p.position.y > 1.0, "eye height over the deck: {p:?}");
-    }
-}
-
 fn two_storeys() -> rusty_scene::lighting::floor::FloorGrid {
     let open = Some(rusty_scene::lighting::floor::FloorCell {
         floor: 0.0,

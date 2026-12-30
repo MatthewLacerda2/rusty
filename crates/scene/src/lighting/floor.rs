@@ -17,9 +17,9 @@ pub struct FloorGrid {
     pub depth: usize,
     pub cells: Vec<Option<FloorCell>>,
     /// Floors above a cell's lowest, `(cell, y)` in cell order, which `placement::liquid`
-    /// binary-searches. Probes fill over them; rooms use the lowest floor alone.
+    /// binary-searches.
     pub upper: Vec<(usize, f32)>,
-    /// How far open cells stop short of walls; a room's box grows by it.
+    /// How far open cells stop short of walls.
     pub inset: f32,
 }
 
@@ -121,7 +121,7 @@ fn capped_cell(span: Vec2, cell: f32) -> f32 {
     }
     log::warn!(
         "[Lighting] the static level is {:.0} × {:.0} m, too wide for a {cell} m floor \
-         plan; reflection probes are placed on a {coarse:.2} m one",
+         plan; probes are placed over a {coarse:.2} m one",
         span.x,
         span.y
     );

@@ -3,7 +3,7 @@
 //! a jump in projection draws a step. A fragment just past a box face, oriented or not,
 //! still projects against the box, fading smoothly to infinite projection.
 
-use crate::gpu::reflection_probe_per_object_screenshot::cube_ktx2;
+use crate::gpu::reflection_probe::per_object_screenshot::cube_ktx2;
 use glam::Vec3;
 use rusty::components::{MaterialAsset, MaterialComponent};
 use rusty::dev::capture::CaptureHost;
@@ -11,27 +11,28 @@ use rusty::dev::screenshot::capture_into;
 use rusty::edit::authoring::{create_entity, Primitive};
 use rusty::scene::{Camera, Scene};
 
-const CUBE: u32 = 32;
+pub(crate) const CUBE: u32 = 32;
 
-/// Face `f`'s texels: linear `0.5 + 0.5 * dir` in the Vulkan cube face layout, continuous
-/// across faces.
 fn gradient_face(f: usize) -> Vec<Vec3> {
+    texel_dirs(f).map(|d| Vec3::splat(0.5) + 0.5 * d).collect()
+}
+
+/// Where each texel of face `f` looks, in the Vulkan cube face layout.
+pub(crate) fn texel_dirs(f: usize) -> impl Iterator<Item = Vec3> {
     let n = CUBE as f32;
-    (0..CUBE * CUBE)
-        .map(|i| {
-            let u = 2.0 * ((i % CUBE) as f32 + 0.5) / n - 1.0;
-            let v = 2.0 * ((i / CUBE) as f32 + 0.5) / n - 1.0;
-            let dir = match f {
-                0 => Vec3::new(1.0, -v, -u),
-                1 => Vec3::new(-1.0, -v, u),
-                2 => Vec3::new(u, 1.0, v),
-                3 => Vec3::new(u, -1.0, -v),
-                4 => Vec3::new(u, -v, 1.0),
-                _ => Vec3::new(-u, -v, -1.0),
-            };
-            Vec3::splat(0.5) + 0.5 * dir.normalize()
-        })
-        .collect()
+    (0..CUBE * CUBE).map(move |i| {
+        let u = 2.0 * ((i % CUBE) as f32 + 0.5) / n - 1.0;
+        let v = 2.0 * ((i / CUBE) as f32 + 0.5) / n - 1.0;
+        let dir = match f {
+            0 => Vec3::new(1.0, -v, -u),
+            1 => Vec3::new(-1.0, -v, u),
+            2 => Vec3::new(u, 1.0, v),
+            3 => Vec3::new(u, -1.0, -v),
+            4 => Vec3::new(u, -v, 1.0),
+            _ => Vec3::new(-u, -v, -1.0),
+        };
+        dir.normalize()
+    })
 }
 
 fn scene(turn: f32) -> Scene {

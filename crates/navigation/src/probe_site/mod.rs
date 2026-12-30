@@ -3,8 +3,9 @@
 use glam::Vec3;
 
 use super::NavigationGraph;
+use rusty_lighting::placement::test_level::boxes;
 use rusty_lighting::placement::{
-    plan_reflection_probes, ReflectionPlacement, ReflectionPlan, Site,
+    plan_reflection_probes, Layout, ReflectionPlacement, ReflectionPlan, Site,
 };
 use rusty_scene::Scene;
 
@@ -18,7 +19,9 @@ pub(super) fn plan_on_nav(scene: &Scene) -> Vec<ReflectionPlan> {
 
 pub(super) fn plan_on_nav_from(scene: &Scene, starts: &[Vec3]) -> Vec<ReflectionPlan> {
     let site = site_on_nav_from(scene, starts);
-    plan_reflection_probes(scene, &site, &ReflectionPlacement::default(), &[])
+    let layout = Layout::of(&boxes(scene));
+    let params = ReflectionPlacement::default();
+    plan_reflection_probes(scene, &layout, Some(&site.floor), &params, &[])
 }
 
 pub(super) fn site_on_nav(scene: &Scene) -> Site {

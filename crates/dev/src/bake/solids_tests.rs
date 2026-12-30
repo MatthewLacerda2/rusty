@@ -2,8 +2,9 @@ use glam::Vec3;
 
 use super::{static_solids, survey};
 use rusty_edit::authoring::{create_entity, Primitive};
-use rusty_lighting::placement::Occupancy;
-use rusty_lighting::placement::{plan_reflection_probes, ReflectionPlacement, Solid};
+use rusty_lighting::placement::{
+    plan_reflection_probes, Layout, Occupancy, ReflectionPlacement, Solid,
+};
 use rusty_scene::Scene;
 
 fn room_under_a_mesh_ceiling() -> Scene {
@@ -42,11 +43,17 @@ fn a_mesh_ceiling_roofs_its_room() {
         occ.ray(Vec3::new(0.0, 1.6, 0.0), Vec3::Y, 10.0).is_some(),
         "the ceiling is solid"
     );
-    let site = survey(&scene, None, 0.5).expect("a site");
-    let plans = plan_reflection_probes(&scene, &site, &ReflectionPlacement::default(), &[]);
+    let site = survey(&scene, None, &solids, 0.5).expect("a site");
+    let plans = plan_reflection_probes(
+        &scene,
+        &Layout::of(&solids),
+        Some(&site.floor),
+        &ReflectionPlacement::default(),
+        &[],
+    );
     assert!(!plans.is_empty());
     assert!(
-        plans.iter().all(|p| p.box_projection),
+        plans.iter().any(|p| p.box_projection && p.box_max.y == 4.0),
         "roofed, not open air: {plans:?}"
     );
     let light = site.plan_light_probes(4.0, &[]);

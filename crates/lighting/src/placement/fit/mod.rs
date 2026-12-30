@@ -6,7 +6,7 @@ pub(super) mod closed;
 mod light;
 mod points;
 mod reflection;
-mod sequence;
+pub(super) mod sequence;
 
 use glam::Vec3;
 
@@ -14,7 +14,9 @@ use self::points::Point;
 use crate::lightmap::{run_pool, BakeProgress, BakeScene, MapReads, Rays, UnreadScene};
 use rusty_scene::{ReflectionProbe, Scene};
 
+pub(super) use self::boxes::through_face;
 pub use self::light::LightFit;
+pub(super) use self::reflection::reflection_error;
 pub use self::reflection::ReflectionFit;
 
 /// The level's traced geometry and the points its probes are judged at.
@@ -98,7 +100,10 @@ impl Spread {
     }
 }
 
-fn each<P: Clone + Send + Sync, T: Send>(items: &[P], f: impl Fn(usize, &P) -> T + Sync) -> Vec<T> {
+pub(super) fn each<P: Clone + Send + Sync, T: Send>(
+    items: &[P],
+    f: impl Fn(usize, &P) -> T + Sync,
+) -> Vec<T> {
     let threads = std::thread::available_parallelism().map_or(1, |n| n.get());
     let look = |_: usize, first: usize, batch: &[P]| {
         let at = |(k, p)| f(first + k, p);
@@ -111,7 +116,7 @@ fn each<P: Clone + Send + Sync, T: Send>(items: &[P], f: impl Fn(usize, &P) -> T
 }
 
 /// Whether nothing drawn stands between two points.
-fn sees(rays: &Rays, from: Vec3, to: Vec3) -> bool {
+pub(super) fn sees(rays: &Rays, from: Vec3, to: Vec3) -> bool {
     let way = to - from;
     let length = way.length();
     if length <= GAP {
@@ -122,7 +127,7 @@ fn sees(rays: &Rays, from: Vec3, to: Vec3) -> bool {
 }
 
 /// As `ReflectionProbeUniform::of` sends it: the scene's fallback is drawn unprojected.
-fn projects(probe: &ReflectionProbe) -> bool {
+pub(super) fn projects(probe: &ReflectionProbe) -> bool {
     probe.box_projection && !probe.fallback
 }
 
