@@ -2,7 +2,7 @@
 //! no navmesh, no seed. Lower is better in every number.
 
 mod boxes;
-mod closed;
+pub(super) mod closed;
 mod light;
 mod points;
 mod reflection;

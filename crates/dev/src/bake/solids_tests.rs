@@ -77,3 +77,19 @@ fn a_transparent_mesh_is_not_solid() {
         .sum();
     assert_eq!(triangles, 0, "the glass's triangles are left out");
 }
+
+#[test]
+// lint: allow(skip) a timing measurement in a release build, run by hand, never a gate
+#[ignore = "a release-build measurement, run by hand"]
+fn spaces_cost_at_dust2_scale() {
+    use rusty_lighting::placement::spaces::{Spaces, CELL};
+    let solids = static_solids(&rusty_scene::test_levels::rooms::rooms(20));
+    let start = std::time::Instant::now();
+    let found = Spaces::find(&solids, CELL).expect("rooms");
+    println!(
+        "{} spaces, {} openings in {:.1?}",
+        found.spaces.len(),
+        found.openings.len(),
+        start.elapsed()
+    );
+}
