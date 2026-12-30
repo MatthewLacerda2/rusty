@@ -67,9 +67,16 @@ class Checkout(unittest.TestCase):
             self.write(f"{directory}/Cargo.toml".lstrip("/"), f'[package]\nname = "{name}"\n')
         self.write(gate_plan.CI, CI)
         self.write(SCRIPT, OLD)
-        for args in (["init", "-q"], ["add", "-A"], ["commit", "-qm", "base"]):
-            subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args],
-                           cwd=self.root, check=True, capture_output=True)
+        self.git("init", "-q")
+        self.commit()
+
+    def commit(self):
+        self.git("add", "-A")
+        self.git("commit", "-qm", "base", "--allow-empty")
+
+    def git(self, *args: str):
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args],
+                       cwd=self.root, check=True, capture_output=True)
 
     def write(self, path: str, text: str):
         (self.root / path).parent.mkdir(parents=True, exist_ok=True)
@@ -111,14 +118,17 @@ class Planned(Checkout):
         self.assertEqual(gate_run.steps(both, RECIPES), gate_run.steps(alone, RECIPES))
 
 
-class Scripts(unittest.TestCase):
+class OldSide(Checkout):
     def test_the_old_side_is_read_for_the_plans_own_scripts_alone(self):
-        for path in (".github/scripts/ci_plan.py", ".github/scripts/fuzz_gate.py", SCRIPT):
-            with self.subTest(path):
-                self.assertIn(path, gate_code.changes([path], "HEAD", gate_plan.ROOT))
-        other = ".github/scripts/board.py"
-        self.assertEqual(gate_code.changes([other], "HEAD", gate_plan.ROOT), set())
+        plans = [".github/scripts/ci_plan.py", ".github/scripts/fuzz_gate.py", SCRIPT]
+        paths = [*plans, ".github/scripts/board.py"]
+        for path in paths:
+            self.write(path, OLD)
+        self.commit()
+        self.assertEqual(gate_code.changes(paths, "HEAD", self.root), set(plans))
 
+
+class Scripts(unittest.TestCase):
     def test_the_plan_given_no_word_runs_everything(self):
         p = gate_plan.plan([SCRIPT], MEMBERS, CI, sources=SOURCES)
         self.assertIn("it decides what runs", p.fallback)
