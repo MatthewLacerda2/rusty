@@ -1,4 +1,5 @@
 mod enclosure;
+mod fit;
 mod grid;
 mod islands;
 mod light;
@@ -12,6 +13,7 @@ pub mod test_level;
 
 use glam::Vec3;
 
+pub use self::fit::{FitScene, LightFit, Reach, ReflectionFit, Spread};
 pub use self::grid::{plan_light_probes, static_scene_aabb, ProbeGridPlan};
 pub use self::liquid::{liquids, Liquid};
 pub use self::occupancy::{Occupancy, Solid};
@@ -82,5 +84,7 @@ mod light_tests;
 #[cfg(test)]
 #[path = "liquid_tests.rs"]
 mod liquid_tests;
+#[doc(hidden)]
+pub mod test_scenes;
 #[doc(hidden)]
 pub mod test_sites;

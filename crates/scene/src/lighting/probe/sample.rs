@@ -32,7 +32,21 @@ impl Blend for Vec4 {
     }
 }
 
+impl Blend for f32 {
+    fn none() -> Self {
+        0.0
+    }
+    fn lerp(a: &Self, b: &Self, t: f32) -> Self {
+        a + (b - a) * t
+    }
+}
+
 impl ProbeVolume {
+    /// `of`'s average over the probes `sample` blends at `position`, by their weights there.
+    pub fn sample_share(&self, position: Vec3, of: impl Fn(&Probe) -> f32) -> Option<f32> {
+        self.sample_by(position, of)
+    }
+
     pub fn sample(&self, position: Vec3) -> Option<Sh9> {
         self.sample_by(position, |p| p.sh)
     }

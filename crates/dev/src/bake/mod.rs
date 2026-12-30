@@ -25,3 +25,5 @@ mod lightmap_cost_tests;
 mod navmesh_cost_tests;
 #[cfg(test)]
 mod open_world_tests;
+#[cfg(test)]
+mod probe_fit_tests;

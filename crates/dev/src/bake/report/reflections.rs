@@ -4,17 +4,20 @@ use std::time::Duration;
 use serde_json::{json, Value};
 
 use super::{bytes_under, entity_name, point, secs, Kind, Report, Stages};
+use rusty_lighting::placement::FitScene;
 use rusty_render::ibl::reflection_bake::cube_file;
 use rusty_scene::lighting::reflection_probe::clamp_resolution;
 use rusty_scene::{ProbeShape, ReflectionProbe, ReflectionProbeSet, Scene};
 
 pub fn report(
     scene: &Scene,
-    (stages, times): (&Stages, &[Duration]),
+    (stages, times): (&mut Stages, &[Duration]),
     dir: &Path,
     scene_print: u64,
+    level: &FitScene,
 ) -> Report {
     let set = &scene.reflection_probes;
+    let fit = stages.time(super::fit::FIT, || level.reflections(set));
     let settings = scene.lighting_settings.reflections;
     let fingerprint = super::probes::keyed(scene_print, &probe_keys(set));
     let output = bytes_under(dir);
@@ -44,6 +47,7 @@ pub fn report(
         "count": set.len(),
         "probes": probes,
         "picks": picks(scene, set),
+        "fit": super::fit::reflections(&fit),
     }))
 }
 

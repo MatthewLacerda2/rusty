@@ -13,6 +13,7 @@ use super::report::{self, probes::Timeline};
 use super::steps::Stage;
 use glam::Vec3;
 use rusty_lighting::lightmap::{bake_probes, BakeProgress, ProbeLight, UnreadScene};
+use rusty_lighting::placement::FitScene;
 use rusty_render::Renderer;
 use rusty_scene::lighting::probe::ProbeVolume;
 use rusty_scene::lighting::settings::BakeSettings;
@@ -71,10 +72,10 @@ pub fn bake_scene_probes_at(
     log.finish();
     if let Some(path) = scene_path {
         let print = report::probes::scene_fingerprint(scene);
-        report::keep(
-            path,
-            report::probes::report(scene, &times.stages().0, print),
-        );
+        let mut stages = times.stages().0;
+        let level = stages.time(report::fit::FIT_LEVEL, || FitScene::of(scene));
+        let report = report::probes::report(scene, &mut stages, print, &level);
+        report::keep(path, report);
     }
     Ok(())
 }
