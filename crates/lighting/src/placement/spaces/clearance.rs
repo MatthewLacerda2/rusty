@@ -1,6 +1,6 @@
 use std::sync::atomic::{AtomicU16, Ordering::Relaxed};
 
-use super::air::{Air, CELLS, MOST, OPEN, SIDE, SKY, STEPS};
+use super::air::{Air, CELLS, MOST, OPEN, SIDE, STEPS};
 use super::NEAR;
 
 const FAR: f32 = 1.0e12;
@@ -11,35 +11,6 @@ pub(super) fn measure(air: &Air, tall: f32) {
         .filter(|&l| !air.layer(l).is_empty())
         .collect();
     super::share(layers, |by| layer(air, by, tall));
-    super::share((0..air.columns.frame.dims[2]).collect(), |z| {
-        under_sky(air, z)
-    });
-}
-
-/// Under the sky the air over a column's widest cell is that cell's: a street is as wide up
-/// to the top of its walls, though the wall across may end sooner.
-fn under_sky(air: &Air, z: usize) {
-    let nx = air.columns.frame.dims[0];
-    for x in 0..nx {
-        let c = z * nx + x;
-        let Some(&(_, top)) = air.columns.runs(c).last() else {
-            continue;
-        };
-        let mut most = 0;
-        for y in top as usize + 1.. {
-            let Some(cell) = air.cell([x, y, z].map(|v| v as i32)) else {
-                break;
-            };
-            if !air.encloses(c, y) {
-                break;
-            }
-            let own = air.clearance(cell);
-            if own <= most {
-                air.clear[cell].store(most | SKY, Relaxed);
-            }
-            most = most.max(own);
-        }
-    }
 }
 
 fn layer(air: &Air, by: usize, tall: f32) {

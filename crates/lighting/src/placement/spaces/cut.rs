@@ -1,4 +1,4 @@
-use super::air::{Air, MOST, OPEN, SKY};
+use super::air::{Air, MOST, OPEN};
 use super::flat::{toward, HERE};
 use super::part::Part;
 use super::{merge, ratio};
@@ -73,9 +73,6 @@ fn take(air: &Air, uphill: &[u8], label: &[u32], basins: &mut Vec<Basin>, cell: 
         .map(|n| root(basins, label[n] & !DONE))
         .filter(|&b| basins[b as usize].of == of)
         .unwrap_or(place);
-    if marks & SKY != 0 && mine != place {
-        return mine;
-    }
     for n in air.beside(cell).into_iter().flatten() {
         if air.marks(n) == 0 || label[n] == NONE || label[n] & DONE == 0 {
             continue;

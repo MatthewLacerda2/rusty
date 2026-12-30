@@ -1,4 +1,4 @@
-use super::air::{Air, CELLS, OPEN, SKY, STEPS};
+use super::air::{Air, CELLS, OPEN, STEPS};
 use super::{ratio, NARROWS};
 
 /// Of a place's half width: from its mouth on, a street is its own place.
@@ -6,7 +6,6 @@ const MOUTH: f32 = 0.95;
 
 /// Where a cell's clearance rises, as one of the 27 cells about it.
 pub(super) const HERE: u8 = 13;
-const BELOW: u8 = 4;
 /// A clearance rising faster, in steps a cell, is not the middle of anything.
 const RIDGE: f32 = 0.5 * STEPS;
 
@@ -20,9 +19,7 @@ pub(super) fn uphill(air: &Air, tall: f32) -> Vec<u8> {
             for (k, to) in to.iter_mut().enumerate() {
                 let cell = block * CELLS + k;
                 let own = air.marks(cell);
-                if own & SKY != 0 {
-                    *to = BELOW;
-                } else if own != 0 && own & OPEN == 0 {
+                if own != 0 && own & OPEN == 0 {
                     let (rise, way) = steepest(air, cell);
                     if way != HERE && (rise > RIDGE || !climb(air, cell, tall)) {
                         *to = way;

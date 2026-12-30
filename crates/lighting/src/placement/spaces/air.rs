@@ -13,8 +13,6 @@ const NONE: u32 = u32::MAX;
 pub(super) const STEPS: f32 = 8.0;
 pub(super) const MOST: u16 = 0x1fff;
 pub(super) const OPEN: u16 = 0x8000;
-/// Its space is the one of the cell below.
-pub(super) const SKY: u16 = 0x4000;
 
 /// The air worth a space, stored in blocks; a block with none is not stored.
 pub(super) struct Air {
