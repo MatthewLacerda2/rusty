@@ -109,6 +109,11 @@ fn row(label: &str) -> &'static str {
     }
 }
 
+pub(super) fn ray_structure_bytes<'a>(allocations: impl Iterator<Item = (&'a str, u64)>) -> u64 {
+    let of = allocations.filter(|(label, _)| row(label) == RAY_STRUCTURES);
+    of.map(|(_, bytes)| bytes).sum()
+}
+
 /// Bytes by row, every row of [`ROWS`], and the largest labels with theirs.
 pub(super) type Held = (Vec<(&'static str, u64)>, Vec<(String, u64)>);
 

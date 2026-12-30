@@ -196,6 +196,7 @@ pub struct Renderer {
     pub frame_counters: RenderCounters,
     /// Each camera the frame drew, in draw order.
     pub occlusion_cameras: Vec<rusty_core::frame_stats::OcclusionCamera>,
+    pub(crate) memory: gpu::memory::MemoryWatch,
     pub(crate) uploads: stats::Uploads,
     pub(crate) gpu_timer: timing::GpuTimer,
 

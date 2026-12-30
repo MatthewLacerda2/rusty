@@ -1,6 +1,7 @@
 use crate::gpu::bind_entry as entry;
 use crate::gpu::fullscreen::Fullscreen;
 use crate::gpu::layout_entries::texture_entry;
+use crate::gpu::memory::TargetTexture;
 use crate::gpu::ops::{CountedDevice as _, CountedEncoder as _};
 use crate::gpu::pipelines::LazyPipeline;
 use crate::gpu::shaders::ShaderRegistry;
@@ -83,8 +84,8 @@ fn texture(
     (width, height): (u32, u32),
     levels: u32,
     usage: wgpu::TextureUsages,
-) -> wgpu::Texture {
-    device.counted_texture(&wgpu::TextureDescriptor {
+) -> TargetTexture {
+    device.counted_target(&wgpu::TextureDescriptor {
         label: Some(label),
         size: wgpu::Extent3d {
             width,
@@ -100,7 +101,7 @@ fn texture(
     })
 }
 
-pub(crate) fn colour_copy(device: &wgpu::Device, size: (u32, u32)) -> wgpu::Texture {
+pub(crate) fn colour_copy(device: &wgpu::Device, size: (u32, u32)) -> TargetTexture {
     use wgpu::TextureUsages as U;
     texture(
         device,
@@ -113,7 +114,7 @@ pub(crate) fn colour_copy(device: &wgpu::Device, size: (u32, u32)) -> wgpu::Text
 
 // Render targets only, never storage: storage-capable colour loses framebuffer compression.
 struct Chain {
-    view: wgpu::TextureView,
+    view: crate::gpu::memory::TargetView,
     levels: Vec<wgpu::TextureView>,
 }
 
@@ -132,7 +133,7 @@ impl Chain {
             })
             .collect();
         Self {
-            view: texture.create_view(&Default::default()),
+            view: texture.into_view(),
             levels,
         }
     }

@@ -7,7 +7,7 @@ const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::R32Float;
 
 pub(crate) struct Pyramid {
     pub(crate) depth: (u32, u32),
-    texture: wgpu::Texture,
+    texture: crate::gpu::memory::TargetTexture,
     pub(crate) view: wgpu::TextureView,
     levels: Vec<wgpu::TextureView>,
     groups: Kept<wgpu::TextureView, Vec<wgpu::BindGroup>>,
@@ -30,7 +30,7 @@ impl Pyramid {
     pub(crate) fn new(device: &wgpu::Device, (w, h): (u32, u32)) -> Self {
         let count = level_count(w, h);
         let (bw, bh) = base(w, h);
-        let texture = device.counted_texture(&wgpu::TextureDescriptor {
+        let texture = device.counted_target(&wgpu::TextureDescriptor {
             label: Some("Hi-Z Pyramid"),
             size: wgpu::Extent3d {
                 width: bw,

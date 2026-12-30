@@ -219,6 +219,7 @@ if s.gpu_ms then print(s.gpu_ms.avg) end                                -- times
 | `cull_tested` / `size_culled_entities` | mesh entities tested against a camera's frustum (every one the camera draws at all whose LOD level it shows) / kept by the frustum but past their max draw distance or under their min screen size (#1714, [`Mesh`](Mesh.md)), summed over the camera views |
 | `occlusion_culled` | static mesh entities inside a camera's frustum and over its small-object limits, but out of sight of its cell by the scene's baked occlusion (#1714; `Lighting.md`, *Occlusion culling*), summed over the camera views. `0` with no bake, for a camera with `use_occlusion_culling` off, an orthographic one or one whose near plane is past 1 m, and while the bake is older than a static occluder. A light's shadow casters are counted apart, in `shadow_occlusion_culled` |
 | `occlusion_cameras` | what the GPU occlusion cull did on each camera of the **newest drawn frame** (#3182), a list in draw order and not a `{ last, min, … }` table, absent before a frame was drawn. Each is `{ camera, ran, why, triangles, saved }`: the camera's entity id (`nil` for the Scene view's); whether the cull ran; why; the triangles its opaque passes would draw with the cull off (not the prepass a camera of few instances primes from, `primed_passes`); and, under `"Auto"`, how many of them its last read found the cull to save (`nil` before one). `why` is `"On"` (the preset), `"HidesEnough"` or `"Trial"` where it ran, else `"Off"` (the preset), `"CameraFlag"` (`use_occlusion_culling` off), `"FewObjects"`, `"FewTriangles"` (too few in view to pay), `"HidesLittle"` (the last trial saved too little), `"AwaitingTrial"` (its counts are on their way), `"FirstFrame"` (nothing drawn yet to judge by), `"NothingOpaque"` or `"Unsupported"` (no indirect first-instance draws). [`Lighting`](Lighting.md), *GPU occlusion culling*, *Auto* |
+| `video_memory` | what the card has of memory and what each part of the engine holds of it, as the **newest drawn frame** left it: a table of its own shape (*Video memory*, below), not `{ last, min, … }`, absent before a frame was drawn |
 | `hiz_tested` / `hiz_culled` | opaque draw instances (one per mesh entity and material run) tested against a camera's GPU depth pyramid, every one whose bounds are known and that the selection outline doesn't ring / of them, the ones it found hidden and left undrawn (#1963; `Lighting.md`, *GPU occlusion culling*), summed over the camera views. `hiz_culled` is read back from the GPU without waiting, so it describes a frame or so before this one (`0` on the first). Both `0` for a camera with `use_occlusion_culling` off, for one whose cull would test fewer than 32 mesh entities and that draws no clustered mesh under `gpu_cluster_culling`, under a quality preset with `gpu_occlusion_culling` `"Off"`, on a camera `"Auto"` leaves off (`occlusion_cameras` says why), during a capture, and on a GPU without indirect first-instance draws. `draw_calls` and `triangles` count what its passes drew (the triangles read back, see `triangles`) |
 | `hiz_late` | opaque draw instances in a camera's late set (#2336): visible to its Hi-Z test this frame but not in the set it drew first (last frame's visible), such as one just come out from behind a wall, summed over the camera views. The depth prepass, where it runs (`depth_prepass`), draws only these over that first depth; where depth priming does not run (Metal) with SSAO, SSIL and the surface cache off, none runs and the forward pass draws every instance. `0` in a view held still and higher while the camera moves. Read back like `hiz_culled`, a frame or so late; `0` where `hiz_tested` is |
 | `hiz_depth_triangles` | of `triangles`, those the GPU occlusion cull's phase one drew: last frame's visible set's depth, the occluders its pyramid is built from (#2387), summed over the camera views. It stands in for the depth prepass's triangles where one runs (SSAO, SSIL, the surface cache), so there the cull adds none; on a camera with none of them it is what the cull adds. Read back like `hiz_culled`; `0` where `hiz_tested` is |
@@ -348,6 +349,41 @@ frame; a window's frame joins the session only in Play (above).
 Scenarios get the same table as `Harness.Stats()` and can turn it into pass/fail with
 `Harness.AssertBudget{ draw_calls = 2000, fixed_update_ms = 4 }` — see *Performance
 budgets* in `docs/testing.md`.
+
+**Video memory: `Debug.Stats().video_memory`.** Bytes, all of them:
+
+```lua
+Debug.Stats()                              -- asks; draw a frame, then read
+local m = Debug.Stats().video_memory
+print(m.total, m.free, m.used)             -- the card's
+local atlas = m.parts.lamp_atlas
+print(atlas.held, atlas.limit, atlas.wanted)
+```
+
+- `total` is the card's memory, `free` what this process can still take beside every other, and
+  `used` what it holds by the driver's count. They are read when the renderer starts and about once a second, so they can
+  be a second older than the rows. A card that cannot say gives `nil` for all three (or for
+  `free` and `used` alone); the rows are there all the same.
+- `parts.<name>` is `{ held, limit, wanted }`. `limit` is `nil` where nothing limits the part.
+  `wanted` is what the part would take with no limit, **never less than `held`**, and above `limit`
+  when the limit is too small. It is worked out only while something reads the stats: the first
+  `Debug.Stats()` (or `Harness.Stats()`) finds it `nil`, the frames drawn after it have it, until
+  120 frames go by without another call.
+
+| part | `held` | `limit` | `wanted` beyond `held` |
+|---|---|---|---|
+| `textures` | `texture_bytes` | the streaming budget; `nil` while textures do not stream | every level left out that the screen can show, at the size each texture was last drawn. One not drawn lately asks for nothing |
+| `reflections` | the baked and realtime probes' cube array | the scene's `reflectionBudgetMB` | every placed cube, near or far, at the largest one's face, with the array's two spare slots |
+| `lamp_atlas` | the lamps' shadow atlas, both its textures, in use or not | the preset's `lamp_atlas_resolution`; `0` with shadows off | a tile for every shadowed lamp within the preset's `lamp_distance`, in view or not, at the size its distance asks for. `shadow_atlas_texels` × 8 is what the tiles drawn take |
+| `sun_maps` | the sun's cascades, both their textures | `nil` | nothing |
+| `lightmaps` | `lightmap_bytes` | `nil` | nothing |
+| `meshes` | `mesh_bytes` and the cluster pool's buffers | `nil` | nothing |
+| `targets` | what every view draws into: colour, depth, the post effects' own, a realtime probe's capture | `nil` | nothing |
+| `ray_structures` | `ray_tree_mb`'s buffers and, once the stats have been asked for, the ray tracing hardware's structures | `nil` | nothing |
+| `surface_cache` | `surface_cache_bytes` | `nil` | nothing |
+| `other` | `used` less every row above: `held` alone, `nil` with `used`. The sky's cubes, uploads on their way, instance and particle buffers, the window's images, the driver's own | | |
+
+`other` is below zero for up to a second after a part grew, until the card is read again.
 
 ### The frame log — looking back at a minute ago (#2206)
 

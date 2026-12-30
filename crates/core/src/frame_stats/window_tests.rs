@@ -104,3 +104,40 @@ fn window_is_clamped_to_the_ring() {
         "results.json carries drawn_frames"
     );
 }
+
+#[test]
+fn asking_lasts_two_seconds_of_drawn_frames_and_through_a_new_session() {
+    let mut stats = FrameStats::default();
+    assert!(!stats.is_asked());
+    stats.ask();
+    stats.restart();
+    for _ in 1..120 {
+        stats.record_frame(true, |f| f.rendered());
+        assert!(stats.is_asked());
+    }
+    stats.record_frame(true, |_| {});
+    assert!(stats.is_asked(), "nothing drawn");
+    stats.record_frame(true, |f| f.rendered());
+    assert!(!stats.is_asked());
+}
+
+#[test]
+fn what_no_part_holds_is_the_drivers_count_less_the_parts() {
+    let row = |held| MemoryPart {
+        held,
+        ..Default::default()
+    };
+    let mut parts = [row(0); MEMORY_PARTS];
+    (parts[0], parts[8]) = (row(30), row(12));
+    let card = |used| {
+        Some(CardMemory {
+            total: 100,
+            free: Some(40),
+            used,
+        })
+    };
+    let other = |card| VideoMemory { card, parts }.other();
+    assert_eq!(other(card(Some(50))), Some(8));
+    assert_eq!(other(card(Some(40))), Some(-2), "grown since the reading");
+    assert_eq!((other(card(None)), other(None)), (None, None));
+}

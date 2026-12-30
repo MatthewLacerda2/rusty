@@ -48,7 +48,7 @@ impl TimingProbe {
         super::verbs::advance(RECORD_COST.with(std::cell::Cell::get));
         let mut stats = self.stats.borrow_mut();
         if res.play_frame() == 1 {
-            *stats = FrameStats::default();
+            stats.restart();
         }
         for (key, ms) in self.loads.borrow_mut().drain(..) {
             stats.record(&key, ms);

@@ -6,6 +6,7 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use super::tracer::GpuTracer;
+use crate::gpu::memory::card;
 use crate::gpu::pipelines::cache::PipelineKeeper;
 use rusty_lighting::lightmap::{
     bake_progressive_with, BakeProgress, BakeScene, BakeTexels, BakeView, ChartLight, Lightmap,
@@ -13,10 +14,8 @@ use rusty_lighting::lightmap::{
 };
 use rusty_scene::lighting::settings::BakeSettings;
 
-pub mod vram;
-
 pub use super::tracer::estimate::VramEstimate;
-pub use vram::Vram;
+pub use crate::gpu::memory::card::Vram;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GpuFacts {
@@ -41,7 +40,7 @@ impl BakeAdapter {
         let facts = GpuFacts {
             name: info.name,
             software: info.device_type == wgpu::DeviceType::Cpu,
-            vram: vram::read(&adapter),
+            vram: card::read(&adapter),
             buffer: crate::setup::limits::storage_buffer(&adapter.limits()),
         };
         Some(Self { adapter, facts })

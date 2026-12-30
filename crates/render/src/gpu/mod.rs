@@ -58,6 +58,7 @@ pub(crate) mod kept;
 pub(crate) mod layout_entries;
 pub(crate) mod lightmaps;
 pub(crate) mod material_cache;
+pub mod memory;
 pub mod mesh;
 pub(crate) mod ops;
 pub(crate) mod pipelines;

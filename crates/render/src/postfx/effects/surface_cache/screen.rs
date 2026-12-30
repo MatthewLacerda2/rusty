@@ -105,7 +105,7 @@ impl Screen {
     ) -> Self {
         let make = |label, by: u32| {
             let (w, h) = (w.div_ceil(by), h.div_ceil(by));
-            PostFx::target(device, w, h, label, HDR_FORMAT)
+            PostFx::target(device, w, h, label, HDR_FORMAT).uncounted()
         };
         let gathered = [
             "Surface Cache Light",

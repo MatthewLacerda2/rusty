@@ -35,6 +35,7 @@ impl Harness {
     ) -> bool {
         let path = path.as_ref().to_path_buf();
         self.capture.gizmos = gizmos;
+        self.capture.asked = self.stats.borrow().is_asked();
         let result = crate::screenshot::capture_world_into(
             &mut self.capture,
             &self.world.borrow(),
@@ -144,6 +145,7 @@ impl Harness {
         (width, height): (u32, u32),
         recorded: impl FnOnce(),
     ) -> Option<RenderedFrame> {
+        self.capture.asked = self.stats.borrow().is_asked();
         let result = {
             let world = self.world.borrow();
             crate::screenshot::share_world(&mut self.capture, &world, width, height);

@@ -7,6 +7,7 @@ mod reads;
 mod repeat;
 mod shrink;
 mod sight;
+mod wanted;
 
 use crate::gpu::ops::{remade, KeptList};
 use std::cmp::Ordering;
