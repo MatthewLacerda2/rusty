@@ -3,7 +3,7 @@
 //! a jump in projection draws a step. A fragment just past a box face, oriented or not,
 //! still projects against the box, fading smoothly to infinite projection.
 
-use crate::gpu::reflection_probe_per_object_screenshot::cube_ktx2;
+use crate::gpu::reflection_probe::per_object_screenshot::cube_ktx2;
 use glam::Vec3;
 use rusty::components::{MaterialAsset, MaterialComponent};
 use rusty::dev::capture::CaptureHost;

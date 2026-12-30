@@ -1,8 +1,8 @@
 //! A box probe captured off its box's middle projects right through the shader: a mirror
 //! shows a mark on the wall where geometry says, the box straight or turned.
 
-use crate::gpu::reflection_probe_per_object_screenshot::cube_ktx2;
-use crate::gpu::reflection_probe_seam_screenshot::{texel_dirs, CUBE};
+use crate::gpu::reflection_probe::per_object_screenshot::cube_ktx2;
+use crate::gpu::reflection_probe::seam_screenshot::{texel_dirs, CUBE};
 use glam::{Quat, Vec3};
 use rusty::components::{MaterialAsset, MaterialComponent};
 use rusty::dev::capture::CaptureHost;

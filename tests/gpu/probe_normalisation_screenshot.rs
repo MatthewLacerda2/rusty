@@ -4,7 +4,7 @@
 //! direct light is not in the probe's irradiance), the dark one at most a tenth.
 
 use crate::gpu::mean;
-use crate::gpu::reflection_probe_per_object_screenshot::solid_cube_ktx2;
+use crate::gpu::reflection_probe::per_object_screenshot::solid_cube_ktx2;
 use glam::{Quat, Vec3};
 use rusty::components::{LightComponent, LightMode, LightType, MaterialAsset, MaterialComponent};
 use rusty::dev::bake::lightmap::bake_scene_lightmaps;
