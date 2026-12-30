@@ -6,13 +6,14 @@ use super::mode_tests::uncompressed;
 use super::room_tests::{read_slot, RES};
 use super::shadow_tests::{block, draw, hall, lamp, ATLAS};
 use crate::Renderer;
+use rusty_core::settings::quality::LampAtlas;
 use rusty_scene::{Scene, TimeSlicing};
 
 /// Two probes behind the player, and between them three point lamps only they see: 18 tiles, whose
 /// order of importance to one probe is the other's reversed.
 fn two_probes() -> Option<(Renderer, Scene, [u32; 3])> {
     let mut r = uncompressed()?;
-    r.quality.shadows.lamp_atlas_resolution = 2 * ATLAS;
+    r.quality.shadows.lamp_atlas_resolution = LampAtlas::Side(2 * ATLAS);
     r.quality.realtime_reflection_probes.faces_per_frame = 7;
     let mut scene = hall(0);
     for z in [9.0, 13.0] {

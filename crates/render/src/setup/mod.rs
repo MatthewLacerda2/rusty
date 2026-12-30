@@ -185,8 +185,8 @@ impl Renderer {
         let grass = crate::grass::Grass::new(&device);
         let grass_cull = crate::grass::cull::GrassCull::new(&device);
         let hiz = crate::passes::hiz::HiZ::new(&device);
-        let memory = crate::gpu::memory::MemoryWatch::new(&device);
         let windowed = surface.is_some();
+        let memory = crate::gpu::memory::MemoryWatch::new(&device, windowed);
         Self {
             device,
             queue,

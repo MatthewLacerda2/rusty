@@ -31,6 +31,12 @@ impl StaticTiles {
         self.baked.retain(|(_, old)| !overlaps(old, tile));
     }
 
+    /// Forgets the tiles that reach past `extent`.
+    pub(super) fn keep_within(&mut self, extent: [u32; 2]) {
+        let fits = |tile: &Tile| (0..2).all(|i| tile.origin[i] + tile.size <= extent[i]);
+        self.baked.retain(|(_, tile)| fits(tile));
+    }
+
     pub(super) fn clear(&mut self) {
         self.baked.clear();
     }

@@ -5,6 +5,7 @@
 use std::collections::BTreeMap;
 
 use super::alloc::CellGrid;
+use super::fit::AtlasSize;
 use super::plan::{candidates, faces, ranked, AtlasPlan, MIN_TILE};
 use super::slots::ShadowSlots;
 use super::view::Frame;
@@ -16,7 +17,7 @@ use rusty_scene::{Scene, SceneId};
 pub(crate) struct Held<'a> {
     pub slots: &'a ShadowSlots,
     pub scene: SceneId,
-    pub side: u32,
+    pub size: AtlasSize,
 }
 
 #[derive(Clone, Copy)]
@@ -29,7 +30,9 @@ pub(crate) struct Around<'a> {
 /// Kept for all six faces: no seam.
 #[derive(Clone, Copy, Debug)]
 enum Choice {
-    Unshadowed,
+    Unshadowed {
+        faces: u32,
+    },
     Shadowed {
         faces: u32,
         /// A face shows its shadow.
@@ -46,12 +49,11 @@ struct Room {
 
 #[derive(Debug, Default)]
 pub(crate) struct CaptureTiles {
-    quality: Option<ShadowQuality>,
+    begun: Option<(ShadowQuality, AtlasSize)>,
     captures: u64,
     lamps: BTreeMap<u32, Choice>,
     torn: bool,
     rooms: BTreeMap<u32, Room>,
-    rooms_side: u32,
 }
 
 impl Choice {
@@ -62,18 +64,18 @@ impl Choice {
 }
 
 impl<'a> Held<'a> {
-    pub(crate) fn of(slots: &'a ShadowSlots, scene: &Scene, side: u32) -> Self {
+    pub(crate) fn of(slots: &'a ShadowSlots, scene: &Scene, size: AtlasSize) -> Self {
         let scene = scene.id();
-        Self { slots, scene, side }
+        Self { slots, scene, size }
     }
 
     fn room(&self) -> CellGrid {
-        (self.slots.grid_of(self.scene, self.side)).unwrap_or_else(|| CellGrid::new(self.side))
+        (self.slots.grid_of(self.scene, self.size)).unwrap_or_else(|| CellGrid::new(self.size))
     }
 
     fn tiles(&self, id: u32, faces: u32) -> (&[[u32; 2]], u32) {
         let slots = self.slots;
-        let found = (slots.serves(self.scene, self.side)).then(|| slots.tiles_of(id, faces));
+        let found = (slots.serves(self.scene, self.size)).then(|| slots.tiles_of(id, faces));
         found.flatten().unwrap_or((&[], MIN_TILE))
     }
 
@@ -83,23 +85,30 @@ impl<'a> Held<'a> {
 }
 
 impl CaptureTiles {
-    pub(crate) fn begin(&mut self, quality: ShadowQuality) {
-        self.quality = Some(quality);
+    pub(crate) fn begin(&mut self, quality: ShadowQuality, size: AtlasSize) {
+        self.begun = Some((quality, size));
         self.captures += 1;
         self.lamps.clear();
         self.torn = false;
     }
 
-    /// Whether the capture must start over: the player took a drawn lamp's room, or the preset
-    /// changed. The lamp then stays unshadowed, so it ends.
+    /// `(lamp, faces)`.
+    pub(super) fn asked(&self) -> impl Iterator<Item = (u32, u32)> + '_ {
+        (self.lamps.iter()).map(|(&id, choice)| match *choice {
+            Choice::Unshadowed { faces } | Choice::Shadowed { faces, .. } => (id, faces),
+        })
+    }
+
+    /// Whether the capture must start over: the player took a drawn lamp's room (it
+    /// stays unshadowed, so this ends), or the preset or atlas changed.
     pub(crate) fn tore(
         &mut self,
         held: Held,
         quality: ShadowQuality,
         alive: impl Fn(u32) -> bool,
     ) -> bool {
-        if self.quality != Some(quality) {
-            self.begin(quality);
+        if self.begun != Some((quality, held.size)) {
+            self.begin(quality, held.size);
             return true;
         }
         self.settle(held, alive);
@@ -152,10 +161,6 @@ impl CaptureTiles {
 
     fn settle(&mut self, held: Held, alive: impl Fn(u32) -> bool) -> CellGrid {
         self.lamps.retain(|&id, _| alive(id));
-        if self.rooms_side != held.side {
-            self.rooms.clear();
-            self.rooms_side = held.side;
-        }
         let mut grid = held.room();
         self.rooms.retain(|&id, room| {
             let free = |&o: &[u32; 2]| grid.is_free(o, MIN_TILE);
@@ -171,7 +176,7 @@ impl CaptureTiles {
             };
             if !held.holds(id, faces) && !self.give_room(held, (id, faces), &mut grid) {
                 self.torn |= drawn;
-                self.lamps.insert(id, Choice::Unshadowed);
+                self.lamps.insert(id, Choice::Unshadowed { faces });
             }
         }
         grid
@@ -248,7 +253,7 @@ impl CaptureTiles {
                 chosen.push((id, faces));
                 Choice::shadowed(faces)
             } else {
-                Choice::Unshadowed
+                Choice::Unshadowed { faces }
             };
             self.lamps.insert(id, choice);
         }

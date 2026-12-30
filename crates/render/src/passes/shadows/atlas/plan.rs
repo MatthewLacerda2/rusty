@@ -96,22 +96,23 @@ pub(super) fn candidates(frame: &Frame) -> Vec<Candidate> {
 }
 
 pub(super) fn ranked(frame: &Frame, seen: impl Fn(&LocalLight) -> bool) -> Vec<Candidate> {
-    let mut candidates: Vec<Candidate> = (frame.lights)
-        .iter()
-        .enumerate()
-        .filter(|(_, (light, casts))| *casts && light.range > 0.0 && light.intensity > 0.0)
-        .filter(|(_, (light, _))| seen(light))
-        .filter(|(_, (light, _))| frame.distance(light) < frame.reach.draws)
-        .map(|(i, (light, _))| candidate(i, light, frame.eye))
-        .collect();
+    let mut candidates: Vec<Candidate> = casting(frame, seen).collect();
     // Ties break by light index: a deterministic plan.
     candidates.sort_by(|a, b| (b.importance.total_cmp(&a.importance)).then(a.light.cmp(&b.light)));
     candidates
 }
 
-pub(crate) fn wanted_texels(frame: &Frame) -> u64 {
-    let tile = |c: &Candidate| faces(&frame.lights[c.light].0) as u64 * u64::from(c.size).pow(2);
-    ranked(frame, |_| true).iter().map(tile).sum()
+pub(super) fn casting<'a>(
+    frame: &'a Frame,
+    seen: impl Fn(&LocalLight) -> bool + 'a,
+) -> impl Iterator<Item = Candidate> + 'a {
+    (frame.lights)
+        .iter()
+        .enumerate()
+        .filter(|(_, (light, casts))| *casts && light.range > 0.0 && light.intensity > 0.0)
+        .filter(move |(_, (light, _))| seen(light))
+        .filter(|(_, (light, _))| frame.distance(light) < frame.reach.draws)
+        .map(|(i, (light, _))| candidate(i, light, frame.eye))
 }
 
 fn candidate(light: usize, l: &LocalLight, eye: Vec3) -> Candidate {

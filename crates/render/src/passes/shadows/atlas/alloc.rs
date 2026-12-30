@@ -1,6 +1,7 @@
 //! A tile of n² cells sits only at a Z-order index that is a multiple of n², an aligned square;
 //! the first free run wins, so placement is deterministic.
 
+use super::fit::AtlasSize;
 use super::plan::MIN_TILE;
 
 #[derive(Clone, Debug, Default)]
@@ -9,10 +10,9 @@ pub(super) struct CellGrid {
 }
 
 impl CellGrid {
-    /// Of an atlas `side` texels a side.
-    pub(super) fn new(side: u32) -> Self {
+    pub(super) fn new(size: AtlasSize) -> Self {
         Self {
-            used: vec![false; cells(side) as usize],
+            used: vec![false; size.cells() as usize],
         }
     }
 
@@ -20,6 +20,16 @@ impl CellGrid {
         Self {
             used: vec![false; self.used.len()],
         }
+    }
+
+    /// What is past a smaller atlas must be free.
+    pub(super) fn resize(&mut self, size: AtlasSize) {
+        let cells = size.cells() as usize;
+        debug_assert!(
+            !self.used.iter().skip(cells).any(|&used| used),
+            "a tile is cut off"
+        );
+        self.used.resize(cells, false);
     }
 
     pub(super) fn cells(&self) -> u32 {
@@ -52,9 +62,10 @@ impl CellGrid {
         Some(starts.into_iter().map(cell_origin).collect())
     }
 
+    /// False past the atlas.
     pub(super) fn is_free(&self, origin: [u32; 2], size: u32) -> bool {
-        let start = cell_index(origin);
-        (start..start + cells(size)).all(|c| !self.used[c as usize])
+        let mut run = cell_index(origin)..end(origin, size);
+        run.all(|c| self.used.get(c as usize) == Some(&false))
     }
 
     pub(super) fn take(&mut self, origin: [u32; 2], size: u32) {
@@ -84,6 +95,11 @@ impl CellGrid {
 
 pub(super) fn cells(size: u32) -> u32 {
     (size / MIN_TILE).pow(2)
+}
+
+/// The cell after a tile's last.
+pub(super) fn end(origin: [u32; 2], size: u32) -> u32 {
+    cell_index(origin) + cells(size)
 }
 
 /// Its even bits are x, its odd bits y.

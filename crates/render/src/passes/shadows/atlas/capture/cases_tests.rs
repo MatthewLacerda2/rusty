@@ -49,7 +49,7 @@ fn with_no_room_a_lamp_is_unshadowed_in_all_six_faces_even_once_there_is_some() 
         assert_eq!(plan.dropped, 1, "{face:?}");
         assert!(!shadowed(&plan, &lamps).contains(&3), "{face:?}");
     }
-    rig.capture.begin(rig.quality);
+    rig.capture.begin(rig.quality, rig.size());
     let next = rig.face(&lamps, PosX);
     assert_eq!(shadowed(&next, &lamps), [3], "the next capture");
 }
@@ -125,10 +125,10 @@ fn another_preset_between_faces_starts_the_capture_over_in_the_new_atlas() {
     let mut rig = Rig::new();
     let lamps = [by_probe(1), by_probe(2), by_probe(3)];
     assert_eq!(rig.face(&lamps, PosX).dropped, 1);
-    rig.quality.lamp_atlas_resolution = 1024;
+    rig.quality.lamp_atlas_resolution = LampAtlas::Side(1024);
     assert!(rig.tore(&lamps) && !rig.tore(&lamps));
     assert_eq!(rig.face(&lamps, PosX).dropped, 0);
-    rig.quality.lamp_atlas_resolution = 512;
+    rig.quality.lamp_atlas_resolution = LampAtlas::Side(512);
     assert!(rig.tore(&lamps));
     let plan = rig.face(&lamps, PosX);
     assert!(plan.tiles.iter().flat_map(|t| t.origin).all(|o| o < 512));
@@ -142,7 +142,7 @@ fn a_second_capture_in_the_frame_has_the_firsts_room() {
     let lamps = [by_player(1), by_probe(2)];
     rig.player(&lamps, Vec3::ZERO);
     assert_eq!(rig.face(&lamps, PosX).tiles.len(), 6);
-    rig.capture.begin(rig.quality);
+    rig.capture.begin(rig.quality, rig.size());
     let mut brighter = by_probe(3);
     brighter.1.intensity = 2.0;
     let lamps = [by_player(1), by_probe(2), brighter];

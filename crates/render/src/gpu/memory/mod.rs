@@ -3,50 +3,39 @@
 
 pub(crate) mod card;
 mod targets;
+mod watch;
 
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use crate::Renderer;
-use rusty_core::frame_stats::{CardMemory, MemoryPart, VideoMemory};
+use rusty_core::frame_stats::{MemoryPart, VideoMemory};
 use rusty_scene::Scene;
 pub use targets::TargetTexture;
 pub(crate) use targets::TargetView;
-
-/// Between two readings of the card.
-const EVERY: Duration = Duration::from_secs(1);
-
-pub(crate) struct MemoryWatch {
-    /// Whether someone reads the stats: only then is what a part wants worked out.
-    asked: bool,
-    read_at: Option<Instant>,
-    card: Option<CardMemory>,
-    /// The hardware's ray structures, whose sizes only the allocator knows; read with the card
-    /// while asked.
-    structures: u64,
-    table: Option<VideoMemory>,
-}
-
-impl MemoryWatch {
-    pub(crate) fn new(device: &wgpu::Device) -> Self {
-        Self {
-            asked: false,
-            read_at: Some(Instant::now()),
-            card: card::of_device(device),
-            structures: 0,
-            table: None,
-        }
-    }
-
-    fn due(&self, now: Instant) -> bool {
-        (self.read_at).is_none_or(|at| now.saturating_duration_since(at) >= EVERY)
-    }
-
-    pub(crate) fn asked(&self) -> bool {
-        self.asked
-    }
-}
+pub(crate) use watch::MemoryWatch;
+#[cfg(test)]
+pub(crate) use watch::Reader;
 
 impl Renderer {
+    /// Whether the lamps' atlas follows the card's room, as a window's does. A headless renderer's
+    /// is as on a card that cannot say.
+    pub fn fit_memory(&mut self, allowed: bool) {
+        self.memory.fits = allowed;
+    }
+
+    /// The card is as `reader` says, now and from here on.
+    #[cfg(test)]
+    pub(crate) fn pretend_card(&mut self, reader: Reader) {
+        self.memory.reader = reader;
+        self.read_card(Instant::now());
+    }
+
+    fn read_card(&mut self, now: Instant) {
+        self.memory.read_at = Some(now);
+        self.memory.card = (self.memory.reader)(&self.device);
+        self.memory.atlas = self.shadow_renderer.map_bytes()[1];
+    }
+
     /// Whether the next frames work out what each part wants. The first one asked reads the
     /// card again.
     pub fn ask_video_memory(&mut self, asked: bool) {
@@ -73,8 +62,7 @@ impl Renderer {
             self.memory.structures = 0;
         }
         if self.memory.due(now) {
-            self.memory.read_at = Some(now);
-            self.memory.card = card::of_device(&self.device);
+            self.read_card(now);
             if self.memory.asked && hardware {
                 self.memory.structures = crate::stats::ray_structures(&self.device);
             }
@@ -91,7 +79,6 @@ impl Renderer {
     ) -> [MemoryPart; rusty_core::frame_stats::MEMORY_PARTS] {
         let asked = self.memory.asked;
         let c = self.frame_counters;
-        let shadows = self.shadow_quality();
         let [sun, lamps] = self.shadow_renderer.map_bytes();
         let reflections = self.reflection_probes.gpu_bytes();
         let budget = u64::from(texture_budget_mb) << 20;
@@ -114,10 +101,7 @@ impl Renderer {
                 ..part("reflections", reflections)
             },
             MemoryPart {
-                limit: Some(match shadows.active {
-                    true => crate::shadows::atlas::bytes(shadows.lamp_atlas_resolution),
-                    false => 0,
-                }),
+                limit: Some(self.lamp_atlas_limit()),
                 wanted: asked.then(|| self.shadow_renderer.atlas.wanted.max(lamps)),
                 ..part("lamp_atlas", lamps)
             },
@@ -133,5 +117,3 @@ impl Renderer {
 
 #[cfg(test)]
 mod gpu_tests;
-#[cfg(test)]
-mod tests;

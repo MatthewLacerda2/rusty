@@ -6,13 +6,14 @@ use super::mode_tests::uncompressed;
 use super::room_tests::{read_slot, RES};
 use super::shadow_tests::{block, draw, hall, lamp, ATLAS};
 use crate::CubemapFace;
+use rusty_core::settings::quality::LampAtlas;
 
 #[test]
 fn gpu_a_capture_whose_room_the_player_takes_draws_its_faces_again() {
     let Some(mut r) = uncompressed() else {
         return;
     };
-    r.quality.shadows.lamp_atlas_resolution = ATLAS;
+    r.quality.shadows.lamp_atlas_resolution = LampAtlas::Side(ATLAS);
     // One lamp in the player's view, one behind that only the probe sees.
     let mut scene = hall(2);
     draw(&mut r, &scene, -90.0);
@@ -38,7 +39,7 @@ fn gpu_a_capture_started_over_with_no_budget_left_follows_the_next_preset() {
     let Some(mut r) = uncompressed() else {
         return;
     };
-    r.quality.shadows.lamp_atlas_resolution = 2 * ATLAS;
+    r.quality.shadows.lamp_atlas_resolution = LampAtlas::Side(2 * ATLAS);
     let mut scene = hall(0);
     for x in [-1.0, 1.0] {
         lamp(&mut scene, Vec3::new(x, 2.0, 9.0));
@@ -57,7 +58,7 @@ fn gpu_a_capture_started_over_with_no_budget_left_follows_the_next_preset() {
     let left = (texels - c.shadow_atlas_texels) / (128 * 128);
     assert!((6..12).contains(&left), "control: room for one, {left}");
 
-    r.quality.shadows.lamp_atlas_resolution = ATLAS;
+    r.quality.shadows.lamp_atlas_resolution = LampAtlas::Side(ATLAS);
     r.quality.realtime_reflection_probes.faces_per_frame = 1;
     let mut faces = 0;
     for _ in 0..30 {
@@ -73,7 +74,7 @@ fn gpu_a_capture_started_over_with_no_budget_left_follows_the_next_preset() {
 /// of the player's view.
 fn reflected(lamps: usize, casts: bool) -> Option<f32> {
     let mut r = uncompressed()?;
-    r.quality.shadows.lamp_atlas_resolution = ATLAS;
+    r.quality.shadows.lamp_atlas_resolution = LampAtlas::Side(ATLAS);
     r.quality.realtime_reflection_probes.faces_per_frame = 7;
     let mut scene = hall(lamps);
     let (first, _) = (scene.world.ids_with_light().into_iter())

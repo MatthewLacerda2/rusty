@@ -260,9 +260,9 @@ fn sample_local_shadow(
     if (any(abs(ndc.xy) > vec2<f32>(1.0)) || ndc.z > 1.0) {
         return 1.0;
     }
-    let texel = 1.0 / f32(textureDimensions(atlas).x);
-    let lo = tile.rect.xy + vec2<f32>(texel * 1.5);
-    let hi = tile.rect.xy + tile.rect.zw - vec2<f32>(texel * 1.5);
+    let texel = 1.0 / vec2<f32>(textureDimensions(atlas));
+    let lo = tile.rect.xy + texel * 1.5;
+    let hi = tile.rect.xy + tile.rect.zw - texel * 1.5;
     let uv = tile.rect.xy + vec2<f32>(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5) * tile.rect.zw;
     var lit = 0.0;
     for (var x = -1; x <= 1; x = x + 1) {
