@@ -82,11 +82,8 @@ pub fn apply_style(
         .collect();
     let sets: BTreeSet<&str> = ready.iter().map(|(m, _)| m.maps.as_str()).collect();
     applied.reused = sets.len() - owed.len();
-    let count = owed.len();
     for (m, mut r) in ready {
         if !r.baked && !applied.baked.contains(&m.maps) {
-            let at = applied.baked.len() + 1;
-            log::info!("[Material] baking {} ({at} of {count})", m.maps);
             bake::bake(&mut r, &m.maps, root, dir)?;
             applied.baked.push(m.maps.clone());
         } else if !r.baked {

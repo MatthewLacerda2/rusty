@@ -320,7 +320,8 @@ A `.gltf` or `.glb` material may say what it is, in glTF's `extras`
 ```
 
 - `surface`: a name of letters, digits, `_` and `-`, up to 64 of them. The engine keeps
-  any such name; what it looks like is the game's choice.
+  any such name; what it looks like is the game's choice, made in a style file
+  ([`Material.ApplyStyle`](Material.md#texturing-a-whole-model-from-a-style-materialapplystyle)).
 - `part_m`: the real width of the material's parts in metres, above 0. Write it only
   where the mesh misleads (a railing drawn as one sheet, a pipe).
 

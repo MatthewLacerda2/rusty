@@ -110,7 +110,9 @@ pub(super) fn make(style: &Style, surface: &str, row: &Row, part: &Part) -> Resu
         params.insert(row.units[0].clone(), json!(slab / 1e4));
         maps = format!("{maps}.{slab}");
         key = key::shifted(&maps, start);
-        offset = start.map(|at| (-f64::from(at) / 1e4 / tile) as f32);
+        let [u, v] = start.map(|at| f64::from(at) / 1e4 / tile);
+        // `uv_st` turns v over, so tiling counts from the image's bottom edge.
+        offset = [-u as f32, (1.0 - 1.0 / tile + v) as f32];
     }
     // A seed of 0 leaves the graph's own.
     let seed = key::pick("", surface, style.seed ^ variant.number().rotate_left(8)) | 1;
@@ -158,8 +160,7 @@ fn instance(
     serde_json::from_value(doc).map_err(|e| e.to_string())
 }
 
-/// Expands each row at every size it may be asked for, so that a graph that cannot bake is a
-/// fault of the file.
+/// A graph that cannot bake at some size is a fault of the file.
 pub(super) fn try_all(style: &Style, roots: &ContentRoots, faults: &mut Faults) {
     for (surface, look) in &style.surfaces {
         let Look::Graph(row) = look else {

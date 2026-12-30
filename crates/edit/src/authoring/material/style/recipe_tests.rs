@@ -136,10 +136,30 @@ fn slabs_fit_the_strip_and_start_at_its_edge() {
     let centred = made(&style, "sidewalk", walk(3.0, -2.0));
     assert_eq!(centred.maps, "lived_in.sidewalk.broad.0.15000");
     assert_eq!(centred.key, "lived_in.sidewalk.broad.0.15000.u10000");
-    let at = |u: f32| u * centred.asset.tiling[0] + centred.asset.offset[0];
-    for edge in [-2.0, 1.0] {
-        let slabs = at(edge) * 3.0;
-        assert!((slabs - slabs.round()).abs() < 1e-4, "{edge}: {slabs}");
+}
+
+#[test]
+fn a_joint_meets_both_edges_of_a_walk_whichever_way_it_runs() {
+    let style = shipped();
+    for (axis, width, low) in [(0, 3.0, -2.0), (1, 3.0, -2.0), (1, 4.0, 0.0), (0, 4.0, 0.7)] {
+        let mut start = [None; 2];
+        start[axis] = Some(low);
+        let strip = Some(Strip { width, start });
+        let walk = made(
+            &style,
+            "sidewalk",
+            Part {
+                strip,
+                ..part(width, 0)
+            },
+        );
+        // What the renderer lays the map by.
+        let st = rusty_scene::rules::material::uv_st(&walk.asset);
+        for edge in [low, low + width] {
+            let slabs = (edge * st[axis] + st[axis + 2]) * 3.0;
+            let off = (slabs - slabs.round()).abs();
+            assert!(off < 2e-3, "axis {axis}, edge {edge}: {slabs}");
+        }
     }
 }
 
@@ -163,14 +183,20 @@ fn a_paving_tile_starts_on_a_joint() {
     );
     let height = &height.unwrap()[0];
     let size = height.width();
-    let column = |x: u32| {
-        let sum: f32 = (0..size)
-            .map(|y| height.get_wrapped(x as i64, y as i64)[0])
-            .sum();
-        sum / size as f32
+    let mean = |at: u32, down: bool| {
+        let texel = |i: u32| match down {
+            true => height.get_wrapped(at.into(), i.into())[0],
+            false => height.get_wrapped(i.into(), at.into())[0],
+        };
+        (0..size).map(texel).sum::<f32>() / size as f32
     };
     for slab in 0..3 {
         let (joint, face) = (slab * size / 3, slab * size / 3 + size / 6);
-        assert!(column(joint) < column(face) - 0.2, "slab {slab}");
+        for down in [true, false] {
+            assert!(
+                mean(joint, down) < mean(face, down) - 0.2,
+                "slab {slab}, {down}"
+            );
+        }
     }
 }
