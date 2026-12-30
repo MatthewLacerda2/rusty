@@ -31,10 +31,25 @@ fn the_sky_saves_and_loads_with_the_scene() {
 }
 
 #[test]
+fn the_skybox_look_saves_and_loads_with_the_scene() {
+    let mut scene = Scene::new();
+    scene.skybox.exposure = 2.0;
+    scene.skybox.rotation = 90.0;
+    scene.skybox.tint = Vec3::new(1.0, 0.5, 0.25);
+    let json = serde_json::to_string(&to_scene_data(&scene)).unwrap();
+    let mut back = Scene::new();
+    apply_scene_data(&mut back, serde_json::from_str::<SceneData>(&json).unwrap());
+    assert_eq!(back.skybox, scene.skybox);
+}
+
+#[test]
 fn an_untouched_sky_stays_out_of_the_file() {
     let scene = Scene::new();
     let json = serde_json::to_string(&to_scene_data(&scene)).unwrap();
-    assert!(!json.contains("\"sky\""), "{json}");
+    assert!(
+        !json.contains("\"sky\"") && !json.contains("\"skybox\""),
+        "{json}"
+    );
 }
 
 #[test]

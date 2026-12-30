@@ -1,13 +1,13 @@
 #define_import_path forward::reflection
 
-#import lighting::environment::{unpack_blend, probe_slot, blended_reflection, SkyFill}
+#import lighting::environment::{unpack_blend, blended_reflection, SkyFill}
 #import forward::bindings::{lighting, s_linear_clamp, t_refl_cube, t_skybox}
 
 // `lighting::environment`'s functions over the forward pass's group 0.
 fn environment_reflection(world_pos: vec3<f32>, raw_r: vec3<f32>, N: vec3<f32>, roughness: f32, blend: u32, baked: vec2<f32>) -> vec3<f32> {
     let k = unpack_blend(blend);
-    let first = lighting.refl_probes[probe_slot(k.first)];
-    let second = lighting.refl_probes[probe_slot(k.second)];
+    let first = lighting.refl_probes[k.first];
+    let second = lighting.refl_probes[k.second];
     let fill = SkyFill(lighting.sky_textured, lighting.ambient.color);
     return blended_reflection(k, first, second, lighting.refl_probes[0], t_refl_cube, t_skybox, fill, s_linear_clamp, world_pos, normalize(raw_r), N, roughness, baked);
 }

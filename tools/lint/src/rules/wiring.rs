@@ -189,6 +189,10 @@ pub(super) fn case_for(rule: &str) -> Option<Case> {
             "Cargo.lock",
             "[[package]]\nname = \"p\"\nversion = \"1.0.0\"\n\n[[patch.unused]]\nname = \"p\"\nversion = \"0.9.0\"\n",
         ),
+        "ray-query" => one(
+            "engine/shaders/a.wgsl",
+            "fn f() {\n    rayQueryProceed(&q);\n}\n",
+        ),
         "root-tests" => case(
             &[
                 (

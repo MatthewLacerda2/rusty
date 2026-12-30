@@ -112,6 +112,9 @@ fn the_fingerprint_moves_with_a_colour_the_bake_reads() {
     assert_ne!(glowing, red, "so does an emission change");
     scene.ambient_intensity += 0.5;
     assert_ne!(scene_fingerprint(&scene), glowing, "and the ambient");
+    let ambient = scene_fingerprint(&scene);
+    scene.skybox.rotation = 90.0;
+    assert_ne!(scene_fingerprint(&scene), ambient, "and the sky's look");
     scene.lighting_settings.reflections.resolution = 16;
     assert_ne!(
         scene_fingerprint(&scene),

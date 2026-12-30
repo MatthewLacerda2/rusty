@@ -310,6 +310,25 @@ second (`TEXCOORD_1`) for lightmaps, the first set of joints and weights, and th
 colours (`COLOR_0`, RGB or RGBA), which show only where a material asks for them
 (`vertex_colors`, off on an imported one: [`Material`](Material.md)). Further UV, colour and joint sets are not read.
 
+### What a material's `extras` says
+
+A `.gltf` or `.glb` material may say what it is, in glTF's `extras`
+([`Material.GetSurfaces`](Material.md#what-each-slot-is-and-how-big-its-parts-are) reads it):
+
+```json
+{"name": "CityGen_facade_brick", "extras": {"surface": "brick", "part_m": 0.06}}
+```
+
+- `surface`: a name of letters, digits, `_` and `-`, up to 64 of them. The engine keeps
+  any such name; what it looks like is the game's choice.
+- `part_m`: the real width of the material's parts in metres, above 0. Write it only
+  where the mesh misleads (a railing drawn as one sheet, a pipe).
+
+Other keys are not read. A value that does not fit is left out, with one console warning
+naming the file and the material; the model still imports. Neither a `.blend`'s nor an
+`.fbx`'s custom properties are carried: export a `.glb` for these
+(Blender's glTF exporter, *Include → Custom Properties*).
+
 ### Generate Lightmap UVs
 
 Unity's model-import checkbox of the same name (#831), and the model inspector's
@@ -466,8 +485,8 @@ A lightmap bake lights with the map's unclamped average. An `.exr` needs R, G an
 A file whose decoded floats pass 512 MB (twelve bytes a texel, sixteen with alpha: a
 16384×8192 panorama does) is refused. A file refused or damaged is named in the console,
 listed in `Assets.Refresh`'s `failed`, and draws as a missing texture does. As a skybox,
-one is drawn, and reflected, at its unclamped values, but the `"Skybox"` ambient taken from it
-still reads the image as 8-bit values, clamped at 1, so the sky lights a scene dimmer than it looks.
+one is drawn, reflected and lights the scene (the `"Skybox"` ambient) at its unclamped values, a sun disc
+capped in the ambient alone ([`Lighting`](Lighting.md), *Environment*).
 
 `SetTextureImportSettings` changes only the keys it is given, writes the sidecar (a
 file with none gets one), and the texture is re-uploaded with the new settings on the

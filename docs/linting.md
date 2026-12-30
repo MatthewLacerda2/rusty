@@ -118,6 +118,7 @@ it before readying a PR (`make gates ALL=1` runs everything CI blocks on). `make
 | Proptest seeds replay | `tools/lint -- --rules` (`orphan-seeds`) | **hard gate**: every `proptest-regressions/<path>.txt` under the root or a `crates/<name>/` has its `<path>.rs` in a sibling folder holding a `lib.rs` or `main.rs`, the only place proptest reads it from; a seed left behind by a module's move to its crate, or by a renamed or deleted test, fails and the message names where it goes; no allow |
 | Pushed = built | `tools/lint -- --rules` (`ignored`) | **hard gate**: no scanned `.rs` file may match a `.gitignore` pattern, tracked or not; no allow (#935) |
 | Ranged editor drags | `tools/lint -- --rules` (`drag-range`) | **hard gate**: a `DragValue` under `crates/editor/src` bounds its range with `.ranged(..)` (`editor::widgets::DragRange`), never egui's `.range(..)`, which also rewrites an out-of-range value just by selecting the entity (#1158); an editor slider is built by `editor::widgets::slider`, never a bare `egui::Slider::new(`, whose default clamping does the same (#1444); a real need takes `// lint: allow(drag-range) <why>` |
+| Ray queries in one shader | `tools/lint -- --rules` (`ray-query`) | **hard gate**: no `.wgsl` under `engine/` but `rt/query.wgsl` calls a ray query builtin, since a release build runs them without wgpu's check; trace through `rt::trace`; no allow (#3278) |
 | Root targets build no test harness | `tools/lint -- --rules` (`root-tests`) | **hard gate**: the root `Cargo.toml`'s `[lib]` and every `[[bin]]` say `test = false` and its `[package]` says `autobins = false` (a binary cargo found under `src/bin/` on its own would get a harness; undeclared, `orphan-module` names it), and no root `src/` file holds a test gate (`#[cfg(test)]`, `#[test]`), since no harness would build it; each harness was one more rustc run and link against the whole engine on every `cargo test`, running nothing; the root's tests are `tests/`; no allow (#2202) |
 | Rust API reference | rustdoc | **hard gate**: `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps` (both feature sets) — no broken intra-doc links, no public docs linking private items; name a private item as plain `code`, not a link |
 | Rust files are compiled | `tools/lint -- --rules` (`orphan-module`) | **hard gate**: every scanned `.rs` file is a crate root (a target's `src_path` in `cargo metadata` of the root, `fuzz/` and `tools/lint/` workspaces, so a `path =` target counts), is reached from one by `mod` as rustc resolves it (`name.rs` or `name/mod.rs`, under `a/` for a declaring `a.rs`, inline `mod a { mod b; }`, `#[path]`, a `mod` under `#[cfg]` included), or is named by `include!` / `include_str!`; rustc, clippy and rustfmt are silent about a file no `mod` names, and its tests stop running; a file built another way says why on its first line with `// lint: allow(orphan-module) <why>` |
@@ -1022,6 +1023,15 @@ must-flag case in `rules/wiring.rs`: no new flag, gate, CI step or baseline.
   exempts (`crates/script/src/api/`, one file per Lua namespace) is listed in `rules/prefix.rs`
   with the reason, and the exemption covers that directory only, not its
   subfolders.
+- **`ray-query`** (#3278) — a release build loads the shaders that ask ray queries
+  without wgpu's check of each query (`rays::hardware::load_on`), so a misused one
+  could hang or lose the GPU. The `unsafe` block that does it rests on one file
+  keeping wgpu's rules, `engine/shaders/rt/query.wgsl`: any other `.wgsl` under
+  `engine/` whose code names a `rayQuery…` builtin or a `…HitVertexPositions` one is
+  a finding (comments never count). Trace through `rt::trace`, or add what it lacks
+  to that file. WGSL inside Rust strings is out of reach, and is loaded with the
+  check on. Nothing excuses it (`Allow::Never`: an allow would leave the `unsafe`
+  block's reason false, `rules/ray_query.rs`).
 - **`root-tests`** (#2202) — the root package (the binaries and the integration
   suite; its lib only re-exports the members) builds no unit-test harness of its
   own. Cargo would otherwise build one per target on every `cargo test` and

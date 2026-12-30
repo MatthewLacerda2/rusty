@@ -23,6 +23,7 @@ impl SceneRest {
                 next_entity_id: rusty_scene::skeleton::saved_next_id(scene),
                 selected_entity_id: scene.selected_entity_id,
                 skybox_path: scene.skybox_path.clone(),
+                skybox: scene.skybox,
                 ambient_color: scene.ambient_color,
                 ambient_intensity: scene.ambient_intensity,
                 ambient: scene.ambient,
@@ -113,6 +114,7 @@ pub(crate) fn adopt(scene: &mut Scene, mut staged: Scene) {
     scene.meshes = staged.meshes;
     scene.selected_entity_id = staged.selected_entity_id;
     scene.skybox_path = staged.skybox_path;
+    scene.skybox = staged.skybox;
     scene.ambient_color = staged.ambient_color;
     scene.ambient_intensity = staged.ambient_intensity;
     scene.ambient = staged.ambient;
@@ -186,6 +188,7 @@ fn apply(scene: &mut Scene, document: RehydratedScene, from_disk: bool) {
     insert_entities(scene, &mut data, from_disk);
     scene.selected_entity_id = data.selected_entity_id;
     scene.skybox_path = data.skybox_path;
+    scene.skybox = crate::authoring::environment::held_skybox(data.skybox);
     scene.ambient_color = data.ambient_color;
     scene.ambient_intensity = data.ambient_intensity;
     scene.ambient = crate::authoring::environment::held_ambient(data.ambient);

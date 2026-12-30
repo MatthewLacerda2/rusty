@@ -3,10 +3,33 @@ use glam::Vec3;
 use rusty_scene::rules::sanitize::{
     clamped, finite3_or, finite_or, non_negative, optional_color_or,
 };
-use rusty_scene::{AmbientMode, AmbientSettings, Scene, SkySettings};
+use rusty_scene::{AmbientMode, AmbientSettings, Scene, SkySettings, SkyboxSettings};
 
 pub fn set_skybox(scene: &mut Scene, path: &str) {
     scene.skybox_path = path.to_string();
+}
+
+pub fn set_skybox_exposure(skybox: &mut SkyboxSettings, exposure: f32) {
+    skybox.exposure = finite_or(exposure, skybox.exposure).max(0.0);
+}
+
+/// Kept in `0..360`, so a sky turned for hours stays exact.
+pub fn set_skybox_rotation(skybox: &mut SkyboxSettings, degrees: f32) {
+    let turned = finite_or(degrees, skybox.rotation).rem_euclid(360.0);
+    // A tiny negative rounds up to 360.
+    skybox.rotation = if turned < 360.0 { turned } else { 0.0 };
+}
+
+pub fn set_skybox_tint(skybox: &mut SkyboxSettings, tint: Vec3) {
+    skybox.tint = finite3_or(tint, skybox.tint).max(Vec3::ZERO);
+}
+
+pub fn held_skybox(skybox: SkyboxSettings) -> SkyboxSettings {
+    let mut held = SkyboxSettings::default();
+    set_skybox_exposure(&mut held, skybox.exposure);
+    set_skybox_rotation(&mut held, skybox.rotation);
+    set_skybox_tint(&mut held, skybox.tint);
+    held
 }
 
 /// Set the ambient colour (linear RGB), each channel clamped to `≥ 0`. A colour
@@ -103,6 +126,30 @@ mod tests {
         assert_eq!(scene.ambient_intensity, 0.0, "infinite is refused");
         set_skybox(&mut scene, "");
         assert!(scene.skybox_path.is_empty(), "empty is the procedural sky");
+    }
+
+    #[test]
+    fn skybox_ops_clamp_wrap_and_refuse_non_finite() {
+        let mut skybox = SkyboxSettings::default();
+        set_skybox_exposure(&mut skybox, 2.5);
+        set_skybox_exposure(&mut skybox, f32::INFINITY);
+        set_skybox_rotation(&mut skybox, -90.0);
+        set_skybox_rotation(&mut skybox, f32::NAN);
+        set_skybox_tint(&mut skybox, Vec3::new(-1.0, 0.5, 2.0));
+        set_skybox_tint(&mut skybox, Vec3::new(1.0, f32::NAN, 1.0));
+        assert_eq!((skybox.exposure, skybox.rotation), (2.5, 270.0));
+        assert_eq!(skybox.tint, Vec3::new(0.0, 0.5, 2.0));
+        set_skybox_exposure(&mut skybox, -1.0);
+        set_skybox_rotation(&mut skybox, -1e-9);
+        assert_eq!((skybox.exposure, skybox.rotation), (0.0, 0.0));
+        let held = held_skybox(SkyboxSettings {
+            rotation: 725.0,
+            exposure: f32::NAN,
+            tint: Vec3::splat(-1.0),
+        });
+        assert_eq!((held.exposure, held.rotation), (1.0, 5.0));
+        assert_eq!(held.tint, Vec3::ZERO);
+        assert!(held_skybox(SkyboxSettings::default()).is_default());
     }
 
     #[test]

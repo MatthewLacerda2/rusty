@@ -103,6 +103,27 @@ impl Sh9 {
         out
     }
 
+    /// As `Quat::from_rotation_y`.
+    pub fn turned(&self, angle: f32) -> Sh9 {
+        // x² - z² and 2xz turn by twice the angle, 3y² - 1 not at all.
+        const ROOT3: f32 = 1.732_050_8;
+        let ((s, c), (s2, c2)) = (angle.sin_cos(), (2.0 * angle).sin_cos());
+        let k = self.coeffs.map(Vec3::from);
+        let (zz, xz, xy) = (k[6] / ROOT3, k[7], k[8]);
+        let axial = (zz + xy) * -0.5;
+        let (p, q) = (xy * 0.5 - zz * 1.5, -xz);
+        let (p, q) = (p * c2 + q * s2, q * c2 - p * s2);
+        let mut out = k;
+        (out[2], out[3]) = (k[2] * c + k[3] * s, k[3] * c - k[2] * s);
+        (out[4], out[5]) = (k[4] * c - k[5] * s, k[5] * c + k[4] * s);
+        out[6] = (axial + p) * (-0.5 * ROOT3);
+        out[7] = -q;
+        out[8] = (p - axial * 3.0) * 0.5;
+        Sh9 {
+            coeffs: out.map(|c| c.to_array()),
+        }
+    }
+
     pub fn band_scaled(&self, bands: [f32; 3]) -> Sh9 {
         let mut out = *self;
         for (i, c) in out.coeffs.iter_mut().enumerate() {
@@ -155,6 +176,27 @@ mod tests {
         let toward = sh.eval(Vec3::Y).x;
         let away = sh.eval(Vec3::NEG_Y).x;
         assert!(toward > away, "expected {toward} > {away}");
+    }
+
+    #[test]
+    fn a_turn_about_y_turns_every_band() {
+        let samples = [
+            (Vec3::new(0.8, 0.3, -0.2), Vec3::new(3.0, 0.5, 1.0)),
+            (Vec3::new(-0.1, -0.6, 0.9), Vec3::new(0.2, 2.0, 0.7)),
+        ];
+        for degrees in [30.0f32, 90.0, 217.0, -45.0] {
+            let turn = glam::Quat::from_rotation_y(degrees.to_radians());
+            let (mut still, mut want) = (Sh9::zero(), Sh9::zero());
+            for (dir, rgb) in samples {
+                still.add_sample(dir, rgb, 1.0);
+                want.add_sample(turn * dir, rgb, 1.0);
+            }
+            let got = still.turned(degrees.to_radians());
+            for (g, w) in got.coeffs.iter().zip(want.coeffs) {
+                let (g, w) = (Vec3::from(*g), Vec3::from(w));
+                assert!(g.abs_diff_eq(w, 1e-5), "{degrees}: {g} vs {w}");
+            }
+        }
     }
 
     fn sphere_dirs() -> Vec<Vec3> {
