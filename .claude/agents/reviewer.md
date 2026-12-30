@@ -18,5 +18,8 @@ description claims instead of trusting it.
 - **Your own worktree, detached.** Fetch and check out there, never in the main
   checkout, which other agents share: `git fetch origin pull/<n>/head && git checkout
   --detach FETCH_HEAD`. A named branch outlives your worktree.
+- **Two answers, kept apart**: can this merge as it is, yes or no (in doubt, yes), and
+  what could be improved, each item `low`, `medium` or `high`. A wrong doc is never a no.
+  Your prompt says what makes a no and the shape of each line.
 - **One report, when the whole review is done**, the `code-review` pass included: a
   finding sent after the report arrives too late to be answered with the rest.

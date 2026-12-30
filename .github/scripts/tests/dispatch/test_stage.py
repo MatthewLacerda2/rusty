@@ -121,10 +121,11 @@ class Record(unittest.TestCase):
 
     def test_it_refuses_what_the_queue_would_not_read(self):
         review = f"Independent review\n{ZEROS}"
+        sent_back = f"Independent review\n{BUG}"
         for text, word, brief in (("Looks good", "queue", None), (review, "merge", None),
-                                  (review, "round", None), (review, "queue", self.URL),
+                                  (sent_back, "round", None), (review, "queue", self.URL),
                                   (review + "\nVerdict: queue on abc1234", "queue", None),
-                                  (review, "round", "https://example.com/x")):
+                                  (sent_back, "round", "https://example.com/x")):
             with self.assertRaises(ValueError, msg=(text, word, brief)):
                 stage.record(text, word, HEAD, brief)
 
@@ -133,8 +134,19 @@ class Record(unittest.TestCase):
                      "Independent review\nFindings: bug 0, edge 0, tests 0, paperwork 0, scope 0"):
             with self.assertRaisesRegex(ValueError, "Findings:"):
                 stage.record(text, "queue", HEAD)
-        self.assertIn("Findings: bug 1", stage.record(f"Independent review\n{BUG}", "queue", HEAD))
         stage.record("No review: documentation only", "queue", HEAD)
+
+    def test_a_queue_that_counts_a_blocker_is_refused(self):
+        with self.assertRaisesRegex(ValueError, "all zeros"):
+            stage.record(f"Independent review\n{BUG}", "queue", HEAD)
+
+    def test_a_round_that_counts_no_blocker_is_refused(self):
+        with self.assertRaisesRegex(ValueError, "at least one blocker"):
+            stage.record(f"Independent review\n{ZEROS}", "round", HEAD, self.URL)
+
+    def test_a_hold_may_count_either(self):
+        for line in (ZEROS, BUG):
+            self.assertIn(line, stage.record(f"Independent review\n{line}", "hold", HEAD))
 
 
 if __name__ == "__main__":

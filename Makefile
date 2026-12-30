@@ -39,7 +39,7 @@ GATES := $(QUICK_GATES) $(HEAVY_GATES)
 SELF_CHECKS := target-dir inventory
 # Each gate verb that passes stamps `target/gates/<gate>` with the commit it ran on,
 # and the ready-gate hook (.claude/hooks/ready-gate.sh) refuses to ready a pull
-# request whose gates are not stamped at its head (gate_stamp.py's docstring).
+# request whose gates are not stamped for its head (gate_stamp.py's docstring).
 STAMP := python3 .github/scripts/gate_stamp.py
 # `make test` starts and ends a run's times itself, except inside `make gates ALL=1`, which does.
 STAMP_RESET := $(if $(filter gates,$(MAKECMDGOALS)),:,$(STAMP) reset)
@@ -439,7 +439,7 @@ board: ## Stray branches, stale assignments, unlabelled issues, bugs with no Kin
 # its merged PRs (#929). Lists every unticked `- [ ]` under a "For a human"
 # heading in the PRs merged since SINCE, and the issues labelled both planning
 # and human, as Markdown for the batch report. A report, never a gate: exits 0.
-checks: ## Unticked human checks from PRs merged since then. make checks SINCE=12h or SINCE=2026-10-16
+checks: ## Unticked human checks and review improvements of the PRs merged since then. make checks SINCE=12h or SINCE=2026-10-16
 	@test -n "$(SINCE)" || { echo "checks: since when? e.g. make checks SINCE=12h or SINCE=2026-10-16T18:00Z" >&2; exit 1; }
 	@python3 .github/scripts/human-checks.py '$(SINCE)'
 

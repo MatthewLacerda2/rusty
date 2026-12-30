@@ -122,7 +122,7 @@ Per pull request:
    `independent-review` skill first; any other code PR gets a `No review: <why>`
    comment (`independent-review`, *Answering the findings*, step 2, says which
    PRs need neither), each with its `Verdict:` line; the queue hands back a PR
-   without its record. What the read turns up goes back to the coder under a
+   without its record. What makes it a no goes back to the coder under a
    `Verdict: round on <sha>`; `hold` pulls a PR out of line. Its "follow-up" notes
    are filed only as the root `CLAUDE.md` allows (*An agent files what someone hit*): folded into a round, an
    `agent` issue for a problem someone hits, a comment on the open `Decisions for the
@@ -143,9 +143,9 @@ Per pull request:
    order, `Cargo.lock`), or one `merge-fixer` stopped on, goes to a fresh
    routine.
 3. **After a merge:** `make reclaim`, which `make queue-quiet` runs itself (removes merged worktrees and deletes
-   finished local branches; keeps unpushed work, a lock, and a worktree in use:
-   a process standing in it or running a program from it, or a write in the
-   last hour), then re-read the board. A helper's worktree survives it while
-   something runs there or was written within that hour; a longer pause (a build
-   kept to read results later, a session that may die) needs
-   `git worktree lock --reason …`.
+   finished local branches; keeps unpushed work, a lock, and a worktree in use: a process standing in it or running
+   a program from it, or a write in the last hour), then re-read the board. A helper's worktree survives it while
+   something runs there or was written within that hour; a longer pause (a build kept to read results later, a
+   session that may die) needs `git worktree lock --reason …`.
+   A merge says nothing of its record: `make checks SINCE=<last run>` lists each merged PR's `Improvements:`,
+   to decide on (`independent-review`, *Answering the findings*, step 1).

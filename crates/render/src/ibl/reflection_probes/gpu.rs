@@ -3,7 +3,7 @@ use super::super::upload::block_extent;
 use super::ProbeArray;
 use crate::gpu::ops::CountedQueue as _;
 use crate::gpu::ops::{CountedDevice as _, CountedEncoder as _};
-use crate::gpu::textures::compressed::gpu_bytes;
+use crate::gpu::textures::compressed::{gpu_bytes, level_bytes};
 
 impl ProbeArray {
     pub(crate) fn gpu_bytes(&self) -> u64 {
@@ -72,6 +72,17 @@ pub(super) fn array_texture(
         ..Default::default()
     });
     (texture, view)
+}
+
+/// What [`array_texture`]'s takes.
+pub(super) fn cubes_bytes(face: u32, mips: u32, cubes: usize, format: wgpu::TextureFormat) -> u64 {
+    let size = wgpu::Extent3d {
+        width: face,
+        height: face,
+        depth_or_array_layers: 6 * cubes as u32,
+    };
+    let level = |mip| size.mip_level_size(mip, wgpu::TextureDimension::D2);
+    (0..mips).map(|mip| level_bytes(format, level(mip))).sum()
 }
 
 pub(super) fn copy_cube(

@@ -25,6 +25,7 @@ import os
 import subprocess
 import sys
 
+import fuzz_gate
 import gate_config
 import gate_plan
 import gate_run
@@ -48,9 +49,7 @@ def pull_paths(repo: str, number: str, get=gh_get) -> list[str] | None:
 def diff_paths(base: str, git=subprocess.run) -> list[str] | None:
     """The paths that differ between `base` and the checkout's commit, or `None`."""
     git(["git", "fetch", "--quiet", "--depth=1", "origin", base], cwd=ROOT, check=False)
-    run = git(["git", "diff", "--name-only", "--no-renames", "-z", base, "HEAD"],
-              cwd=ROOT, capture_output=True, text=True, check=False)
-    return [p for p in run.stdout.split("\0") if p] if run.returncode == 0 else None
+    return fuzz_gate.diff_paths(base, git, root=ROOT)
 
 
 def whole(why: str) -> dict[str, str]:

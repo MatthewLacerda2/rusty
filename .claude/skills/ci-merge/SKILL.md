@@ -38,7 +38,7 @@ The steps and the traps. `CLAUDE.md` says why merging is serialized; this is how
 
 All green, fastest-failing first, run
 on the committed tree: each gate that passes stamps the commit it ran on, and the
-ready hook refuses a PR whose head lacks them (`docs/linting.md`, *The ready hook*).
+ready hook refuses a PR whose head no stamp holds for (`docs/linting.md`, *The ready hook*).
 The plan
 picks tests by module folder and by name, the same for a coder, CI and the queue
 (`docs/linting.md`, *What the gates run*); the nightly run of `main` is what sees its

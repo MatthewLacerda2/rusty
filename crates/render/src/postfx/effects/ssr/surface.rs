@@ -51,7 +51,7 @@ pub(crate) fn target_state(write_mask: wgpu::ColorWrites) -> wgpu::ColorTargetSt
 
 fn create(device: &wgpu::Device, size: PixelSize, label: &str) -> PfxTarget {
     use wgpu::TextureUsages as U;
-    let texture = device.counted_texture(&wgpu::TextureDescriptor {
+    let texture = device.counted_target(&wgpu::TextureDescriptor {
         label: Some(label),
         size: wgpu::Extent3d {
             width: size.width,

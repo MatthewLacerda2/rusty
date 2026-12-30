@@ -24,7 +24,7 @@ struct Key {
 }
 
 pub(crate) struct AirProbes {
-    texture: wgpu::Texture,
+    texture: crate::gpu::memory::TargetTexture,
     pub(crate) view: wgpu::TextureView,
     key: Option<Key>,
     pub(crate) fills: u64,

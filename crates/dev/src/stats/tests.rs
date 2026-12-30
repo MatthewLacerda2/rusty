@@ -83,6 +83,7 @@ fn render_counters_fold_in_with_the_renderer_time() {
     let frame = RenderedFrame {
         counters,
         occlusion_cameras: Vec::new(),
+        video_memory: None,
         cpu_ms: 1.5,
         stages: Vec::new(),
         level_change: false,

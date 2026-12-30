@@ -17,14 +17,21 @@ request's `draft` to false, creates one that is not a draft
 (`*create_pull_request`) or names `ready_for_review`. Any other call passes at once.
 
 It lets the call through when the checkout is clean, its `HEAD` is the pull
-request's head, and the gates are stamped at `HEAD`: `gates` as a whole, or each
+request's head, and the gates' stamps hold at `HEAD`: `gates` as a whole, or each
 step `gate_plan.py` plans for the diff against `origin/main` (every gate, `make test`
 by its parts, when the plan falls back; `quick-gates` alone for Markdown no code
-reads). A stamp also holds at a commit
-that is a merge of `main` into the stamped one with no hand edit (`git merge-tree`
-writes `HEAD`'s tree from its parents, and the second is in `origin/main`): the
-cloud brief's *Update once, last* asks no gate list again after that. Otherwise
-it refuses, exit 2, naming each missing or stale gate and its command.
+reads).
+
+**A stamp holds past its commit** when the branch's own commits since cannot break its
+gate (`gate_run.since_steps`: the plan over that smaller diff; what `main` brought is
+not counted, so a clean merge of it asks nothing). A small commit used to void every
+stamp: #3325 paid its full run, about 75 minutes, again for three lines of a doc, and
+#3329 for one line of a Python test (#3335). A gate the smaller diff does ask is
+satisfied by `<gate>.since`, a run over those commits alone, and only on top of a full
+stamp at the commit it started from. The `dev` test parts count only as a whole set
+(`shards`). In doubt (not an ancestor, a dirty tree, a diff
+the plan falls back on) every stamp is void. Otherwise it refuses, exit 2, naming each
+missing or stale gate and its command.
 
 The escape is a reason on the record: `RUSTY_READY_WITHOUT_GATES="<reason>"` in
 the Bash command (or the session's environment) lets the call through, and the
@@ -33,12 +40,14 @@ reason is echoed into the transcript. Stdlib only.
 
 from __future__ import annotations
 
+import functools
 import json
 import os
 import re
 import shlex
 import subprocess
 import sys
+from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
@@ -52,8 +61,8 @@ import ready_shell
 ROOT = gate_plan.ROOT
 ESCAPE = "RUSTY_READY_WITHOUT_GATES"
 WHOLE = "gates"
+Asked = Callable[[str], "set[str] | None"]  # a commit → the gates asked since it; `None`, all
 JUDGED = "RUSTY_READY_GATE_DIR_RESOLVED"  # set for the copy a worktree runs: its cwd is final
-MERGES = 8  # how many merges of `main` back a stamp is followed
 
 
 @dataclass
@@ -167,30 +176,75 @@ def required(p: gate_plan.Plan, r: gate_run.Recipes) -> list[str]:
     return [name for name, _ in gate_run.steps(p, r)]
 
 
-def command(gate: str) -> str:
-    return f"make gates STEP={gate}"
+def command(gate: str, since: str | None = None) -> str:
+    return f"make gates STEP={gate}" + (f" ARGS=--since={since[:10]}" if since else "")
 
 
-def missing(needed: list[str], stamps: dict[str, tuple[str, bool] | None],
-            covers: Callable[[str], bool]) -> list[tuple[str, str]]:
-    """(gate, why) for each needed gate not stamped clean at a commit that covers `HEAD`;
-    nothing when `gates` is."""
-    def why(gate: str) -> str | None:
-        stamp = stamps.get(gate)
-        if stamp is None:
-            return "not stamped"
-        sha, clean = stamp
-        if not clean:
-            return f"ran on a dirty tree at {sha[:10]}"
-        return None if covers(sha) else f"stamped at {sha[:10]}, not HEAD"
-    if why(WHOLE) is None:
-        return []
-    return [(g, w) for g in needed if (w := why(g)) is not None]
+def missing(needed: list[str], stamps: dict[str, tuple | None], asked: Asked) -> list[tuple[str, str, str | None]]:
+    """(gate, why, since) for each command still to run before the stamps hold at `HEAD`;
+    `since` is the full run a narrowed one starts from. A gate is one set, except `make
+    test`'s `dev` parts: they are one together (`shards`)."""
+    def holds(sha: str, gate: str) -> bool:
+        since = asked(sha)
+        return since is not None and gate not in since
+
+    def full(gate: str) -> list[str]:
+        return [s[0] for s in (stamps.get(gate), stamps.get(WHOLE)) if s and s[1]]
+
+    def stale(gate: str, shas: list[str]) -> tuple[str, str, str | None]:
+        own = stamps.get(gate) or stamps.get(WHOLE)
+        if shas:
+            why = f"stamped at {shas[0][:10]}, not HEAD"
+        else:
+            why = f"ran on a dirty tree at {own[0][:10]}" if own else "not stamped"
+        return gate, why, None
+
+    def narrowed(group: list[str], since: str) -> list[str]:
+        """The gates of `group` with no narrowed run since `since` that holds."""
+        runs = [(gate, stamps.get(gate + gate_stamp.SINCE)) for gate in group]
+        return [gate for gate, n in runs
+                if not (n and len(n) == 3 and n[1] and n[2] == since and holds(n[0], gate))]
+
+    def judge(group: list[str]) -> list[tuple[str, str, str | None]]:
+        behind = [g for g in group if not any(holds(sha, g) for sha in full(g))]
+        if not behind:
+            return []
+        # The full runs a narrowed one can start from, the one most gates have first.
+        found = Counter(sha for g in behind for sha in full(g) if asked(sha) is not None)
+        anchors = [sha for sha, _ in found.most_common()]
+        if not anchors:
+            return [stale(g, full(g)) for g in behind]
+
+        def unrun(since: str) -> list[str]:
+            return [g for g in behind if since not in full(g)]
+
+        for since in anchors:
+            if not unrun(since) and not narrowed(group, since):
+                return []
+        since = min(anchors, key=lambda sha: len(unrun(sha)))
+        why = f"stamped at {since[:10]}, and the commits since can break it"
+        if len(group) > 1:
+            why = f"the `dev` parts are one set, and the commits since {since[:10]} can break them"
+        return [stale(g, full(g)) for g in unrun(since)] + [(g, why, since) for g in narrowed(group, since)]
+
+    together = shards(needed)
+    groups = [together] if together else []
+    groups += [[gate] for gate in needed if gate not in together]
+    gaps = [gap for group in groups for gap in judge(group)]
+    return sorted(gaps, key=lambda gap: needed.index(gap[0]))
 
 
-def refusal(head: str, gaps: list[tuple[str, str]]) -> str:
+def shards(needed: list[str]) -> list[str]:
+    """The `dev` parts of `make test`. nextest numbers a `--partition` after the filter,
+    and a narrowed run has its own, so its shard `k` holds other tests than a full run's:
+    only all of them since one commit cover what that commit's successors can break, on
+    top of each shard's full run there (or one that holds at `HEAD`)."""
+    return [gate for gate in needed if gate.startswith("test-dev")]
+
+
+def refusal(head: str, gaps: list[tuple[str, str, str | None]]) -> str:
     lines = [f"ready-gate: this pull request claims the gates its change can break pass, but at HEAD {head[:10]}:"]
-    lines += [f"  {gate}: {why} — run `{command(gate)}`" for gate, why in gaps]
+    lines += [f"  {gate}: {why} — run `{command(gate, since)}`" for gate, why, since in gaps]
     lines.append("Run each on the committed, clean tree (or `make gates`, all of them), then ready again. "
                  f"No gates to run (the orchestrator's doc PR)? Prefix the command with {ESCAPE}=\"<reason>\".")
     return "\n".join(lines)
@@ -201,19 +255,12 @@ def git(*args: str, cwd: Path = ROOT) -> str | None:
     return run.stdout.strip() if run.returncode == 0 else None
 
 
-def covers(sha: str, head: str, depth: int = MERGES, cwd: Path = ROOT) -> bool:
-    """Whether a stamp at `sha` holds at `head`: the same commit, or `head` merges
-    `main` into a commit it holds at, with no edit by hand."""
+def asked_since(sha: str, head: str) -> set[str] | None:
+    """The gates the commits after `sha` ask again (`gate_run.since_steps`)."""
     if sha == head:
-        return True
-    parents = (git("rev-list", "--parents", "-n", "1", head, cwd=cwd) or "").split()[1:]
-    if depth == 0 or len(parents) != 2:
-        return False
-    ours, theirs = parents
-    if git("merge-base", "--is-ancestor", theirs, "origin/main", cwd=cwd) is None:
-        return False
-    merged = (git("merge-tree", "--write-tree", ours, theirs, cwd=cwd) or "").split("\n")[0]
-    return merged == git("rev-parse", f"{head}^{{tree}}", cwd=cwd) and covers(sha, ours, depth - 1, cwd)
+        return set()
+    found = gate_run.since_steps(sha, gate_run.current(), head)
+    return None if found is None else {name for name, _ in found}
 
 
 def pr_head(ready: Ready) -> str | None:
@@ -248,8 +295,9 @@ def check(ready: Ready) -> str | None:
         return (f"ready-gate: the pull request's head is {remote[:10]}, this checkout's HEAD is {head[:10]}; "
                 "push (or check out the branch), run the gates, then ready.")
     needed = needed_here()
-    stamps = {name: gate_stamp.read(name) for name in [*needed, WHOLE]}
-    gaps = missing(needed, stamps, lambda sha: covers(sha, head))
+    names = [*needed, WHOLE, *(name + gate_stamp.SINCE for name in needed)]
+    stamps = {name: gate_stamp.read(name) for name in names}
+    gaps = missing(needed, stamps, functools.cache(lambda sha: asked_since(sha, head)))
     return refusal(head, gaps) if gaps else None
 
 

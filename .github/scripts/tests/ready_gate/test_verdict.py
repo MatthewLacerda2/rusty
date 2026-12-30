@@ -16,8 +16,8 @@ PARTS = [f"test-{p}" for p in RECIPES.parts]
 FULL = ["quick-gates", "clippy", "doc", *PARTS, "fuzz-check", "deny"]
 
 
-def at_head(sha: str) -> bool:
-    return sha == HEAD
+def at_head(sha: str) -> set | None:
+    return set() if sha == HEAD else None
 
 
 def stamped(*gates: str, sha: str = HEAD, clean: bool = True) -> dict:
@@ -40,20 +40,20 @@ class Required(unittest.TestCase):
 
 class Missing(unittest.TestCase):
     def test_no_stamps_names_every_gate(self):
-        self.assertEqual([g for g, _ in missing(FULL, {}, at_head)], FULL)
+        self.assertEqual([g for g, *_ in missing(FULL, {}, at_head)], FULL)
 
     def test_a_stamp_at_an_older_commit_is_stale(self):
         gaps = missing(["clippy"], stamped("clippy", sha=OLD), at_head)
-        self.assertEqual(gaps, [("clippy", f"stamped at {OLD[:10]}, not HEAD")])
+        self.assertEqual(gaps, [("clippy", f"stamped at {OLD[:10]}, not HEAD", None)])
 
     def test_a_stamp_from_a_dirty_tree_does_not_count(self):
         gaps = missing(["clippy"], stamped("clippy", clean=False), at_head)
-        self.assertEqual(gaps, [("clippy", f"ran on a dirty tree at {HEAD[:10]}")])
+        self.assertEqual(gaps, [("clippy", f"ran on a dirty tree at {HEAD[:10]}", None)])
 
     def test_the_plan_stamped_at_head_passes(self):
         needed = required(plan("crates/physics/src/lib.rs"), RECIPES)
         self.assertEqual(missing(needed, stamped(*needed), at_head), [])
-        self.assertEqual([g for g, _ in missing(needed, stamped(*needed[:-1]), at_head)], [needed[-1]])
+        self.assertEqual([g for g, *_ in missing(needed, stamped(*needed[:-1]), at_head)], [needed[-1]])
 
     def test_markdown_only_passes_on_quick_gates(self):
         self.assertEqual(missing(["quick-gates"], stamped("quick-gates"), at_head), [])
@@ -63,7 +63,7 @@ class Missing(unittest.TestCase):
         self.assertTrue(missing(FULL, stamped("gates", sha=OLD), at_head))
 
     def test_the_refusal_names_each_gate_and_its_command(self):
-        text = refusal(HEAD, [("test-dev2", "not stamped"), ("fuzz-check", "not stamped")])
+        text = refusal(HEAD, [("test-dev2", "not stamped", None), ("fuzz-check", "not stamped", None)])
         self.assertIn("`make gates STEP=test-dev2`", text)
         self.assertIn("`make gates STEP=fuzz-check`", text)
         self.assertEqual(command("quick-gates"), "make gates STEP=quick-gates")

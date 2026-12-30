@@ -11,7 +11,7 @@ mod sweep;
 mod view;
 use crate::gpu::ops::{CountedDevice as _, CountedQueue as _};
 pub(crate) use capture::{Around, CaptureTiles, Held};
-pub(crate) use plan::{plan, AtlasPlan, Tile, MAX_TILES};
+pub(crate) use plan::{plan, wanted_texels, AtlasPlan, Tile, MAX_TILES};
 pub(crate) use slots::ShadowSlots;
 pub(crate) use view::{Frame, Reach};
 
@@ -21,6 +21,16 @@ use blit::TileBlit;
 use cache::StaticTiles;
 use rusty_core::settings::quality::ShadowQuality;
 use rusty_scene::Scene;
+
+/// Both atlases'.
+pub(crate) fn bytes(side: u32) -> u64 {
+    texel_bytes(u64::from(side).pow(2))
+}
+
+pub(super) fn texel_bytes(texels: u64) -> u64 {
+    // `Depth32Float`.
+    texels * 2 * 4
+}
 
 /// Texels a side of the atlas while no lamp needs it.
 const STAND_IN: u32 = 1;
@@ -68,6 +78,8 @@ pub(crate) struct ShadowAtlas {
     pub(super) static_casters: CasterBuffer,
     pub(super) dynamic_casters: CasterBuffer,
     frame_tiles: Vec<Tile>,
+    /// Bytes.
+    pub(crate) wanted: u64,
 }
 
 impl ShadowAtlas {
@@ -119,6 +131,7 @@ impl ShadowAtlas {
             static_casters: CasterBuffer::new(device, entity_layout),
             dynamic_casters: CasterBuffer::new(device, entity_layout),
             frame_tiles: Vec::new(),
+            wanted: 0,
         }
     }
 

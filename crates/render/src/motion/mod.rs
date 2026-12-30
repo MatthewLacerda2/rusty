@@ -98,7 +98,7 @@ impl MotionVectors {
 
 fn create_target(device: &wgpu::Device, size: PixelSize) -> PfxTarget {
     use wgpu::TextureUsages as U;
-    let texture = device.counted_texture(&wgpu::TextureDescriptor {
+    let texture = device.counted_target(&wgpu::TextureDescriptor {
         label: Some("Velocity Target"),
         size: wgpu::Extent3d {
             width: size.width,

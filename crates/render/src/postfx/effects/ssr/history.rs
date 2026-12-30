@@ -124,8 +124,8 @@ impl PostFx {
 }
 
 struct Frame {
-    reflection: wgpu::TextureView,
-    distance: wgpu::TextureView,
+    reflection: crate::gpu::memory::TargetView,
+    distance: crate::gpu::memory::TargetView,
     read: wgpu::BindGroup,
 }
 
@@ -155,7 +155,7 @@ impl SsrHistory {
         let frame = |i: usize| {
             let make = |label: &str, format| {
                 use wgpu::TextureUsages as U;
-                let t = device.counted_texture(&wgpu::TextureDescriptor {
+                let t = device.counted_target(&wgpu::TextureDescriptor {
                     label: Some(label),
                     size: wgpu::Extent3d {
                         width: size.0,
@@ -169,7 +169,7 @@ impl SsrHistory {
                     usage: U::RENDER_ATTACHMENT | U::TEXTURE_BINDING,
                     view_formats: &[],
                 });
-                t.create_view(&Default::default())
+                t.into_view()
             };
             let reflection = make(&format!("SSR History {i}"), HDR_FORMAT);
             let distance = make(&format!("SSR History Distance {i}"), DISTANCE_FORMAT);

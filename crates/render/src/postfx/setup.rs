@@ -163,7 +163,7 @@ impl PostFx {
         label: &str,
         format: wgpu::TextureFormat,
     ) -> PfxTarget {
-        let texture = device.counted_texture(&wgpu::TextureDescriptor {
+        let texture = device.counted_target(&wgpu::TextureDescriptor {
             label: Some(label),
             size: wgpu::Extent3d {
                 width,

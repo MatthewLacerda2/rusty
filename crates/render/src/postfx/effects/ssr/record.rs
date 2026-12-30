@@ -58,9 +58,9 @@ pub(super) fn target(
     label: &str,
     size: (u32, u32),
     format: wgpu::TextureFormat,
-) -> wgpu::TextureView {
+) -> crate::gpu::memory::TargetView {
     use wgpu::TextureUsages as U;
-    let texture = device.counted_texture(&wgpu::TextureDescriptor {
+    let texture = device.counted_target(&wgpu::TextureDescriptor {
         label: Some(label),
         size: wgpu::Extent3d {
             width: size.0.max(1),
@@ -74,5 +74,5 @@ pub(super) fn target(
         usage: U::RENDER_ATTACHMENT | U::TEXTURE_BINDING,
         view_formats: &[],
     });
-    texture.create_view(&Default::default())
+    texture.into_view()
 }

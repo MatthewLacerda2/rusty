@@ -87,6 +87,13 @@ def changed_paths() -> list[str] | None:
     return None if diff is None or new is None else diff + new
 
 
+def diff_paths(base: str, git=subprocess.run, head: str = "HEAD", root: Path = ROOT) -> list[str] | None:
+    """The paths that differ between `base` and `head`, both sides of a rename, or `None`."""
+    run = git(["git", "diff", "--name-only", "--no-renames", "-z", base, head],
+              cwd=root, capture_output=True, text=True, check=False)
+    return [p for p in run.stdout.split("\0") if p] if run.returncode == 0 else None
+
+
 def lock_versions(text: str) -> dict[str, set[str]]:
     """Each package name a `Cargo.lock` pins and the versions it pins it at."""
     versions: dict[str, set[str]] = {}
