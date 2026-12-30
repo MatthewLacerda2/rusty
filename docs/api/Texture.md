@@ -1270,6 +1270,10 @@ the path's ending, and any other is refused. A `.png` is an 8-bit sRGB copy that
 everything brighter than white**, so its sun lights and reflects no more than a white
 cloud. The file appears whole, renamed into place once written.
 
+**The horizon sinks with `altitude`:** 1.0° under level at 1000 m, 3.2° at 10000 m, 4.5° at 20000 m. A
+body between level and that horizon is still up: it is drawn, its light is on, and that light shines a
+little upward, as from a mountain top at sunset.
+
 **One scale** holds the sky and its light: the sun above the air has an intensity of 1.5,
 so a clear noon's is about 1.4 on the ground, for an exposure of 0. The sun's disc is 0.53°
 across, at the brightness that adds up to that same light at any `size`, about 20000 at noon. **After
@@ -1283,9 +1287,9 @@ times darker than the day. Raise the exposure for it.
 | `path` | the file written, with its ending |
 | `light` | `"sun"`, or `"moon"` once the sun gives the ground less than the moon does: which of the two `ApplySky` takes |
 | `sun`, `moon` | a table each, whatever the hour: the four fields below, and the moon's `phase` |
-| `….toward` | `{x, y, z}`, a unit vector **toward** the body, as the eye sees it; its `y` is negative once it has set |
-| `….rotation` | `{x, y, z}`, the world Euler degrees of a directional light shining from it, as `Transform.SetRotation` takes them; level, never pointing up, once it has set |
-| `….color`, `….intensity` | the directional light on the ground, through the air: `{r, g, b}` linear, its brightest channel 1; the intensity is 0 once it has set |
+| `….toward` | `{x, y, z}`, a unit vector **toward** the body, as the eye sees it, below the horizon too |
+| `….rotation` | `{x, y, z}`, the world Euler degrees of a directional light shining from it, as `Transform.SetRotation` takes them; once it has set, from the horizon, never from under it |
+| `….color`, `….intensity` | the directional light on the ground, through the air: `{r, g, b}` linear, its brightest channel 1; the intensity falls as the horizon covers the disc and is 0 once it has set |
 | the moon's `phase` | the lit share of its face, `0` new to `1` full |
 | `horizon` | `{r, g, b}`, the sky's mean just over the horizon, linear: a colour for the fog |
 

@@ -57,9 +57,8 @@ impl SkyBake {
         };
         self.format
             .write(&self.path, self.size, |y, out| picture.row(y, out))?;
-        let sun = BodyLight::new(almanac.sun, air.ground_light(almanac.sun, 1.0));
-        let moon = &almanac.moon;
-        let moon = MoonLight::new(moon, air.ground_light(moon.direction, moon.strength));
+        let sun = BodyLight::new(&air, almanac.sun, 1.0);
+        let moon = MoonLight::new(&air, &almanac.moon);
         Ok(Sky {
             path: self.path.clone(),
             light: match sun.intensity >= moon.light.intensity {
@@ -68,7 +67,7 @@ impl SkyBake {
             },
             sun,
             moon,
-            horizon: lights::horizon(&dome),
+            horizon: lights::horizon(&air, &dome),
         })
     }
 }

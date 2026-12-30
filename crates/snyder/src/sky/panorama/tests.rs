@@ -20,6 +20,7 @@ pub fn baked(options: Options, name: &str) -> (Sky, image::Rgb32FImage) {
 
 const NOON: &str = "2026-06-21T12:00:00Z";
 const LATE: &str = "2026-06-21T18:50:00Z";
+const SUNK: &str = "2026-06-27T20:00:00Z";
 const DUSK: &str = "2026-06-21T20:10:00Z";
 
 /// The middle of the drawn disc, weighed by its light.
@@ -39,9 +40,12 @@ fn drawn(image: &image::Rgb32FImage) -> glam::DVec3 {
 
 #[test]
 fn the_light_points_at_the_drawn_sun() {
-    for time in [NOON, LATE] {
-        let (sky, image) = baked(options(time, 1024), "aim.exr");
-        assert_eq!(sky.light, Body::Sun);
+    // The last: under level and over the horizon, with a near full moon up.
+    for (time, altitude) in [(NOON, 0.0), (LATE, 0.0), (SUNK, 10_000.0)] {
+        let base = options(time, 1024);
+        let (sky, image) = baked(Options { altitude, ..base }, "aim.exr");
+        assert_eq!(sky.light, Body::Sun, "{time}: {sky:?}");
+        assert_eq!(sky.sun.toward.y < -0.02, time == SUNK, "{sky:?}");
         let turned = rusty_turn(sky.sun.rotation);
         let texel = TAU / 1024.0;
         let off = [sky.sun.toward, turned].map(|v| v.as_dvec3().angle_between(drawn(&image)));
@@ -70,16 +74,33 @@ fn the_sky_and_its_light_follow_the_hour() {
 }
 
 #[test]
-fn once_it_has_set_the_sun_gives_way_to_the_moon_and_nothing_points_up() {
+fn once_it_has_set_the_sun_gives_way_to_the_moon_and_nothing_shines_from_under_the_horizon() {
     // 2026-06-27: the moon is near full and up at dusk.
     let (sky, _) = baked(options("2026-06-27T22:00:00Z", 32), "moon.hdr");
     assert!(sky.sun.toward.y < 0.0 && sky.sun.intensity == 0.0);
-    assert_eq!(sky.sun.rotation.x, 0.0, "level, not up");
+    assert!(sky.sun.rotation.x.abs() < 0.05, "at the horizon: {sky:?}");
     assert_eq!(sky.light, Body::Moon);
     assert_eq!(sky.lit_by(), &sky.moon.light);
     assert!(sky.moon.phase > 0.9 && sky.moon.light.intensity > 0.0);
     let (day, _) = baked(options("2026-06-27T12:00:00Z", 32), "day.hdr");
     assert_eq!((day.light, day.lit_by()), (Body::Sun, &day.sun));
+}
+
+#[test]
+fn the_horizon_is_the_one_seen_from_an_altitude() {
+    let base = options(NOON, 1024);
+    let (sky, image) = baked(
+        Options {
+            altitude: 10_000.0,
+            ..base
+        },
+        "high.exr",
+    );
+    // Half a degree over a horizon 3.2 degrees under level.
+    let row = (0..1024).map(|x| Vec3::from(image.get_pixel(x, 263).0));
+    let seen = row.sum::<Vec3>() / 1024.0;
+    let off = (sky.horizon / seen - 1.0).abs().max_element();
+    assert!(off < 0.03, "{off}: {} for {seen}", sky.horizon);
 }
 
 #[test]

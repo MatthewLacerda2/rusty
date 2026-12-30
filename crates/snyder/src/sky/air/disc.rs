@@ -1,8 +1,7 @@
-use std::f64::consts::TAU;
+use std::f64::consts::{FRAC_PI_2, PI, TAU};
 
 use glam::DVec3;
 
-use super::medium::GROUND_KM;
 use super::{Air, DISC_RADIUS, SUN_INTENSITY};
 
 /// The face of the sun or moon, dimmed by the air at each height and cut by the horizon. Over the
@@ -11,7 +10,6 @@ pub struct Disc<'a> {
     air: &'a Air,
     light: DVec3,
     face: f64,
-    dip: f64,
 }
 
 /// A patch of sky in radians: from the zenith down, and round from +X toward +Z.
@@ -24,13 +22,30 @@ pub struct Patch {
 const FINE: f64 = 16.0;
 const FEWEST: usize = 6;
 
+const STRIPS: usize = 32;
+
+impl Air {
+    /// The mean over a disc's face: a low one is much brighter at its top.
+    pub(super) fn shown(&self, height: f64) -> DVec3 {
+        let under = (-(height + self.dip()) / DISC_RADIUS)
+            .clamp(-1.0, 1.0)
+            .asin();
+        let step = (FRAC_PI_2 - under) / STRIPS as f64;
+        let strips = (0..STRIPS).map(|i| {
+            let (across, wide) = (under + step * (i as f64 + 0.5)).sin_cos();
+            let up = (height + DISC_RADIUS * across).sin();
+            self.tables.transmittance.toward(self.eye, up) * wide * wide
+        });
+        strips.sum::<DVec3>() * step * 2.0 / PI
+    }
+}
+
 impl<'a> Disc<'a> {
     pub(super) fn new(air: &'a Air, light: DVec3, strength: f64) -> Self {
         Self {
             air,
             light,
             face: SUN_INTENSITY * strength / (TAU * (1.0 - DISC_RADIUS.cos())),
-            dip: (GROUND_KM / air.eye).acos(),
         }
     }
 
@@ -51,12 +66,13 @@ impl<'a> Disc<'a> {
         let count = |side: f64| ((side * FINE / DISC_RADIUS).ceil() as usize).max(FEWEST);
         let (rows, columns) = (count(tall), count(wide * level));
         let near = 2.0 * (1.0 - DISC_RADIUS.cos());
+        let horizon = -self.air.dip();
         let (mut light, mut whole) = (DVec3::ZERO, 0.0);
         for row in 0..rows {
             let down = patch.down[0] + tall * (row as f64 + 0.5) / rows as f64;
             let area = down.sin();
             whole += area * columns as f64;
-            if down.cos().asin() < -self.dip {
+            if down.cos().asin() < horizon {
                 continue;
             }
             let inside = (0..columns).filter(|column| {

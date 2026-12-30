@@ -41,6 +41,11 @@ impl Medium {
     }
 }
 
+/// The horizon's depth under level, in radians.
+pub(super) fn dip(radius: f64) -> f64 {
+    (GROUND_KM / radius).min(1.0).acos()
+}
+
 /// `up` is the cosine of the ray's zenith angle.
 pub(super) fn to_top(radius: f64, up: f64) -> f64 {
     let across = radius * radius * (1.0 - up * up);

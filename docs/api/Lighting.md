@@ -1627,7 +1627,8 @@ one, where the light itself gives 0.45. `sun_disc = false` leaves it out.
 
 The skybox's exposure and tint, the ambient's intensity and the fog are left alone, and
 each value stays an ordinary scene value, free to change afterwards. `light` is the entity to
-turn; one with no `Directional` light is an error, and nothing changes. Without it, it is the
+turn; `nil`, as a lookup that misses answers, or one with no `Directional` light is an error,
+and nothing changes. Left out, it is the
 **brightest active directional light**, as Unity picks its sun (its colour's luminance times
 its intensity; the first of equals), so name it where a scene has two: a sky after
 sunset leaves the sun's at almost 0. With none, the rest is set and the console warns.

@@ -1,7 +1,7 @@
 use glam::{DVec3, Vec3};
 use serde::{Deserialize, Serialize};
 
-use crate::sky::{Dome, GroundLight, Moon};
+use crate::sky::{Air, Dome, Moon};
 
 /// What a bake returns and `Lighting.ApplySky` takes: plain values that a JSON file keeps.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -24,10 +24,10 @@ pub enum Body {
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct BodyLight {
-    /// A unit vector to the body, below the horizon too.
+    /// A unit vector to the body, once it has set too.
     pub toward: Vec3,
-    /// World Euler degrees for a directional light, which shines along its -Z. Level once the
-    /// body has set: never up.
+    /// World Euler degrees for a directional light, which shines along its -Z. Never from
+    /// under the horizon, which an altitude lowers under level.
     pub rotation: Vec3,
     pub color: Vec3,
     pub intensity: f32,
@@ -51,12 +51,14 @@ impl Sky {
 }
 
 impl BodyLight {
-    pub(super) fn new(toward: DVec3, ground: GroundLight) -> Self {
+    pub(super) fn new(air: &Air, toward: DVec3, strength: f64) -> Self {
+        let ground = air.ground_light(toward, strength);
+        let horizon = -air.dip().to_degrees();
         let height = toward.y.clamp(-1.0, 1.0).asin().to_degrees();
         let yaw = toward.x.atan2(toward.z).to_degrees();
         Self {
             toward: toward.as_vec3(),
-            rotation: DVec3::new(-height.max(0.0), yaw, 0.0).as_vec3(),
+            rotation: DVec3::new(-height.max(horizon), yaw, 0.0).as_vec3(),
             color: ground.color,
             intensity: ground.intensity,
         }
@@ -64,9 +66,9 @@ impl BodyLight {
 }
 
 impl MoonLight {
-    pub(super) fn new(moon: &Moon, ground: GroundLight) -> Self {
+    pub(super) fn new(air: &Air, moon: &Moon) -> Self {
         Self {
-            light: BodyLight::new(moon.direction, ground),
+            light: BodyLight::new(air, moon.direction, moon.strength),
             phase: moon.illuminated as f32,
         }
     }
@@ -74,8 +76,8 @@ impl MoonLight {
 
 const BEARINGS: u32 = 64;
 
-pub(super) fn horizon(dome: &Dome) -> Vec3 {
-    let up = 0.5_f64.to_radians();
+pub(super) fn horizon(air: &Air, dome: &Dome) -> Vec3 {
+    let up = 0.5_f64.to_radians() - air.dip();
     let round = (0..BEARINGS).map(|i| f64::from(i) / f64::from(BEARINGS) * std::f64::consts::TAU);
     let whole: Vec3 = round
         .map(|round| {

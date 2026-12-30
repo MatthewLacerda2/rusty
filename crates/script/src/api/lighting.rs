@@ -1,5 +1,5 @@
 use glam::Vec3;
-use mlua::Lua;
+use mlua::{Lua, Variadic};
 
 use super::{put, Reg};
 use crate::api::entity_arg::EntityArg;
@@ -243,17 +243,21 @@ fn register_apply_sky(lua: &mlua::Lua, table: &mlua::Table, scene: ApiCell<Scene
     put(
         table,
         "ApplySky",
-        lua.create_function(move |lua, (sky, light): (mlua::Value, EntityArg)| {
-            let failed = |e| mlua::Error::RuntimeError(format!("Lighting.ApplySky: {e}"));
-            let sky = recipe_json(&sky).and_then(decode).map_err(failed)?;
-            let scene = scene.get(lua)?;
-            let applied = apply_sky(&mut scene.borrow_mut(), &sky, light.get()).map_err(failed)?;
-            if applied.is_none() {
-                log::warn!(
+        lua.create_function(
+            move |lua, (sky, light): (mlua::Value, Variadic<EntityArg>)| {
+                let failed = |e| mlua::Error::RuntimeError(format!("Lighting.ApplySky: {e}"));
+                let sky = recipe_json(&sky).and_then(decode).map_err(failed)?;
+                let light = light.first().map(|l| l.live("Lighting", "ApplySky"));
+                let light = light.transpose()?;
+                let scene = scene.get(lua)?;
+                let applied = apply_sky(&mut scene.borrow_mut(), &sky, light).map_err(failed)?;
+                if applied.is_none() {
+                    log::warn!(
                     "[Lighting] ApplySky: the scene has no active directional light to be the sun"
                 );
-            }
-            Ok(())
-        }),
+                }
+                Ok(())
+            },
+        ),
     )
 }

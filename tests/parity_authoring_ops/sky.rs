@@ -135,6 +135,9 @@ fn a_baked_sky_applies_from_lua_with_its_light_named_or_not() {
         let down = scene.world.transform_direction(sun, Vec3::NEG_Z);
         assert!(down.abs_diff_eq(Vec3::new(0.0, -0.5, 0.866_025_4), 1e-5));
     }
+    let error = lua.load("Lighting.ApplySky(SKY, nil)").exec().unwrap_err();
+    let missed = "Lighting.ApplySky: no entity (nil id)";
+    assert!(error.to_string().contains(missed), "{error}");
     for bad in ["{}", "nil", "SKY, 9999", r#"{ path = "x" }"#] {
         let call = format!("Lighting.ApplySky({bad})");
         let error = lua.load(call).exec().unwrap_err().to_string();
