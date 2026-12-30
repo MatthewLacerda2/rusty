@@ -1,4 +1,4 @@
-use block_compression::{encode::compress_rgba8, BC7Settings, CompressionVariant};
+use block_compression::{encode::compress_rgba8, BC6HSettings, BC7Settings, CompressionVariant};
 use image::{DynamicImage, RgbaImage};
 
 use super::shrink::{half, to_bytes, to_working};
@@ -10,16 +10,17 @@ pub enum BlockFormat {
     Bc4,
     Bc5,
     Bc7,
+    Bc6h,
 }
 
 impl BlockFormat {
     /// The order is the `.bctex` format byte (`cache`): a reorder bumps `ENCODER_VERSION`.
-    pub const ALL: [Self; 3] = [Self::Bc4, Self::Bc5, Self::Bc7];
+    pub const ALL: [Self; 4] = [Self::Bc4, Self::Bc5, Self::Bc7, Self::Bc6h];
 
     pub fn block_bytes(self) -> u32 {
         match self {
             Self::Bc4 => 8,
-            Self::Bc5 | Self::Bc7 => 16,
+            Self::Bc5 | Self::Bc7 | Self::Bc6h => 16,
         }
     }
 
@@ -65,15 +66,26 @@ pub(super) fn encode(
     if width % 4 != 0 || height % 4 != 0 {
         return None;
     }
-    let format = super::format_of(settings)?;
+    let format = super::hdr::format_for(settings, image.color())?;
     let kind = TextureKind::of_settings(settings);
-    let base = image.to_rgba8();
-    let variant = variant(format, settings.compression, &base);
     let count = match settings.generate_mipmaps {
         true => full_chain_len(width, height),
         false => 1,
     };
     let threads = cores.threads();
+    if format == BlockFormat::Bc6h {
+        let variant = variant(format, settings.compression, true);
+        return Some(Compressed {
+            format,
+            width,
+            height,
+            levels: super::hdr::encode(image, variant, count, threads),
+            variance: VarianceTable::default(),
+        });
+    }
+    let base = image.to_rgba8();
+    let opaque = base.pixels().all(|p| p[3] == 255);
+    let variant = variant(format, settings.compression, opaque);
     let mut levels = vec![compress(&base, variant, format, threads)];
     let mut working = to_working(&base, kind);
     // `half` filters each channel alone and BC5 keeps only x and y, which `as_read` leaves, so one
@@ -102,23 +114,23 @@ pub(super) fn encode(
 
 /// Not BC7's ultra-fast profiles, though quicker: like BC1 they flatten a block of two
 /// contrasting colours (red beside blue) to one.
-fn variant(
-    format: BlockFormat,
-    compression: Compression,
-    texels: &RgbaImage,
-) -> CompressionVariant {
+fn variant(format: BlockFormat, compression: Compression, opaque: bool) -> CompressionVariant {
     let high = compression == Compression::HighQuality;
-    let opaque = texels.pixels().all(|p| p[3] == 255);
     let bc7 = match (high, opaque) {
         (false, true) => BC7Settings::opaque_very_fast(),
         (false, false) => BC7Settings::alpha_very_fast(),
         (true, true) => BC7Settings::opaque_fast(),
         (true, false) => BC7Settings::alpha_fast(),
     };
+    let bc6h = match high {
+        true => BC6HSettings::basic(),
+        false => BC6HSettings::very_fast(),
+    };
     match format {
         BlockFormat::Bc4 => CompressionVariant::BC4,
         BlockFormat::Bc5 => CompressionVariant::BC5,
         BlockFormat::Bc7 => CompressionVariant::BC7(bc7),
+        BlockFormat::Bc6h => CompressionVariant::BC6H(bc6h),
     }
 }
 

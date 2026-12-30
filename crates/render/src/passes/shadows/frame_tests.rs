@@ -3,6 +3,7 @@ use glam::{Quat, Vec3};
 use super::{frame_cascades, live_sun};
 use crate::{RenderView, OFFSCREEN_FORMAT};
 use rusty_components::{CameraComponent, LightMode, RenderTarget, ShadowSettings};
+use rusty_core::settings::quality::ShadowQuality;
 use rusty_scene::create::{create_entity, default_post_processing, Primitive};
 use rusty_scene::{Camera, Scene};
 
@@ -46,7 +47,10 @@ fn a_baked_only_sun_fits_no_cascade_outside_a_capture() {
     scene.lightmaps.took_in_baked(sun);
     let cam = Camera::new(Vec3::new(0.0, 1.0, 4.0), -90.0, -10.0);
     let settings = ShadowSettings::default();
-    let fit = |scene: &Scene, capture| frame_cascades(scene, capture, &cam, 1.5, &settings).len();
+    let fit = |scene: &Scene, capture| {
+        let quality = ShadowQuality::default();
+        frame_cascades(scene, capture, (&cam, 1.5), (&settings, &quality)).len()
+    };
     let want = settings.cascades as usize;
     assert_eq!(fit(&scene, false), 0, "a Baked sun costs no cascade");
     assert_eq!(fit(&scene, true), want, "a bake capture shadows it");
@@ -119,4 +123,22 @@ fn every_staged_light_has_its_entity_id_in_order() {
             assert_eq!(Vec3::from(light.position), at, "capture {capture}");
         }
     }
+}
+
+#[test]
+fn the_preset_scales_the_suns_distance() {
+    let mut scene = Scene::new();
+    rotated_light(&mut scene, Primitive::DirectionalLight, Quat::IDENTITY);
+    let cam = Camera::new(Vec3::new(0.0, 1.0, 4.0), -90.0, -10.0);
+    let settings = ShadowSettings::default();
+    let reach = |sun_distance_scale| {
+        let quality = ShadowQuality {
+            sun_distance_scale,
+            ..ShadowQuality::default()
+        };
+        let fitted = frame_cascades(&scene, true, (&cam, 1.5), (&settings, &quality));
+        fitted.last().expect("a sun").split
+    };
+    let near = |a: f32, b: f32| (a - b).abs() < 1e-3;
+    assert!(near(reach(1.0), settings.distance) && near(reach(0.5), settings.distance / 2.0));
 }

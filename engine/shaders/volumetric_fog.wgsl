@@ -3,7 +3,7 @@
 // froxel; rgb light per metre, a extinction. `cs_integrate`: per column, front to back, so
 // texel k holds the eye to slice k's far side.
 
-#import common::{CameraUniforms, LightingUniforms, LocalLight, NO_SHADOW, ShadowTile, cluster_index, local_light_radiance, local_shadow_tile, sample_local_shadow, PI}
+#import common::{CameraUniforms, LightingUniforms, LocalLight, NO_SHADOW, ShadowTile, cluster_index, local_light_radiance, local_shadow_fade, local_shadow_tile, sample_local_shadow, PI}
 #import fog::volumetric::{froxel_depth, froxel_slice}
 #import lighting::ambient::ambient_average
 #import lighting::cascades::ShadowCascades
@@ -127,7 +127,8 @@ fn in_scatter(world: vec3<f32>, cluster: u32, near: f32) -> vec3<f32> {
         var lit = 1.0;
         let tile = local_shadow_tile(l, world);
         if (tile != NO_SHADOW) {
-            lit = sample_local_shadow(shadow_tiles[tile], t_shadow_atlas, s_shadow, l.position, world, vec3<f32>(0.0));
+            let shadowed = sample_local_shadow(shadow_tiles[tile], t_shadow_atlas, s_shadow, l.position, world, vec3<f32>(0.0));
+            lit = mix(1.0, shadowed, local_shadow_fade(l, camera.camera_pos));
         }
         light += lamps(l, world, to_eye, g, near) * lit;
     }

@@ -1,8 +1,9 @@
 use glam::Vec3;
 
-use super::persist_tests::{light, step};
+use super::persist_tests::{light, step, SIDE};
 use super::plan::{plan, AtlasPlan, MAX_TILE, MIN_TILE};
 use super::slots::ShadowSlots;
+use super::view::{Frame, Reach};
 use crate::clusters::{shadow_requests, ClusterGrid, LocalLight, MAX_VISIBLE_LIGHTS};
 use rusty_components::LightComponent;
 use rusty_scene::{Camera, LightType};
@@ -34,11 +35,14 @@ fn lights() -> Vec<(LocalLight, bool)> {
 }
 
 fn plan_for(camera: &Camera, lights: &[(LocalLight, bool)]) -> AtlasPlan {
-    plan(
+    plan(&Frame {
         lights,
-        camera.build_view_projection(ASPECT),
-        camera.position,
-    )
+        ids: &[],
+        view_proj: camera.build_view_projection(ASPECT),
+        eye: camera.position,
+        side: SIDE,
+        reach: Reach::ENDLESS,
+    })
 }
 
 fn owners(p: &AtlasPlan) -> Vec<usize> {

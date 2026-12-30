@@ -36,6 +36,16 @@ pub(crate) fn black_sky(scene: &mut rusty_scene::Scene) {
         .save(&path)
         .expect("write the black sky");
     scene.skybox_path = path.to_string_lossy().into_owned();
+    scene.flat_ambient();
+}
+
+/// An `.exr` holding 50 everywhere.
+#[cfg(test)]
+pub(crate) fn hdr_map() -> String {
+    let img = image::Rgb32FImage::from_pixel(8, 8, image::Rgb([50.0; 3]));
+    let path = rusty_test_support::temp::dir().join("rusty_hdr_map.exr");
+    img.save(&path).unwrap();
+    path.to_string_lossy().into_owned()
 }
 
 /// Runs `source`'s `main` (`@workgroup_size(1)`) on a 64×2 grid; returns binding 0's 256 `vec4`s.

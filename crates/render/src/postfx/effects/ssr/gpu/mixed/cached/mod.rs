@@ -22,6 +22,7 @@ const TOLERANCE: f32 = 0.15;
 /// Unlit, over a red floor.
 fn hall(tune: impl FnOnce(&mut PostProcessingComponent)) -> Scene {
     let mut s = Scene::new();
+    s.flat_ambient();
     (s.skybox_path, s.ambient_color) = (String::new(), Vec3::ZERO);
     let cam = s.add_entity("Camera".into());
     s.world.set_camera(cam, Some(Default::default()));

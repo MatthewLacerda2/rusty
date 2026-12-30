@@ -11,6 +11,8 @@ local W, D, H = 6, 4, 3.5 -- half width (X), half depth (Z), height, m
 local BALL_Z, BALL_TO = -1.0, 3.5 -- m: the ball's z, and the x it rolls to in the sun
 
 Scene.New()
+Lighting.SetAmbientMode("Color")
+Lighting.SetAmbientIntensity(0.55)
 Lighting.SetAmbientColor(0.02, 0.02, 0.025)
 
 local function block(name, material, x, y, z, sx, sy, sz)

@@ -58,6 +58,7 @@ impl Renderer {
         made.source_size = tex.source_size;
         made.single_channel = tex.single_channel;
         made.deep_normal = tex.deep_normal;
+        made.signed_normal = tex.signed_normal;
         made.normal_variance = tex.normal_variance.map(|t| shift(t, by));
         made.mips = tex.mips.map(|m| m.dropping(by));
         made.content = std::rc::Rc::clone(&tex.content);

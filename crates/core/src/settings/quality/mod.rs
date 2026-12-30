@@ -3,9 +3,11 @@ use serde::{Deserialize, Serialize};
 mod partial;
 mod presets;
 mod seeds;
+mod shadows;
 mod surface_cache;
 
 pub use presets::{QualityPreset, QualityPresets};
+pub use shadows::ShadowQuality;
 pub use surface_cache::{Span, SurfaceCacheQuality};
 
 crate::named_enum! {
@@ -118,6 +120,8 @@ pub struct QualityValues {
     pub texture_streaming: TextureStreaming,
     #[serde(deserialize_with = "partial::realtime_reflection_probes")]
     pub realtime_reflection_probes: RealtimeReflectionProbes,
+    #[serde(deserialize_with = "partial::shadows")]
+    pub shadows: ShadowQuality,
 }
 
 crate::named_enum! {

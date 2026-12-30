@@ -77,6 +77,7 @@ pub fn medium_cache() -> SurfaceCache {
 
 pub fn floor(ssil: Ssil) -> Scene {
     let mut scene = Scene::new();
+    scene.flat_ambient();
     scene.skybox_path = String::new();
     scene.ambient_color = Vec3::splat(0.05);
     let cam = scene.add_entity("Camera".to_string());
