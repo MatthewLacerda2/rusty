@@ -98,7 +98,7 @@ fn skybox_look_api_and_shared_op_converge() -> Result<(), Box<dyn std::error::Er
 }
 
 /// The table a bake returns, as Lua holds it and as JSON.
-const BAKED: &str = r#"{"path":"assets/dusk.hdr","light":"sun","horizon":[0.1,0.2,0.3],
+const BAKED: &str = r#"{"path":"assets/dusk.hdr","light":"sun","gain":1,"horizon":[0.1,0.2,0.3],
     "sun":{"toward":[0,0.5,-0.8660254],"rotation":[-30,180,0],"color":[1,0.5,0.25],"intensity":0.8},
     "moon":{"toward":[0,-1,0],"rotation":[0,0,0],"color":[1,1,1],"intensity":0,"phase":0.4}}"#;
 

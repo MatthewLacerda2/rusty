@@ -1284,7 +1284,9 @@ across, at the brightness that adds up to that same light at any `size`, about 2
 **Night.** True to scale, a full moon lights the ground at about 0.0000035, black beside any lamp.
 So the bake opens like an eye: **one `gain` over the panorama, both lights and `horizon`**, 1 while
 any of the sun shows, then rising smoothly until the sun is 12° under the horizon, to what the light there is
-asks for: the moon's by its height and phase, a city's, the last of the twilight. Two bakes a minute
+asks for: the moon's by its height and phase, a city's, the last of the twilight. The twilight's last red
+band dazzles that eye: while it lasts the `gain` stays low enough that the band, and `horizon` with it, is
+drawn no brighter than the sunset left it. Two bakes a minute
 apart never jump, through moonrise and moonset too.
 
 | A night | `gain` | What shows |
@@ -1294,7 +1296,8 @@ apart never jump, through moonrise and moonset too.
 | no moon, `light_pollution = 0` | 1200000 | every star, and the Milky Way, faintly; the ground is over five times darker than under the full moon |
 
 Everything inside one sky keeps its true ratio. Because the eye opens as the light goes, a moonless night looks about
-as dim as the minutes after sunset, and a dusk under a full moon brightens again as the moon takes over.
+as dim as the minutes after sunset. The dusk between is darker: with the sun some 12° under, the ground is about 25 times
+dimmer than at sunset, black under the band, and it opens again as the band goes, to the night's own light or the moon's.
 Give one `gain` to every bake of a set that must compare, and a larger one for the sky of a long photograph:
 
 ```lua no-run

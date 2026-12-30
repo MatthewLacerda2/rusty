@@ -12,9 +12,14 @@ pub struct Sky {
     pub sun: BodyLight,
     pub moon: MoonLight,
     /// What the panorama, both lights and the horizon were multiplied by.
+    #[serde(default = "true_to_scale")]
     pub gain: f32,
     /// The sky's mean just over the horizon, linear: a fog's colour.
     pub horizon: Vec3,
+}
+
+fn true_to_scale() -> f32 {
+    1.0
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

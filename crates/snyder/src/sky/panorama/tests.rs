@@ -87,6 +87,27 @@ fn once_it_has_set_the_sun_gives_way_to_the_moon_and_nothing_shines_from_under_t
     assert_eq!(day.gain, 1.0);
 }
 
+/// The sun 1.4, 7.5, 11.8 and 14 degrees under, with no moon.
+#[test]
+fn a_dusk_has_no_brighter_horizon_than_the_sunset_left() {
+    let [sunset, dusk @ ..] = ["18:12", "18:36", "18:54", "19:03"].map(|time| {
+        let base = options(&format!("2026-08-13T{time}Z"), 64);
+        baked(
+            Options {
+                latitude: 0.0,
+                stars: 0,
+                ..base
+            },
+            "dusk.exr",
+        )
+        .0
+    });
+    for sky in dusk {
+        let ratio = sky.horizon.max_element() / sunset.horizon.max_element();
+        assert!(ratio < 1.1, "{ratio}: {sky:?}");
+    }
+}
+
 #[test]
 fn the_horizon_is_the_one_seen_from_an_altitude() {
     let base = options(NOON, 1024);

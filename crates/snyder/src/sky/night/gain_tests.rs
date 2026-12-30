@@ -33,9 +33,9 @@ fn nothing_is_gained_while_any_of_the_sun_shows() {
     }
 }
 
-/// As the sky darkens a million times over.
+/// As the sky darkens a million times over. Darkest while the last band dazzles.
 #[test]
-fn a_moonless_dusk_is_seen_as_dim_as_the_sunset_left_it() {
+fn the_ground_is_never_lost_in_a_moonless_dusk_nor_brighter_than_at_sunset() {
     let air = Air::new(0.0, 1.0, GROUND);
     let glow = Glow::new(0.0, 0.0, GROUND);
     let seen = |step: i32| {
@@ -45,7 +45,33 @@ fn a_moonless_dusk_is_seen_as_dim_as_the_sunset_left_it() {
     let sunset = seen(0);
     for step in 1..=80 {
         let now = seen(step) / sunset;
-        assert!((0.4..2.0).contains(&now), "{step}: {now}");
+        assert!((0.03..1.0).contains(&now), "{step}: {now}");
+    }
+}
+
+#[test]
+fn a_dusk_band_is_never_drawn_brighter_than_the_sunsets() {
+    for (altitude, haze) in [(0.0, 1.0), (0.0, 5.0), (10_000.0, 1.0)] {
+        let air = Air::new(altitude, haze, GROUND);
+        let glow = Glow::new(air.dip(), 0.0, GROUND);
+        let band = |under: i32| {
+            let sun = -air.dip().to_degrees() - f64::from(under);
+            let almanac = almanac(sun, -60.0, 0.0);
+            let dome = air.dome(almanac.sun, 1.0);
+            let seen = (0..12).map(|step| {
+                let up = (0.05 + 0.25 * f64::from(step)).to_radians() - air.dip();
+                dome.radiance(at(up.to_degrees())).max_element()
+            });
+            f64::from(seen.fold(0.0, f32::max)) * gain(&air, &almanac, &glow)
+        };
+        let sunset = band(0);
+        for under in (4..=16).step_by(2) {
+            let now = band(under) / sunset;
+            assert!(
+                now < 1.0,
+                "{under} under at {altitude} m, haze {haze}: {now}"
+            );
+        }
     }
 }
 
@@ -80,6 +106,7 @@ fn less_light_never_looks_like_more() {
 fn no_minute_of_a_day_jumps() {
     let air = Air::new(0.0, 1.0, GROUND);
     let glow = Glow::new(0.0, 0.0, GROUND);
+    // A dusk's band fades by a fifth in a minute, and a moonlit ground is seen that much better.
     for (latitude, day) in [
         (0.0, "2026-05-01"),
         (45.0, "2026-05-09"),
@@ -96,7 +123,7 @@ fn no_minute_of_a_day_jumps() {
         for (minute, two) in day_long.windows(2).enumerate() {
             let [gain, seen] = [0, 1].map(|i| (two[1][i] - two[0][i]).abs());
             assert!(
-                gain < 0.4 && seen < 0.2,
+                gain < 0.4 && seen < 0.25,
                 "{gain} {seen} at minute {minute}, {day}"
             );
         }

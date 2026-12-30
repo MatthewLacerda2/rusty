@@ -61,7 +61,7 @@ impl Air {
         }
     }
 
-    /// `light` points at the sun or moon, up or set; `strength` is over the sun's.
+    /// `light` points at the sun or moon; `strength` is over the sun's.
     pub fn dome(&self, light: DVec3, strength: f64) -> Dome {
         Dome::new(self, light.normalize_or(DVec3::Y), strength)
     }
@@ -88,6 +88,18 @@ impl Air {
         let up = light.normalize_or(DVec3::NEG_Y).y;
         let given = self.shown(up.asin()) * up.max(0.0) + self.skylight.at(up);
         f64::from(luminance((given * strength * SUN_INTENSITY).as_vec3()))
+    }
+
+    pub fn dusk_band(&self, light: DVec3) -> f64 {
+        let light = light.normalize_or(DVec3::NEG_Y);
+        let level = (1.0 - light.y * light.y).max(0.0).sqrt();
+        let glance = |over: f64| {
+            let up = over.to_radians() - self.dip();
+            let [rayleigh, mie, even] = self.tables.gather(self.eye, light.y, up, 0.0, None);
+            let cosine = up.sin() * light.y + up.cos() * level;
+            (ray::once(rayleigh, mie, cosine) + even).max_element()
+        };
+        [0.1, 1.0, 2.0].map(glance).into_iter().fold(0.0, f64::max) * SUN_INTENSITY
     }
 
     pub fn ground_light(&self, light: DVec3, strength: f64) -> GroundLight {
