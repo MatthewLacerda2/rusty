@@ -120,7 +120,8 @@ class Today(unittest.TestCase):
         p = today(LIBRARY + "ceramic_tile.graph.json", LIBRARY + "parts/grunge.graph.json",
                   "tests/texture_library/marks.rs", "tests/fixtures/project/scenarios/library/previews.lua")
         self.assertIsNone(p.fallback)
-        self.assertEqual((p.crates, p.smoke, p.games), ([], None, {"gpu::test_games::city"}))
+        # `Material.ApplyStyle` bakes the graphs in `marks/`, which use the grunge.
+        self.assertEqual((p.crates, p.smoke, p.games), (["rusty-edit"], None, {"gpu::test_games::city"}))
         self.assertEqual(set(p.modules["rusty"]), {"gpu::test_games::city", "layout", "texture_library"})
 
     def test_what_is_in_no_folder_the_rule_knows_still_runs_everything(self):

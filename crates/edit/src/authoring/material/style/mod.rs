@@ -66,21 +66,7 @@ pub fn apply_style(
         missing: found.missing,
         ..Applied::default()
     };
-    let mut assets: BTreeMap<String, MaterialAsset> = BTreeMap::new();
-    let mut made: BTreeMap<&str, &Made> = BTreeMap::new();
-    for (_, _, choice) in &found.slots {
-        match choice {
-            Choice::Wear(m) => {
-                made.insert(&m.key, m);
-            }
-            Choice::White(key) => {
-                assets.insert(key.clone(), MaterialAsset::default());
-            }
-            Choice::Own(key, asset) => {
-                assets.insert(key.clone(), (**asset).clone());
-            }
-        }
-    }
+    let (mut assets, made) = sorted(&found.slots);
     let mut ready = Vec::new();
     for m in made.values() {
         ready.push((*m, bake::check(m, &scene.materials, root, dir)?));
@@ -109,6 +95,26 @@ pub fn apply_style(
     }
     wear(scene, &found.slots, assets, &mut applied)?;
     Ok(applied)
+}
+
+type Sorted<'a> = (BTreeMap<String, MaterialAsset>, BTreeMap<&'a str, &'a Made>);
+
+fn sorted(slots: &[(u32, usize, Choice)]) -> Sorted<'_> {
+    let (mut assets, mut made) = Sorted::default();
+    for (_, _, choice) in slots {
+        match choice {
+            Choice::Wear(m) => {
+                made.insert(m.key.as_str(), &**m);
+            }
+            Choice::White(key) => {
+                assets.insert(key.clone(), MaterialAsset::default());
+            }
+            Choice::Own(key, asset) => {
+                assets.insert(key.clone(), (**asset).clone());
+            }
+        }
+    }
+    (assets, made)
 }
 
 /// Layers by material key.
