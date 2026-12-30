@@ -81,8 +81,8 @@ fn ring(scene: &mut Scene, (inner, outer): (f32, f32), (low, high): (f32, f32), 
 pub fn tiers() -> Scene {
     let mut scene = Scene::new();
     let s = &mut scene;
-    block(s, [-17.0, -0.3, -17.0], [17.0, 0.0, 17.0]);
-    block(s, [-17.0, 18.0, -17.0], [17.0, 18.3, 17.0]);
+    ring(s, (0.0, 16.5), (-0.3, 0.0), TAU);
+    ring(s, (0.0, 16.5), (18.0, 18.3), TAU);
     ring(s, (16.0, 16.5), (0.0, 18.0), TAU);
     for at in [6.0, 12.0] {
         ring(s, (10.0, 16.2), (at - 0.3, at), TAU);
@@ -110,11 +110,11 @@ pub fn curve() -> Scene {
     scene
 }
 
-/// Four by four towers of 9 to 45 m on 12 m streets.
+/// Three by three towers of 9 to 45 m on 12 m streets.
 pub fn streets(turn: f32) -> Scene {
     let mut scene = Scene::new();
     let turn = Quat::from_rotation_y(turn);
-    let (block, street, n) = (18.0, 12.0, 4);
+    let (block, street, n) = (18.0, 12.0, 3);
     let extent = n as f32 * (block + street) + street;
     let ground = Vec3::new(extent, 0.3, extent);
     turned(&mut scene, Vec3::Y * -0.15, ground, turn);

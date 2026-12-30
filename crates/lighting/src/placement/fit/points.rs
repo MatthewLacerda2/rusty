@@ -1,6 +1,6 @@
 use glam::Vec3;
 
-use super::{each, sequence};
+use super::{each, sees, sequence};
 use crate::lightmap::Rays;
 use crate::placement::occupancy::{Occupancy, OpenAir, Solid, CELL};
 use crate::placement::{EYE_HEIGHT, VERTICAL_HEADROOM};
@@ -13,10 +13,12 @@ pub(super) const MOST: usize = 8192;
 const OFF: f32 = 0.05;
 /// Metres of air a crouched actor needs.
 const BODY: f32 = 1.0;
+/// Metres.
+const FEET: f32 = 0.3;
 /// Metres kept from a column's ends.
 const MARGIN: f32 = 0.1;
 const FLOOR: f32 = 0.7;
-/// Axis rays of six that meet a back inside a solid.
+/// Axis rays that meet a back.
 const BURIED: usize = 3;
 /// A larger level's cells are coarser.
 const FILL_CELLS: usize = 32_000_000;
@@ -152,7 +154,9 @@ impl Level<'_> {
             at,
             normal,
             column,
-            start: column.is_some_and(|c| c >= BODY) && (covered || !self.floor_under(at)),
+            start: column.is_some_and(|c| c >= BODY)
+                && self.stands(at)
+                && (covered || !self.floor_under(at)),
         })
     }
 
@@ -160,6 +164,17 @@ impl Level<'_> {
         let hit = self.rays.closest(from, dir, 0.0, f32::MAX)?;
         let back = self.rays.tris[hit.tri].normal().dot(dir) > 0.0;
         Some((hit.t, back && !self.two_sided[hit.tri]))
+    }
+
+    /// A floor's sliver past its wall holds nobody.
+    fn stands(&self, at: Vec3) -> bool {
+        let body = at + Vec3::Y * BODY * 0.5;
+        (0..8).all(|k| {
+            let (sin, cos) = (k as f32 * std::f32::consts::FRAC_PI_4).sin_cos();
+            let foot = body + Vec3::new(cos, 0.0, sin) * FEET;
+            let floor = self.look(foot, Vec3::NEG_Y);
+            sees(self.rays, body, foot) && floor.is_some_and(|(t, back)| t <= BODY && !back)
+        })
     }
 
     fn floor_under(&self, at: Vec3) -> bool {

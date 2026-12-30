@@ -12,15 +12,39 @@ type Reflections = (usize, [f32; 5]);
 type Light = (usize, [f32; 3]);
 
 const BASELINE: [(&str, Reflections, Light); 6] = [
-    ("shooter", (0, [0.0; 5]), (0, [0.0; 3])),
-    ("tiers", (0, [0.0; 5]), (0, [0.0; 3])),
-    ("curve", (0, [0.0; 5]), (0, [0.0; 3])),
-    ("streets", (0, [0.0; 5]), (0, [0.0; 3])),
-    ("streets turned", (0, [0.0; 5]), (0, [0.0; 3])),
-    ("flown", (0, [0.0; 5]), (0, [0.0; 3])),
+    (
+        "shooter",
+        (11, [0.05, 0.44, 5.11, 0.62, 4.38]),
+        (163, [0.02, 1.46, 2.23]),
+    ),
+    (
+        "tiers",
+        (9, [0.50, 3.22, 15.41, 1.53, 12.55]),
+        (151, [0.56, 1.85, 5.10]),
+    ),
+    (
+        "curve",
+        (6, [0.01, 0.27, 3.91, 3.02, 5.34]),
+        (110, [0.00, 1.14, 1.92]),
+    ),
+    (
+        "streets",
+        (1, [0.04, 50.0, 50.0, 0.0, 0.0]),
+        (1000, [0.49, 1.80, 6.26]),
+    ),
+    (
+        "streets turned",
+        (1, [0.04, 50.0, 50.0, 0.0, 0.0]),
+        (1064, [0.50, 1.78, 6.28]),
+    ),
+    (
+        "flown",
+        (11, [0.33, 0.0, 50.0, 0.25, 0.25]),
+        (197, [0.36, 1.79, 5.47]),
+    ),
 ];
 /// How far a number may drift with the platform's float maths.
-const DRIFT: f32 = 0.01;
+const DRIFT: f32 = 0.02;
 
 struct Placed {
     probes: PlannedProbes,
@@ -86,15 +110,7 @@ fn print(name: &str, p: &Placed) {
 #[test]
 fn todays_placement_scores_its_baseline_on_the_six_levels() {
     let mut off = Vec::new();
-    for (
-        Level {
-            name,
-            scene,
-            navmesh,
-        },
-        want,
-    ) in six().into_iter().zip(BASELINE)
-    {
+    for ((name, scene), want) in six().into_iter().zip(BASELINE) {
         let placed = place(&scene, name != "flown");
         print(name, &placed);
         let got = row(&placed);

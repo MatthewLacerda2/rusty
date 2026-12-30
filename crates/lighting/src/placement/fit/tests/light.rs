@@ -75,3 +75,12 @@ fn no_probe_reaches_nothing() {
     let none = lit(&one_room(), &[]);
     assert_eq!((none.reach.unreached, none.nearest), (Some(1.0), None));
 }
+
+#[test]
+fn a_probe_at_no_place_lights_nothing_and_breaks_nothing() {
+    let level = one_room();
+    let lost = lit(&level, &[Vec3::NAN]);
+    assert_eq!((lost.reach.unreached, lost.nearest), (Some(1.0), None));
+    let mixed = lit(&level, &[Vec3::NAN, Vec3::ZERO]);
+    assert_eq!(mixed, lit(&level, &[Vec3::ZERO]));
+}

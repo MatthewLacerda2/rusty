@@ -43,7 +43,7 @@ struct Near(Map<IVec3, Vec<Vec3>>);
 impl Near {
     fn of(probes: impl Iterator<Item = Vec3>) -> Self {
         let mut cubes: Map<IVec3, Vec<Vec3>> = Map::default();
-        for at in probes.filter(|p| p.is_finite()) {
+        for at in probes {
             cubes.entry(Self::cube(at)).or_default().push(at);
         }
         Self(cubes)

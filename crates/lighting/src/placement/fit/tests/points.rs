@@ -19,7 +19,8 @@ fn a_closed_room_is_judged_on_its_inside_alone() {
 fn what_a_crate_covers_is_not_open() {
     let mut scene = Scene::new();
     room(&mut scene, Vec3::ZERO);
-    let (lo, hi) = (Vec3::new(-2.0, -2.0, -2.0), Vec3::new(2.0, 0.0, 2.0));
+    // Sunk into the floor, whose top is then met from inside it.
+    let (lo, hi) = (Vec3::new(-2.0, -2.2, -2.0), Vec3::new(2.0, 0.0, 2.0));
     block(&mut scene, "Crate", lo, hi);
     let level = FitScene::of(&scene);
     let buried = |at: Vec3| at.cmpgt(lo).all() && at.cmplt(hi).all();
@@ -42,6 +43,18 @@ fn a_room_over_a_plain_is_judged_inside_and_so_is_the_plain() {
     let level = FitScene::of(&scene);
     let within = level.points.iter().filter(|p| inside(p.at)).count();
     assert!(within > 0 && within < level.points.len());
+}
+
+#[test]
+fn a_floors_sliver_past_its_wall_opens_no_outside() {
+    let mut scene = Scene::new();
+    room(&mut scene, Vec3::ZERO);
+    for y in [-2.2, 2.2] {
+        let half = Vec3::new(HALF.x + 1.0, 0.2, HALF.z + 1.0);
+        block(&mut scene, "Slab", Vec3::Y * y - half, Vec3::Y * y + half);
+    }
+    let level = FitScene::of(&scene);
+    assert!(!level.points.is_empty() && level.points.iter().all(|p| inside(p.at)));
 }
 
 #[test]

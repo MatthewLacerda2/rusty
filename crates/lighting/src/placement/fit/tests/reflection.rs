@@ -99,3 +99,21 @@ fn the_sky_seen_as_the_sky_is_no_error() {
     let surfaces = fit(&level, vec![open]).error.expect("points");
     assert_eq!(surfaces.median, 0.0, "most rays go up: {surfaces:?}");
 }
+
+#[test]
+fn a_box_short_of_its_room_leaves_the_rest_unreached() {
+    let level = one_room();
+    let mut low = exact();
+    low.box_max.y = -HALF.y + 0.3;
+    let reach = fit(&level, vec![low]).reach;
+    let (surfaces, air) = (reach.unreached_surfaces, reach.unreached_air);
+    assert!(air > Some(0.9), "eyes are over it: {reach:?}");
+    assert!(surfaces > Some(0.5) && surfaces < Some(0.9), "{reach:?}");
+    let mut near = exact();
+    near.box_max.x -= 0.5;
+    let reach = fit(&level, vec![near]).reach;
+    assert!(
+        reach.unreached > Some(0.05),
+        "its blend margin is no inside: {reach:?}"
+    );
+}
