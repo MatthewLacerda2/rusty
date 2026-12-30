@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""`human-checks.py SINCE` — the unticked human checks of the PRs merged since then (#929).
+"""`human-checks.py SINCE` — what the PRs merged since then left to do (#929, #3340).
 
 A human check never holds a merge (issue-batch, *A human check is never a merge
 hold*), so after a batch the things only the operator can verify (a real window,
@@ -11,7 +11,13 @@ It reads one convention (`cloud-brief.md`, *What the description carries*): a
 PR's human-only checks sit under a Markdown heading that starts **"For a
 human"**, as `- [ ]` items. Every unticked item under such a heading, up to the
 next heading of the same or a higher level, is listed. Ticked ones are done and
-skipped. It also lists the open issues that carry both stage labels, `planning`
+skipped.
+
+It lists too the `Improvements:` of each merged PR's newest review record
+(`independent-review`): a yes merges at once, and `make queue-quiet` says neither
+a `queue` nor a merge, so without this a wrong doc a record listed would reach
+nobody (PR #3342's review). Read from GitHub alone, so nothing is lost while no
+watch runs. It also lists the open issues that carry both stage labels, `planning`
 and `human`, because each is a stop on two counts and worth a look in the report.
 
 SINCE is an ISO date or time (`2026-10-16`, `2026-10-16T18:00Z`) or an age
@@ -29,11 +35,15 @@ import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
 
+from merging.verdict import standing
+
 USAGE = "usage: human-checks.py SINCE   (2026-10-16, 2026-10-16T18:00Z, 12h or 3d)"
 HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
 UNTICKED = re.compile(r"^\s*[-*+]\s+\[ \]\s+(.*\S)")
 STAGES = ("planning", "human")
 PAGE = 100
+IMPROVEMENTS = re.compile(r"^[ \t]*Improvements:", re.M)
+IMPROVEMENT = re.compile(r"^[ \t]*[-*+][ \t]+((?:low|medium|high):.*\S)", re.M)
 
 
 class Gh:
@@ -82,6 +92,25 @@ def human_checks(body: str | None) -> list[str]:
     return items
 
 
+def improvements(comments: list[dict]) -> list[str]:
+    """The graded items under `Improvements:` in the newest trusted review record."""
+    found = standing.records(comments)
+    body = (found[-1].get("body") or "") if found else ""
+    heading = IMPROVEMENTS.search(body)
+    return IMPROVEMENT.findall(body[heading.end():]) if heading else []
+
+
+def thread(gh: Gh, repo: str, number: int) -> list[dict]:
+    found: list[dict] = []
+    page = 1
+    while True:
+        comments = gh(f"repos/{repo}/issues/{number}/comments?per_page={PAGE}&page={page}") or []
+        found += comments
+        if len(comments) < PAGE:
+            return found
+        page += 1
+
+
 def merged_since(gh: Gh, repo: str, start: datetime) -> list[dict]:
     """PRs merged at or after `start`, oldest first. Closed PRs come newest-updated
     first, and a merge is an update, so paging stops at the first one older than it."""
@@ -115,7 +144,7 @@ def repo_name(runner=subprocess.run) -> str:
     return "/".join(parts[-2:])
 
 
-def report(start: datetime, pulls: list[dict], issues: list[dict]) -> str:
+def report(start: datetime, pulls: list[dict], issues: list[dict], listed: dict[int, list[str]]) -> str:
     when = start.strftime("%Y-%m-%d %H:%M UTC")
     lines = [f"## For a human: checks from PRs merged since {when}", ""]
     checked = [(p, human_checks(p.get("body"))) for p in pulls]
@@ -125,6 +154,13 @@ def report(start: datetime, pulls: list[dict], issues: list[dict]) -> str:
     for pull, items in waiting:
         lines += ["", f"### #{pull['number']} {pull['title']}", ""]
         lines += [f"- [ ] {item}" for item in items]
+    lines += ["", "## Improvements from merged reviews", ""]
+    if not any(listed.values()):
+        lines.append("None.")
+    for pull in pulls:
+        if items := listed.get(pull["number"]):
+            lines += ["", f"### #{pull['number']} {pull['title']}", ""]
+            lines += [f"- {item}" for item in items]
     lines += ["", "## Issues labelled both `planning` and `human`", ""]
     if not issues:
         lines.append("None.")
@@ -138,7 +174,9 @@ def main(argv: list[str], gh: Gh | None = None, repo: str | None = None,
         sys.exit(USAGE)
     start = since(argv[0], now or datetime.now(timezone.utc))
     gh, repo = gh or Gh(), repo or repo_name()
-    print(report(start, merged_since(gh, repo, start), double_staged(gh, repo)))
+    pulls = merged_since(gh, repo, start)
+    listed = {p["number"]: improvements(thread(gh, repo, p["number"])) for p in pulls}
+    print(report(start, pulls, double_staged(gh, repo), listed))
     return 0
 
 

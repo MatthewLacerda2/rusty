@@ -99,7 +99,7 @@ class Watched(unittest.TestCase):
     def test_the_line_says_what_clears_it(self):
         line = ending.handed_back(1, "why", outcomes.AWAITS_REVIEW)
         self.assertIn("No review: <why>", line)
-        self.assertIn("Take the `queue` label off while must-fix findings are open", line)
+        self.assertIn("Take the `queue` label off while its review says no", line)
 
 
 if __name__ == "__main__":

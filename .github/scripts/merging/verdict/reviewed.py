@@ -3,7 +3,7 @@
 On 2026-11-03 the orchestrator labelled #1753, #1754, #1757 and #1758 `queue`
 on its own read of each diff, though each met `independent-review`'s triggers;
 it pulled the labels before any merged, and the reviews then sent all four back
-with must-fix findings (an audible blip on unpause, false API docs). Only a line
+with blockers (an audible blip on unpause, false API docs). Only a line
 of the skill's *Common mistakes* guarded it. Now the queue's take refuses a pull
 request that does not say what was decided ([`refusal`]), before any push:
 
@@ -26,12 +26,12 @@ request that does not say what was decided ([`refusal`]), before any push:
   trigger that wins) still need the record.
 
 Two limits, left to prose on purpose (PR #1767's review). **The outcomes are
-not read**: any `Independent review` comment counts, open must-fix findings or
+not read**: any `Independent review` comment counts, a no still open or
 not, since a record lists findings in free prose and is routinely posted while
 the coder is still fixing. **A decision is not tied to a head**: a `No review:
 data only` stays valid after a later push. Both are what the record's verdict
 line answers for the go-ahead (#2628, [`standing`]): `Verdict: round` while
-findings are open, and a `queue` that holds only on the head it names; this
+the answer is no, and a `queue` that holds only on the head it names; this
 module still answers only whether a record exists.
 
 Pure but for [`comments`], which reads them over REST (#970).
