@@ -122,10 +122,10 @@ impl crate::Renderer {
             0,
             lit_bytes(&lighting_uniform, self.reflection_probes.uniforms().len()),
         );
-        self.clusters.stage(crate::clusters::local_lights(
-            scene,
-            self.capture.static_only,
-        ));
+        let mut lights = crate::clusters::local_lights(scene, self.capture.static_only);
+        let distance = self.shadow_quality().lamp_distance;
+        (lights.iter_mut()).for_each(|(light, _)| light.limit_shadow(distance));
+        self.clusters.stage(lights);
         let particles = crate::passes::particles::particle_lights(scene, self.capture.static_only);
         self.clusters.stage_particles(particles);
         self.begin_counters(scene);

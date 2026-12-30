@@ -1,4 +1,5 @@
 mod seed_rows;
+mod shadows;
 mod surface_cache;
 
 use super::{EffectQuality, QualityPreset, QualityPresets, QualityValues};

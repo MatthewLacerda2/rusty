@@ -230,6 +230,14 @@ fn local_shadow_tile(light: LocalLight, world: vec3<f32>) -> u32 {
     return light.shadow + face;
 }
 
+fn local_shadow_fade(light: LocalLight, eye: vec3<f32>) -> f32 {
+    if (light.shadow_fade <= 0.0) {
+        return 1.0;
+    }
+    let d = distance(eye, light.position);
+    return clamp((light.shadow_fade - d) / (0.1 * light.shadow_fade), 0.0, 1.0);
+}
+
 // Pushed 0.5 to 2 texels along N, more grazing; taps stay 1.5 inside the tile.
 fn sample_local_shadow(
     tile: ShadowTile,

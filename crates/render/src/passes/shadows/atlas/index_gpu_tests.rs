@@ -2,7 +2,6 @@ use glam::Vec3;
 
 use super::pvs_cost_tests::lit;
 use super::static_tests::RES;
-use super::ATLAS_SIZE;
 use crate::{readback, RenderCounters, RenderView, OFFSCREEN_FORMAT};
 use rusty_scene::Camera;
 
@@ -25,7 +24,8 @@ fn frames(index: bool) -> Option<(Vec<u8>, Vec<u8>, RenderCounters)> {
         sum.shadow_draws += r.frame_counters.shadow_draws;
     }
     let atlas = &r.shadow_renderer.atlas.texture;
-    let texels = readback::read_texture_rgba8(&r.device, &r.queue, atlas, ATLAS_SIZE, ATLAS_SIZE);
+    let texels =
+        readback::read_texture_rgba8(&r.device, &r.queue, atlas, atlas.width(), atlas.height());
     let pixels =
         readback::read_texture_rgba8(&r.device, &r.queue, view.color_target().unwrap(), RES, RES);
     Some((texels, pixels, sum))
