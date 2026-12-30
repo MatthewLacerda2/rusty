@@ -1,6 +1,6 @@
 //! What a clear night has beside the sun's twilight: the moon and its sky, the stars and bright
 //! planets, the Milky Way, and the glow of the air and of a city. All of it is true to scale and
-//! always there: by day the sun's sky drowns it. [`gain`] is what lets it be seen.
+//! always there: by day the sun's sky drowns it. `gain` is what lets it be seen.
 
 mod face;
 mod gain;
