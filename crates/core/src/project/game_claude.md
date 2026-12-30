@@ -19,6 +19,11 @@ session.
 `world_size` when it reads a model's baked mesh maps). Write a new graph only when no
 library material is near.
 
+**Texture a whole model with one call** when its materials name their surfaces (glTF `extras`):
+`Material.ApplyStyle(model, "engine/materials/lived_in.style.json")`, or this game's own copy of
+that file. What it cannot place is drawn white and named in the console
+(`docs/api/Material.md`). Texture by hand only what no style covers.
+
 **Look at a material before it goes into a level.** Read `Texture.Stats` before
 tuning a ramp, then render the material with `Debug.PreviewMaterial` on the mesh that
 matches its use (`{ mesh = "plane", repeats = 3 }` for a wall or floor, the sphere or

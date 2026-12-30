@@ -296,6 +296,134 @@ for i, slot in ipairs(Material.GetSurfaces(e)) do
 end
 ```
 
+### Texturing a whole model from a style: `Material.ApplyStyle`
+
+One call textures a model: the model file says which **surface** each of its materials is
+([`Assets`](Assets.md#what-a-materials-extras-says)), a **style file** in the project says how
+each surface looks, and the mesh says how big its parts are. Another style over the same
+models is another look.
+
+| Function | Signature | Returns |
+|---|---|---|
+| `Material.ApplyStyle` | `(id, path)` | `{ slots, kept, baked, reused, missing }`: how many slots wear the style, how many were set by hand and kept, the names of the map sets it baked, how many it found already baked, and the surfaces the style lacks |
+
+```lua no-run
+local house = Scene.Instantiate("assets/models/brownstone.glb")
+local did = Material.ApplyStyle(house, "engine/materials/lived_in.style.json")
+print(did.slots, #did.baked, did.reused, table.concat(did.missing, ", "))
+```
+
+It reaches `id` and every child, so a call on a street textures its buildings. It is an
+authoring call: a set not baked yet takes about a second at 512² and ten or more at 2048²,
+and the call returns when all are done.
+
+**The style file** is `<name>.style.json`, named by its path from the project root, or by an
+`engine/…` path. `<name>` (letters, digits, `_`, `-`) starts the name of every material the
+style makes, so two styles of a project need two names. The engine ships one,
+`engine/materials/lived_in.style.json`: copy it into the project and edit the copy.
+
+```json
+{
+  "wear": 0.25,
+  "surfaces": {
+    "brick": {
+      "graph": "engine/textures/library/brick_wall.graph.json",
+      "faces": "wall",
+      "units": ["brick_w_m", "brick_h_m"],
+      "colors": ["#8e4a35", "#7a3f2c", "#9a6248", "#6b4a3e"]
+    },
+    "sidewalk": {
+      "graph": "engine/textures/library/paving_slabs.graph.json",
+      "faces": "floor", "units": ["slab_m"], "fit": true
+    },
+    "glass": "keep"
+  },
+  "names": { "Old_facade": "brick" }
+}
+```
+
+| Key | Default | Means |
+|---|---|---|
+| `wear` | required | 0 (new) to 1 (derelict), for the whole style |
+| `seed` | 0 | changes which variant each model gets, and the pattern of every map |
+| `texels_per_m` | 512 | how sharp the maps are, 16 to 2048; a low one makes a quick draft |
+| `surfaces` | required | one row per surface name, or `"keep"` to leave the model's own material (glass) |
+| `names` | none | material name to surface, for a material that names no surface itself |
+
+A row:
+
+| Key | Default | Means |
+|---|---|---|
+| `graph` | required | a texture graph whose sizes are metres: one from [the library](Texture.md#graphs--a-recipe-as-one-node), or the game's own with a number param `tile_m` |
+| `faces` | `"any"` | `"wall"` or `"floor"`: warns when the part stands the other way, and sets the default `variants` |
+| `units` | none | the graph's params that size its bricks, boards or slabs |
+| `fit` | `false` | lays the one unit to fit the width of the floor it is on (below) |
+| `colors` | the graph's own | `"#rrggbb"` list for the graph's `tint`; each variant takes the next |
+| `variants` | 4, a floor 2 | how many looks a broad part has, 1 to 16, or `"per_model"` for one per model file |
+| `params` | none | the graph's other params (`depth_m`, `brick_w_m`, …) |
+
+The graph's `tile_m`, `mark_m`, `wear`, `joints` and `tint` are worked out for each part and
+refused in `params`. A graph without `mark_m`, `wear` or `joints` is not given them.
+
+**A feature has one real size and never stretches; the part's width decides which features it
+has.** The width is `w50` of `Material.GetSurfaces`, or the file's `part_m` times the object's
+scale:
+
+| Class | Width | One repeat | Largest mark | Of the style's wear | Map at 512 texels/m |
+|---|---|---|---|---|---|
+| `fine` | under 0.15 m | 1 m | none | none | 512² |
+| `small` | 0.15 to 1 m | 2 m | 25 mm | 0.3 | 1024² |
+| `broad` | 1 m or more | 4 m or more | 100 mm | all | 2048² |
+
+- **Joints** show on a small or broad part at least three times as wide as the unit's short
+  side, else the plain finish. The repeat is then the fewest whole units that reach the
+  class's. Joints (`joint_m`), whole units or marks under two texels wide are left out.
+- **`fit`** divides the width of the floor's largest strip into whole units near the size the
+  row gives (a 4 m walk at 1.5 m takes three slabs of 1.33 m), and starts them at its edge, so
+  slabs line up with the kerb. A strip that turns a corner or goes round a block is laid from
+  its outer corner. One no whole number of units fits, at a size the graph takes, gets the
+  plain finish.
+- **The variant** comes from the model file's path, so copies of a model match and still
+  batch, and a model looks the same in every scene and on every machine. Small and fine parts
+  have one.
+- **Textures are laid by the mesh's `UV0`, read as metres.** The console warns where one metre
+  is off one UV unit by more than 2 %, which a scaled object is too.
+
+**What each kind of object does.** Each mesh is measured where it stands, so one mesh at two
+scales can take two classes. A coarser level of an `LODGroup` takes the width of the finest,
+and its slabs. A skinned mesh is measured in its bind pose, and the texture moves with its skin. A primitive, or
+a mesh a script built, comes from no file and is left alone.
+
+**A slot set by hand is kept.** A slot belongs to the style while it holds the material its
+import gave it, an untouched default, or a material some style made, which its name says:
+`<style>.<surface>.<class>.<variant>`, then `plain` on a small or broad part without the joints
+its surface has, or the slab size and where the joints start on a fitted floor. Point it at
+anything else (`Material.SetAt`) and it is yours, through saves, prefabs and re-imports. Applying
+the same style again changes nothing; another replaces what the first set, and drops its
+materials that nothing wears any more.
+
+- **To pin a style's look**, copy the material under a name of your own and point the slot at the
+  copy. The copy bakes maps of its own, so a later change to the style does not reach it:
+
+  ```lua no-run
+  Material.DefineAsset("my_brick", Material.GetAsset("city.brick.broad.1"))
+  Material.SetAt(wall, 0, "my_brick")
+  ```
+
+- A material the style already made keeps what you changed on it (its roughness, say) until the
+  style's recipe for it changes. A white one keeps it until the style has its surface.
+- **Maps are baked once** to `assets/textures/<material>_<slot>.png` and shared by every model
+  and scene. `<material>.baked` beside them notes what they were made from: a changed style,
+  graph or source image bakes again, and so does a lost map or one `Material.Rebake` made.
+
+**What it warns of, and what it refuses.** A bad style file is refused whole, with every fault
+and its key, and the scene stays as it was. So it does when a bake fails.
+
+- A surface the style lacks, or a material with none in a model where others have one, is drawn
+  **plain white**, and the console names the model and the material.
+- A model where no material has a surface, by itself or through `names`, is left alone with one
+  line in the console.
+
 ### Standalone material assets
 
 The setters above mutate the material an *entity* references. To author a reusable
@@ -428,8 +556,10 @@ Material.Rebake("rusty_panel", 2048)          -- iterate at 256, ship at 2048
   never below 2048 (the next of 2048, 4096 or 8192); one the developer chose no
   bake touches; a rebake above 8192 is refused (`Texture`,
   *A bake ships at its size*).
-- A map key the material **already holds** is never overwritten by a bake — set by
+- A map key the material **already holds** is not overwritten by a bake — set by
   hand in the recipe, it wins; one the bake filled points at the same file next time.
+  One exception: a map `Material.ApplyStyle` baked for the same slot gives way, so a copy
+  of a style's material gets maps of its own.
 - Everything is checked before a file is written or the library changes: a bad `maps`
   recipe (an unknown slot, node id or key), or a `name` holding `/` or `\`, is an
   error and `DefineAsset` defines nothing.

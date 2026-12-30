@@ -151,6 +151,13 @@ fn apply_material(scene: &mut Scene, id: u32, path: &str, asset: &ImportedAsset,
 
 /// Key `"{path}::{name}"` for a named glTF material, else `"{path}::material_{idx}"`, so
 /// sub-objects sharing one material share one entry.
+pub(crate) fn material_key(path: &str, data: &rusty_asset::MaterialData, idx: usize) -> String {
+    match data.name.is_empty() {
+        true => format!("{path}::material_{idx}"),
+        false => format!("{path}::{}", data.name),
+    }
+}
+
 fn import_material(
     scene: &mut Scene,
     path: &str,
@@ -158,11 +165,7 @@ fn import_material(
     idx: usize,
 ) -> Option<String> {
     let data = asset.materials.get(idx)?;
-    let key = if data.name.is_empty() {
-        format!("{path}::material_{idx}")
-    } else {
-        format!("{path}::{}", data.name)
-    };
+    let key = material_key(path, data, idx);
     // A material already in the scene is the user's (a placed model's recolour): a later spawn of
     // the same file must not reset it.
     scene
