@@ -2,10 +2,10 @@
 
 use glam::Vec3;
 
-use super::fixture::RES;
+use super::fixture::{fresh, held, RES};
 use crate::test_gpu::headless_or_skip;
 use crate::{RenderView, Renderer, OFFSCREEN_FORMAT};
-use rusty_components::{DetailLayer, MaterialAsset, MaterialComponent};
+use rusty_components::{DetailLayer, LodGroupComponent, MaterialAsset, MaterialComponent};
 use rusty_scene::create::{create_entity, Primitive};
 use rusty_scene::{Camera, Scene};
 
@@ -77,4 +77,26 @@ fn gpu_copies_show_other_parts_of_a_shifted_detail_in_as_many_draws() {
     assert_eq!(shifted_draws, draws, "the copies still batch");
     let (moving, _) = copies(true, false);
     assert!(moving < 40, "{moving}: one that may move is not shifted");
+}
+
+#[test]
+fn gpu_an_edited_lod_group_moves_its_levels_marks() {
+    let Some(mut r) = headless_or_skip(RES, RES) else {
+        return;
+    };
+    let mut scene = row(true, true);
+    let ids = scene.world.ids_with_mesh();
+    let [group, level] = [ids[0], ids[1]];
+    scene.set_parent(level, Some(group)).unwrap();
+    r.extract_scene(&scene);
+    let apart = held(&r, &scene);
+    for listed in [true, false] {
+        let mut lod = LodGroupComponent::default();
+        lod.levels[0].renderers.extend(listed.then_some(level));
+        scene.world.set_lod_group(group, Some(lod));
+        r.extract_scene(&scene);
+        let kept = held(&r, &scene);
+        assert!(kept == fresh(&mut r, &scene), "listed: {listed}");
+        assert_eq!(kept == apart, !listed);
+    }
 }
