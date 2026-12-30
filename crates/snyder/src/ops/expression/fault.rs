@@ -38,6 +38,14 @@ pub(super) fn unknown_name(name: &str, column: usize) -> SyntaxError {
     }
 }
 
+pub(super) fn unknown_param(name: &str, column: usize) -> SyntaxError {
+    SyntaxError {
+        what: format!("unknown name {name:?}"),
+        column: Some(column),
+        fix: "names are the number and bool params, pi and tau".into(),
+    }
+}
+
 pub(super) fn func_names() -> String {
     let names: Vec<&str> = FUNCS.iter().map(|(n, _)| *n).collect();
     names.join(", ")

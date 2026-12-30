@@ -1,0 +1,47 @@
+{
+  "resolution": 256,
+  "params": {
+    "wear": { "type": "number", "default": 0.3, "min": 0, "max": 1 },
+    "tint": { "type": "color", "default": "#b3a48d" },
+    "tile_m": { "type": "number", "default": 2, "min": 0.05, "max": 64 },
+    "depth_m": { "type": "number", "default": 0.0005, "min": 0, "max": 0.5 },
+    "mark_m": { "type": "number", "default": 0.025, "min": 0, "max": 2 },
+    "joints": { "type": "bool", "default": false },
+    "block_w_m": { "type": "number", "default": 0.8, "min": 0.05, "max": 8 },
+    "block_h_m": { "type": "number", "default": 0.4, "min": 0.05, "max": 8 },
+    "joint_m": { "type": "number", "default": 0.006, "min": 0.001, "max": 0.1 },
+    "joint_depth_m": { "type": "number", "default": 0.005, "min": 0, "max": 0.5 }
+  },
+  "nodes": [
+    { "id": "gap", "op": "graph", "path": "engine/textures/library/parts/joints.graph.json", "params": { "tile_m": { "param": "tile_m" }, "cols": { "calc": "max(1, round(tile_m / block_w_m))" }, "rows": { "calc": "2 * max(1, round(tile_m / block_h_m / 2))" }, "stagger": 0.5, "joints": { "param": "joints" } } },
+    { "id": "blocks", "op": "expression", "expr": "smoothstep(k1 - 0.001, k1 + 0.001, a)", "k1": { "calc": "joint_m / 2" }, "inputs": ["gap"] },
+    { "id": "arris", "op": "expression", "expr": "clamp(a / (k1 + 0.003), 0, 1)", "k1": { "calc": "joint_m / 2" }, "inputs": ["gap"] },
+    { "id": "block_cell", "op": "brick", "cols": { "calc": "max(1, round(tile_m / block_w_m))" }, "rows": { "calc": "2 * max(1, round(tile_m / block_h_m / 2))" }, "mortar": 0, "output": "random" },
+    { "id": "block_id", "op": "expression", "expr": "mix(0.5, a, k1)", "k1": { "calc": "joints" }, "inputs": ["block_cell"] },
+    { "id": "grain_raw", "op": "noise", "kind": "fbm", "scale": { "calc": "tile_m / 0.004" }, "octaves": 2, "seed": 151 },
+    { "id": "grain", "op": "auto_levels", "inputs": ["grain_raw"] },
+    { "id": "pore_stamp", "op": "shape", "kind": "circle", "size": [0.6, 0.45], "profile": "paraboloid" },
+    { "id": "pores", "op": "tile", "count": { "calc": "tile_m / 0.007" }, "jitter": 1, "scale_jitter": 0.8, "rotation_jitter": 1, "probability": { "calc": "0.05 + 0.2 * wear" }, "seed": 152, "inputs": ["pore_stamp"] },
+    { "id": "face", "op": "expression", "expr": "k1 * (0.5 * a - b)", "k1": { "param": "depth_m" }, "inputs": ["grain", "pores"] },
+    { "id": "relief", "op": "expression", "expr": "1000 * (a + k1 * b)", "k1": { "param": "joint_depth_m" }, "inputs": ["face", "arris"] },
+    { "id": "height_all", "op": "auto_levels", "inputs": ["relief"] },
+    { "id": "height", "op": "levels", "in_low": 0.6, "in_high": 1, "inputs": ["height_all"] },
+    { "id": "normal", "op": "bump_to_normal", "strength": { "calc": "0.001 / tile_m" }, "inputs": ["relief"] },
+
+    { "id": "stone", "op": "constant", "color": { "param": "tint" } },
+    { "id": "block_tone", "op": "hue_sat_value", "hue": { "node": "block_id", "min": -0.008, "max": 0.008 }, "sat": { "node": "block_id", "min": 0.85, "max": 1.15 }, "value": { "node": "block_id", "min": 0.88, "max": 1.08 }, "inputs": ["stone"] },
+    { "id": "cloud", "op": "graph", "path": "engine/textures/library/parts/grunge.graph.json", "params": { "scale": { "calc": "clamp(tile_m / 0.1, 1, 4096)" } }, "seed": 153 },
+    { "id": "stain_field", "op": "graph", "path": "engine/textures/library/parts/grunge.graph.json", "params": { "scale": { "calc": "clamp(tile_m / max(mark_m, 0.002), 1, 4096)" } }, "seed": 154 },
+    { "id": "stains", "op": "expression", "expr": "k2 * smoothstep(0.85 - 0.5 * k1, 1.0, a) * (0.15 + 0.65 * k1)", "k1": { "param": "wear" }, "k2": { "calc": "step(0.001, mark_m)" }, "inputs": ["stain_field"] },
+    { "id": "shade", "op": "expression", "expr": "(0.84 + 0.22 * a + 0.06 * b) * (1 - 0.6 * c) * (1 - 0.3 * d)", "inputs": ["grain", "cloud", "stains", "pores"] },
+    { "id": "shaded", "op": "mix", "mode": "multiply", "inputs": ["block_tone", "shade"] },
+    { "id": "gap_col", "op": "constant", "color": "#6e675b" },
+    { "id": "base_color", "op": "mix", "mode": "mix", "inputs": ["gap_col", "shaded", "blocks"] },
+
+    { "id": "roughness", "op": "expression", "expr": "clamp(0.65 + 0.2 * a + 0.12 * b - 0.05 * c, 0.65, 0.85)", "inputs": ["grain", "stains", "cloud"] },
+    { "id": "ao", "op": "ambient_occlusion", "radius": { "calc": "0.008 / tile_m" }, "depth": { "calc": "0.001 / tile_m" }, "quality": 8, "inputs": ["relief"] },
+    { "id": "occlusion", "op": "levels", "out_low": 0.5, "inputs": ["ao"] }
+  ],
+  "output": "base_color",
+  "outputs": { "base_color": "base_color", "normal": "normal", "roughness": "roughness", "height": "height", "occlusion": "occlusion" }
+}
