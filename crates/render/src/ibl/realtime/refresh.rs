@@ -222,7 +222,8 @@ impl Renderer {
         if let Some(mut job) = self.realtime_probes.job.take() {
             let holds = (self.realtime_probes.live(job.index)).is_some_and(|l| self.holds_slot(l));
             if holds && size_of(job.index) == Some(job.size) {
-                if (1..FACES).contains(&job.faces) && self.capture_shadows_tore(scene) {
+                // At no face too: one started over keeps its tiles.
+                if job.faces < FACES && self.capture_shadows_tore(scene) {
                     job.faces = 0;
                 }
                 return Some(job);
