@@ -1834,9 +1834,12 @@ every binary's open makes them.
   its own (the profiler's overhead stays out of the timings) under `perf`, keeping
   only the samples of each viewpoint's measured frames, warm-up excluded. One
   `perf record` covers the whole scene (user
-  space only, `cycles:u`, or the `cpu-clock:u` timer where there is no cycle
-  counter; every thread of the process; stamped with `CLOCK_MONOTONIC`), and its
-  samples are cut to the measured windows by timestamp. Its stacks are walked by
+  space only, every thread of the process, stamped with `CLOCK_MONOTONIC`), and
+  its samples are cut to the measured windows by timestamp. It takes three events,
+  `cycles:u`, `instructions:u` and `cache-misses:u`, leaving out what the machine
+  refuses, and falls to the `cpu-clock:u` timer where there is no cycle counter
+  (a container, most VMs). **The tables, the `.folded` file and the sample count
+  are the cycles (or timer) samples alone**, each counting as one. Its stacks are walked by
   frame pointer, which the build forces on (the 16 KiB DWARF stack copies used
   before came with recordings that lost most of their samples). A walk through
   code built without frame pointers (libc, a GPU driver) can end a stack early,
@@ -1854,6 +1857,26 @@ every binary's open makes them.
   then the top 40 functions by self time (samples where the function was
   running) and by total time (samples where it was on the stack), and
   `<scene>.folded`, the raw folded stacks (`a;b;c count`) a flame graph reads.
+  The header also has the scene's **instructions** and **cache misses**,
+  instructions per cycle, misses per 1,000 instructions and misses per measured
+  frame, and a last table ranks the 20 functions that miss most (self), each with
+  its share of the misses beside its share of the cycles samples: a large miss
+  share on a small cycle share, or the reverse, tells waiting on memory from
+  computing. An event the machine would not count reads `cache misses: not
+  counted here (<why>)`, never a zero. A count is the sum of its samples'
+  periods, not a number of samples, and `perf record` does **not** scale a period
+  when events share the hardware counters (`perf script` prints the kernel's
+  raw period, `builtin-script.c`): the sum is what was counted while the event
+  was on a counter, so scale nothing and expect a low figure if something else
+  holds counters. Three events fit the counters of the desktop CPU below.
+  **What a miss is depends on the CPU**: `cache-misses` is a generic name the
+  kernel maps per processor (`arch/x86/events/amd/core.c`). On the desktop's
+  Ryzen 5 3400G (family 17h, Zen+) it is `amd_zen1_perfmon_event_map`'s
+  `0x0964`, PMC 0x064 `L2CacheReqStat` with unit mask 0x09: **L2 misses**, of
+  instruction-cache fills and data-cache reads. It is not the last-level (L3)
+  cache, and leaves out store misses and the L2 prefetcher's requests
+  (the kernel's `amdzen1` event list, `cache.json`). Do not compare counts
+  across CPU families.
 - **script time by verb**: `SCRIPT=1` (`--script`) times every engine verb the
   scripts call (`dev::stats::verbs`, `dev::bench::verbs`), in the timed child only
   (the loads before it and a `PROFILE=1` profile beside it play without the
