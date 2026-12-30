@@ -434,20 +434,23 @@ actors stand in them.
 
   No cube touches one a quarter its side in the same space or through an opening, so the
   spacing changes a step at a time. A probe stands at the free place nearest its cube's
-  middle, 0.3 of the finest side (0.6 m) off every surface where the cube has such a place and
-  0.3 m where it has not; a cube with neither gets none, and neither does one whose probe would
-  crowd another that sees it (nearer than 0.8 of their cubes' mean side).
+  middle, 0.3 of the finest side (0.6 m) off every surface where the cube has such a place,
+  and never under 0.3 m at any spacing. A cube with no place that clear gets none, and
+  neither does one whose probe would crowd another that sees it (nearer than 0.8 of their
+  cubes' mean side).
   - **Sealed hollows:** with a nav surface, a space that no opening joins to the open air or
     to a floor an actor reaches gets no light probe. Without one nothing says who gets in, so
     each gets its own.
   - **Beside a wall.** A point blends its four nearest probes and does not ask what stands
     between, so through a thin wall it may take light from the far side. The spacing is what
-    holds that down: along the walls actors pass, a probe on the point's own side is about
-    as near as the far one, or nearer. `Lighting.GetBakeReport("probes")` measures it (a
-    point is unreached when under half of its light comes from probes that see it); a
-    wall that still leaks wants a manual probe on each side, or a smaller `probeSpacing`.
+    holds that down: along the walls actors pass, a wall thinner than half the spacing that
+    has a probe by one side gets one by the other, about as near or nearer, unless there is
+    no free place for it there (a solid, a sealed hollow, a gap too tight).
+    `Lighting.GetBakeReport("probes")` measures it (a point is unreached when under half of
+    its light comes from probes that see it); a wall that still leaks wants a manual probe
+    on each side, or a smaller `probeSpacing`.
   - **What it costs:** 144 bytes a probe, and its rays in the bake. A Dust2-sized level of
-    800 rooms gets about 16,400 (2.4 MB, 8 s to trace on 4 cores in a release build), a
+    800 rooms gets about 17,200 (2.5 MB, 8 s to trace on 4 cores in a release build), a
     1 km grid of streets and towers about 270,000 (39 MB). `probeSpacing` 8 is the knob for a
     level that needs fewer.
   - The layout has no regular grid, so objects blend the four nearest probes (`Probe.md`),

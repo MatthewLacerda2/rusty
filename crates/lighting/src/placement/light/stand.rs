@@ -3,7 +3,8 @@ use glam::{IVec3, Vec3};
 use super::super::fit::{each, sees};
 use super::super::spaces::Spaces;
 use super::super::Layout;
-use super::{Cube, Lattice, PROBE_CLEARANCE};
+use super::cubes::FINEST;
+use super::{across, Cube, Lattice, PROBE_CLEARANCE};
 use crate::lightmap::Rays;
 use rusty_core::collections::Map;
 
@@ -12,7 +13,7 @@ const APART: f32 = 0.8;
 
 /// Places tried along a cube.
 const ACROSS: f32 = 32.0;
-/// Of the finest side: nearer a thin wall, a probe lights its far side.
+/// Of the finest side, where there is room: nearer a thin wall, a probe lights its far side.
 const CLEAR: f32 = 0.3;
 
 pub(super) struct Kept<'a> {
@@ -43,20 +44,32 @@ impl<'a> Kept<'a> {
         (at / self.side).floor().as_ivec3()
     }
 
-    fn keep(&mut self, at: Vec3, side: Option<f32>) {
+    pub fn keep(&mut self, at: Vec3, side: Option<f32>) {
         self.near.entry(self.cube(at)).or_default().push((at, side));
         self.all.push(at);
     }
 
     /// Unless one stands too near, with nothing between.
-    fn offer(&mut self, at: Vec3, side: f32) {
-        let middle = self.cube(at);
-        let around = (0..27).map(|k| middle + IVec3::new(k % 3, k / 3 % 3, k / 9) - 1);
-        let mut near = around.filter_map(|c| self.near.get(&c)).flatten();
+    fn offer(&mut self, at: Vec3, side: f32) -> bool {
         let apart = |of: Option<f32>| (side + of.unwrap_or(side)) * 0.5 * APART;
-        if !near.any(|&(p, of)| p.distance(at) < apart(of) && sees(self.rays, at, p)) {
+        let mut near = self.near(at);
+        let crowds = near.any(|&(p, of)| p.distance(at) < apart(of) && sees(self.rays, at, p));
+        drop(near);
+        if !crowds {
             self.keep(at, Some(side));
         }
+        !crowds
+    }
+
+    pub fn lights(&self, at: Vec3, far: f32) -> bool {
+        let mut near = self.near(at);
+        near.any(|&(p, _)| p.distance(at) <= far && sees(self.rays, at, p))
+    }
+
+    fn near(&self, at: Vec3) -> impl Iterator<Item = &(Vec3, Option<f32>)> {
+        let middle = self.cube(at);
+        let around = (0..27).map(move |k| middle + IVec3::new(k % 3, k / 3 % 3, k / 9) - 1);
+        around.filter_map(|c| self.near.get(&c)).flatten()
     }
 
     /// By place.
@@ -73,7 +86,7 @@ impl<'a> Kept<'a> {
 /// One probe a cube, at the clear place of its space nearest its middle.
 pub(super) fn stand(
     layout: &Layout,
-    spaces: &Spaces,
+    (spaces, lit): (&Spaces, &[bool]),
     cubes: &[Cube],
     lattice: Lattice,
     kept: &mut Kept,
@@ -81,6 +94,7 @@ pub(super) fn stand(
     let around: Vec<Vec<Vec3>> = (0..3)
         .map(|size| steps(lattice.side(size), spaces.cell()))
         .collect();
+    let roomy = (lattice.fine * CLEAR).max(PROBE_CLEARANCE);
     let found = each(cubes, |_, cube| {
         let middle = lattice.middle(cube.at, cube.size);
         let mut near = None;
@@ -89,14 +103,10 @@ pub(super) fn stand(
             if spaces.at(at) != Some(cube.space) {
                 continue;
             }
-            let clear = layout
-                .rays
-                .nearest(at, |t| t.seen)
-                .map_or(f32::MAX, |h| h.t);
-            if clear >= lattice.fine * CLEAR {
+            let Some(hit) = layout.rays.nearest_within(at, roomy, |t| t.seen) else {
                 return Some(at);
-            }
-            if clear >= PROBE_CLEARANCE {
+            };
+            if hit.t >= PROBE_CLEARANCE {
                 near = near.or(Some(at));
             }
         }
@@ -105,7 +115,7 @@ pub(super) fn stand(
     let mut found: Vec<(Vec3, &Cube)> = (found.into_iter().zip(cubes))
         .filter_map(|(at, cube)| Some((at?, cube)))
         .collect();
-    // Those at their cube's middle first: one pushed to its edge stands by a neighbour's.
+    // One pushed to its cube's edge stands by a neighbour's, so last.
     let pushed = |at: Vec3, cube: &Cube| {
         at.distance(lattice.middle(cube.at, cube.size)) / lattice.side(cube.size)
     };
@@ -114,9 +124,13 @@ pub(super) fn stand(
         let (a, b) = (by(a), by(b));
         a.0.cmp(&b.0).then(a.1.total_cmp(&b.1))
     });
+    let mut fine = Vec::new();
     for (at, cube) in found {
-        kept.offer(at, lattice.side(cube.room));
+        if kept.offer(at, lattice.side(cube.room)) && cube.size == FINEST {
+            fine.push(at);
+        }
     }
+    across::pair(layout, (spaces, lit), &fine, (lattice, roomy), kept);
 }
 
 /// From a cube's middle to places all over it, nearest first.

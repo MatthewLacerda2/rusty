@@ -7,13 +7,13 @@ use super::Stood;
 use rusty_core::collections::{Map, Set};
 
 /// Doublings of half the spacing: by walls where actors stand, for light turns there in a step.
-const FINEST: u32 = 0;
+pub(super) const FINEST: u32 = 0;
 /// Elsewhere actors stand, and by any surface of a room or street.
 const NEAR: u32 = 1;
 /// The rest: 8 m at the default, as far as a probe lights (`fit::light::LIGHT_REACH`).
 const COARSEST: u32 = 2;
 /// Under it, a wall.
-const WALL: f32 = 0.7;
+pub(super) const WALL: f32 = 0.7;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(super) struct Cube {

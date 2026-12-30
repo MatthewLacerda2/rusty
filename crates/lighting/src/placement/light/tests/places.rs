@@ -116,27 +116,3 @@ fn a_level_places_the_same_twice_and_nothing_of_nothing() {
     assert_eq!(bits(&scene), bits(&scene));
     assert_eq!(bits(&Scene::new()), Vec::<[u32; 3]>::new());
 }
-
-#[test]
-fn a_broken_spacing_is_held_to_what_places_some() {
-    let mut scene = Scene::new();
-    hall(&mut scene, [6.0, 4.0, 6.0], 0.5);
-    let layout = layout(&scene);
-    let of = |spacing: f32| plan_light_probes(&scene, &layout, None, spacing, &[]);
-    assert!(!of(1.0).is_empty());
-    assert_eq!(of(0.001), of(1.0));
-    assert_eq!(of(f32::NAN), of(1.0));
-    assert!(!of(16.0).is_empty());
-    assert_eq!(of(f32::INFINITY), of(16.0));
-}
-
-#[test]
-fn a_wide_spacing_still_places_by_where_actors_stand() {
-    let mut scene = Scene::new();
-    // No middle of a 5 m cube is within an actor's height of it.
-    add(&mut scene, [-20.0, 0.0, -20.0], [20.0, 3.0, 20.0]);
-    let floor = survey(&scene, None, 0.5);
-    let layout = layout(&scene);
-    let count = |floor| plan_light_probes(&scene, &layout, floor, 10.0, &[]).len();
-    assert!(count(floor.as_ref()) > count(None));
-}

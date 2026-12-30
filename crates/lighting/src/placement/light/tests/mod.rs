@@ -11,6 +11,7 @@ use rusty_scene::Scene;
 
 mod places;
 mod reach;
+mod spacing;
 
 const SPACING: f32 = 4.0;
 

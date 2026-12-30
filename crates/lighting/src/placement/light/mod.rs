@@ -1,5 +1,6 @@
 //! Light probes through the level's spaces, by cubes finer near walls and where actors stand.
 
+mod across;
 mod cubes;
 mod stand;
 
@@ -47,7 +48,7 @@ pub fn plan_light_probes(
     air.retain(|&(_, s)| lit[s]);
     let cubes = cubes::share(layout, spaces, &air, (stood.as_ref(), lattice));
     let mut kept = Kept::of(&layout.rays, manual, lattice.side(2));
-    stand::stand(layout, spaces, &cubes, lattice, &mut kept);
+    stand::stand(layout, (spaces, &lit), &cubes, lattice, &mut kept);
     kept.placed()
 }
 
@@ -75,8 +76,12 @@ fn stood_in(floor: &FloorGrid, spaces: &Spaces, lattice: Lattice) -> Stood {
         let first = cube(-reach, y).ceil().as_ivec3();
         let last = cube(reach, top).floor().as_ivec3();
         if first.cmpgt(last).any() {
-            let own = cube(0.0, y).round().as_ivec3().with_y(first.y);
-            missed.push((own, space));
+            // Else the cube with the most of him.
+            let up = match first.y > last.y {
+                true => cube(0.0, y.midpoint(top)).y.round() as i32,
+                false => first.y,
+            };
+            missed.push((cube(0.0, y).round().as_ivec3().with_y(up), space));
         }
         for z in first.z..=last.z {
             for y in first.y..=last.y {
