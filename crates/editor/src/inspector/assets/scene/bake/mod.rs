@@ -183,4 +183,6 @@ mod occlusion_only_tests;
 #[cfg(test)]
 mod play_tests;
 #[cfg(test)]
+mod sound_tests;
+#[cfg(test)]
 mod tests;

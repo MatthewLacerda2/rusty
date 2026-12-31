@@ -193,6 +193,10 @@ mod play_tests;
 mod play_navmesh_tests;
 
 #[cfg(test)]
+#[path = "play_sound_paths_tests.rs"]
+mod play_sound_paths_tests;
+
+#[cfg(test)]
 #[path = "import_tests/mod.rs"]
 mod import_tests;
 

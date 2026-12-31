@@ -229,5 +229,9 @@ fn skipped_bakes(sidecars: &SceneSidecars) -> Vec<&'static str> {
 mod tests;
 
 #[cfg(test)]
+#[path = "additive_sound_tests.rs"]
+mod sound_tests;
+
+#[cfg(test)]
 #[path = "additive_mesh_tests.rs"]
 mod mesh_tests;
