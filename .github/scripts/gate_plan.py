@@ -19,7 +19,9 @@ From the files the branch changes against its merge base with `origin/main`
   (`success-output`) or a comment moved (`gate_config.py`); the plan says so.
 - **A `Cargo.toml`** by what both sides parse to (`gate_manifest.py`): a comment or a
   reordering adds nothing; a member's own dependencies or features run that crate's tests and
-  its dependents', with `clippy` and `doc`. Any other manifest change falls back.
+  its dependents', with `clippy` and `doc`; in the root's, a member's own profile table whose
+  `opt-level` or `debug` differ runs that member's tests, with the same two. Any other manifest
+  change falls back.
 - **Nothing of its own for a script of the plan's** (`ci_plan.py`, `gate_*.py`,
   `fuzz_gate.py`) whose code is what it was: only comments, docstrings or layout moved
   (`gate_code.py`), so it is placed as any other script. Any other change to one falls back.
