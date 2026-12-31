@@ -2,6 +2,7 @@ use glam::Vec3;
 
 use super::{blocks, bytes, decodes, project, radiance, ROWS};
 use crate::AmbientRadiance;
+use rusty_core::color::srgb_to_linear;
 use rusty_core::fs::written;
 
 fn smooth(w: u32, h: u32) -> image::RgbaImage {
@@ -15,8 +16,8 @@ fn smooth(w: u32, h: u32) -> image::RgbaImage {
 #[test]
 fn a_large_panorama_projects_in_blocks_as_a_small_one_does_texel_by_texel() {
     let (big, small) = (smooth(1024, 512), smooth(256, 128));
-    let blocks = AmbientRadiance::Sky(project((1024, 512), bytes(big.as_raw())));
-    let fine = AmbientRadiance::Sky(project((256, 128), bytes(small.as_raw())));
+    let blocks = AmbientRadiance::Sky(project((1024, 512), bytes(big.as_raw(), true)));
+    let fine = AmbientRadiance::Sky(project((256, 128), bytes(small.as_raw(), true)));
     for n in [Vec3::Y, Vec3::NEG_Y, Vec3::X, Vec3::NEG_X, Vec3::Z] {
         let (b, f) = (blocks.at(n), fine.at(n));
         assert!(b.abs_diff_eq(f, 5e-3), "{n}: {b} vs {f}");
@@ -71,7 +72,7 @@ fn the_row_table_weighs_every_texel_as_its_own_cosines_do() {
         (band(y) - band(y + 1)) * 2.0 * PI / w as f32
     };
     for (x, y, p) in sky.enumerate_pixels() {
-        let rgb = Vec3::new(p[0] as f32, p[1] as f32, p[2] as f32) / 255.0;
+        let rgb = Vec3::from([p[0], p[1], p[2]].map(srgb_to_linear));
         let block = &mut per_texel[((y / side) * gw + x / side) as usize];
         block.0 += rgb * row(y);
         block.1 += row(y);
@@ -81,7 +82,7 @@ fn the_row_table_weighs_every_texel_as_its_own_cosines_do() {
         b.iter().map(bits).collect()
     };
     assert_eq!(
-        bits(&blocks((w, h), bytes(sky.as_raw()), side)),
+        bits(&blocks((w, h), bytes(sky.as_raw(), true), side)),
         bits(&per_texel)
     );
 }
