@@ -422,10 +422,12 @@ merge or runs on a pull request.
 | mutation | a merged PR's `Mutation: diff` (or globs) line, dispatched by the queue after the merge; by hand, `make mutants-remote SCOPE=diff` (or globs) on `mutants-on-request.yml`: one runner, up to four for a large plan, each mutant tested by its crate and what depends on it, report and survivors' diffs in the terminal, posted as one comment on the branch's PR (open, or merged). One run per branch: a newer dispatch cancels the older and an unmerged close cancels what is left (`mutants-cancel.yml`); on `main` each run stands alone. A whole module is the same ask with its glob, by hand |
 | coverage | `gh workflow run coverage.yml --ref <branch>` (or `main`): a ratchet table in the run's summary |
 
-**A branch that adds mechanism** (arithmetic, a state machine, a boundary) asks
-for a scoped run with a line in its description, `Mutation: diff` or
-`Mutation: <globs>`. The queue dispatches it after the merge
-(`merging/after/`), never the coder, so a signal never slows the gating CI:
+**A coder never asks for a mutation run.** The orchestrator or the operator does,
+for a small piece of code where a wrong result costs most (a damage formula, a save
+format): a run over a whole branch stops at its budget with most of it unmeasured. By
+hand is the usual way; a line the orchestrator adds to a PR's description,
+`Mutation: <globs>` or `Mutation: diff`, makes the queue dispatch it after the merge
+(`merging/after/`), so a signal never slows the gating CI:
 
 - **What runs:** `mutants-on-request.yml` on `main` at the squash commit (input
   `commit`); `diff` is that commit's Rust change against its parent, globs only
