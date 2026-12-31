@@ -451,8 +451,9 @@ ranks them.
   neither does one whose probe would crowd another that sees it (nearer than 0.8 of their
   cubes' mean side).
   - **Sealed hollows:** with a nav surface, a space that no opening joins to the open air or
-    to a floor an actor reaches gets no light probe. Without one nothing says who gets in, so
-    each gets its own.
+    to a floor an actor reaches gets no light probe; neither does one sealed on every side whose
+    whole floor is under water an actor wades. Without one nothing says who gets in, so each
+    gets its own.
   - **Beside a wall.** A point blends its four nearest probes and does not ask what stands
     between, so through a thin wall it may take light from the far side. The spacing is what
     holds that down: along the walls actors pass, a wall thinner than half the spacing that
@@ -1692,8 +1693,9 @@ game does not stop for it. `GetSkybox` answers the new path from the call on.
   that would need a fifth drops the faintest. The path already set starts no new fade.
 - **With no `fade`, or `0`, it cuts**, during a fade too, and loads the image in the frame that draws it. Outside
   Play no time runs, so every call cuts. `""` fades to the procedural sky.
-- **A file that is missing or no image keeps the old sky**, with one console warning, until another sky is set; the same call may
-  be made again once the file is there.
+- **A file that is missing or no image keeps the old sky**, with one console warning, until another sky is set
+  or something ends the fade (below), when the missing-texture sky is drawn; the same call may be made again once
+  the file is there.
 - **A scene load ends it** on the scene's own sky, an additive one included, so in a streamed world a
   piece that lands cuts to the new sky; so do Play, Stop and `Scene.SetActiveScene`. Nothing of a fade is saved.
 - The old image leaves the video memory when the fade ends, unless something else draws it.
