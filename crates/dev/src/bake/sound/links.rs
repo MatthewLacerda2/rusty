@@ -54,9 +54,7 @@ fn smallest(of: &[usize], shut: &[bool]) -> Option<usize> {
     let mut count = vec![0; of.len()];
     of.iter().for_each(|&g| count[g] += 1);
     let groups = || (0..of.len()).filter(|&g| count[g] > 0);
-    if groups().nth(1).is_none() {
-        return None;
-    }
+    groups().nth(1)?;
     groups()
         .filter(|&g| !shut[g])
         .min_by_key(|&g| (count[g], g))

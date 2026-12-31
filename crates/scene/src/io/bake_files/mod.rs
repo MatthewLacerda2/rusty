@@ -197,14 +197,10 @@ mod refused_tests;
 
 impl crate::Scene {
     pub fn bake_files(&self) -> &BakeFiles {
-        &self.bake_files
+        &self.disk_text.bakes
     }
 
     pub fn forget_bake_files(&mut self) {
-        self.bake_files = Default::default();
-    }
-
-    pub fn restore_bake_files(&mut self, files: BakeFiles) {
-        self.bake_files = files;
+        self.disk_text.bakes = Default::default();
     }
 }

@@ -42,30 +42,7 @@ impl SoundInput {
         let mut number = vec![None; heard.kept.len()];
         let kept: Vec<usize> = (0..number.len()).filter(|&s| heard.kept[s]).collect();
         (kept.iter().enumerate()).for_each(|(k, &s)| number[s] = Some(k as u32));
-        let mut openings = Vec::new();
-        let mut gates: Vec<Vec<(usize, Gate)>> = vec![Vec::new(); kept.len()];
-        for (o, opening) in spaces.openings.iter().enumerate() {
-            let [Some(a), Some(b)] = opening.spaces.map(|s| number[s]) else {
-                continue;
-            };
-            if !mouths::is_wide(&spaces, o, least) {
-                continue;
-            }
-            let spots: Vec<Spot> = mouths::spots(&spaces, o);
-            for (spot, cells) in spots.iter().enumerate() {
-                let gate = Gate {
-                    opening: openings.len() as u32,
-                    spot: spot as u32,
-                };
-                gates[a as usize].push((cells[0], gate));
-                gates[b as usize].push((cells[1], gate));
-            }
-            openings.push(Opening {
-                zones: [a, b],
-                width: opening.width,
-                spots: (spots.iter().map(|s| mouths::between(&spaces, s))).collect(),
-            });
-        }
+        let (openings, gates) = join(&spaces, &number, (kept.len(), least));
         let work = kept.iter().zip(&gates).map(|(&s, gates)| {
             let cells = &heard.cells[s][..];
             (&spaces.spaces[s], cells, &gates[..])
@@ -90,6 +67,42 @@ impl SoundInput {
         let walked = heard.reached;
         Some((paths, Found { walked, sealed }))
     }
+}
+
+/// Per zone, the cells of its points in openings.
+type Gates = Vec<Vec<(usize, Gate)>>;
+
+/// The openings between kept spaces, by the zones' numbers.
+fn join(
+    spaces: &Spaces,
+    number: &[Option<u32>],
+    (zones, least): (usize, f32),
+) -> (Vec<Opening>, Gates) {
+    let mut openings = Vec::new();
+    let mut gates: Gates = vec![Vec::new(); zones];
+    for (o, opening) in spaces.openings.iter().enumerate() {
+        let [Some(a), Some(b)] = opening.spaces.map(|s| number[s]) else {
+            continue;
+        };
+        if !mouths::is_wide(spaces, o, least) {
+            continue;
+        }
+        let spots: Vec<Spot> = mouths::spots(spaces, o);
+        for (spot, cells) in spots.iter().enumerate() {
+            let gate = Gate {
+                opening: openings.len() as u32,
+                spot: spot as u32,
+            };
+            gates[a as usize].push((cells[0], gate));
+            gates[b as usize].push((cells[1], gate));
+        }
+        openings.push(Opening {
+            zones: [a, b],
+            width: opening.width,
+            spots: (spots.iter().map(|s| mouths::between(spaces, s))).collect(),
+        });
+    }
+    (openings, gates)
 }
 
 fn zone(spaces: &Spaces, space: &Space, cells: &[u32], gates: &[(usize, Gate)]) -> Zone {

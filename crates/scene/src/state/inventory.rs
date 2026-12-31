@@ -98,7 +98,6 @@ authored_fields!(scene_state {
         inspected_reflection_probe: EditRuntime, No;
         mesh_reads: Follow, No;
         disk_text: DiskRecord, No;
-        bake_files: DiskRecord, No;
         edits: Edits, No;
     }
     dev {

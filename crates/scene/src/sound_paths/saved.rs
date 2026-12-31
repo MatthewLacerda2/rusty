@@ -23,7 +23,8 @@ pub fn save_of(
     paths: Option<&SoundPaths>,
 ) -> Result<Saved, String> {
     let want = paths.map(encode);
-    (scene.bake_files).store(&path_of(scene_path), want.as_deref(), "Audio")
+    let files = &scene.disk_text.bakes;
+    files.store(&path_of(scene_path), want.as_deref(), "Audio")
 }
 
 /// Read from the file alone, so a load can read it before it touches the live scene.
@@ -47,19 +48,22 @@ pub fn apply(scene: &mut Scene, file: SoundPathsFile) {
     scene.sound_paths = None;
     let bytes = match read {
         Ok(Some(bytes)) => bytes,
-        Ok(None) => return scene.bake_files.loaded(&path, None, None),
+        Ok(None) => return scene.disk_text.bakes.loaded(&path, None, None),
         Err(e) => {
             log::warn!(
                 "[Audio] could not read {} ({e}): the scene has no sound paths, and the file is \
                  kept",
                 path.display()
             );
-            return scene.bake_files.unreadable(&path, &e.to_string());
+            return scene.disk_text.bakes.unreadable(&path, &e.to_string());
         }
     };
     match decode(&bytes) {
         Ok(paths) => {
-            scene.bake_files.loaded(&path, Some(&bytes), Some(&bytes));
+            scene
+                .disk_text
+                .bakes
+                .loaded(&path, Some(&bytes), Some(&bytes));
             scene.sound_paths = Some(Arc::new(paths));
         }
         Err(why) => {
@@ -68,7 +72,7 @@ pub fn apply(scene: &mut Scene, file: SoundPathsFile) {
                  Audio.BakePaths(), and the next save removes the file",
                 path.display()
             );
-            scene.bake_files.refused(&path, &bytes, &why);
+            scene.disk_text.bakes.refused(&path, &bytes, &why);
         }
     }
 }
@@ -80,7 +84,7 @@ pub fn load(scene: &mut Scene, scene_path: &str) {
 impl Scene {
     /// The next save writes what lands here even over a newer file another process baked.
     pub fn put_baked_sound_paths(&mut self, paths: Option<SoundPaths>) {
-        self.bake_files.baked(SUFFIX);
+        self.disk_text.bakes.baked(SUFFIX);
         self.sound_paths = paths.map(Arc::new);
     }
 }

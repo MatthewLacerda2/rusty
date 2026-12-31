@@ -10,14 +10,13 @@ pub struct SceneSnapshot {
     inspected_reflection_probe: Option<usize>,
     /// The id Play began with (a Play `Scene.Load` replaces it): a pending bake matches on it.
     id: rusty_scene::SceneId,
-    /// Kept so the engine's next write at the scene file is not taken for an outside change.
+    /// Kept so the engine's next write at the scene file is not taken for an outside change, and
+    /// Stop drops the bake files a Play load recorded.
     disk_text: rusty_scene::io::DiskText,
     // No document field holds these three: each is a bake's own file beside the scene.
     occlusion: Option<std::sync::Arc<rusty_scene::lighting::occlusion::OcclusionData>>,
     navmesh: rusty_scene::nav_settings::SavedNavmesh,
     sound_paths: rusty_scene::sound_paths::SceneSoundPaths,
-    /// A Play load records its own bake sidecars; Stop drops them with this.
-    bake_files: rusty_scene::io::BakeFiles,
     /// The scene files edit mode had loaded, and which entity belongs to which.
     loaded: rusty_scene::runtime::membership::LoadedScenes,
     /// Whole, each loaded scene's part with it: the document keeps only what one file saves.
@@ -36,7 +35,6 @@ impl SceneSnapshot {
             occlusion: (*scene.occlusion).clone(),
             navmesh: scene.navmesh.clone(),
             sound_paths: scene.sound_paths.clone(),
-            bake_files: scene.bake_files().clone(),
             loaded: scene.loaded.clone(),
             lightmaps: (*scene.lightmaps).clone(),
         }
@@ -54,7 +52,6 @@ impl SceneSnapshot {
         }
         scene.navmesh = self.navmesh;
         scene.sound_paths = self.sound_paths;
-        scene.restore_bake_files(self.bake_files);
         scene.loaded = self.loaded;
         scene.lightmaps = self.lightmaps.into();
     }

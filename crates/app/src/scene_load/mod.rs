@@ -168,18 +168,19 @@ fn activate(
             None => nav.start_tracked_with(&mut scene, baked.as_deref()),
         });
     }
-    world
-        .scene
-        .borrow()
-        .say_stale_sound_paths(Some(path.as_str()));
     *res.script_manager.scene_path_cell().borrow_mut() = Some(path.clone());
     timed(probe, "sources", || {
         super::audio::start_sources(world, res, |id| !survivors.contains(&id));
     });
-    res.console
-        .borrow_mut()
-        .info(format!("Loaded scene {path}"));
+    say_loaded(world, res, &path);
     path
+}
+
+fn say_loaded(world: &World, res: &Resources, path: &str) {
+    let scene = world.scene.borrow();
+    scene.say_stale_sound_paths(Some(path));
+    let line = format!("Loaded scene {path}");
+    res.console.borrow_mut().info(line);
 }
 
 fn stop_voices(world: &World, res: &Resources, ids: &[u32]) {

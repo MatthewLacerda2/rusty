@@ -50,7 +50,6 @@ pub struct Scene {
     pub occlusion: crate::lighting::occlusion::SceneOcclusion,
     pub navmesh: crate::nav_settings::SavedNavmesh,
     pub sound_paths: crate::sound_paths::SceneSoundPaths,
-    pub(crate) bake_files: crate::io::BakeFiles,
     pub lighting_settings: crate::lighting::LightingSettings,
     pub pending_destroy: Vec<u32>,
     pub(crate) playing: bool,
@@ -83,7 +82,6 @@ pub struct Scene {
 }
 
 impl Default for Scene {
-    #[expect(clippy::too_many_lines, reason = "one line a field, and nothing else")]
     fn default() -> Self {
         Self {
             id: SceneId::next(),
@@ -109,7 +107,6 @@ impl Default for Scene {
             occlusion: Default::default(),
             navmesh: Default::default(),
             sound_paths: Default::default(),
-            bake_files: Default::default(),
             lighting_settings: Default::default(),
             pending_destroy: Vec::new(),
             playing: false,
