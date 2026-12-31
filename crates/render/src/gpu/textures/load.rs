@@ -81,6 +81,11 @@ impl Renderer {
             }
             return;
         };
+        self.install(map, kind, tex);
+    }
+
+    pub(super) fn install(&mut self, map: &MapRef, kind: TextureKind, tex: Rc<GpuTexture>) {
+        let first = !self.gpu_textures.contains_key(map);
         self.uploads.add(compressed::gpu_bytes(&tex.texture));
         match first {
             true => {
@@ -110,9 +115,9 @@ impl Renderer {
         kind: TextureKind,
         decoded: Decoded,
     ) -> GpuTexture {
-        let Decoded { import, loaded } = decoded;
-        let srgb = !texture_import::is_linear(&import);
-        let mut texture = match &loaded.texels {
+        let import = &decoded.import;
+        let srgb = !texture_import::is_linear(import);
+        let texture = match &decoded.loaded.texels {
             Texels::Blocks(blocks) => {
                 let gpu = (&self.device, (&self.queue, &self.staging));
                 let texture = compressed::upload(gpu, map.as_str(), blocks, srgb);
@@ -120,25 +125,13 @@ impl Renderer {
                     &self.device,
                     &self.texture_layout,
                     texture,
-                    (sampler(&self.device, &import), import.filter_mode),
+                    (sampler(&self.device, import), import.filter_mode),
                     Some(map.as_str()),
                 )
             }
-            Texels::Image(img) => self.upload_image_texture(map.as_str(), img, &import, kind),
+            Texels::Image(img) => self.upload_image_texture(map.as_str(), img, import, kind),
         };
-        texture.source_size = loaded.source_size;
-        texture.single_channel = import.texture_type == TextureType::SingleChannel;
-        texture.deep_normal = loaded.deep_normal;
-        texture.signed_normal = loaded.deep_normal && kind == TextureKind::Normal;
-        texture.normal_variance = match &loaded.texels {
-            Texels::Blocks(b) if b.format == texture_import::BlockFormat::Bc5 => Some(b.variance),
-            _ => None,
-        };
-        texture.mips = import
-            .stream_mipmaps
-            .then(|| super::streaming::Mips::of(&texture.texture, kind))
-            .flatten();
-        texture
+        described(texture, kind, &decoded)
     }
 
     fn upload_image_texture(
@@ -168,21 +161,53 @@ impl Renderer {
                 DATA_FORMAT,
             ),
         };
+        self.finish_image(path_str, (texture, data_format), import, kind)
+    }
+
+    /// Once its first level is whole.
+    pub(super) fn finish_image(
+        &self,
+        path: &str,
+        texture: (wgpu::Texture, wgpu::TextureFormat),
+        import: &TextureSettings,
+        kind: TextureKind,
+    ) -> GpuTexture {
+        let mips = MipSettings::for_map(import, kind).kind;
         self.mip_generator
-            .generate(&self.device, &self.queue, &texture, settings.kind);
+            .generate(&self.device, &self.queue, &texture.0, mips);
         Self::finalize_texture(
             &self.device,
             &self.texture_layout,
-            (texture, data_format),
+            texture,
             (sampler(&self.device, import), import.filter_mode),
-            Some(path_str),
+            Some(path),
         )
     }
 }
 
+/// `texture` with what its file says of it.
+pub(super) fn described(texture: GpuTexture, kind: TextureKind, from: &Decoded) -> GpuTexture {
+    let Decoded { import, loaded } = from;
+    let mips = import
+        .stream_mipmaps
+        .then(|| super::streaming::Mips::of(&texture.texture, kind));
+    GpuTexture {
+        source_size: loaded.source_size,
+        single_channel: import.texture_type == TextureType::SingleChannel,
+        deep_normal: loaded.deep_normal,
+        signed_normal: loaded.deep_normal && kind == TextureKind::Normal,
+        normal_variance: match &loaded.texels {
+            Texels::Blocks(b) if b.format == texture_import::BlockFormat::Bc5 => Some(b.variance),
+            _ => None,
+        },
+        mips: mips.flatten(),
+        ..texture
+    }
+}
+
 pub(crate) struct Decoded {
-    import: TextureSettings,
-    loaded: texture_import::Loaded,
+    pub(super) import: TextureSettings,
+    pub(super) loaded: texture_import::Loaded,
 }
 
 impl Decoded {

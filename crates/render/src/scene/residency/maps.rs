@@ -89,6 +89,20 @@ impl Renderer {
         gone.len()
     }
 
+    /// Drops `map` unless something else in a kept scene draws it.
+    pub(crate) fn release_map(&mut self, scene: &Scene, map: &str) {
+        if let Some(noted) = self.retained.residency.maps.get_mut(&scene.id()) {
+            noted.remove(map);
+        }
+        if self.gpu_textures.contains_key(map) && !self.used_maps(scene).contains(map) {
+            self.gpu_textures.remove(map);
+            self.texture_fallbacks
+                .retain(|held, _| held.as_str() != map);
+            self.materials.forget_groups_binding(|key| key == map);
+            self.ui_renderer.forget_textures(|key| key == map);
+        }
+    }
+
     fn used_maps(&mut self, scene: &Scene) -> BTreeSet<String> {
         let retained = &mut self.retained;
         let objects = retained.scenes.iter().flat_map(|(_, s)| s.objects.values());
@@ -144,7 +158,9 @@ pub(crate) fn scene_maps(scene: &Scene) -> impl Iterator<Item = MapRef> + '_ {
     let trails = trails.map(|t| t.style.texture.clone());
     let lines = (world.ids_with_line().into_iter()).filter_map(|id| world.line(id));
     let lines = lines.map(|l| l.style.texture.clone());
-    let sky = (!scene.skybox_path.is_empty()).then(|| MapRef::from(scene.skybox_path.as_str()));
+    let skies = scene.drawn_skies().into_iter().map(|(sky, _)| sky.path);
+    let skies = skies.chain([scene.skybox_path.clone()]);
+    let skies = skies.filter(|p| !p.is_empty()).map(MapRef::from);
     (images
         .chain(selectables)
         .chain(emitters)
@@ -152,5 +168,5 @@ pub(crate) fn scene_maps(scene: &Scene) -> impl Iterator<Item = MapRef> + '_ {
         .chain(trails)
         .chain(lines))
     .flatten()
-    .chain(sky)
+    .chain(skies)
 }

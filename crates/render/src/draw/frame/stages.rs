@@ -76,6 +76,9 @@ pub(super) fn extract(r: &mut Renderer, _: &mut RenderView, ctx: &mut FrameCtx) 
 }
 
 pub(super) fn sky_reflection(r: &mut Renderer, _: &mut RenderView, ctx: &mut FrameCtx) {
+    if r.sky_fade.view().is_some() {
+        return r.mix_fading_skies();
+    }
     let gpu = (&r.device, &r.queue);
     let look = crate::gpu::uniforms::panorama(&ctx.scene.skybox);
     let panorama = r.skybox_texture.as_deref().map(|p| (p, look));

@@ -1,3 +1,5 @@
+mod ahead;
+pub(crate) use ahead::SkyLoad;
 pub(crate) mod compressed;
 pub(crate) mod deep;
 pub(crate) mod freshness;
@@ -155,8 +157,18 @@ pub(super) fn upload(
     image: &image::RgbaImage,
     (levels, srgb): (u32, bool),
 ) -> wgpu::Texture {
-    let (width, height) = image.dimensions();
-    let texture = device.counted_texture(&wgpu::TextureDescriptor {
+    let texture = blank(device, label, image.dimensions(), (levels, srgb));
+    write_base(writes, &texture, image, 4);
+    texture
+}
+
+fn blank(
+    device: &wgpu::Device,
+    label: &str,
+    (width, height): (u32, u32),
+    (levels, srgb): (u32, bool),
+) -> wgpu::Texture {
+    device.counted_texture(&wgpu::TextureDescriptor {
         label: Some(label),
         size: extent(width, height),
         mip_level_count: levels,
@@ -169,9 +181,7 @@ pub(super) fn upload(
         } else {
             &[IMAGE_FORMAT]
         },
-    });
-    write_base(writes, &texture, image, 4);
-    texture
+    })
 }
 
 fn usage(levels: u32) -> wgpu::TextureUsages {
@@ -187,23 +197,32 @@ fn usage(levels: u32) -> wgpu::TextureUsages {
     usage
 }
 
-fn write_base((queue, staging): Writes, texture: &wgpu::Texture, bytes: &[u8], texel: u32) {
-    let size = texture.size();
+fn write_base(writes: Writes, texture: &wgpu::Texture, bytes: &[u8], texel: u32) {
+    write_rows(writes, texture, (bytes, texel), (0, texture.height()));
+}
+
+fn write_rows(
+    (queue, staging): Writes,
+    texture: &wgpu::Texture,
+    (bytes, texel): (&[u8], u32),
+    (y, rows): (u32, u32),
+) {
+    let width = texture.width();
     queue.counted_write_texture(
         staging,
         wgpu::TexelCopyTextureInfo {
             texture,
             mip_level: 0,
-            origin: wgpu::Origin3d::ZERO,
+            origin: wgpu::Origin3d { x: 0, y, z: 0 },
             aspect: wgpu::TextureAspect::All,
         },
         bytes,
         wgpu::TexelCopyBufferLayout {
             offset: 0,
-            bytes_per_row: Some(texel * size.width),
-            rows_per_image: Some(size.height),
+            bytes_per_row: Some(texel * width),
+            rows_per_image: Some(rows),
         },
-        extent(size.width, size.height),
+        extent(width, rows),
     );
 }
 

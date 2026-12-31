@@ -106,7 +106,8 @@ impl Renderer {
         let maps = self.ray_shade.maps.as_ref()?;
         let (objects, materials) = self.draw_buffers.shade_buffers();
         let lightmaps = self.lightmaps.binding();
-        let sky = self.sky_reflection.view(self.skybox_texture.as_deref());
+        let own = || self.sky_reflection.view(self.skybox_texture.as_deref());
+        let sky = self.sky_fade.view().unwrap_or_else(own);
         let key = (
             [
                 self.lighting_buffer.clone(),

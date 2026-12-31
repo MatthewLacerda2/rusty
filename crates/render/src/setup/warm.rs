@@ -16,6 +16,7 @@ impl Renderer {
         let mut all = self.post_passes.lazy_computes();
         all.extend(self.hiz.lazy_computes());
         all.push(self.grass_cull.lazy_compute());
+        all.push(self.sky_blend.lazy_compute());
         all.extend(self.particle_renderer.gpu.lazy_computes());
         all
     }

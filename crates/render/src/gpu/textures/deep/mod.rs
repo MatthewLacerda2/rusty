@@ -66,10 +66,21 @@ pub(super) fn linear_texels(import: &TextureSettings, image: &DynamicImage) -> O
 pub(super) fn upload(
     (device, writes): (&wgpu::Device, crate::gpu::ops::Writes),
     label: &str,
-    ((width, height), texels): ((u32, u32), &[u8]),
+    (size, texels): ((u32, u32), &[u8]),
     levels: u32,
 ) -> wgpu::Texture {
-    let texture = device.counted_texture(&wgpu::TextureDescriptor {
+    let texture = blank(device, label, size, levels);
+    super::write_base(writes, &texture, texels, 8);
+    texture
+}
+
+pub(super) fn blank(
+    device: &wgpu::Device,
+    label: &str,
+    (width, height): (u32, u32),
+    levels: u32,
+) -> wgpu::Texture {
+    device.counted_texture(&wgpu::TextureDescriptor {
         label: Some(label),
         size: extent(width, height),
         mip_level_count: levels,
@@ -78,9 +89,7 @@ pub(super) fn upload(
         format: DEEP_FORMAT,
         usage: super::usage(levels),
         view_formats: &[],
-    });
-    super::write_base(writes, &texture, texels, 8);
-    texture
+    })
 }
 
 #[cfg(test)]

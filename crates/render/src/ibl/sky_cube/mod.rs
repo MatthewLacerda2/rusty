@@ -1,9 +1,11 @@
 //! The sky as the default reflection probe, as in Unity. For fixed settings `procedural_sky` is
 //! affine in the ambient, so a cube holds two terms and an ambient change never rebakes.
 
+mod fade;
 mod gpu;
 mod spare;
 
+pub(crate) use fade::{Blend, Drawn, SkyFade};
 pub(crate) use spare::SpareGroup;
 
 use crate::gpu::shaders::ShaderRegistry;
@@ -94,6 +96,20 @@ impl SkyReflection {
             current: 0,
             panorama: None,
         }
+    }
+
+    /// The panorama's cube, if it is `texture`'s under `look`: a fade draws on with it.
+    fn give_cube(&mut self, texture: &wgpu::Texture, look: [f32; 4]) -> Option<gpu::Cube> {
+        let same = |held: &mut Panorama| held.texture == *texture && held.look == look;
+        self.panorama.take_if(same).map(|held| held.cube)
+    }
+
+    fn take_cube(&mut self, texture: wgpu::Texture, cube: gpu::Cube, look: [f32; 4]) {
+        self.panorama = Some(Panorama {
+            texture,
+            cube,
+            look,
+        });
     }
 
     pub(crate) fn view(&self, panorama: Option<&GpuTexture>) -> &wgpu::TextureView {
