@@ -79,7 +79,7 @@ fn lit(in: VertexIn, b: SurfaceBase) -> SurfaceLayers {
         let read = mapping::sample_normal(t_normal, s_normal, maps, N, facing_tangent(in.world_tangent, b.behind));
         N = read.normal;
         let level = mapping::normal_level(t_normal, maps);
-        specular_kernel += specular_aa::map_kernel(m.use_normal_map, m.normal_variance, read.length, level);
+        specular_kernel += specular_aa::map_kernel(m.use_normal_map, m.normal_variance, read.length, level, m.normal_scale);
     }
     let V = normalize(camera.camera_pos - in.world_position);
 

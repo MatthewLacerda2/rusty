@@ -51,7 +51,6 @@ pub(crate) fn detail_uniform(c: &MaterialAsset) -> DetailUniform {
         detail_smoothness_scale: scale(d.smoothness_scale),
         use_detail_mask: u32::from(d.mask.is_some()),
         detail_shift_per_object: u32::from(d.shift_per_object && c.uv_mapping == UvMapping::Uv0),
-        _pad: 0,
     }
 }
 

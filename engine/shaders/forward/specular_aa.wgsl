@@ -39,12 +39,15 @@ fn texture_kernel(length: f32, level: f32) -> f32 {
 }
 
 // What a normal map read at `level` adds to α²: from the record's `table` for BC5, else from the
-// sample's `length`.
-fn map_kernel(flag: u32, table: vec4<u32>, length: f32, level: f32) -> f32 {
+// sample's `length`, times `scale`².
+fn map_kernel(flag: u32, table: vec4<u32>, length: f32, level: f32, scale: f32) -> f32 {
+    var k = 0.0;
     if (flag == 2u) {
-        return table_kernel(table, level);
+        k = table_kernel(table, level);
+    } else {
+        k = texture_kernel(length, level);
     }
-    return texture_kernel(length, level);
+    return min(k * scale * scale, THRESHOLD * THRESHOLD);
 }
 
 // What a BC5 normal map adds to α² at `level`, from its record's table (`VarianceTable`: level

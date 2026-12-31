@@ -69,3 +69,33 @@ fn gpu_a_wet_decal_catches_the_lamps_highlight() {
         "no highlight on the wet patch: {shiny:?} vs dry {matte:?}"
     );
 }
+
+#[test]
+fn gpu_a_decals_normal_map_is_read_at_its_materials_scale() {
+    let Some(mut renderer) = headless_or_skip(96, 96) else {
+        return;
+    };
+    let path = rusty_test_support::temp::dir().join("rusty_3349_decal_n.png");
+    let lean = image::RgbaImage::from_pixel(4, 4, image::Rgba([218, 128, 218, 255]));
+    lean.save(&path).unwrap();
+    let mut drawn = |map: bool, normal_scale: f32| {
+        let mut scene = stage(grey(0.5), 0.0);
+        lamp(&mut scene, 3.0);
+        let stamped = MaterialAsset {
+            normal_map: map.then(|| path.to_string_lossy().into_owned().into()),
+            normal_scale,
+            ..grey(0.5)
+        };
+        scene.materials.insert("dent".into(), stamped);
+        let spec = DecalSpec {
+            material: Some("dent".into()),
+            ..DecalSpec::default()
+        };
+        stamp(&mut scene, Vec3::Y, spec);
+        centre(&mut renderer, &scene, false).0
+    };
+    let (none, zero, one) = (drawn(false, 1.0), drawn(true, 0.0), drawn(true, 1.0));
+    let apart = |a: [i32; 3], b: [i32; 3]| (a[0] - b[0]).abs();
+    assert!(apart(one, none) > 6, "the control: {one:?} vs {none:?}");
+    assert!(apart(zero, none) <= 1, "0 leaves it: {zero:?} vs {none:?}");
+}

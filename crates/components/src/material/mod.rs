@@ -30,6 +30,9 @@ use surface::{default_ior, default_one, white};
 pub use surface::{BlendMode, RefractionModel, RenderFace, RenderMode};
 pub use temporal::{TaaReactive, MAX_REACTIVE};
 
+/// The most `normal_scale` steepens a normal map: HDRP's top.
+pub const NORMAL_SCALE_MAX: f32 = 8.0;
+
 /// How far `sorting_priority` reaches either way: HDRP's `HDRenderQueue.sortingPriorityRange`.
 pub const SORTING_PRIORITY_RANGE: i32 = 50;
 
@@ -56,6 +59,9 @@ pub struct MaterialAsset {
     pub roughness_map: Option<MapRef>,
     #[serde(default)]
     pub normal_map: Option<MapRef>,
+    /// Unity's *Normal Map → Scale*.
+    #[serde(default = "default_one")]
+    pub normal_scale: f32,
     #[serde(default)]
     pub emissive: [f32; 3],
     #[serde(default)]
@@ -160,6 +166,13 @@ impl MaterialAsset {
 
     pub fn receives_ssr(&self) -> bool {
         self.receive_ssr.unwrap_or(!self.is_transparent())
+    }
+
+    pub fn normal_amount(&self) -> f32 {
+        match self.normal_scale.is_nan() {
+            true => 0.0,
+            false => self.normal_scale.clamp(0.0, NORMAL_SCALE_MAX),
+        }
     }
 
     pub fn occlusion_amount(&self) -> f32 {

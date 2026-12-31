@@ -20,6 +20,8 @@ pub(crate) mod visibility;
 
 #[cfg(test)]
 mod inactive_parent_tests;
+#[cfg(test)]
+mod normal_scale_gpu_tests;
 
 #[cfg(test)]
 pub(crate) use lighting::scene_ambient;

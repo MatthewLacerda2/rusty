@@ -41,7 +41,7 @@ fn material_data_matches_wgsl_layout() {
     let mapping = members!(MappingUniform, mapping;
         uv_st, uv_mapping, world_scale, blend_sharpness,
     );
-    let tail = members!(MaterialData, 0; normal_variance, dielectric_reflectance);
+    let tail = members!(MaterialData, 0; normal_variance, dielectric_reflectance, normal_scale);
     let detail = members!(DetailUniform, offset_of!(MaterialData, detail);
         detail_st, use_detail_map, detail_world_scale, detail_albedo_scale,
         detail_normal_scale, detail_smoothness_scale, use_detail_mask,

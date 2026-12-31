@@ -2,6 +2,7 @@ use super::field::{no_hint, SurfaceField, SurfaceKind, SurfaceValue};
 use rusty_components::{
     BlendMode, MaterialAsset, RefractionModel, TaaReactive, SORTING_PRIORITY_RANGE,
 };
+use rusty_scene::rules::material::NORMAL_SCALE_RANGE;
 
 fn transparent(m: &MaterialAsset) -> bool {
     m.is_transparent()
@@ -125,6 +126,16 @@ pub static SURFACE_FIELDS: &[SurfaceField] = &[
         get: |m| SurfaceValue::Color(m.specular_color),
         hint: no_hint,
         put: |m, v| m.specular_color = color(v),
+    },
+    SurfaceField {
+        key: "normal_scale",
+        api: "NormalScale",
+        label: "Normal Scale",
+        kind: SurfaceKind::Number(NORMAL_SCALE_RANGE),
+        shown: |m| m.normal_map.is_some(),
+        get: |m| SurfaceValue::Number(m.normal_scale),
+        hint: no_hint,
+        put: |m, v| m.normal_scale = number(v),
     },
     SurfaceField {
         key: "occlusion_strength",
