@@ -2,8 +2,13 @@
 
 Both sides are parsed and compared, so a comment or a reordering adds nothing. A member whose
 own `[dependencies]`, `[dev-dependencies]` or `[features]` differ runs its tests and those of the
-crates that depend on it, by the workspace's manifests. Everything else runs everything, and so
-does `Cargo.lock` (`gate_plan.FALLBACK` holds that): the root's manifest, a member added or
+crates that depend on it, by the workspace's manifests. In the root's, a member's own
+`[profile.<any>.package.<member>]` whose `opt-level` or `debug` differ runs that member's tests
+alone: the two change how fast it runs and what a backtrace shows, not what it computes. What
+the tables may say, `tests/test_dev_profile.py` holds, in `quick-gates`. Everything else runs
+everything, and so does `Cargo.lock` (`gate_plan.FALLBACK` holds that): the rest of the root's
+manifest (a profile's own keys, `"*"`, an outside crate's table, a spec that is not a member's
+plain name, any other key of a member's), a member added or
 removed, any other table of a member, a side that cannot be read, and **what an outside crate is
 asked to build** (its `features`, `default-features`, a `crate/feature` in `[features]`). Cargo
 unifies features over the whole build, so that reaches crates that do not depend on the one
@@ -24,6 +29,8 @@ TABLES = ("dependencies", "dev-dependencies")
 #: The keys of a dependency entry that are compared; a change to any other is not understood.
 ASKS = ("features", "default-features")
 KNOWN = {"workspace", "optional", *ASKS}
+#: The keys of a member's profile table that do not change what it computes.
+SPEED = {"opt-level", "debug"}
 
 
 def parsed(text: str | None) -> dict | None:
@@ -79,6 +86,36 @@ def seeds(old: dict, new: dict, crate: str, members: set[str]) -> set[str] | Non
     return out
 
 
+def split_speeds(manifest: dict, members: set[str]) -> tuple[dict, dict[tuple[str, str], dict]]:
+    """The root's manifest without its members' `SPEED` keys, and those keys by (profile, member).
+    A table left with nothing says nothing, so it is dropped: one added or removed for its
+    speed alone leaves the rest the same."""
+    speeds, profiles = {}, {}
+    for profile, table in manifest.get("profile", {}).items():
+        packages = {}
+        for name, keys in table.get("package", {}).items():
+            if name in members:
+                speeds[profile, name] = {k: v for k, v in keys.items() if k in SPEED}
+                keys = {k: v for k, v in keys.items() if k not in SPEED}
+            if keys or name not in members:
+                packages[name] = keys
+        rest = {k: v for k, v in table.items() if k != "package"}
+        if packages:
+            rest["package"] = packages
+        if rest:
+            profiles[profile] = rest
+    return {**manifest, "profile": profiles}, speeds
+
+
+def sped(old: dict, new: dict, members: set[str]) -> set[str] | None:
+    """The members whose speed alone the change to the root's manifest sets; `None` when it
+    holds anything else."""
+    (rest, before), (other, after) = split_speeds(old, members), split_speeds(new, members)
+    if rest != other:
+        return None
+    return {key[1] for key in before.keys() | after.keys() if before.get(key, {}) != after.get(key, {})}
+
+
 def edges(manifest: dict) -> tuple[set[str], set[str]]:
     """The packages a manifest names: those its library links, and those only its tests do."""
     linked, tested = set(), set()
@@ -121,9 +158,9 @@ def runs(path: str, old: str | None, new: str | None, members: dict[str, str],
         return None
     if a == b:
         return set()
-    if not directory:  # the root's: its own features and the workspace's tables
-        return None
     try:
+        if not directory:  # the root's: its own features and the workspace's tables run everything
+            return sped(a, b, set(members.values()))
         start = seeds(a, b, members[directory], set(members.values()))
     except (AttributeError, TypeError):  # not the shape of a manifest
         return None

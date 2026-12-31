@@ -41,6 +41,13 @@ class Planned(unittest.TestCase):
         jobs = [{"name": planned.GATE, "steps": [{"name": planned.line([MANIFEST], False)}]}]
         self.assertIsNone(planned.refusal(jobs, [MANIFEST]))
 
+    def test_a_members_speed_runs_its_tests_and_no_others(self):
+        speed = "[profile.dev.package.rusty-time]\nopt-level = 2\ndebug = false\n"
+        ran = gate_manifest.runs("Cargo.toml", "", speed, MEMBERS, {"rusty-core": ({"rusty-time"}, set())})
+        p = gate_plan.plan(["Cargo.toml"], MEMBERS, CI, sources=SOURCES, manifests={"Cargo.toml": ran})
+        self.assertEqual((p.fallback, p.crates, p.readers, p.smoke), (None, ["rusty-time"], [], None))
+        self.assertIn("quick-gates", names(p))  # `test_dev_profile.py` is in it
+
     def test_one_that_cannot_be_narrowed_runs_everything(self):
         self.assertIn("a manifest", plan({}).fallback)
 

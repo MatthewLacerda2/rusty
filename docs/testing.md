@@ -1017,11 +1017,36 @@ nothing in seconds, headless. Coders, reviewers and CI prove a change on one ins
 of rebuilding a scene from cubes each time, and a PR's `Looked at` line names the
 game and the shots it looked at. **A game is a signal its coder picks, not a gate**: neither
 `make gates` nor a pull request's CI plays one, unless the diff changes the game, the
-generator or the code that plays them (then `grove`, the heaviest). Read *What it is for* below and play the one that covers the change
+generator or the code that plays them (then `grove`, the heaviest). Read *Which game proves which part* below and play the one that covers the change
 (`make game-test NAME=<game>`): a navigation change plays no visual game, a probe change no
 puzzle. The `Looked at` line names it, or says why none fits, and the reviewer checks the
 choice. The full run of `main` (`make full-run`) plays them all. Each lives in a folder under `games/`, and only its
 recipe and scripts are committed; the project is regenerable output.
+
+### Which game proves which part
+
+Find the part you change, play that game, and write down what it tested. It is guidance: which
+game shows a change is a judgement, and the table after it says what each one holds.
+
+| Engine part | Test in |
+|---|---|
+| Reflections, lamps, moving objects, light leaks | `lab` |
+| Lighting bakes, probes, glass | `showroom`, `lab` |
+| Realtime GI | `lab`, `city`; `grove` for foliage in it |
+| Anti-aliasing | `taa` |
+| Particles | `sparks` |
+| Foliage, wind, grass, levels of detail | `grove` |
+| Streaming, culling, big scenes | `city` |
+| Physics, joints, ragdolls, damage, decals | `topple` |
+| AI, navigation, shooting, character control | `arena` |
+| Input, UI, sound, spawning | `tetris`, `runner`, `fruit` |
+
+No game plays skinned animation, or draws fog, a skybox or SSIL: a change there says so and is
+looked at in a scene of its own. A renderer change can also move a budget outside its game:
+`tests/gpu/stills/budgets.rs` (*A still scene's budget*), which `cargo nextest run --features dev
+-E 'test(stills)'` runs.
+
+### What each game holds
 
 | Game | What it is for |
 |---|---|

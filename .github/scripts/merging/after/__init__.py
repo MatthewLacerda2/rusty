@@ -1,4 +1,4 @@
-"""After a merge: the scoped mutation run its coder asked for (#1934).
+"""After a merge: the scoped mutation run its description asks for (#1934).
 
 Mutation is a signal, never a gate (CLAUDE.md, *Gates vs. signals*), but in a
 batch it was costing the gates. Every cloud coder dispatched
@@ -9,13 +9,13 @@ them, each gating run waiting 20-40 minutes to start with eight pull requests
 in the merge queue. GitHub cannot rank one workflow over another, and the
 workflow's one-run-per-branch group could only cap a branch, never the account.
 
-So the coder **asks** and the queue **dispatches, after the merge**:
+So the orchestrator or the operator **asks**, never the coder, and the queue
+**dispatches, after the merge**:
 
 - **The ask is a line in the description**, `Mutation: diff` or
   `Mutation: <globs>` ([`ask.requested`]), the globs by spaces or
-  commas, passed as written to `mutants-scope.py`, which splits them (#2201). A line rather than a label, so a
-  coder with no label tools can still ask; an absent or unreadable one asks
-  for nothing.
+  commas, passed as written to `mutants-scope.py`, which splits them (#2201). A line
+  rather than a label, since it carries the scope; an absent or unreadable one asks for nothing.
 - **The run is on `main`, at the squash commit** ([`ask.inputs`]): `diff`
   becomes the commit's own Rust change against its parent (the
   `mutants-scope.py` rules, `--commit`), which is the branch's diff as it

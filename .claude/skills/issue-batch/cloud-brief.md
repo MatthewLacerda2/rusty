@@ -292,8 +292,8 @@ Beyond what changed, why, the effect and the decisions:
   none were flagged. A flagged shader grew past 10% compiled: name the desktop timing
   it needs under *For a human*. A signal: it never blocks a ready.
 - **A change that is visible or plays differently is proved on the test game
-  that covers it.** No gate plays one for you, nor does CI: read what each is for
-  (`docs/testing.md`, *Test games*), pick the one that fits, play it with
+  that covers it.** No gate plays one for you, nor does CI: find the part you change in
+  `docs/testing.md`, *Which game proves which part*, play its game with
   `make game-test NAME=<game>`, and name the game and its shots in the `Looked at` line. If
   no game covers it, say why; adding one is adding a `games/<name>/` folder plus its line
   in `tests/gpu/test_games/mod.rs`.
