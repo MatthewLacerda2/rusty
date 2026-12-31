@@ -107,6 +107,9 @@ impl Renderer {
         self.materials
             .release_entities(scene.id(), |id| overrides.has(id) || held(id));
 
+        if self.follow_sky_fade(scene) {
+            return;
+        }
         if !scene.skybox_path.is_empty() && self.skybox_path != scene.skybox_path {
             self.note_map(scene.id(), &scene.skybox_path);
             let path = scene.skybox_path.clone();
@@ -120,6 +123,7 @@ impl Renderer {
         } else if !scene.skybox_path.is_empty() && self.notes_due() {
             self.note_map(scene.id(), &scene.skybox_path);
         }
+        self.drop_faded_skies(scene);
     }
 
     pub(crate) fn sky_panorama(&self) -> &GpuTexture {

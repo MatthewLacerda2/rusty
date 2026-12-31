@@ -178,6 +178,7 @@ fn run_frame<F: Frontend>(
     let step = Step::of(&mut shell.ticks, &mut shell.renderer.draw_poses);
     let transition = frontend.advance(game, step, delta_time);
     frame::load::warm::warm_load(&mut shell.renderer, game);
+    frame::load::sky::load_sky(&mut shell.renderer, game);
     if let Some(clipboard) = shell.clipboard.as_mut() {
         input::clipboard::apply_request(clipboard, &mut game.input().borrow_mut());
     }

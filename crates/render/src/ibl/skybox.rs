@@ -1,4 +1,6 @@
+use super::sky_cube::Drawn;
 use crate::gpu::mesh::vertex_layout;
+use crate::gpu::ops::CountedDevice as _;
 use crate::gpu::pipelines::cache::CachedDevice as _;
 use crate::gpu::pipelines::{velocity_target, LazyPipeline};
 use crate::gpu::shaders::ShaderRegistry;
@@ -10,12 +12,28 @@ use wgpu::util::DeviceExt;
 /// Bind group indices: camera + lighting, then the panorama texture.
 const CAMERA: u32 = 0;
 const SKY: u32 = 1;
+/// A fade's third group: which sky it is.
+const LAYER: u32 = 2;
 
 struct SkyKind {
     label: &'static str,
     shader: wgpu::ShaderModule,
     layout: wgpu::PipelineLayout,
+    blend: wgpu::BlendState,
 }
+
+/// The blend constant's share of the sky drawn, the rest what is there.
+const SHARED: wgpu::BlendState = {
+    let part = wgpu::BlendComponent {
+        src_factor: wgpu::BlendFactor::Constant,
+        dst_factor: wgpu::BlendFactor::OneMinusConstant,
+        operation: wgpu::BlendOperation::Add,
+    };
+    wgpu::BlendState {
+        color: part,
+        alpha: part,
+    }
+};
 
 impl SkyKind {
     fn pipeline(
@@ -26,7 +44,7 @@ impl SkyKind {
     ) -> wgpu::RenderPipeline {
         let colour = Some(wgpu::ColorTargetState {
             format,
-            blend: Some(wgpu::BlendState::REPLACE),
+            blend: Some(self.blend),
             write_mask: wgpu::ColorWrites::ALL,
         });
         let targets = [
@@ -82,6 +100,32 @@ fn box_layout(
     })
 }
 
+/// Colour alone, with velocity, with the surface targets too; and the layout of [`LAYER`].
+fn fade_pipelines(
+    device: &wgpu::Device,
+    [camera_lighting, texture]: [&wgpu::BindGroupLayout; 2],
+    format: wgpu::TextureFormat,
+    registry: &mut ShaderRegistry,
+) -> ([LazyPipeline; 3], wgpu::BindGroupLayout) {
+    let uniform = crate::gpu::layout_entries::uniform_entry(0, wgpu::ShaderStages::FRAGMENT);
+    let layer = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("Sky Fade"),
+        entries: &[uniform],
+    });
+    let label = "Sky Fade Pipeline";
+    let kind = std::sync::Arc::new(SkyKind {
+        label,
+        shader: registry.load(device, "sky/fade.wgsl", "Sky Fade Shader"),
+        layout: box_layout(device, label, &[camera_lighting, texture, &layer]),
+        blend: SHARED,
+    });
+    let pipelines = [(false, false), (true, false), (true, true)].map(|targets| {
+        let kind = kind.clone();
+        LazyPipeline::new(device, move |device| kind.pipeline(device, format, targets))
+    });
+    (pipelines, layer)
+}
+
 #[derive(Clone, Copy)]
 pub(crate) struct SkyTargets {
     pub velocity: bool,
@@ -92,6 +136,8 @@ pub struct SkyboxRenderer {
     pipeline: wgpu::RenderPipeline,
     gradient_pipeline: wgpu::RenderPipeline,
     velocity: [[LazyPipeline; 2]; 2],
+    fade: [LazyPipeline; 3],
+    fade_layout: wgpu::BindGroupLayout,
     vertex_buffer: wgpu::Buffer,
     index_buffer: wgpu::Buffer,
     num_indices: u32,
@@ -113,11 +159,13 @@ impl SkyboxRenderer {
                 "Skybox Pipeline",
                 &[camera_lighting_layout, texture_layout],
             ),
+            blend: wgpu::BlendState::REPLACE,
         };
         let gradient = SkyKind {
             label: "Sky Gradient Pipeline",
             shader: registry.load(device, "sky_gradient.wgsl", "Sky Gradient Shader"),
             layout: box_layout(device, "Sky Gradient Pipeline", &[camera_lighting_layout]),
+            blend: wgpu::BlendState::REPLACE,
         };
         let pipeline = panorama.pipeline(device, texture_format, (false, false));
         let gradient_pipeline = gradient.pipeline(device, texture_format, (false, false));
@@ -130,12 +178,16 @@ impl SkyboxRenderer {
                 })
             })
         });
+        let layouts = [camera_lighting_layout, texture_layout];
+        let (fade, fade_layout) = fade_pipelines(device, layouts, texture_format, registry);
         let (vertex_buffer, index_buffer, num_indices) = Self::create_box_buffers(device);
 
         Self {
             pipeline,
             gradient_pipeline,
             velocity,
+            fade,
+            fade_layout,
             vertex_buffer,
             index_buffer,
             num_indices,
@@ -143,7 +195,7 @@ impl SkyboxRenderer {
     }
 
     pub(crate) fn lazy_pipelines(&self) -> impl Iterator<Item = &LazyPipeline> {
-        self.velocity.iter().flatten()
+        self.velocity.iter().flatten().chain(&self.fade)
     }
 
     fn create_box_buffers(device: &wgpu::Device) -> (wgpu::Buffer, wgpu::Buffer, u32) {
@@ -173,6 +225,42 @@ impl SkyboxRenderer {
         render_pass.set_bind_group(CAMERA, camera_lighting_bind_group, &[]);
         render_pass.set_bind_group(SKY, &skybox_texture.bind_group, &[]);
         self.draw_box(render_pass);
+    }
+
+    pub(crate) fn fade_group(
+        &self,
+        device: &wgpu::Device,
+        buffer: &wgpu::Buffer,
+    ) -> wgpu::BindGroup {
+        device.counted_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("Sky Fade"),
+            layout: &self.fade_layout,
+            entries: &[crate::gpu::bind_entry(0, buffer.as_entire_binding())],
+        })
+    }
+
+    pub(crate) fn draw_fade<'a>(
+        &'a self,
+        render_pass: &mut wgpu::RenderPass<'a>,
+        globals: &'a wgpu::BindGroup,
+        skies: impl Iterator<Item = Drawn<'a>>,
+        targets: SkyTargets,
+    ) {
+        let targets = usize::from(targets.velocity) * (1 + usize::from(targets.surface));
+        render_pass.set_pipeline(self.fade[targets].get());
+        render_pass.set_bind_group(CAMERA, globals, &[]);
+        for sky in skies {
+            let share = f64::from(sky.share);
+            render_pass.set_blend_constant(wgpu::Color {
+                r: share,
+                g: share,
+                b: share,
+                a: share,
+            });
+            render_pass.set_bind_group(SKY, &sky.texture.bind_group, &[]);
+            render_pass.set_bind_group(LAYER, sky.group, &[]);
+            self.draw_box(render_pass);
+        }
     }
 
     fn pick<'a>(

@@ -1,3 +1,7 @@
+mod fade;
+
+pub use fade::{Sky, SkyFade, MOST_SKIES};
+
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
 

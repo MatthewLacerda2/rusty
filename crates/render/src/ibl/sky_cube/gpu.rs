@@ -10,7 +10,7 @@ use crate::GpuTexture;
 /// HDR, so a bright panorama keeps its range in a reflection.
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 /// Mirrors `@workgroup_size(8, 8, 1)` in `engine/shaders/sky/prefilter.wgsl`.
-const GROUP: u32 = 8;
+pub(super) const GROUP: u32 = 8;
 
 pub(super) fn mip_count() -> u32 {
     reflection_prefilter::mip_count(SKY_FACE)
@@ -27,7 +27,7 @@ pub(super) struct Cube {
     #[cfg(test)]
     pub(super) texture: wgpu::Texture,
     pub(super) view: wgpu::TextureView,
-    mips: Vec<wgpu::TextureView>,
+    pub(super) mips: Vec<wgpu::TextureView>,
 }
 
 impl Cube {

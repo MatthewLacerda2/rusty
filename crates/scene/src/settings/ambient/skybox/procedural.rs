@@ -12,21 +12,24 @@ use crate::{Sh9, SkySettings};
 const SAMPLES: usize = 4096;
 
 // The sky is affine in the ambient colour (`a·colour + b`), so projections under white and
-// black give any colour's SH: the last settings and their `(a, b)`.
-static PROJECTED: Mutex<Option<(SkySettings, Sh9, Sh9)>> = Mutex::new(None);
+// black give any colour's SH: the last settings drawn, oldest first, and their `(a, b)`.
+static PROJECTED: Mutex<Vec<(SkySettings, Sh9, Sh9)>> = Mutex::new(Vec::new());
 
 pub(super) fn radiance(sky: &SkySettings, color: Vec3) -> Sh9 {
     let mut kept = PROJECTED.lock().unwrap_or_else(|e| e.into_inner());
-    let (a, b) = match &*kept {
-        Some((at, a, b)) if at == sky => (*a, *b),
-        _ => {
+    let (a, b) = match kept.iter().find(|(at, ..)| at == sky) {
+        Some((_, a, b)) => (*a, *b),
+        None => {
             let white = project(sky, Vec3::ONE);
             let b = project(sky, Vec3::ZERO);
             let mut a = white;
             for (c, z) in a.coeffs.iter_mut().zip(b.coeffs) {
                 *c = (Vec3::from(*c) - Vec3::from(z)).to_array();
             }
-            *kept = Some((*sky, a, b));
+            if kept.len() == crate::MOST_SKIES {
+                kept.remove(0);
+            }
+            kept.push((*sky, a, b));
             (a, b)
         }
     };

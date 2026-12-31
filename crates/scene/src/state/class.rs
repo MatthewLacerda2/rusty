@@ -15,7 +15,7 @@ pub enum Class {
     Follow,
     /// Whether an edit landed since the editor looked (`scene::edits`).
     Edits,
-    /// Edit mode's request of the next frame; dropped by Play, Stop, any load.
+    /// Asked for, not yet done; dropped by Play, Stop, any load.
     Request,
 }
 

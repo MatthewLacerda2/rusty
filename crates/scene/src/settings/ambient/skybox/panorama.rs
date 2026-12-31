@@ -17,8 +17,7 @@ use rusty_core::fs::freshness::Freshness;
 use rusty_core::fs::written::Stale;
 use rusty_core::project;
 
-/// Enough for the editor.
-const KEPT: usize = 4;
+const KEPT: usize = 2 * crate::MOST_SKIES;
 
 type Key = (PathBuf, u64, TextureSettings);
 
@@ -129,20 +128,21 @@ fn projected(memo: &Memo, path: &str) -> Option<(PathBuf, Option<Sh9>)> {
 }
 
 /// Decodes unlocked: the frame thread waits on neither.
-pub(crate) fn prepare(path: &str) {
-    with_memo(|memo| prepare_in(memo, path));
+pub(crate) fn prepare(path: &str) -> bool {
+    with_memo(|memo| prepare_in(memo, path))
 }
 
-fn prepare_in(memo: &Memo, path: &str) {
+fn prepare_in(memo: &Memo, path: &str) -> bool {
     let Some(key) = key(path) else {
-        return;
+        return false;
     };
     let lock = || memo.projected.lock().unwrap_or_else(|e| e.into_inner());
-    if lock().iter().any(|(k, _)| *k == key) {
-        return;
+    if let Some((_, sh)) = lock().iter().find(|(k, _)| *k == key) {
+        return sh.is_some();
     }
     let sh = counted_decode(memo, &key);
     keep(&mut lock(), key, sh);
+    sh.is_some()
 }
 
 fn key(path: &str) -> Option<Key> {

@@ -7,18 +7,32 @@ mod procedural;
 
 use glam::Vec3;
 
-use crate::{Scene, Sh9};
+use crate::{Scene, Sh9, SkySettings, SkyboxSettings};
 
 pub use panorama::AMBIENT_TEXEL_CAP;
 pub(super) use panorama::{is_projected, prepare};
 
 pub(super) fn sky_radiance(scene: &Scene, color: Vec3) -> Sh9 {
-    if !scene.skybox_path.is_empty() {
-        if let Some(sh) = panorama::radiance(&scene.skybox_path) {
-            return scene.skybox.lit(&sh);
+    if !scene.sky_fades() {
+        return light((&scene.skybox_path, &scene.skybox), (&scene.sky, color));
+    }
+    let mut sum = Sh9::zero();
+    for (sky, weight) in scene.drawn_skies() {
+        let sh = light((&sky.path, &sky.look), (&sky.procedural, sky.ambient));
+        for (s, c) in sum.coeffs.iter_mut().zip(sh.coeffs) {
+            *s = (Vec3::from(*s) + Vec3::from(c) * weight).to_array();
         }
     }
-    procedural::radiance(&scene.sky, color)
+    sum
+}
+
+fn light((path, look): (&str, &SkyboxSettings), (sky, color): (&SkySettings, Vec3)) -> Sh9 {
+    if !path.is_empty() {
+        if let Some(sh) = panorama::radiance(path) {
+            return look.lit(&sh);
+        }
+    }
+    procedural::radiance(sky, color)
 }
 
 #[cfg(test)]

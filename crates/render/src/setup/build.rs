@@ -28,6 +28,7 @@ pub(crate) struct GlobalBindings {
     pub lightmaps: Lightmaps,
     pub reflection_probes: ProbeArray,
     pub sky_reflection: SkyReflection,
+    pub sky_blend: crate::ibl::sky_cube::Blend,
     pub fog_volume: SharedVolume,
     /// The sampler group 0 reads its cubes, lightmap pages and fog volume through.
     pub linear_clamp: wgpu::Sampler,
@@ -209,6 +210,7 @@ fn create_global_bindings(
         lightmaps,
         reflection_probes,
         sky_reflection,
+        sky_blend: crate::ibl::sky_cube::Blend::new(device, registry),
         fog_volume,
         linear_clamp,
     }

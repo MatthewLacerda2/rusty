@@ -227,6 +227,9 @@ mod scene_load_probe_tests;
 #[path = "progress_tests.rs"]
 mod scene_load_progress_tests;
 #[cfg(test)]
+#[path = "sky_fade_tests.rs"]
+mod scene_load_sky_fade_tests;
+#[cfg(test)]
 #[path = "start_spawn_tests.rs"]
 mod scene_load_start_spawn_tests;
 #[cfg(test)]
