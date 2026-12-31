@@ -43,6 +43,7 @@ fn broken_corners_are_left_out() {
         vertices: vec![Vec3::ZERO, Vec3::NAN, Vec3::X, Vec3::Y],
         triangles: vec![[0, 1, 2], [0, 2, 9], [0, 2, 3]],
         convex: false,
+        collider: true,
     });
     assert_eq!(walled(&find(&all)).len(), 1);
     let far = Solid::cuboid(Vec3::splat(-3.0e38), Vec3::splat(3.0e38));

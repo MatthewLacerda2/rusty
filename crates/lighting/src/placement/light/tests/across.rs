@@ -75,6 +75,7 @@ fn a_probe_across_a_bent_wall_keeps_off_it_too() {
         let layout = Layout {
             spaces: Spaces::find(&solids, 0.25),
             rays: Rays::build(triangles(&solids)),
+            actors: Vec::new(),
         };
         for spacing in [1.0, 1.5, 2.0] {
             let probes = plan_light_probes(&scene, &layout, floor.as_ref(), spacing, &[]);

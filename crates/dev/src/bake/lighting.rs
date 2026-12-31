@@ -106,6 +106,9 @@ pub(super) fn plan_probes(
         reflection_probes: planned.reflections.len(),
         ..Default::default()
     };
+    if let Some(warning) = many::warning(scene, planned.light.probes().len()) {
+        log::warn!("[Lighting] {warning}");
+    }
     (planned, report)
 }
 
@@ -146,6 +149,7 @@ fn static_solids(scene: &Scene) -> Vec<Solid> {
             vertices: t.vertices,
             triangles: t.triangles,
             convex: t.convex,
+            collider: true,
         });
     let meshes = (BakeScene::gather(scene, &|_, _| None).meshes.into_iter())
         .filter(|m| !solid_collider(m.entity))
@@ -153,6 +157,7 @@ fn static_solids(scene: &Scene) -> Vec<Solid> {
             triangles: opaque_triangles(&m),
             vertices: m.positions,
             convex: false,
+            collider: false,
         });
     colliders.chain(meshes).collect()
 }
@@ -203,6 +208,8 @@ fn auto_place_reflection(
     }
     !plans.is_empty()
 }
+
+mod many;
 
 #[cfg(test)]
 #[path = "lighting_tests.rs"]
