@@ -21,7 +21,7 @@ pub enum Planted {
     List(KeptList),
     /// One `write_buffer`.
     Write,
-    /// A whole texture of [`PLANTED_SIDE`] a side, copied.
+    /// A whole small texture, copied.
     Copy,
 }
 
