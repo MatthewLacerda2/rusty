@@ -99,3 +99,25 @@ fn gpu_a_small_glow_put_out_in_a_lit_place_leaves_the_rest_of_its_light_alone() 
     assert!(before.len() >= 8 && own > 0.01, "{own}");
     assert!(worst < 1.5 * own, "{worst} against {own}");
 }
+
+#[test]
+fn gpu_a_ray_that_misses_during_a_sky_fade_reads_both_skies() {
+    let Some(mut r) = renderer() else {
+        return;
+    };
+    let sky = |name, rgb| rusty_test_support::panorama::fixture(name, rgb, rgb, 0);
+    let mut scene = floor();
+    scene.ambient.mode = rusty_scene::AmbientMode::Skybox;
+    scene.skybox_path = sky("miss_red.png", [200, 20, 20]);
+    scene.begin_sky_fade(&sky("miss_blue.png", [20, 20, 200]), 1.0);
+    scene.sky_loaded(true);
+    scene.tick_sky_fade(0.5);
+    let mut view = ssil::view(&r);
+    frames(&mut r, &mut view, &scene, &above(), SETTLED);
+    let everywhere = (Vec3::splat(-100.0), Vec3::splat(100.0));
+    let (got, n) = mean(&patches(&r, &view), everywhere);
+    let want = scene.drawn_ambient().radiance().at(Vec3::Y);
+    eprintln!("[surface cache] fading sky: {got} of {n}, the ambient {want}");
+    assert!((got - want).abs().max_element() < 0.05 * want.x, "{got}");
+    assert!((want.x - want.z).abs() < 0.01 && want.x > 3.0 * want.y);
+}

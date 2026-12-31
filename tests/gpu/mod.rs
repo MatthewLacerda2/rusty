@@ -64,6 +64,7 @@ mod settle_frames;
 mod shared_mesh_edit;
 mod skinned_shadows_screenshot;
 mod skinning_joint_cap;
+mod sky_fade;
 mod sky_reflection_screenshot;
 mod specular_aa_screenshot;
 mod ssao_screenshot;
