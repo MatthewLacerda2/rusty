@@ -38,7 +38,7 @@ pub use entity::{
 pub use material::{
     BlendMode, DecalBlend, DetailLayer, MaterialAsset, MaterialComponent, RefractionModel,
     RenderFace, RenderMode, TaaReactive, UvMapping, HEIGHT_SCALE_MAX, HEIGHT_STEPS_MAX,
-    HEIGHT_STEPS_MIN, MAX_REACTIVE, SORTING_PRIORITY_RANGE,
+    HEIGHT_STEPS_MIN, MAX_REACTIVE, NORMAL_SCALE_MAX, SORTING_PRIORITY_RANGE,
 };
 pub use mesh::{MeshComponent, MeshRevision, ReceiveGi, ShadowCasting};
 pub use nav::agent::{NavMeshAgentComponent, NavPathStatus, MAX_AVOIDANCE_PRIORITY};

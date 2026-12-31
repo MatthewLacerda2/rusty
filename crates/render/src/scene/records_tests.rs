@@ -129,3 +129,13 @@ fn a_detail_value_edit_rewrites_and_its_map_rekeys() {
         "a new mask binds"
     );
 }
+
+#[test]
+fn a_normal_scale_edit_rewrites_the_record_without_a_rekey() {
+    let base = MaterialAsset::default();
+    let softer = MaterialAsset {
+        normal_scale: 0.5,
+        ..MaterialAsset::default()
+    };
+    assert!(!rekeys(&base, &softer), "it binds nothing");
+}

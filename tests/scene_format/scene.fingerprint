@@ -1133,6 +1133,7 @@ scene.materials{}.metallic_map: option
 scene.materials{}.metallic_map: string
 scene.materials{}.normal_map: option
 scene.materials{}.normal_map: string
+scene.materials{}.normal_scale: f32
 scene.materials{}.occlusion_map: option
 scene.materials{}.occlusion_map: string
 scene.materials{}.occlusion_strength: f32

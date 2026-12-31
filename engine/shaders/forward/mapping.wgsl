@@ -5,7 +5,7 @@
 #define_import_path forward::mapping
 
 #import forward::bindings::{camera, material, s_occlusion, s_specular, s_specular_color, t_occlusion, t_specular, t_specular_color}
-#import forward::maps::{map_factor, stored_normal, unpack_normal}
+#import forward::maps::{map_factor, scale_normal, stored_normal, unpack_normal}
 
 const UV0: u32 = 0u;
 const TRIPLANAR: u32 = 2u;
@@ -197,10 +197,10 @@ fn sample_normal(t: texture_2d<f32>, s: sampler, c: MapCoords, n: vec3<f32>, tan
     if (mapping == UV0) {
         let T = normalize(tangent.xyz);
         let B = cross(n, T) * tangent.w;
-        let sampled = unpack_normal(stored_y);
+        let sampled = scale_normal(unpack_normal(stored_y), m.normal_scale);
         return NormalSample(normalize(mat3x3<f32>(T, B, n) * sampled), stored_length(stored_y));
     }
-    let ty = unpack_normal(stored_y);
+    let ty = scale_normal(unpack_normal(stored_y), m.normal_scale);
     var tx = vec3<f32>(0.0, 0.0, 1.0);
     var tz = vec3<f32>(0.0, 0.0, 1.0);
     var w = vec3<f32>(0.0, 1.0, 0.0);
@@ -208,8 +208,8 @@ fn sample_normal(t: texture_2d<f32>, s: sampler, c: MapCoords, n: vec3<f32>, tan
     if (mapping == TRIPLANAR) {
         let stored_x = stored_normal(lookup(t, s, c.x), signed);
         let stored_z = stored_normal(lookup(t, s, c.z), signed);
-        tx = unpack_normal(stored_x);
-        tz = unpack_normal(stored_z);
+        tx = scale_normal(unpack_normal(stored_x), m.normal_scale);
+        tz = scale_normal(unpack_normal(stored_z), m.normal_scale);
         lengths = vec3<f32>(stored_length(stored_x), lengths.y, stored_length(stored_z));
         w = c.weights;
     }

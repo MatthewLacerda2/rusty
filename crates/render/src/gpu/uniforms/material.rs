@@ -59,6 +59,8 @@ pub(crate) struct MaterialData {
     pub normal_variance: [u32; 4],
     pub dielectric_reflectance: [f32; 4],
     pub detail: DetailUniform,
+    /// `normal_map`'s slope (`MaterialAsset::normal_amount`).
+    pub normal_scale: f32,
     pub level_maps: LevelMapsUniform,
 }
 
@@ -142,7 +144,6 @@ pub(crate) struct DetailUniform {
     pub detail_smoothness_scale: f32,
     pub use_detail_mask: u32,
     pub detail_shift_per_object: u32,
-    pub _pad: u32,
 }
 
 #[repr(C)]

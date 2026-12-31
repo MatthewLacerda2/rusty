@@ -183,6 +183,7 @@ fn record_free(m: &MaterialAsset) -> MaterialAsset {
         metallic: d.metallic,
         roughness: d.roughness,
         emissive: d.emissive,
+        normal_scale: d.normal_scale,
         occlusion_strength: d.occlusion_strength,
         height_scale: d.height_scale,
         height_min_steps: d.height_min_steps,

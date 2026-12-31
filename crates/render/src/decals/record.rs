@@ -86,7 +86,12 @@ pub(crate) fn record(
         forward: axis(Vec3::Z, fade_start.to_radians().cos()),
         color,
         surface: [metallic, roughness, blend.metallic, blend.roughness],
-        fade: [blend.occlusion, fade_end.to_radians().cos(), 0.0, 0.0],
+        fade: [
+            blend.occlusion,
+            fade_end.to_radians().cos(),
+            material.map_or(1.0, MaterialAsset::normal_amount),
+            0.0,
+        ],
         layers,
     }
 }
@@ -102,6 +107,23 @@ mod tests;
 #[cfg(test)]
 mod kind_tests {
     use super::*;
+    use rusty_scene::decal::DecalSpec;
+
+    #[test]
+    fn the_normal_maps_scale_rides_the_record_held_to_its_range() {
+        let decal = Decal::from_hit(Vec3::ZERO, Vec3::Y, DecalSpec::default());
+        let fade = |m: Option<&MaterialAsset>| {
+            record(&decal, &DecalPose::unowned(&decal), m, [NO_LAYER; 4]).fade[2]
+        };
+        let at = |normal_scale: f32| {
+            fade(Some(&MaterialAsset {
+                normal_scale,
+                ..MaterialAsset::default()
+            }))
+        };
+        assert_eq!([at(0.5), at(99.0), at(f32::NAN)], [0.5, 8.0, 0.0]);
+        assert_eq!(fade(None), 1.0);
+    }
 
     #[test]
     fn the_albedo_slot_is_colour_and_the_others_data() {

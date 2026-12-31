@@ -16,6 +16,16 @@ fn unpack_normal(stored: vec3<f32>) -> vec3<f32> {
     return vec3<f32>(xy, sqrt(max(1.0 - dot(xy, xy), 0.0)));
 }
 
+// Unity's `UnpackNormalScale`: a tangent-space normal's slope times `scale`, normalized. 1
+// returns it untouched. A z of 0 (a slope past 45° in both x and y) is held above 0, so
+// scale 0 still leaves the surface's normal.
+fn scale_normal(n: vec3<f32>, scale: f32) -> vec3<f32> {
+    if (scale == 1.0) {
+        return n;
+    }
+    return normalize(vec3<f32>(n.xy * scale, max(n.z, 1e-4)));
+}
+
 // The factor a metallic or roughness map multiplies its scalar by, under its
 // entity flag: 1 when the flag is 0 (no map), the texel's `packed` channel
 // (glTF's blue for metallic, green for roughness) at 1, and its red at 2 (a
