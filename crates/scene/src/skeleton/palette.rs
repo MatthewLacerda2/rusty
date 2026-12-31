@@ -52,6 +52,7 @@ impl Scene {
         for (g, ib) in out.iter_mut().zip(skin.inverse_bind.iter()) {
             *g *= *ib;
         }
+        self.world.count_tick_work(|w| w.skin_palettes_built += 1);
         true
     }
 }

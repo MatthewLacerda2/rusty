@@ -1,6 +1,7 @@
 //! Counts are per thread: two renderers on one thread never nest frames, and a render inside
 //! a frame goes through `Renderer::aside`.
 
+use counts::texture_copy;
 pub use counts::OpCounts;
 pub(crate) use remade::remade;
 pub use remade::KeptList;
@@ -31,6 +32,8 @@ thread_local! {
         buffers_grown: 0,
         pipelines_built: 0,
         lists_remade: 0,
+        texture_copies: 0,
+        texels_copied: 0,
     }) };
 }
 
@@ -95,18 +98,21 @@ pub(crate) trait CountedEncoder {
         to: (&wgpu::Buffer, wgpu::BufferAddress),
         size: impl Into<Option<wgpu::BufferAddress>>,
     );
+    #[track_caller]
     fn counted_copy_texture_to_texture(
         &mut self,
         from: wgpu::TexelCopyTextureInfo<'_>,
         to: wgpu::TexelCopyTextureInfo<'_>,
         size: wgpu::Extent3d,
     );
+    #[track_caller]
     fn counted_copy_texture_to_buffer(
         &mut self,
         from: wgpu::TexelCopyTextureInfo<'_>,
         to: wgpu::TexelCopyBufferInfo<'_>,
         size: wgpu::Extent3d,
     );
+    #[track_caller]
     fn counted_copy_buffer_to_texture(
         &mut self,
         from: wgpu::TexelCopyBufferInfo<'_>,
@@ -151,32 +157,38 @@ impl CountedEncoder for wgpu::CommandEncoder {
         self.copy_buffer_to_buffer(from, from_at, to, to_at, size);
     }
 
+    #[track_caller]
     fn counted_copy_texture_to_texture(
         &mut self,
         from: wgpu::TexelCopyTextureInfo<'_>,
         to: wgpu::TexelCopyTextureInfo<'_>,
         size: wgpu::Extent3d,
     ) {
+        texture_copy(size);
         note(Target::Texture(to.texture), How::Write);
         self.copy_texture_to_texture(from, to, size);
     }
 
+    #[track_caller]
     fn counted_copy_texture_to_buffer(
         &mut self,
         from: wgpu::TexelCopyTextureInfo<'_>,
         to: wgpu::TexelCopyBufferInfo<'_>,
         size: wgpu::Extent3d,
     ) {
+        texture_copy(size);
         note(Target::Buffer(to.buffer), How::Write);
         self.copy_texture_to_buffer(from, to, size);
     }
 
+    #[track_caller]
     fn counted_copy_buffer_to_texture(
         &mut self,
         from: wgpu::TexelCopyBufferInfo<'_>,
         to: wgpu::TexelCopyTextureInfo<'_>,
         size: wgpu::Extent3d,
     ) {
+        texture_copy(size);
         note(Target::Texture(to.texture), How::Write);
         self.copy_buffer_to_texture(from, to, size);
     }

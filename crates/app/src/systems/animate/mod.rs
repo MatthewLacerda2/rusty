@@ -40,7 +40,7 @@ pub(crate) fn animate(world: &mut World, res: &mut Resources) {
                 warp::apply(anim, stepped.warps, (motion, applies), world, origin);
             measured(anim, motion, applies);
             let unknown = skin.and_then(|skin| unknown_bone(anim, skin));
-            let writes = mesh.map(|m| animation::bone_writes(anim, m, graph));
+            let writes = mesh.and_then(|m| animation::bone_writes(anim, m, graph));
             let events = (states, stepped.events);
             let warned = (unknown, idle_warp);
             (events, writes, applies.then_some((motion, model)), warned)
@@ -48,6 +48,9 @@ pub(crate) fn animate(world: &mut World, res: &mut Resources) {
         let Some(((states, crossed), writes, applied, (unknown, idle_warp))) = stepped else {
             continue;
         };
+        if writes.is_some() {
+            s.world.count_tick_work(|w| w.poses_sampled += 1);
+        }
         warn(&s, res, id, (unknown, idle_warp));
         let queue = &mut res.animation_events;
         queue.states.extend(states.into_iter().map(|c| (id, c)));

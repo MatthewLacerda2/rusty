@@ -40,6 +40,9 @@ impl UiLayout {
         // Stable: equal sort orders keep insertion order.
         roots.sort_by_key(|&(order, _)| order);
         let mut layout = Self::default();
+        if !roots.is_empty() {
+            world.count_tick_work(|w| w.ui_layouts_computed += 1);
+        }
         for (_, root) in roots {
             if let Some((node, space)) = root_node(world, root, view) {
                 layout.spaces.insert(root, space);
