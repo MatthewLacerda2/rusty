@@ -65,6 +65,9 @@ class Body(unittest.TestCase):
         self.assertEqual(self.body["name"], "rusty #42 A title")
         self.assertTrue(self.body["enabled"])
 
+    def test_no_connectors_are_attached(self):
+        self.assertIs(self.body["clear_mcp_connections"], True)
+
     def test_the_skill_quotes_the_prompt_the_script_writes(self):
         skill = (SCRIPTS.parent.parent / ".claude/skills/issue-batch/SKILL.md").read_text()
         quoted = routine.PROMPT.format(number="N", brief="<the brief's URL>")
