@@ -1,5 +1,5 @@
 name: board
-# The board audit, weekly (#971): branches with commits and no PR, merged
+# The board audit, on request (#971): branches with commits and no PR, merged
 # branches still standing, branch names off the convention, assignments with
 # no branch or PR, open issues with no type label, open bugs with no `Kind:`
 # line or one their sub-issue parent contradicts (#1173). A signal, never a gate
@@ -7,16 +7,8 @@ name: board
 # on it. The findings go to the run summary. The run goes red only when the
 # audit could not run (exit 2), never on a finding (exit 1), like coverage.yml.
 # Locally: `make board`. The logic and its exceptions: .github/scripts/board.py.
-#
-# Started every Monday by `scheduled.yml` (the one schedule, #2756) with
-# `scheduled=true`.
 on:
   workflow_dispatch:
-    inputs:
-      scheduled:
-        description: Started by scheduled.yml; leave off for a hand run
-        type: boolean
-        default: false
 
 permissions:
   contents: read

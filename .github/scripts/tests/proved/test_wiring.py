@@ -3,8 +3,8 @@
 Text checks over the workflow files: the job and step names `BUILT` reads
 exist, each `changes` job asks and folds the answer into `code`, a broken
 lookup cannot fail `changes`, and every workflow that skips on a push is one
-the scheduler starts every night `main` moved, by a dispatch its built jobs run
-on in full (the only other run that re-saves `main`'s cache; #2756).
+the full run of `main` starts, by a dispatch its built jobs run on in full (the
+only other run that re-saves `main`'s cache).
 """
 
 from __future__ import annotations
@@ -12,8 +12,8 @@ from __future__ import annotations
 import re
 import unittest
 
+import full_run
 import proved_tree
-import scheduled
 from tests import SCRIPTS
 
 
@@ -95,12 +95,11 @@ class Wiring(unittest.TestCase):
                 self.assertIn("&& (github.event_name != 'pull_request' || steps.filter.outputs.decider != 'true')\n",
                               asks)
 
-    def test_the_scheduler_starts_each_workflow_by_a_dispatch_its_built_jobs_run_on(self):
-        nightly = {d.workflow for d in scheduled.NIGHTLY}
+    def test_the_full_run_starts_each_workflow_by_a_dispatch_its_built_jobs_run_on(self):
         for workflow, jobs in proved_tree.BUILT.items():
             text = body(workflow)
             with self.subTest(workflow=workflow):
-                self.assertIn(workflow, nightly)
+                self.assertIn(workflow, full_run.WORKFLOWS)
                 self.assertIn("\n  workflow_dispatch:\n", text)
             for base in jobs:
                 with self.subTest(workflow=workflow, job=base):

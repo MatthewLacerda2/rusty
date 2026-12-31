@@ -29,9 +29,9 @@ SCRIPTS = Path(__file__).resolve().parents[1]
 GATING = ("ci.yml", "lint.yml")
 
 
-#: A gate proves its commit on a fixed proptest seed; the scheduled run explores (#1800):
-#: `scheduled.yml` dispatches with `scheduled=true`, a hand proof run leaves it off (#2756).
-SEED_POLICY = r"(?m)^  PROPTEST_RNG_SEED: \$\{\{ !inputs\.scheduled && '(?P<seed>\d+)' \|\| '' \}\}$"
+#: A gate proves its commit on a fixed proptest seed; the full run of `main` explores (#1800):
+#: `make full-run` dispatches with `random_seed=true`, a proof run leaves it off.
+SEED_POLICY = r"(?m)^  PROPTEST_RNG_SEED: \$\{\{ !inputs\.random_seed && '(?P<seed>\d+)' \|\| '' \}\}$"
 #: The verbs that run proptests and must run them on that seed (#1852).
 PINNED = ("test", "test-one-process")
 #: Made a prerequisite of the verb, so it runs with that verb's variables and exports,
@@ -40,11 +40,11 @@ PROBE = "{verb}: seed-probe\nseed-probe:\n\t@echo \"seed=$$PROPTEST_RNG_SEED\"; 
 
 
 class ProptestSeed(unittest.TestCase):
-    def test_the_gates_fix_it_and_the_scheduled_run_leaves_it_random(self):
+    def test_the_gates_fix_it_and_the_full_run_leaves_it_random(self):
         self.assertRegex((WORKFLOW_DIR / "ci.yml").read_text(), SEED_POLICY)
 
-    def test_a_seed_with_no_scheduled_run_or_no_number_is_flagged(self):
-        for line in ("  PROPTEST_RNG_SEED: 1784", "  PROPTEST_RNG_SEED: ${{ !inputs.scheduled && '' || '' }}",
+    def test_a_seed_with_no_full_run_or_no_number_is_flagged(self):
+        for line in ("  PROPTEST_RNG_SEED: 1784", "  PROPTEST_RNG_SEED: ${{ !inputs.random_seed && '' || '' }}",
                      "  PROPTEST_RNG_SEED: ${{ github.event_name != 'schedule' && '1784' || '' }}"):
             with self.subTest(line=line):
                 self.assertNotRegex(line, SEED_POLICY)
@@ -135,26 +135,22 @@ class DocsThatAreCode(unittest.TestCase):
         self.assertTrue(update.docs_advance(">abc\nREADME.md\n"))
 
 
-#: The one workflow with a clock (#2756); it starts every other scheduled run.
-SCHEDULER = "scheduled.yml"
-
-
 def scheduled(text: str) -> bool:
     """Whether a workflow has a `schedule:` trigger, read as `test_on_request_only.py` reads it."""
     return re.search(r"""(^|[\s\[{,'"])schedule\b""", triggers(code(text))) is not None
 
 
-class OneSchedule(unittest.TestCase):
-    """Only `scheduled.yml` keeps a clock: a second one would run on its own and
-    skip the scheduler's "only after a merge, everything on Mondays" rule."""
+class NoSchedule(unittest.TestCase):
+    """Nothing runs on a clock (#3288): the whole suite is `make full-run`, at the
+    end of a batch, and each signal runs when someone asks for it."""
 
-    def test_only_the_scheduler_has_a_schedule(self):
+    def test_no_workflow_has_a_schedule(self):
         found = [name for name, text in repo_workflows().items() if scheduled(text)]
-        self.assertEqual(found, [SCHEDULER], f"a `schedule:` trigger outside {SCHEDULER}: drop it, keep "
-                         f"`workflow_dispatch` with a `scheduled` input, and start it from "
-                         f".github/scripts/scheduled.py (test_workflow_hygiene.py, OneSchedule)")
+        self.assertEqual(found, [], "a `schedule:` trigger: nothing here runs on a clock. Drop it and keep "
+                         "`workflow_dispatch`; what must run on `main` at the end of a batch goes in "
+                         "`full_run.WORKFLOWS` (test_workflow_hygiene.py, NoSchedule)")
 
-    def test_a_second_schedule_is_flagged_and_a_dispatch_passes(self):
+    def test_a_schedule_is_flagged_and_a_dispatch_passes(self):
         self.assertTrue(scheduled("on:\n  schedule:\n    - cron: '7 3 * * *'\n"))
         self.assertTrue(scheduled("on: [push, schedule]\n"))
         self.assertFalse(scheduled("on:\n  # was a schedule: dispatched now\n  workflow_dispatch:\n"))

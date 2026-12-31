@@ -1,32 +1,23 @@
 name: cargo-test
-# Plain `cargo test` on `main`, on every night `main` moved (#981, #1338). A signal, never a gate
+# Plain `cargo test`, on request (#981, #1338). A signal, never a gate
 # (CLAUDE.md, *Gates vs. signals*): nextest is the gate. docs/testing.md promises the
 # suite is runner-independent: nextest gives each test its own process, but
 # `cargo test` runs a whole binary in one, so a test that leans on having its
 # process to itself (`set_var`, `set_current_dir`, a `static` left set) passes
 # the gate and races here. Such a leak broke the mutation baseline of every branch
 # after it four times while cargo-mutants ran `cargo test` (#1042, #1069, #1337,
-# #1844); mutation runs use nextest now, so this scheduled run is the one place a
-# runner difference shows, on the board the morning after it merges. The `dev` step runs exactly what `make test-one-process` runs on demand.
+# #1844); mutation runs use nextest now, so this run is the one place a
+# runner difference shows. The `dev` step runs exactly what `make test-one-process` runs on demand.
 #
-# A red run files itself on the board through `main-health.yml`: a failure here
-# is the finding. Never on pull requests (the batch brief for #981); dispatch it
+# A red run on `main` files itself on the board through `main-health.yml`: a failure
+# here is the finding. Never on pull requests (the batch brief for #981); dispatch it
 # on a branch to measure that branch: `gh workflow run cargo-test.yml --ref <branch>`.
-#
-# Started by `scheduled.yml` (the one schedule, #2756) with `scheduled=true`:
-# a pure function of the tree, so it runs only on a night after `main` moved,
-# and every Monday. A second job, `make dead-pub` (#1205) below, stays weekly:
-# the scheduler passes `dead_pub=true` on Mondays only, and a hand dispatch
-# runs it by default.
+# A second job, `make dead-pub` (#1205) below, runs with it unless `dead_pub=false`.
 on:
   workflow_dispatch:
     inputs:
-      scheduled:
-        description: Started by scheduled.yml (filed by main-health); leave off for a hand run
-        type: boolean
-        default: false
       dead_pub:
-        description: Also run the weekly `make dead-pub` job
+        description: Also run the `make dead-pub` job
         type: boolean
         default: true
 
@@ -35,7 +26,7 @@ permissions:
 
 jobs:
   # One job per feature set, each with its own 60 minutes and cache, so a slow or
-  # red set neither cuts off nor cancels the other. A night, build and run:
+  # red set neither cuts off nor cancels the other. Build and run:
   # default 18 to 30 min, dev about 29 min.
   cargo-test:
     name: cargo-test (${{ matrix.set }})
@@ -84,7 +75,7 @@ jobs:
         if: always()
         run: |
           {
-            echo '### Plain `cargo test` on `main` (scheduled signal, #981, #1338)'
+            echo '### Plain `cargo test` on `main` (signal, #981, #1338)'
             echo ''
             fs='${{ matrix.set }}'
             log="test-$fs.log"
@@ -101,7 +92,7 @@ jobs:
             fi
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
-  # `make dead-pub` (#1003), the same weekly backstop (#1205): `pub` items nothing
+  # `make dead-pub` (#1003), a backstop beside it (#1205): `pub` items nothing
   # uses, and items only tests use, printed into the job summary. Its findings
   # never fail it; it goes red only when no report came out (the folded copy did
   # not compile), which is the signal itself breaking: it did for weeks, unseen,
@@ -132,7 +123,7 @@ jobs:
         if: always()
         run: |
           {
-            echo '### Dead `pub` items on `main` (weekly signal, #1003)'
+            echo '### Dead `pub` items on `main` (signal, #1003)'
             echo ''
             if [ -s .lint/dead-pub.txt ]; then
               echo '```'

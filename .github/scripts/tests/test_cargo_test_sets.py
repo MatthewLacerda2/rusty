@@ -1,4 +1,4 @@
-"""The nightly `cargo test` runs its feature sets apart (#3167): one job per set,
+"""The `cargo-test` signal runs its feature sets apart (#3167): one job per set,
 each with its own time limit and cache, neither cancelling the other."""
 
 from __future__ import annotations
@@ -31,6 +31,11 @@ class Sets(unittest.TestCase):
                 "        run: cargo test --locked --no-fail-fast\n")
         self.assertIn("a matrix over both sets", faults(both))
         self.assertIn("the default step only in its job", faults(both))
+
+    def test_the_dead_pub_job_follows_its_input(self):
+        text = read("cargo-test.yml")
+        self.assertIn("      dead_pub:\n", text)
+        self.assertIn("    if: inputs.dead_pub\n", text)
 
 
 if __name__ == "__main__":

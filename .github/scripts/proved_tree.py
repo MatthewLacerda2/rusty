@@ -61,7 +61,7 @@ own diff can break, so a green run of the same tree may have run too few: `--pla
 the line this run's `changes` job planned, and a proving run's own plan must cover it
 (`merging/verdict/planned.py`). A train's covers its last squash's, its diff
 holding its members', and a plan being the union of what each path asks. A superseded push is still skipped: the tree it leaves was tested when
-its pull request, or its train, was proved, and the nightly run of `main` is whole.
+its pull request, or its train, was proved, and the full run of `main` (`make full-run`) is whole.
 
 **Fail toward running.** Any error (an API failure, a field missing, a compare
 too long to read) answers no, and the push runs every gate as before.

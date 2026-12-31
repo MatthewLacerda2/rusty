@@ -1,5 +1,5 @@
 name: coverage
-# The coverage ratchet, weekly (#750). A signal, never a gate (CLAUDE.md,
+# The coverage ratchet, on request (#750). A signal, never a gate (CLAUDE.md,
 # *Gates vs. signals*): it ratchets the floored modules — the deterministic sim
 # (app/physics/navigation) plus `script`, the Lua runtime and its `api` surface
 # (#350) — against the committed floors in `coverage-baseline.txt`, and a drop
@@ -11,16 +11,8 @@ name: coverage
 # requests a day paid for ~40 ratchet tables nobody read in between. The
 # per-PR diff-cover comment went with it. Dispatch it on a branch to measure
 # that branch: `gh workflow run coverage.yml --ref <branch>`.
-#
-# Started every Monday by `scheduled.yml` (the one schedule, #2756) with
-# `scheduled=true`.
 on:
   workflow_dispatch:
-    inputs:
-      scheduled:
-        description: Started by scheduled.yml (filed by main-health when it fails to run); leave off for a hand run
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -44,8 +36,7 @@ jobs:
       - name: Cache cargo registry + target
         uses: Swatinem/rust-cache@v2
         with:
-          # Its own key: instrumented builds carry different RUSTFLAGS. Read
-          # weekly, inside GitHub's seven-day eviction, so it stays warm.
+          # Its own key: instrumented builds carry different RUSTFLAGS.
           # The image is in the key: rust-cache's own names the OS and the
           # architecture, not the image, so a `target/` built on another image
           # (another glibc and GCC) would restore here (`test_runner_image.py`).

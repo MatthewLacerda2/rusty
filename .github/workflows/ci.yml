@@ -8,28 +8,27 @@ on:
   pull_request:
     types: [opened, reopened, synchronize]
   # Gates only (#750). Mutation and coverage are signals and have their own
-  # workflows, off pull requests and off every merge: `coverage.yml` runs
-  # weekly, and `mutants-on-request.yml` mutates exactly what someone names
-  # (`make mutants-remote SCOPE=...`), never on a schedule. A signal that ran here held
+  # workflows, off pull requests and off every merge, run only on request:
+  # `coverage.yml`, and `mutants-on-request.yml`, which mutates exactly what
+  # someone names (`make mutants-remote SCOPE=...`). A signal that ran here held
   # runners the merge queue was waiting on, for a report that could not change
   # whether anything merged.
   push:
     branches: [main]
-  # A proof run of a branch: the gates, nothing else. `scheduled.yml` (the one
-  # schedule, #2756) starts this too, with `scheduled=true`: every night `main`
-  # moved and every Monday. Every gating job runs on any dispatch (#480), each
-  # for a reason. `deny`: advisories land against code that has not changed, so
-  # the scheduled run is how a new RUSTSEC reaches us between merges
+  # A proof run of a branch: the gates, nothing else. The full run of `main`
+  # (`make full-run`, at the end of a batch; nothing here runs on a clock, #3288)
+  # is this too, with `random_seed=true`. Every gating job runs on any dispatch
+  # (#480), each for a reason. `deny`: advisories land against code that has not
+  # changed, so the full run is how a new RUSTSEC reaches us between merges
   # (RUSTSEC-2026-0257 was spotted that way). The build jobs since #1784: a push
-  # whose tree its PR run proved no longer builds, so the scheduled run is what
+  # whose tree its PR run proved no longer builds, so the full run is what
   # rebuilds `main` against what moves with nothing in any diff (the runner
   # image and the lavapipe driver under it, #769/#930; a `rust-cache` release)
-  # and re-saves `main`'s caches; Monday's runs whether or not `main` moved.
-  # `ci-gate` goes red with any of them.
+  # and re-saves `main`'s caches. `ci-gate` goes red with any of them.
   workflow_dispatch:
     inputs:
-      scheduled:
-        description: Started by scheduled.yml (random proptest seed, filed by main-health); leave off for a proof run
+      random_seed:
+        description: The full run of main (make full-run) draws random proptest seeds; leave off for a proof run
         type: boolean
         default: false
       # The merge queue's dispatch on a pull request it took without pushing
@@ -37,7 +36,7 @@ on:
       # against it, so a Markdown-only change skips its build steps exactly as a
       # pull request's run does, and `build-test` runs the tests that diff can
       # break (#3007). A merge train passes the `main` it is built on. Empty (a
-      # proof run, a scheduled one), every gating job builds and runs everything.
+      # proof run, the full run of `main`), every gating job builds and runs everything.
       base:
         description: The merge queue's dispatch passes the commit to diff against, so only what the diff can break runs; leave empty to run everything
         type: string
@@ -47,7 +46,7 @@ on:
 # makes its previous run stale, so that run is cancelled instead of finishing
 # beside the new one. Only a *ready* PR's runs share a group; a draft's runs
 # (whose gating jobs skip anyway) and every other event (push to `main`, a
-# dispatch, whether a proof run or one `scheduled.yml` started) are keyed on
+# dispatch, whether a proof run or the full run of `main`) are keyed on
 # their own run id, so each of those finishes — a shared group would still let
 # a newer run replace a *pending* one, even with cancel-in-progress off. Only a
 # push (`synchronize`) cancels: `reopened` carries the same commit as the run it
@@ -59,13 +58,12 @@ concurrency:
 
 # A gate proves this commit, so its proptests run on a fixed seed: a red one was
 # caused by what is under test, not by a seed finding something old on an unrelated
-# branch (#1777, #1798). The scheduled run explores instead: empty is proptest's random
-# seed, and a finding there goes through `main-health` to the board, whose run link
-# holds its `cc` line. `docs/testing.md` says how to reproduce one. `make test`
+# branch (#1777, #1798). The full run of `main` (`make full-run`) explores instead: empty is
+# proptest's random seed, and the red job the verb names holds a finding's `cc` line in its log. `docs/testing.md` says how to reproduce one. `make test`
 # reads the number from this line (the Makefile's PROPTEST_SEED, #1852), so it is
 # the one place the seed is written.
 env:
-  PROPTEST_RNG_SEED: ${{ !inputs.scheduled && '1784' || '' }}
+  PROPTEST_RNG_SEED: ${{ !inputs.random_seed && '1784' || '' }}
 
 jobs:
   # Detect whether the PR changes anything other than Markdown. On a Markdown-only
@@ -172,7 +170,7 @@ jobs:
             # cargo config every build reads; and this file. Not the root
             # `Cargo.lock`, which the check derives its lock from: a bump that
             # breaks the fuzz target's build breaks the engine's too, and the
-            # scheduled run's unconditional one bounds the rest. `make gates` reads this list too (`fuzz_gate.py`), so keep it
+            # full run's unconditional one bounds the rest. `make gates` reads this list too (`fuzz_gate.py`), so keep it
             # a flat list of quoted globs.
             fuzz:
               - 'fuzz/**'
@@ -237,18 +235,18 @@ jobs:
   #
   # It runs the tests the change can break (#3007): the changed modules' and those of
   # the files that name them, planned once by `changes` (`ci_plan.py`). A
-  # dispatch without `base`, the nightly run of `main` among them, runs everything.
+  # dispatch without `base`, the full run of `main` among them, runs everything.
   #
-  # Five parallel jobs, not one (#2264): the default suite, and the `dev` suite
-  # split in four by nextest's `--partition` (it was two until #2817: the second
-  # of two ran 23.3 of its 30 minutes while the first ran 14, the shards' times
-  # swinging 9 to 23 minutes from run to run on which heavy tests a split dealt
-  # one, so the split gets small shards instead of a longer limit). Run one after the other they took
+  # Seven parallel jobs, not one (#2264): the default suite, and the `dev` suite
+  # split in six by nextest's `--partition` (two until #2817, four until #3288:
+  # each time the suite had grown until a shard ran 23 to 29.9 of its 30 minutes,
+  # the shards' times swinging widely on which heavy tests a split dealt one, so
+  # the split gets small shards instead of a longer limit). Run one after the other they took
   # 23.5 minutes on a fast runner and passed 30 on a slow one (the same tests run
   # about 30 % slower from runner to runner), so a green suite was cancelled
   # before its doctests. Each entry reports as `build-test (<features>, <shard>)`,
   # which the scripts read by its base name `build-test`; `ci-gate` waits on all
-  # five, so any one failing or cancelled turns it red. A shard is a whole job,
+  # seven, so any one failing or cancelled turns it red. A shard is a whole job,
   # not a step, so the timeout below bounds each one. The doctests run once per
   # feature set, on its first shard, and the lint xtask once, beside the default
   # suite. The matrix holds only what names a job: every key would show in it.
@@ -270,15 +268,17 @@ jobs:
       matrix:
         include:
           - { features: default, shard: 1/1 }
-          - { features: dev, shard: 1/4 }
-          - { features: dev, shard: 2/4 }
-          - { features: dev, shard: 3/4 }
-          - { features: dev, shard: 4/4 }
+          - { features: dev, shard: 1/6 }
+          - { features: dev, shard: 2/6 }
+          - { features: dev, shard: 3/6 }
+          - { features: dev, shard: 4/6 }
+          - { features: dev, shard: 5/6 }
+          - { features: dev, shard: 6/6 }
     # A guard against a hang, not a budget a shard must fit: the slowest shares
     # are the `dev` shards, which run the gpu group (the two of run 44351591966
     # took 355 s and 562 s of nextest, the one of run 49047960324 1190 s); the
     # default entry, which leaves that group to them, 73 s. The `dev` count is
-    # `make test`'s: its every fourth `dev` part from `dev<k>` makes up shard k.
+    # `make test`'s: its every sixth `dev` part from `dev<k>` makes up shard k.
     timeout-minutes: 30
     # The one Ubuntu image: every Ubuntu job in `.github/workflows/`, and every
     # cache key that names an image, names this one (`test_runner_image.py` in
@@ -340,7 +340,7 @@ jobs:
       # a job that never runs on `main` borrows a `shared-key` with one that does.
       # One cache per feature set: rust-cache keys on the job's id, which every
       # matrix entry shares, so without `key` the first job to finish on `main`
-      # would save its feature set's build for all of them. The four `dev` shards
+      # would save its feature set's build for all of them. The six `dev` shards
       # build the same thing and share one entry; the later saves find it there.
       - name: Cache cargo registry + target
         if: needs.changes.outputs.engine != 'false'
@@ -556,7 +556,7 @@ jobs:
           cargo nextest run --profile ci --locked --features dev --run-ignored only \
             -E 'test(/convert::blend::|^export::blend::/)'
 
-  # Runs on every scheduled dispatch with the others — see the `workflow_dispatch` trigger note.
+  # Runs on every dispatch with the others — see the `workflow_dispatch` trigger note.
   deny:
     needs: changes
     timeout-minutes: 10
@@ -584,7 +584,7 @@ jobs:
   # cold engine build in its own target dir, so on a PR or push it runs only
   # when `changes`' `fuzz` filter says the diff can break that build (`make
   # gates` reads the same filter); skipped otherwise, which `ci-gate` passes.
-  # A dispatch without `base` (a proof run, a scheduled one) always runs it; the
+  # A dispatch without `base` (a proof run, the full run of `main`) always runs it; the
   # queue's, with `base`, follows the filter as a PR does. No rust-cache: the repository's
   # Actions cache is past its quota, so a new entry evicts one the gating jobs
   # need, and a cold check is short and runs on few pull requests.
@@ -617,7 +617,7 @@ jobs:
   # exception, a `Fix proof: none: <why>` line in the description). Any other
   # pull request passes at the first step, before a toolchain is installed. A
   # dispatch (a proof run, the queue's) finds the open pull request by its
-  # branch, and a scheduled one or a train's finds none and passes; a push to
+  # branch, and the full run of `main` or a train's finds none and passes; a push to
   # `main` has no fix to prove, and a Markdown-only change no test.
   fix-proof:
     needs: changes
