@@ -44,7 +44,7 @@ Dev builds read it back with `Debug.AudioEvents` and the live per-source roster 
 | `Audio.PlayAt` | `(path, x, y, z [, vol [, min_distance, max_distance [, group]]])` | `bool` — fire-and-forget one-shot at a world position (`vol` defaults to 1.0; `nil` keeps the default); fully 3D and time-scaled (see below); the optional rolloff band (both or neither, `0 <= min_distance <= max_distance`, finite — else an error) replaces the default 1 → 16 m so a gunshot or explosion carries further; `group` is the mixer group it plays through (Master by default; an unknown name plays through Master with a warning); leaves no component, logged as a `PlayAt` event |
 | `Audio.GetMasterVolume` | `()` | `number` (linear, `[0, 1]`) |
 | `Audio.SetMasterVolume` | `(v)` | — (clamped to `[0, 1]`; re-folds every live voice) |
-| `Audio.GetSpeakerMode` | `()` | `string` — `"headphones"`, `"tv"` or `"home_theater"` (the default) |
+| `Audio.GetSpeakerMode` | `()` | `string` — `"headphones"`, `"headphones_3d"`, `"tv"` or `"home_theater"` (the default) |
 | `Audio.SetSpeakerMode` | `(mode)` | — (one of the names above, case-insensitive; anything else is an error). Persisted; see [Speaker mode](#speaker-mode) |
 | `Audio.GetSpatial` | `(id)` | `(gain, pan, playing, occlusion)` — the source's resolved 3D state against the listener (the main view): `gain` linear pre-master (occlusion muffle included), `pan` `[-1, 1]` (left→right), `playing` bool, `occlusion` the smoothed [occlusion](#occlusion) factor `[0, 1]` (`0` when not playing) |
 | `Audio.SetOcclusionSettings` | `({ strength, layer_mask, voices_per_tick })` | — changes the fields the table names: `strength` `[0, 1]` (default 1; 0 turns occlusion off), `layer_mask` (bit per layer, default all), `voices_per_tick` (≥ 1, default 16). An unknown key is an error |
@@ -106,7 +106,8 @@ back quieter and panned left.
 
 **What reaches the speakers.** Every frame, after the sim advances, the windowed
 runtime (editor and standalone player alike) re-resolves each live voice against the
-listener and hands the device its gain (× master), pan, rate and pause state.
+listener and hands the device its gain (× master), pan, direction
+([3D headphones](#3d-headphones)), rate and pause state.
 `Audio.GetSpatial` and the device mix come from the **same** resolve call, so the
 read-back is the mix the device is given: the target it glides to, not the sample
 playing at that instant (below). A voice started mid-frame is resolved against the previous
@@ -227,6 +228,7 @@ mode** menu and `Audio.SetSpeakerMode` change the same value.
 |---|---|
 | `home_theater` *(default)* | The reference mix, untouched: full dynamic range, full stereo width. A game that never sets the mode sounds exactly as authored. |
 | `headphones` | Narrower stereo image: every voice's pan is scaled by 0.6, so a hard-left source still reaches the right ear at 40 %, and a light crossfeed (15 %) narrows clips that are wide on their own. |
+| `headphones_3d` | A sound above, below or behind is heard there: each 3D voice is filtered for each ear by its direction, in place of the pan ([3D headphones](#3d-headphones)). For headphones only: on speakers it sounds wrong. |
 | `tv` | Dynamic range compression on the **summed** mix (a −24 dBFS, 4:1 compressor with +9 dB makeup, then a soft limiter): quiet cues such as footsteps come up, loud peaks are held down, nothing clips. |
 
 The compression runs on the device's **output stage** (kira's main track) — the one
@@ -234,13 +236,44 @@ stage every voice sums into — because only the total can tell a footstep from 
 explosion. It runs **after Master's effects** ([Group effects](#group-effects)), so
 Master's default limiter sees the mix first: `home_theater` passes what it lets
 through bit for bit, so the −0.3 dBFS ceiling holds; `headphones`' crossfeed only
-blends the two channels, so it holds there too; `tv`'s +9 dB makeup lifts the
+blends the two channels, so it holds there too; `headphones_3d`'s filters can boost past
+it, and a soft limiter keeps them under full scale (0 dBFS); `tv`'s +9 dB makeup lifts the
 limited mix again and its own soft limiter keeps it under full scale (0 dBFS), not
 under Master's ceiling. It is **output shaping only**: the simulation never reads the mode, so
 it cannot change a replay, and `Audio.GetSpatial` still reports the unshaped
 `(gain, pan)`. On the headless harness the mode is kept and read back but there is
 no device to shape. The mode persists in `Storage` as `audio.speaker_mode`, loaded
-at startup and written back on quit. Stereo only: no surround or HRTF.
+at startup and written back on quit. Stereo only: no surround.
+
+#### 3D headphones
+
+`headphones_3d` puts a head in the way: the output carries the differences in time and
+tone between two ears (HRTF, *head-related transfer function*) that tell a listener
+where a sound is.
+
+- **Which voices.** 3D voices, by their `spatial_blend`: at `0` (music, UI) a voice
+  plays as in `home_theater`; between, it takes that share of the filter, and a stereo
+  clip keeps the rest of its width. A stereo clip is mono at `1`, as under the pan.
+- **Direction** is the source's from the camera, its pitch and roll included. Within
+  the near field (0.5 m) it fades to the centre, and at the ear it is unfiltered.
+- **At most 32 voices are filtered**, the loudest by their gain (distance rolloff,
+  occlusion and master volume, not their group's volume); the rest are panned, with no
+  narrowing. A voice crosses from one to the other without a click, as does a change of
+  speaker mode while playing.
+- The filter takes the pan's place, so Doppler, the occlusion low-pass, group effects
+  and the reverb send act as in the other modes. The pan's narrowing and the crossfeed
+  are off.
+- **The data** is a measured dummy head, not the player's own ears, so how well above
+  and behind are told apart differs from person to person. Its responses are brought
+  to the device's sample rate when the device opens; a device that changes rate while
+  open keeps the ones it opened with.
+- Like every speaker mode it is output only: `Audio.GetSpatial` still reports
+  `(gain, pan)`, and a [capture](#capturing-the-mix) records what headphones would get.
+
+**Credit.** The responses are from *HRTF Measurements of a KEMAR Dummy-Head
+Microphone*, Bill Gardner and Keith Martin, MIT Media Lab, 1994, free to use provided
+the authors are cited: **a game that ships rusty's audio repeats this citation in its
+credits** (`crates/audio/src/device/hrtf/kemar/README.md`).
 
 ### Mixer: groups, snapshots and ducking
 

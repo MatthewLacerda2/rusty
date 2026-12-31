@@ -17,4 +17,6 @@ mod crossover_tests;
 #[cfg(test)]
 mod filter_tests;
 #[cfg(test)]
+mod head_tests;
+#[cfg(test)]
 mod set_tests;

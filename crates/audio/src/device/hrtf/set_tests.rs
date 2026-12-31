@@ -97,3 +97,23 @@ fn another_device_rate_keeps_the_response_and_the_delay_in_time() {
         }
     }
 }
+
+#[test]
+fn the_blend_moves_without_a_step_from_below_to_above() {
+    let set = set(48_000);
+    for azimuth in [0.0f32, 37.0, 90.0, 181.0] {
+        let (side, ahead) = azimuth.to_radians().sin_cos();
+        let up = |step: i32| {
+            let (y, flat) = (step as f32 * 0.1).to_radians().sin_cos();
+            at(&set, Vec3::new(side * flat, y, ahead * flat))
+        };
+        let mut last = up(-900);
+        for step in -899..=900 {
+            let next = up(step);
+            for (a, b) in last.0.iter().zip(&next.0) {
+                assert!((a - b).abs() < 0.05, "{azimuth}° at {step}: {a} to {b}");
+            }
+            last = next;
+        }
+    }
+}

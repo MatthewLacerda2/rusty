@@ -88,3 +88,13 @@ fn a_mode_switch_during_silence_is_settled_before_the_next_sound() {
         "the first samples peaked at {peak}"
     );
 }
+
+#[test]
+fn headphones_3d_holds_what_its_filters_boost_under_full_scale() {
+    let (l, r) = shape_frame(SpeakerMode::Headphones3d, 1.3, -4.0);
+    assert!(l < 1.0 && l > 0.9 && r >= -1.0, "{l} {r}");
+    assert_eq!(
+        shape_frame(SpeakerMode::Headphones3d, 0.5, -0.5),
+        (0.5, -0.5)
+    );
+}

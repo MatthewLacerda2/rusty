@@ -134,15 +134,3 @@ fn a_pause_leaves_no_tail_and_a_one_shot_ends_after_the_far_ear() {
         "far ear still: {first:?}"
     );
 }
-
-#[test]
-fn a_loud_direction_stays_under_full_scale() {
-    let mut b = phones(&hum(1.0));
-    play(&mut b, 1, at(LEFT), true);
-    play(&mut b, 2, at(LEFT), true);
-    let out = b.device().render(4096);
-    let peak = out
-        .iter()
-        .fold(0.0f32, |m, f| m.max(f.0.abs()).max(f.1.abs()));
-    assert!(peak <= 1.0 && peak > 0.9, "{peak}");
-}
