@@ -32,6 +32,9 @@ pub(in crate::placement) fn actors(solids: &[Solid]) -> Vec<Solid> {
     actors.cloned().collect()
 }
 
+/// A far cube's nearest air so far: its order, and the fine cube.
+type Nearest = ((f32, i32, i32, i32), IVec3);
+
 /// By place, not space: a plain is one space with the level.
 pub(super) fn thin(
     air: &mut Vec<(IVec3, usize)>,
@@ -59,7 +62,7 @@ pub(super) fn thin(
             .last()
     };
     // Nearest the middle, lowest first.
-    let mut one: Map<(IVec3, u32, usize), ((f32, i32, i32, i32), IVec3)> = Map::default();
+    let mut one: Map<(IVec3, u32, usize), Nearest> = Map::default();
     let mut told: Map<IVec3, Option<u32>> = Map::default();
     air.retain(|&(at, space)| {
         let in_coarse = at >> COARSEST as i32;
