@@ -266,8 +266,13 @@ parsed, still runs every gate.
 so a comment or a reordering adds no test. A member whose own `[dependencies]`,
 `[dev-dependencies]` or `[features]` differ, with `Cargo.lock` unchanged, runs its tests and
 those of the crates that depend on it, whole, with `clippy` (the default, `dev` and player
-builds) and `doc`. Everything else still runs every gate: the lock, any other change to the
-root's manifest (`[workspace.dependencies]`, `[profile.*]`, the root's features), another
+builds) and `doc`. In the root's manifest, a member's own `[profile.<any>.package.<member>]`
+table added, removed or changed only in `opt-level` or `debug` runs that member's tests, whole,
+with `clippy` and `doc`, and not its dependents': the two keys change how fast it runs and what
+a backtrace shows, not what it computes. What those tables may say, `test_dev_profile.py`
+holds in `quick-gates`. Everything else still runs every gate: the lock, any other change to the
+root's manifest (`[workspace.dependencies]`, the root's features, the rest of `[profile.*]`: a
+profile's own keys, `"*"`, an outside crate's table, a member's `debug-assertions`), another
 table of a member, a member added or removed, a side that cannot be read, and a change to what
 an outside crate is asked to build (`features`, `default-features`, a `crate/feature`), which
 cargo unifies over crates that do not depend on the one edited. `fuzz-check` still follows

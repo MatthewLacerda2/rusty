@@ -1,4 +1,4 @@
-"""The `Mutation:` line a coder writes, read as the queue reads it (#1934)."""
+"""The `Mutation:` line the orchestrator or the operator writes, read as the queue reads it (#1934)."""
 
 from __future__ import annotations
 
