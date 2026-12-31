@@ -54,6 +54,7 @@ pub struct Resources {
     pub(super) load_probes: super::probe::LoadProbes,
     pub(super) tap: Option<Box<dyn super::TickTap>>,
     pub(super) loading: super::scene_load::Loading,
+    pub(super) skies_ahead: bool,
     pub(super) model_writes: rusty_edit::model_writes::ModelWrites,
     pub(super) lighting_watch: rusty_scene::lighting::out_of_date::Watch,
 }
@@ -138,6 +139,7 @@ impl Resources {
             load_probes: Default::default(),
             tap: None,
             loading: Default::default(),
+            skies_ahead: false,
             model_writes: Default::default(),
             lighting_watch: Default::default(),
         }

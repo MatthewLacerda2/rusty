@@ -31,6 +31,9 @@ impl Scene {
                 "Play stopped"
             });
         }
+        if playing != self.playing {
+            self.end_sky_fade();
+        }
         if playing && !self.playing {
             self.loads.enter_play();
             self.forget_edits();

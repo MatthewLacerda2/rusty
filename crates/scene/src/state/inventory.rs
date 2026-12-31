@@ -91,6 +91,7 @@ authored_fields!(scene_state {
         ragdolls: Runtime, Dropped;
         // A stale cut only cuts a view once more; a view mode is the session's, as Draw Mode.
         cameras: Frame, Dropped;
+        sky_fade: Request, No;
         shader_time: Frame, No;
         ui_time: Frame, No;
         inspected_reflection_probe: EditRuntime, No;

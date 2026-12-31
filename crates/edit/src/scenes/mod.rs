@@ -69,6 +69,7 @@ pub fn join_additive(
 }
 
 fn join_marked(scene: &mut Scene, base: Option<String>, prepared: PreparedScene) -> (u32, Joined) {
+    scene.end_sky_fade();
     scene.open_loaded(base);
     let path = prepared.path().to_string();
     let mut joined = join_prepared(scene, prepared);
