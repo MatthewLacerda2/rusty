@@ -122,25 +122,12 @@ impl NavigationGraph {
     }
 
     pub(crate) fn corners(&self, r: PolyRef) -> Corners {
-        let mut out = Corners {
-            at: [Vec3::ZERO; MAX_POLY_VERTS],
-            n: 0,
-        };
-        if let Some((m, p)) = self.poly(r) {
-            for (i, &v) in p.vertices().iter().enumerate() {
-                out.at[i] = m.world(m.verts[v as usize]);
-            }
-            out.n = p.vertices().len();
-        }
-        out
+        self.locator().corners(r)
     }
 
     /// Nearest on XZ, at the detail height.
     pub(crate) fn closest_on(&self, r: PolyRef, p: Vec3) -> Vec3 {
-        match self.polygons.get(&r.tile) {
-            Some(m) if (r.poly as usize) < m.polys.len() => m.closest_point(r.poly as usize, p),
-            _ => p,
-        }
+        self.locator().closest_on(r, p)
     }
 
     pub fn poly_refs(&self) -> impl Iterator<Item = PolyRef> + '_ {

@@ -38,13 +38,19 @@ pub(super) fn toward(way: u8) -> [i32; 3] {
 
 fn steepest(air: &Air, cell: usize) -> (f32, u8) {
     let own = air.clearance(cell);
-    let at = air.place(cell).map(|v| v as i32);
+    let inner = Air::inner(cell);
+    let at = match inner {
+        true => [0; 3],
+        false => air.place(cell).map(|v| v as i32),
+    };
     let mut best = (0.0, HERE);
     for k in (0..27).filter(|&k| k != HERE) {
         let by = toward(k);
-        let Some(n) = air.cell([0, 1, 2].map(|a| at[a] + by[a])) else {
-            continue;
+        let n = match inner {
+            true => Some(Air::within(cell, by)),
+            false => air.cell([0, 1, 2].map(|a| at[a] + by[a])),
         };
+        let Some(n) = n else { continue };
         if air.is_open(n) || air.clearance(n) <= own {
             continue;
         }

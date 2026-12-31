@@ -51,16 +51,7 @@ impl Spaces {
 
     fn capped(solids: &[Solid], cell: f32, most: usize) -> Option<Self> {
         let air = fitting(solids, cell, most)?;
-        let mut label = Vec::new();
-        for tall in TALL {
-            clearance::measure(&air, tall);
-            if label.is_empty() {
-                let cells = 0..air.clear.len();
-                label = cells.map(|c| u32::from(air.is_open(c))).collect();
-            }
-            let up = flat::uphill(&air, tall);
-            cut::cut(&air, &up, &mut label);
-        }
+        let (air, mut label) = twice_cut(air);
         let mut spaces = space::describe(&air, &mut label);
         let openings = openings::between(&air, &label);
         clearance::across(&air, &label);
@@ -115,6 +106,23 @@ impl Spaces {
     }
 }
 
+fn twice_cut(air: Air) -> (Air, Vec<u32>) {
+    let [low, high] = TALL;
+    clearance::measure(&air, low);
+    let cells = 0..air.clear.len();
+    let mut label: Vec<u32> = cells.map(|c| u32::from(air.is_open(c))).collect();
+    let up = flat::uphill(&air, low);
+    let second = air.clone();
+    let up_high = std::thread::scope(|s| {
+        s.spawn(|| cut::cut(&air, &up, &mut label));
+        clearance::measure(&second, high);
+        flat::uphill(&second, high)
+    });
+    drop((air, up));
+    cut::cut(&second, &up_high, &mut label);
+    (second, label)
+}
+
 fn fitting(solids: &[Solid], cell: f32, most: usize) -> Option<Air> {
     let grid = |cell: f32| {
         let small = |[x, y, z]: [usize; 3]| {
@@ -128,7 +136,7 @@ fn fitting(solids: &[Solid], cell: f32, most: usize) -> Option<Air> {
     let all = Occupancy::frame(solids, cell, |_| true)?.dims;
     let mut cell = cell;
     if all.iter().fold(1usize, |n, &d| n.saturating_mul(d)) > most {
-        // A city's fine grid is what does not fit.
+        // A city's grid.
         let coarse = grid(cell * 4.0)?;
         let grown = coarse.columns.frame.cell / cell;
         let need = coarse.cells() as f32 * grown.powi(3) / most as f32;
@@ -147,7 +155,7 @@ fn ratio(own: u16, wide: u16) -> bool {
     f32::from(own) < f32::from(wide) * NARROWS
 }
 
-/// On every core, in no order.
+/// On every core.
 fn share<T: Send>(work: Vec<T>, f: impl Fn(T) + Sync) {
     let threads = std::thread::available_parallelism().map_or(1, |n| n.get());
     let work = Mutex::new(work.into_iter());

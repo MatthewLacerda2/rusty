@@ -66,7 +66,11 @@ fn take(air: &Air, uphill: &[u8], label: &[u32], basins: &mut Vec<Basin>, cell: 
     let (own, open) = (marks & MOST, marks & OPEN != 0);
     let place = basins.len() as u32;
     let up = (uphill[cell] != HERE).then(|| {
-        let (at, by) = (air.place(cell), toward(uphill[cell]));
+        let by = toward(uphill[cell]);
+        if Air::inner(cell) {
+            return Some(Air::within(cell, by));
+        }
+        let at = air.place(cell);
         air.cell([0, 1, 2].map(|a| at[a] as i32 + by[a]))
     });
     let mut mine = (up.flatten())
@@ -75,7 +79,8 @@ fn take(air: &Air, uphill: &[u8], label: &[u32], basins: &mut Vec<Basin>, cell: 
         .filter(|&b| basins[b as usize].of == of)
         .unwrap_or(place);
     for n in air.beside(cell).into_iter().flatten() {
-        if air.marks(n) == 0 || label[n] == NONE || label[n] & DONE == 0 {
+        // Only a cell with air is ever done.
+        if label[n] == NONE || label[n] & DONE == 0 {
             continue;
         }
         let b = root(basins, label[n] & !DONE);
