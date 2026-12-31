@@ -102,22 +102,18 @@ pub(crate) struct BodyInputs {
     pub use_gravity: bool,
     pub collision_detection: CollisionDetection,
     pub damping: Damping,
-    pub frozen: Frozen,
 }
 
 pub(crate) fn body_inputs(world: &World, id: u32) -> BodyInputs {
     let rb = world.rigidbody(id);
     let rb = rb.as_deref();
-    let frozen = Frozen::of(rb);
-    let (velocity, angular_velocity) = frozen.velocity(rb);
     BodyInputs {
         class: class_of(world, id),
-        velocity,
-        angular_velocity,
+        velocity: rb.map(|r| r.velocity).unwrap_or(Vec3::ZERO),
+        angular_velocity: rb.map(|r| r.angular_velocity).unwrap_or(Vec3::ZERO),
         use_gravity: rb.is_none_or(|r| r.use_gravity),
         collision_detection: rb.map(|r| r.collision_detection).unwrap_or_default(),
         damping: Damping::of(rb),
-        frozen,
     }
 }
 

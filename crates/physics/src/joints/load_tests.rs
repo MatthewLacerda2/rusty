@@ -117,23 +117,28 @@ fn a_weld_breaks_past_its_torque_and_not_before() {
     assert!(!weak.world.has_joint(id), "a broken joint is destroyed");
 }
 
-/// Gravity moves neither body along the frozen height, so it is no part of the joint's load.
 #[test]
-fn a_joint_reads_the_weight_that_hangs_from_a_frozen_body() {
-    for frozen in [BVec3::new(false, true, false), BVec3::TRUE] {
+fn a_joint_to_a_frozen_body_reads_what_hangs_from_it_and_not_the_body_s_own_weight() {
+    for (frozen, weighs) in [
+        (BVec3::new(false, true, false), true),
+        (BVec3::TRUE, true),
+        (BVec3::TRUE, false),
+    ] {
         let mut scene = Scene::new();
         let hook = cube(&mut scene, Vec3::new(0.0, 10.0, 0.0));
         scene.world.rigidbody_mut(hook).unwrap().freeze_position = frozen;
         let id = cube(&mut scene, Vec3::new(0.0, 8.5, 0.0));
+        scene.world.rigidbody_mut(id).unwrap().use_gravity = weighs;
         let j = JointComponent {
             connected_body: Some(hook),
-            break_force: WEIGHT * 0.5,
+            break_force: WEIGHT * 0.1,
             ..Default::default()
         };
         scene.world.set_joint(id, Some(j));
         let mut world = PhysicsWorld::from_scene(&scene);
         let breaks = world.step(&mut scene, DT).joint_breaks;
-        assert_eq!(breaks.len(), 1, "{frozen}: {breaks:?}");
-        assert!(near(breaks[0].force, WEIGHT), "{frozen}: {breaks:?}");
+        let force = breaks.first().map_or(0.0, |b| b.force);
+        let want = if weighs { WEIGHT } else { 0.0 };
+        assert!(near(force, want), "{frozen}: {force} N, not {want}");
     }
 }

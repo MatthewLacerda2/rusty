@@ -53,6 +53,8 @@ fn a_document_written_in_play_keeps_the_locks() {
     );
     h.step(1);
     let document = rusty::edit::to_scene_data(&h.world.borrow().scene().borrow());
+    let file = serde_json::to_string(&document).unwrap();
+    let document = serde_json::from_str(&file).unwrap();
     let mut loaded = Scene::new();
     rusty::edit::apply_scene_data(&mut loaded, document);
     let id = loaded.find_entity_by_name("Body").unwrap();

@@ -98,11 +98,7 @@ impl PhysicsWorld {
         }
         .ccd_enabled(ccd_enabled(inp.collision_detection))
         .pose(to_pose(owner_pose.pos, owner_pose.rot));
-        let mut body = body_builder.build();
-        if dynamic {
-            inp.frozen.hold(&mut body);
-        }
-        let body_handle = self.insert_body(body);
+        let body_handle = self.insert_body(body_builder.build());
         for (id, collider) in parts {
             let handle = self
                 .colliders
