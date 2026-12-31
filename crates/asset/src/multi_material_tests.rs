@@ -59,3 +59,27 @@ fn an_obj_object_split_by_usemtl_is_one_sub_mesh_with_two_runs() {
         [(0..3, "Red".to_string()), (3..6, "Blue".to_string())]
     );
 }
+
+#[test]
+fn a_glb_mesh_of_two_materials_keeps_both_runs_and_names() {
+    let json = br#"{"asset":{"version":"2.0"},
+        "meshes":[{"name":"Quad","primitives":[
+            {"attributes":{"POSITION":0},"material":0},
+            {"attributes":{"POSITION":0},"material":1}]}],
+        "materials":[{"name":"Red"},{"name":"Blue"}],
+        "accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3",
+            "min":[0,0,0],"max":[1,1,0]}],
+        "bufferViews":[{"buffer":0,"byteLength":36}],
+        "buffers":[{"byteLength":36}]}"#;
+    let positions = [0f32, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0];
+    let bin = positions.iter().flat_map(|f| f.to_le_bytes()).collect();
+    let path = rusty_test_support::temp::dir().join("quad.glb");
+    let glb = crate::convert::glb::container(json.to_vec(), bin);
+    std::fs::write(&path, glb).unwrap();
+    let asset = import_file(&path).unwrap();
+    let quad = asset.sub_mesh("Quad").unwrap();
+    assert_eq!(
+        runs(&asset, quad),
+        [(0..3, "Red".to_string()), (3..6, "Blue".to_string())]
+    );
+}

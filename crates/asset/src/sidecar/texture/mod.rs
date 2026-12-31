@@ -84,11 +84,9 @@ pub fn texture(source: &Path) -> TextureSettings {
 /// A *Max Size* outside [`MAX_SIZES`] (a hand edit) is warned of once per file and read as
 /// [`DEFAULT_MAX_SIZE`].
 pub fn read_texture(source: &Path) -> Result<TextureSettings, ImportError> {
-    let extracted = || crate::convert::texture_ref::extracted::settings(source);
-    let mut settings = match super::stored(source)? {
-        Some(stored) => stored.texture,
-        None => extracted().unwrap_or_default(),
-    };
+    let mut settings = super::stored(source)?
+        .map(|stored| stored.texture)
+        .unwrap_or_default();
     if let Err(why) = parse_max_size(settings.max_size) {
         warn_once(source, &why);
         settings.max_size = DEFAULT_MAX_SIZE;
@@ -108,17 +106,7 @@ fn warn_once(source: &Path, why: &str) {
     }
 }
 
-/// Refused for a texture a conversion extracted: its settings follow its model's slots
-/// ([`texture`]).
 pub fn set_texture(source: &Path, settings: TextureSettings) -> Result<(), ImportError> {
-    if let Some(glb) = crate::convert::texture_ref::extracted::glb_of(source) {
-        return Err(ImportError::Sidecar(format!(
-            "{} is a texture extracted from a model ({}): its import settings follow \
-             the slots the model uses it in and cannot be set",
-            source.display(),
-            glb.display()
-        )));
-    }
     let mut stored = load(source)?;
     if stored.texture == settings {
         return Ok(());

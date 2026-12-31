@@ -11,9 +11,7 @@
 
 mod anim;
 mod basis;
-mod material;
 mod mesh;
-mod texture;
 
 use super::stage;
 use super::stage::hook::{self, Step};
@@ -22,21 +20,17 @@ use crate::ImportError;
 use basis::Basis;
 use rusty_core::collections::Map;
 use std::path::Path;
-use texture::Textures;
 
 pub fn convert(source: &Path, to: &Staging) -> Result<Converted, ImportError> {
     let scene = load(source)?;
-    let mut textures = Textures::new(to, scene.textures.iter().map(|t| &**t));
-    let mut takes = Vec::new();
-    let document = document(&scene, &mut textures, &mut takes)?;
+    let mut skipped = Vec::new();
+    let document = document(&scene, &mut skipped);
     hook::io(Step::WriteGltf)
         .and_then(|()| stage::write(&to.glb, &glb::write(&document)))
         .map_err(|e| ImportError::Parse(format!("writing {}: {e}", to.glb.display())))?;
-    let mut skipped = textures.skipped;
-    skipped.append(&mut takes);
     Ok(Converted {
         skipped,
-        depends_on: textures.looked_at,
+        depends_on: Vec::new(),
     })
 }
 
@@ -53,13 +47,6 @@ fn fixture(name: &str) -> std::path::PathBuf {
         .join(name)
 }
 
-/// Fresh: the shared cache would keep an older build's conversion.
-#[cfg(test)]
-fn convert_and_import(source: &Path, out: &Path) -> crate::ImportedAsset {
-    convert_to(source, out).expect("the fixture converts");
-    crate::gltf::import::import(out).expect("its glTF imports")
-}
-
 fn load(source: &Path) -> Result<ufbx::SceneRoot, ImportError> {
     let opts = ufbx::LoadOpts {
         target_unit_meters: 1.0,
@@ -73,17 +60,15 @@ fn load(source: &Path) -> Result<ufbx::SceneRoot, ImportError> {
     ufbx::load_file(&source.to_string_lossy(), opts).map_err(|e| failed(format!("{e:?}")))
 }
 
-fn document(
-    scene: &ufbx::Scene,
-    textures: &mut Textures,
-    skipped: &mut Vec<Skip>,
-) -> Result<glb::Document, ImportError> {
+fn document(scene: &ufbx::Scene, skipped: &mut Vec<Skip>) -> glb::Document {
     let mut doc = glb::Document {
         materials: scene
             .materials
             .iter()
-            .map(|m| material::material(m, textures))
-            .collect::<Result<_, _>>()?,
+            .map(|m| glb::Material {
+                name: m.element.name.to_string(),
+            })
+            .collect(),
         ..Default::default()
     };
     let materials: Map<u32, usize> = scene
@@ -121,7 +106,7 @@ fn document(
         }
     }
     doc.animations = anim::animations(scene, basis, &nodes, skipped);
-    Ok(doc)
+    doc
 }
 
 fn add_node(

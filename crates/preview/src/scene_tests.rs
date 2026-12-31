@@ -250,3 +250,16 @@ fn cache_key_distinguishes_subject_kind_and_path() {
     let b = PreviewSubject::Shader("x.png".to_string()).cache_key();
     assert_ne!(a, b);
 }
+
+#[test]
+fn a_model_previews_with_every_name_it_wears_defined_as_the_default() {
+    write_obj("preview_scene_test_named.mtl", "newmtl tw_steel\n");
+    let obj = QUAD_OBJ.replacen("f ", "usemtl tw_steel\nf ", 1);
+    let obj = format!("mtllib preview_scene_test_named.mtl\n{obj}");
+    let path = write_obj("preview_scene_test_named.obj", &obj);
+    let subject = PreviewSubject::Model(path);
+    let scene = build_preview_scene(PreviewMesh::Sphere, None, &subject).unwrap();
+    let id = scene.world.ids_with_mesh()[0];
+    let worn = scene.material_entry_of(id);
+    assert_eq!(worn, Some(("tw_steel", &MaterialAsset::default())));
+}

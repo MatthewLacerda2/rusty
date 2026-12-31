@@ -122,12 +122,7 @@ pub fn place(scene: &mut Scene, path: &str) -> (u32, u32) {
 }
 
 pub fn worn(scene: &Scene, id: u32) -> Vec<String> {
-    let short = |key: &String| match key.split_once("::") {
-        Some((_, name)) => format!("::{name}"),
-        None => key.clone(),
-    };
-    let keys = crate::authoring::material::keys(&scene.world, id);
-    keys.iter().map(short).collect()
+    crate::authoring::material::keys(&scene.world, id)
 }
 
 pub fn exists(dir: &Path, file: &str) -> bool {

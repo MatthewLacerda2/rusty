@@ -68,6 +68,7 @@ function Sand.build(kit)
         { id = "dissolve", params = { edge_width = 0.02, edge_color = { 0.2, 0.13, 0.07 } } },
     } })
 
+    Material.DefineAsset("Sand", { metallic = 0.0, roughness = 0.95, render_face = "Both" })
     local id = Scene.Instantiate(MODEL .. "::Castle", "Castle")
     Transform.SetPosition(id, x, 0, z)
     Transform.SetRotation(id, 0, 25, 0)

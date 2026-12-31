@@ -68,8 +68,7 @@ Every path the game stores is **relative to the project root**, `/`-separated
 (`assets/scripts/enemy.lua`).
 
 - **Some files are the engine's.** Every edit-open (the editor, an agent session,
-  `make export`) and every `play` run seeds the bundled scripts, the
-  starter materials and, in a new project, `assets/scenes/default.scene`: a copy
+  `make export`) and every `play` run seeds the bundled scripts and, in a new project, `assets/scenes/default.scene`: a copy
   you never edited follows the engine's newer default, an edited one is kept, and a
   deleted default scene stays deleted (`.seeded`, at the root, records which is
   which). `assets/scripts/ui/` and `assets/prefabs/ui/` are the UI widget kit's and

@@ -19,6 +19,9 @@ session.
 `world_size` when it reads a model's baked mesh maps). Write a new graph only when no
 library material is near.
 
+**A model brings its materials' names only.** Define a material of each name
+(`Material.DefineAsset`), or use the call below.
+
 **Texture a whole model with one call** when its materials name their surfaces (glTF `extras`):
 `Material.ApplyStyle(model, "engine/materials/lived_in.style.json")`, or this game's own copy of
 that file. What it cannot place is drawn white and named in the console

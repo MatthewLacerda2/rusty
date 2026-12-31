@@ -101,7 +101,7 @@ type Sorted<'a> = (BTreeMap<String, MaterialAsset>, BTreeMap<&'a str, &'a Made>)
 
 fn sorted(slots: &[(u32, usize, Choice)]) -> Sorted<'_> {
     let (mut assets, mut made) = Sorted::default();
-    for (_, _, choice) in slots {
+    for (id, _, choice) in slots {
         match choice {
             Choice::Wear(m) => {
                 made.insert(m.key.as_str(), &**m);
@@ -109,9 +109,10 @@ fn sorted(slots: &[(u32, usize, Choice)]) -> Sorted<'_> {
             Choice::White(key) => {
                 assets.insert(key.clone(), MaterialAsset::default());
             }
-            Choice::Own(key, asset) => {
-                assets.insert(key.clone(), (**asset).clone());
+            Choice::Own(key) if *key == super::entity_material_key(*id) => {
+                assets.insert(key.clone(), MaterialAsset::default());
             }
+            Choice::Own(_) => {}
         }
     }
     (assets, made)
@@ -163,7 +164,7 @@ fn wear(
     // The model's own and white ones may have been changed since.
     let theirs: BTreeSet<&str> = (slots.iter())
         .filter_map(|(_, _, c)| match c {
-            Choice::Own(key, _) | Choice::White(key) => Some(key.as_str()),
+            Choice::Own(key) | Choice::White(key) => Some(key.as_str()),
             Choice::Wear(_) => None,
         })
         .collect();
@@ -181,7 +182,10 @@ fn wear(
         if was.as_deref() == Some(key) {
             continue;
         }
-        super::set_slot(&mut scene.world, &scene.materials, *id, *slot, key)?;
+        match choice {
+            Choice::Own(..) => super::slots::name_slot(&mut scene.world, *id, *slot, key),
+            _ => super::set_slot(&mut scene.world, &scene.materials, *id, *slot, key)?,
+        }
         left.extend(was.filter(|k| is_style_key(k)));
     }
     let left: Vec<String> = left.into_iter().collect();

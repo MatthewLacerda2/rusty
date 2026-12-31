@@ -1,15 +1,15 @@
 use super::Uploaded;
 use crate::Renderer;
-use rusty_asset::convert::texture_ref;
 use rusty_asset::sidecar::meta_path;
 use rusty_asset::MapRef;
 use rusty_core::fs::written::Stale;
+use std::path::Path;
 
 impl Renderer {
     /// Once per frame, before any texture is resolved: drops uploads whose file or `.meta`
     /// was re-written, and retries misses whose file appeared.
     pub(crate) fn refresh_textures(&mut self) {
-        let changes = self.texture_freshness.poll_with(texture_ref::exists);
+        let changes = self.texture_freshness.poll_with(|p| Path::new(p).exists());
         if changes.retried {
             self.retry_particle_meshes();
             self.retained.reread_ray_meshes(None);
@@ -57,10 +57,9 @@ fn drop_stale(uploads: &mut Uploaded, is_stale: impl Fn(&str) -> bool) -> bool {
 }
 
 pub(crate) fn texture_written(stale: &Stale, key: &str) -> bool {
-    texture_ref::is_written(stale, key) || settings_written(stale, key)
+    stale.matches(key) || settings_written(stale, key)
 }
 
 fn settings_written(stale: &Stale, key: &str) -> bool {
-    let file = texture_ref::file(key);
-    file.is_some_and(|f| stale.matches(&meta_path(&f).to_string_lossy()))
+    stale.matches(&meta_path(Path::new(key)).to_string_lossy())
 }

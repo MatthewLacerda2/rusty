@@ -7,7 +7,6 @@
     clippy::print_stderr
 )]
 
-mod drop;
 mod known;
 mod locate;
 mod pack;

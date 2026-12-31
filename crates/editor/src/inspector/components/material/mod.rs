@@ -4,6 +4,8 @@ mod maps;
 mod shader_params;
 mod slots;
 mod surface;
+#[cfg(test)]
+mod tests;
 
 pub(in crate::inspector) use library::apply as apply_action;
 pub use library::{MaterialAction, MaterialDelete};
@@ -24,8 +26,7 @@ use rusty_edit::authoring::material::{
 };
 use rusty_scene::{MaterialAsset, RenderMode};
 
-/// Render the Material card for the entity `id`, editing the shared library
-/// `MaterialAsset` it references.
+/// The card edits the shared library `MaterialAsset` that `id` references.
 pub fn draw_material_card(
     ui: &mut egui::Ui,
     editor: &mut EditorUi,
@@ -37,34 +38,49 @@ pub fn draw_material_card(
     let Some(first) = world.material(id).map(|m| m.first().to_string()) else {
         return;
     };
-    let pending = world.take_pending_material(id).unwrap_or_default();
-    mat_ops::fold_pending(materials, &first, pending);
+    if let Some(pending) = world.take_pending_material(id) {
+        mat_ops::fold_pending(materials, &first, pending);
+    }
     // A multi-material mesh lists its slots; the card edits the one selected.
     let Some(key) = slots::draw_slots(ui, world, id, materials) else {
         return;
     };
-    mat_ops::fold_pending(materials, &key, MaterialAsset::default());
-    library::draw(ui, &editor.material_delete, &key, action);
+    let defined = materials.contains_key(&key);
+    library::draw(ui, &editor.material_delete, &key, defined, action);
 
     preview::draw_tab_strip(ui, &mut editor.preview_tab_active, editor.theme);
     if editor.preview_tab_active {
-        preview::draw(
-            ui,
-            editor,
-            PreviewSubject::Material(Box::new(materials[&key].clone())),
-        );
+        let shown = materials.get(&key).cloned().unwrap_or_default();
+        preview::draw(ui, editor, PreviewSubject::Material(Box::new(shown)));
         return;
     }
 
-    if draw_material(ui, materials, &key) {
+    let remove = if defined {
+        draw_material(ui, materials, &key)
+    } else {
+        define_if_edited(materials, &key, |shown| draw_material(ui, shown, &key))
+    };
+    if remove {
         remove_component(world, id, ComponentKind::Texture);
     }
 }
 
-/// The Material card body over the library + resolved `key`. Each widget reads the
-/// current field, and on change routes the write through the shared
-/// `authoring::material::*` op. Returns `true` if the user clicked the card's remove
-/// button.
+/// Showing an undefined name defines nothing: only an edit does.
+fn define_if_edited(
+    materials: &mut BTreeMap<String, MaterialAsset>,
+    key: &str,
+    card: impl FnOnce(&mut BTreeMap<String, MaterialAsset>) -> bool,
+) -> bool {
+    let mut shown = BTreeMap::from([(key.to_string(), MaterialAsset::default())]);
+    let remove = card(&mut shown);
+    let edited = shown.remove(key).filter(|m| *m != MaterialAsset::default());
+    if let Some(edited) = edited {
+        mat_ops::fold_pending(materials, key, edited);
+    }
+    remove
+}
+
+/// The card body; `true` if the user clicked its remove button.
 fn draw_material(
     ui: &mut egui::Ui,
     materials: &mut BTreeMap<String, MaterialAsset>,
