@@ -61,7 +61,7 @@ path outside a crate that no rule here names (a new folder of `engine/`), a tool
 
 **One plan, every caller**: a coder's `make gates`, CI and the queue (`ci_plan.py`) and
 `make test-gpu PR=` (`bench/gpu_plan.py`) run what this says and no more. What it misses,
-the nightly run of `main` finds within a day (`main-health.sh`), so no full run is added
+the full run of `main` finds at the end of the batch (`make full-run`), so no full run is added
 before a merge (#3266). It is a union over the paths: a train's holds each member's.
 Stdlib only.
 """

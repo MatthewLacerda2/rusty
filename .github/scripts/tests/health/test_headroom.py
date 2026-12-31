@@ -104,8 +104,8 @@ class Headroom(unittest.TestCase):
             self.assertIn("nothing to do", report(fake, run)[0])
             self.assertEqual(fake.posts, [])
 
-    def test_a_run_the_scheduler_started_is_measured(self):
-        # The one schedule (#2756) starts `ci` by a dispatch on `main`.
+    def test_the_full_run_is_measured(self):
+        # `make full-run` starts `ci` by a dispatch on `main`.
         run = {**RUN, "event": "workflow_dispatch"}
         self.assertNotIn("nothing to do", report(Fake([job("build", 19)]), run)[0])
 

@@ -8,7 +8,7 @@ tests are **found, not listed**:
 - **A test game** (`games/<name>/`, `games`) runs its own play test and the tests that
   generate it; `games/shared/`, and the generator (`GENERATOR`), every game's. The code that plays them
   plays one, `RUNNER_GAME`. **No other change plays any** (`unplayed`): a game is a signal its coder picks (`docs/testing.md`,
-  *Test games*), and the nightly run of `main` plays them all. A test generates a game when its file starts
+  *Test games*), and the full run of `main` (`make full-run`) plays them all. A test generates a game when its file starts
   the `game` binary, or calls `games_dir`, and names the game.
 - **A content file of the engine** (`CONTENT`, `content`) runs what reads it (#3289: a
   recipe once ran every gate, an hour of a review round): the sources whose string literals
