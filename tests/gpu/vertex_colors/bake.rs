@@ -4,7 +4,7 @@ use glam::Vec3;
 use rusty::components::{LightMode, MaterialAsset};
 use rusty::dev::bake::lightmap::bake_scene_lightmaps;
 use rusty::dev::bake::report::{read, Kind};
-use rusty::edit::authoring::{create_entity, instantiate_asset, material as mat_ops, Primitive};
+use rusty::edit::authoring::{create_entity, Primitive};
 use rusty::scene::lighting::page::encode::decode_rgbm;
 use rusty::scene::lighting::settings::{BakeSettings, Denoiser, Lightmapper};
 use rusty::scene::Scene;
@@ -13,16 +13,14 @@ use rusty::scene::Scene;
 fn bounced(asks: bool, lightmapper: Lightmapper) -> Vec3 {
     let mut scene = Scene::new();
     scene.ambient_intensity = 0.0;
-    let reference = format!("{}::Cube", super::cube(true));
-    let cube = instantiate_asset(&mut scene, &reference, None, Vec3::ZERO).unwrap();
-    let key = mat_ops::keys(&scene.world, cube).remove(0);
+    let cube = super::cube(&mut scene, true);
     assert!(!MaterialAsset::default().vertex_colors, "off unless asked");
     let material = MaterialAsset {
         base_color: [1.0; 3],
         vertex_colors: asks,
         ..MaterialAsset::default()
     };
-    scene.materials.insert(key, material);
+    scene.materials.insert("Paint".into(), material);
     let floor = create_entity(&mut scene, "Floor", Some(Primitive::Plane));
     let mut t = scene.world.transform_mut(floor).unwrap();
     (t.position, t.scale) = (Vec3::Y * -0.5, Vec3::splat(0.4));

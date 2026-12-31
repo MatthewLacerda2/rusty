@@ -22,7 +22,7 @@ pub struct Vertex {
     /// The lightmap UV: glTF `TEXCOORD_1`, Blender's second UV map. All zeros on a
     /// mesh without one, which the lightmap bake reads as "no lightmap".
     pub lightmap_uv: [f32; 2],
-    /// glTF `COLOR_0`, linear, multiplying base colour and alpha.
+    /// Linear, multiplying base colour and alpha; an import leaves it white.
     pub color: [u8; 4],
 }
 

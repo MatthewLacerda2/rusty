@@ -44,7 +44,7 @@ pub const CONVERTERS: &[Converter] = &[
     Converter {
         extension: "blend",
         name: "blender",
-        version: 2,
+        version: 3,
         tool: Some(blend::identify),
         convert: blend::convert,
     },

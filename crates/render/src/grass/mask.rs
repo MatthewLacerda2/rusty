@@ -21,7 +21,6 @@ pub(super) enum Mask {
     Whole,
     /// A map it cannot read.
     Nowhere,
-    Vertices,
     Map(Arc<Red>),
 }
 
@@ -40,7 +39,6 @@ impl Mask {
         match self {
             Self::Whole => 1.0,
             Self::Nowhere => 0.0,
-            Self::Vertices => corner.colour.x,
             Self::Map(red) => red.at(corner.across.x, corner.across.y),
         }
     }
@@ -68,7 +66,6 @@ impl Masks {
     pub(super) fn of(&mut self, grass: &GrassRendererComponent) -> Mask {
         let map = match (grass.mask, &grass.mask_map) {
             (GrassMask::None, _) | (GrassMask::Texture, None) => return Mask::Whole,
-            (GrassMask::VertexColor, _) => return Mask::Vertices,
             (GrassMask::Texture, Some(map)) => map,
         };
         let read = |map: &MapRef| {

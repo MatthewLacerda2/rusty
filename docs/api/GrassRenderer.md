@@ -23,8 +23,7 @@ GrassRenderer.SetDrawDistance(ground, 50)
 - **Density** is in clumps a square metre of the surface, so a scaled ground keeps it. Raising it
   adds clumps between the ones there are.
 - **It grows only on what faces up**, no steeper than the **max slope**, in degrees from level.
-- **The mask** thins it by a red value from 0 (none) to 1 (all): `"VertexColor"` reads the ground
-  mesh's vertex colours, whether or not its material shows them (`vertex_colors`); `"Texture"` reads the **mask map**, laid once over the mesh's own x and z
+- **The mask** thins it by a red value from 0 (none) to 1 (all): `"Texture"` reads the **mask map**, laid once over the mesh's own x and z
   extent whatever its UVs, its left edge at the lowest x and its top edge at the lowest z. A map
   that cannot be read grows nothing and says so once; `"Texture"` with no map set masks nothing.
 - **It thins out with distance.** Every clump stands while one is large on screen; farther off ever
@@ -43,8 +42,7 @@ shader with the `plant_sway` block ([`Shader`](Shader.md)); each clump sways on 
   probes ([`Probe`](Probe.md)) or the sky, and its reflections. So grass is as bright as its ground,
   in the sun and in a shade. The clump mesh's own normals, and its material's `transmission`, change
   nothing.
-- **Its root takes the ground's colour**: the ground material's base colour and map, times the
-  vertex colour where that material asks for it (`vertex_colors`). The clump's own comes in toward its tip, and fades again where the grass ends, so no edge
+- **Its root takes the ground's colour**: the ground material's base colour and map. The clump's own comes in toward its tip, and fades again where the grass ends, so no edge
   shows. A surface shader on the ground is not read, and a ground mapped by world position gives
   its map's average.
 - **Culling.** Of the squares in view the GPU draws only the clumps that are in view themselves and
@@ -79,7 +77,7 @@ Add or remove it with `Scene.AddComponent(id, "GrassRenderer")` / `RemoveCompone
 | `GrassRenderer.GetSize` / `SetSize` | `(id)` / `(id, scale)` | the clump's size, times the mesh's own (`0.01..8`, default `1`) |
 | `GrassRenderer.GetSizeVariation` / `SetSizeVariation` | `(id)` / `(id, share)` | how much larger or smaller a clump may be, as a share of the size (`0..1`, default `0.3`) |
 | `GrassRenderer.GetMaxSlope` / `SetMaxSlope` | `(id)` / `(id, degrees)` | the steepest ground it grows on (`0..90`, default `45`) |
-| `GrassRenderer.GetMask` / `SetMask` | `(id)` / `(id, mask)` | `"None"` (default), `"Texture"` or `"VertexColor"`; an unknown name raises |
+| `GrassRenderer.GetMask` / `SetMask` | `(id)` / `(id, mask)` | `"None"` (default) or `"Texture"`; an unknown name raises |
 | `GrassRenderer.GetMaskMap` / `SetMaskMap` | `(id)` / `(id, path)` | the mask texture; `nil` for none, and `nil` or `""` clears it |
 | `GrassRenderer.GetDrawDistance` / `SetDrawDistance` | `(id)` / `(id, metres)` | how far from the camera it is drawn (`0..200`, default `40`) |
 | `GrassRenderer.GetCastShadows` / `SetCastShadows` | `(id)` / `(id, on)` | whether it casts into the sun's nearest shadow cascade (default `false`) |
