@@ -13,7 +13,7 @@ fn track() -> Vec<Solid> {
 }
 
 /// A square render mesh under it all, `across` metres, or with a collider.
-fn plane(across: f32, collider: bool) -> Solid {
+pub(super) fn plane(across: f32, collider: bool) -> Solid {
     let r = across * 0.5;
     let corner = |x: f32, z: f32| Vec3::new(x * r, -0.25, z * r);
     Solid {
@@ -56,14 +56,14 @@ fn by_track(probes: &[Vec3]) -> Vec<[u32; 3]> {
 }
 
 #[test]
-fn a_9_km_plane_under_a_track_costs_few_probes() {
+fn a_plain_far_wider_than_the_track_costs_few_probes() {
     let mut solids = track();
-    solids.push(plane(9000.0, false));
-    // A cell coarser than a bake grows to over it, for the time of a test.
+    solids.push(plane(2000.0, false));
+    // Coarser than a bake's grid, for the time of a test. Unthinned: tens of thousands.
     let probes = plan(&coarse(&solids, 3.5), &manual());
-    assert!(probes.len() < 20_000, "{}", probes.len());
+    assert!(probes.len() < 3_000, "{}", probes.len());
     // The plain still has some, to its far corners.
-    let corner = |p: &Vec3| p.x.abs() > 2000.0 && p.z.abs() > 2000.0;
+    let corner = |p: &Vec3| p.x.abs() > 500.0 && p.z.abs() > 500.0;
     assert!(probes.iter().any(corner));
     assert!(!by_track(&probes).is_empty());
 }
@@ -91,46 +91,4 @@ fn manual_probes_alone_say_where_actors_are() {
     assert!(thinned.len() * 2 < whole.len(), "{}", thinned.len());
     let by = |p: &&Vec3| p.x.abs() < 36.0 && p.z.abs() < 20.0;
     assert!(thinned.iter().filter(by).count() > 0);
-}
-
-#[test]
-fn a_collider_as_wide_as_the_plain_says_nothing_of_where_actors_are() {
-    assert_eq!(actors(&[plane(9000.0, true)]), []);
-    assert_eq!(actors(&[plane(9000.0, false)]), []);
-    assert_eq!(actors(&[plane(250.0, true)]).len(), 1);
-    // A ring of road 1 km across covers little of its box.
-    let road: Vec<Solid> = (0..4)
-        .map(|i| {
-            let mut s = Solid::cuboid(
-                Vec3::new(-500.0, -0.2, -505.0),
-                Vec3::new(500.0, 0.0, -495.0),
-            );
-            let turn = glam::Quat::from_rotation_y(i as f32 * std::f32::consts::FRAC_PI_2);
-            s.vertices.iter_mut().for_each(|v| *v = turn * *v);
-            s
-        })
-        .collect();
-    assert_eq!(actors(&road).len(), 4);
-}
-
-/// A walked 300 m ground.
-fn walked(actor: bool) -> usize {
-    let mut scene = Scene::new();
-    add(&mut scene, [-150.0, -1.0, -150.0], [150.0, 0.0, 150.0]);
-    add(&mut scene, [-20.0, 0.0, 5.0], [20.0, 1.0, 5.3]);
-    if actor {
-        let id = scene.add_entity("Player".to_string());
-        scene
-            .world
-            .set_character_controller(id, Some(Default::default()));
-    }
-    let mut floor = survey(&scene, None, 0.5).expect("a floor");
-    floor.walked = true;
-    plan_light_probes(&scene, &layout(&scene), Some(&floor), SPACING, &[]).len()
-}
-
-#[test]
-fn a_navmesh_over_a_wide_ground_counts_only_with_an_actor_to_walk_it() {
-    let (empty, peopled) = (walked(false), walked(true));
-    assert!(empty * 3 < peopled, "{empty} {peopled}");
 }

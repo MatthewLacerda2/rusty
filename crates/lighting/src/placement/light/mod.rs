@@ -50,16 +50,27 @@ pub fn plan_light_probes(
     let mut air = spaces.cubes(lattice.origin, lattice.fine);
     air.retain(|&(_, s)| lit[s]);
     let ranks = rank::of(spaces, &layout.rays, floor);
-    // Loads bake a navmesh regardless.
-    let peopled = !scene.world.ids_with_nav_agent().is_empty()
-        || !scene.world.ids_with_character_controller().is_empty();
-    let trod = walked.filter(|_| peopled).into_iter().flatten();
-    let said = (trod.map(|&(at, _)| at), &layout.actors[..], manual);
+    let actors = actors_at(scene);
+    let trod = walked.filter(|_| !actors.is_empty()).into_iter().flatten();
+    let waded = floor.filter(|f| f.walked && !actors.is_empty());
+    let waded = waded.into_iter().flat_map(|f| &f.waded);
+    let mut points = manual.to_vec();
+    points.extend(waded.map(|&(at, y, _)| Vec3::new(at.x, y, at.y)));
+    points.extend(&actors);
+    let said = (trod.map(|&(at, _)| at), &layout.actors[..], &points[..]);
     thin(&mut air, spaces, said, lattice);
     let cubes = cubes::share(layout, spaces, &air, (stood.as_ref(), lattice), &ranks);
     let mut kept = Kept::of(&layout.rays, manual, lattice.side(2));
     stand::stand(layout, (spaces, &lit), &cubes, lattice, &mut kept);
     kept.placed()
+}
+
+/// Where agents and characters are: loads bake a navmesh with none.
+fn actors_at(scene: &Scene) -> Vec<Vec3> {
+    let world = &scene.world;
+    let ids = world.ids_with_nav_agent().into_iter();
+    let ids = ids.chain(world.ids_with_character_controller());
+    ids.map(|id| world.world_position(id)).collect()
 }
 
 /// The finest cubes an actor is in, with his space.
@@ -82,7 +93,7 @@ fn stood_in(floor: &FloorGrid, spaces: &Spaces, lattice: Lattice) -> Stood {
         let first = cube(-reach, y).ceil().as_ivec3();
         let last = cube(reach, top).floor().as_ivec3();
         if first.cmpgt(last).any() {
-            // Else the cube with the most of him.
+            // Else his fullest cube.
             let up = match first.y > last.y {
                 true => cube(0.0, y.midpoint(top)).y.round() as i32,
                 false => first.y,
@@ -102,7 +113,7 @@ fn stood_in(floor: &FloorGrid, spaces: &Spaces, lattice: Lattice) -> Stood {
     out
 }
 
-/// By space: a hollow no opening joins to open air or an actor is sealed.
+/// By space: a hollow joined to no open air or actor is sealed.
 fn lit(spaces: &Spaces, walked: Option<&Stood>) -> Vec<bool> {
     let Some(walked) = walked else {
         return vec![true; spaces.spaces.len()];

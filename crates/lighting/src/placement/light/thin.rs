@@ -26,20 +26,42 @@ pub(in crate::placement) fn actors(solids: &[Solid]) -> Vec<Solid> {
             Some((b - a).cross(c - a).y.abs() * 0.5)
         };
         let surface: f32 = s.triangles.iter().filter_map(under).sum();
-        ((hi.x - lo.x) * (hi.z - lo.z)).min(surface) > GROUND
+        // Closed, so covered twice.
+        let covered = |surface: f32| surface * if closed(s) { 0.5 } else { 1.0 };
+        let footprint = (hi.x - lo.x) * (hi.z - lo.z);
+        footprint > GROUND && surface > GROUND && covered(surface) > GROUND
     };
     let actors = solids.iter().filter(|s| s.collider && !ground(s));
     actors.cloned().collect()
 }
 
+/// Every edge, by its ends, is shared evenly.
+fn closed(solid: &Solid) -> bool {
+    let at = |i: u32| {
+        let corner = solid.vertices.get(i as usize);
+        corner.map(|v| v.to_array().map(f32::to_bits))
+    };
+    let mut open = Set::default();
+    for &[a, b, c] in &solid.triangles {
+        for (from, to) in [(a, b), (b, c), (c, a)] {
+            let mut edge = [at(from), at(to)];
+            edge.sort_unstable();
+            if !open.insert(edge) {
+                open.remove(&edge);
+            }
+        }
+    }
+    open.is_empty()
+}
+
 /// A far cube's nearest air so far: its order, and the fine cube.
 type Nearest = ((f32, i32, i32, i32), IVec3);
 
-/// By place, not space: a plain is one space with the level.
+/// By place: a plain is one space.
 pub(super) fn thin(
     air: &mut Vec<(IVec3, usize)>,
     spaces: &Spaces,
-    (floor, actors, manual): (impl Iterator<Item = IVec3>, &[Solid], &[Vec3]),
+    (floor, actors, points): (impl Iterator<Item = IVec3>, &[Solid], &[Vec3]),
     lattice: Lattice,
 ) {
     let coarse = |p: Vec3| {
@@ -48,7 +70,7 @@ pub(super) fn thin(
             .as_ivec3()
     };
     let mut sources: Set<IVec3> = floor.map(|at| at >> COARSEST as i32).collect();
-    sources.extend((manual.iter().filter(|m| m.is_finite())).map(|&m| coarse(m)));
+    sources.extend((points.iter().filter(|p| p.is_finite())).map(|&p| coarse(p)));
     solid_cells(actors, lattice.side(COARSEST) * 0.5, |p| {
         sources.insert(coarse(p));
     });

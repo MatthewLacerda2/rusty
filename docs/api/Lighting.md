@@ -448,8 +448,8 @@ ranks them.
     where nothing of that is within 16 m, 32 m where nothing is within 32 m, and so on (at
     the default spacing), so a plain far larger than the level costs a handful of probes.
     *Where actors are* is the static solid **colliders**, the **manual light probes**, and,
-    in a scene that holds a `NavMeshAgent` or a `CharacterController`, the floor the nav
-    surface gives them. With none of these nothing thins. A collider covering more than
+    in a scene that holds a `NavMeshAgent` or a `CharacterController`, where each of those
+    stands and the floor the nav surface gives them, waded floor included. With none of these nothing thins. A collider covering more than
     65,536 m² (256 m a side) is the ground under everything and does not count (the floor
     on it does, for a scene with an actor); a render mesh with no collider never does. So a
     scene that holds no actor, its ground wider than that, thins far from its other colliders

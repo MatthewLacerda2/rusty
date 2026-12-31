@@ -13,6 +13,7 @@ mod across;
 mod far;
 mod places;
 mod reach;
+mod sources;
 mod spacing;
 
 const SPACING: f32 = 4.0;
