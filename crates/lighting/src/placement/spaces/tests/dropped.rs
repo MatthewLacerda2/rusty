@@ -75,6 +75,7 @@ fn joined(parts: &[Solid]) -> Solid {
         vertices: Vec::new(),
         triangles: Vec::new(),
         convex: false,
+        collider: true,
     };
     for part in parts {
         let from = all.vertices.len() as u32;

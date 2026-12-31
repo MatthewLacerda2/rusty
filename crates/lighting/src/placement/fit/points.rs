@@ -108,6 +108,7 @@ fn solids(rays: &Rays) -> Vec<Solid> {
                 vertices: Vec::new(),
                 triangles: Vec::new(),
                 convex: false,
+                collider: false,
             };
             out.push((t.mesh, none));
         }

@@ -46,6 +46,7 @@ fn malformed_triangles_are_skipped() {
         vertices: vec![Vec3::ZERO, Vec3::NAN, Vec3::X],
         triangles: vec![[0, 1, 2], [0, 2, 9]],
         convex: true,
+        collider: true,
     };
     let good = Solid::cuboid(Vec3::ZERO, Vec3::ONE);
     let occ = build(&[bad.clone(), good], CELL).unwrap();

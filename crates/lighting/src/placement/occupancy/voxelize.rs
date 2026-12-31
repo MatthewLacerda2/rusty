@@ -13,6 +13,8 @@ pub struct Solid {
     pub vertices: Vec<Vec3>,
     pub triangles: Vec<[u32; 3]>,
     pub convex: bool,
+    /// A collider's, not a render mesh's.
+    pub collider: bool,
 }
 
 impl Solid {
@@ -45,6 +47,7 @@ impl Solid {
             vertices,
             triangles,
             convex: true,
+            collider: true,
         }
     }
 

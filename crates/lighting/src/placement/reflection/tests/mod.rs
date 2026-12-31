@@ -27,6 +27,7 @@ fn layout(solids: &[Solid], cell: f32) -> Layout {
     Layout {
         spaces: Spaces::find(solids, cell),
         rays: Rays::build(super::super::triangles(solids)),
+        actors: Vec::new(),
     }
 }
 

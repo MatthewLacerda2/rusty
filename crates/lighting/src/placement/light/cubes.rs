@@ -12,7 +12,7 @@ pub(super) const FINEST: u32 = 0;
 /// Elsewhere actors stand, and by surfaces of a room or street they reach.
 const NEAR: u32 = 1;
 /// The rest: 8 m at the default, as far as a probe lights (`fit::light::LIGHT_REACH`).
-const COARSEST: u32 = 2;
+pub(super) const COARSEST: u32 = 2;
 /// Under it, a wall.
 pub(super) const WALL: f32 = 0.7;
 

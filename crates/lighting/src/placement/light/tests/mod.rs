@@ -5,11 +5,12 @@ use super::super::spaces::Spaces;
 use super::super::test_level::{block, boxes};
 use super::super::{survey, triangles, Layout, Solid};
 use super::cubes::{share, Cube, Lattice};
-use super::{lit, plan_light_probes, stood_in, PROBE_CLEARANCE};
+use super::{actors, lit, plan_light_probes, stood_in, PROBE_CLEARANCE};
 use crate::lightmap::Rays;
 use rusty_scene::Scene;
 
 mod across;
+mod far;
 mod places;
 mod reach;
 mod spacing;
@@ -38,6 +39,7 @@ fn layout(scene: &Scene) -> Layout {
     Layout {
         spaces: Spaces::find(&solids, 0.5),
         rays: Rays::build(triangles(&solids)),
+        actors: actors(&solids),
     }
 }
 
