@@ -6,27 +6,48 @@ use super::introspection::SpatialResult;
 pub struct Listener {
     pub position: Vec3,
     pub right: Vec3,
+    pub up: Vec3,
 }
 
 impl Listener {
-    pub fn new(position: Vec3, right: Vec3) -> Self {
+    /// `up` is squared against `right`.
+    pub fn new(position: Vec3, right: Vec3, up: Vec3) -> Self {
         let right = right.try_normalize().unwrap_or(Vec3::X);
-        Self { position, right }
+        let up = up.reject_from_normalized(right);
+        let up = up.try_normalize().unwrap_or(Vec3::Y);
+        Self {
+            position,
+            right,
+            up,
+        }
     }
 
     pub fn from_transform(position: Vec3, rotation: Quat) -> Self {
-        Self::new(position, rotation * Vec3::X)
+        Self::new(position, rotation * Vec3::X, rotation * Vec3::Y)
     }
 }
 
-/// Metres from the listener within which pan fades to centre (Unreal's *Non-Spatialized
-/// Radius*): about a head and a sprinting player's step, so a shot fired at the eye,
-/// resolved against the previous frame's listener, does not swap speakers on a turn.
+/// Metres within which pan fades to centre (Unreal's *Non-Spatialized Radius*):
+/// a head and a sprinting step, so a shot at the eye, resolved against last
+/// frame's listener, does not swap speakers.
 pub const NEAR_FIELD_RADIUS: f32 = 0.5;
 
-/// Linear distance rolloff in `[0, 1]`: flat `1.0` out to `initial`, a linear ramp
-/// down across `initial → final`, then `0.0` beyond. A non-positive band
-/// (`final <= initial`) degenerates to a hard cutoff at `initial`.
+/// (right, up, ahead), shortened in the near field.
+pub fn direction(listener: &Listener, source_pos: Vec3) -> Vec3 {
+    let to_source = source_pos - listener.position;
+    let Some(dir) = to_source.try_normalize() else {
+        return Vec3::ZERO;
+    };
+    let ahead = listener.up.cross(listener.right);
+    let near = (to_source.length() / NEAR_FIELD_RADIUS).min(1.0);
+    Vec3::new(
+        dir.dot(listener.right),
+        dir.dot(listener.up),
+        dir.dot(ahead),
+    ) * near
+}
+
+/// Flat to `initial`, linear down to `0` at `final`; a hard cutoff if `final <= initial`.
 fn distance_rolloff(distance: f32, initial: f32, final_dist: f32) -> f32 {
     if distance <= initial {
         return 1.0;

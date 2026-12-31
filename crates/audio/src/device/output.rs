@@ -1,4 +1,4 @@
-use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::atomic::{AtomicU32, AtomicU8, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -9,6 +9,7 @@ use kira::track::MainTrackBuilder;
 use kira::{Decibels, Frame, Mix, Tween};
 
 use super::gate::{Gated, Wake};
+use super::voice::SMOOTHING;
 use crate::SpeakerMode;
 
 /// Fraction of each channel headphones mode bleeds into the other.
@@ -23,7 +24,7 @@ const RELEASE: Duration = Duration::from_millis(200);
 /// The soft limiter is linear up to here, then eases toward (never past) 1.0.
 const LIMIT_KNEE: f32 = 0.9;
 
-/// The live speaker mode, shared between the backend (writer) and the audio thread.
+/// Shared with the audio thread.
 #[derive(Debug)]
 pub struct OutputControl(AtomicU8);
 
@@ -46,7 +47,7 @@ impl OutputControl {
     }
 }
 
-/// Soft limiter: identity up to 0.9, then a `tanh` ease that never passes 1.
+/// Never passes 1.
 pub fn limit(x: f32) -> f32 {
     let a = x.abs();
     if a <= LIMIT_KNEE {
@@ -63,21 +64,62 @@ pub fn shape_frame(mode: SpeakerMode, l: f32, r: f32) -> (f32, f32) {
             l * (1.0 - CROSSFEED) + r * CROSSFEED,
             r * (1.0 - CROSSFEED) + l * CROSSFEED,
         ),
-        SpeakerMode::Tv => (limit(l), limit(r)),
+        // The ears' filters boost some directions.
+        SpeakerMode::Headphones3d | SpeakerMode::Tv => (limit(l), limit(r)),
     }
 }
 
-pub struct Shaper(Arc<OutputControl>);
+const FADED: f32 = 1e-4;
+
+/// Crossfades between modes.
+pub struct Shaper {
+    control: Arc<OutputControl>,
+    /// `None` before the first block, which starts on its mode.
+    shares: Option<[f32; SpeakerMode::ALL.len()]>,
+    rate: Arc<AtomicU32>,
+}
+
+impl Shaper {
+    fn new(control: Arc<OutputControl>, rate: Arc<AtomicU32>) -> Self {
+        Self {
+            control,
+            shares: None,
+            rate,
+        }
+    }
+}
 
 impl Effect for Shaper {
-    fn process(&mut self, input: &mut [Frame], _dt: f64, _info: &Info) {
-        let mode = self.0.get();
-        if mode == SpeakerMode::HomeTheater {
+    fn init(&mut self, sample_rate: u32, _internal_buffer_size: usize) {
+        self.rate.store(sample_rate, Ordering::Relaxed);
+    }
+
+    fn process(&mut self, input: &mut [Frame], dt: f64, _info: &Info) {
+        let mode = self.control.get();
+        let goal = SpeakerMode::ALL.map(|m| f32::from(u8::from(m == mode)));
+        let shares = self.shares.get_or_insert(goal);
+        if *shares == goal {
+            if mode == SpeakerMode::HomeTheater {
+                return;
+            }
+            for frame in input {
+                let (l, r) = shape_frame(mode, frame.left, frame.right);
+                *frame = Frame::new(l, r);
+            }
             return;
         }
+        let k = (1.0 - (-dt / SMOOTHING).exp()) as f32;
         for frame in input {
-            let (l, r) = shape_frame(mode, frame.left, frame.right);
-            *frame = Frame::new(l, r);
+            let mut sum = (0.0, 0.0);
+            for ((share, goal), mode) in shares.iter_mut().zip(goal).zip(SpeakerMode::ALL) {
+                *share += k * (goal - *share);
+                if (goal - *share).abs() < FADED {
+                    *share = goal;
+                }
+                let (l, r) = shape_frame(mode, frame.left, frame.right);
+                sum = (sum.0 + l * *share, sum.1 + r * *share);
+            }
+            *frame = Frame::new(sum.0, sum.1);
         }
     }
 }
@@ -93,6 +135,7 @@ pub struct OutputStage {
     control: Arc<OutputControl>,
     compressor: CompressorHandle,
     wake: Wake,
+    rate: Arc<AtomicU32>,
 }
 
 impl OutputStage {
@@ -110,12 +153,23 @@ impl OutputStage {
             None,
         ));
         let control = OutputControl::new(mode);
-        main.add_effect(Shaper(Arc::clone(&control)));
+        let rate = Arc::new(AtomicU32::new(0));
+        main.add_effect(Shaper::new(Arc::clone(&control), Arc::clone(&rate)));
         Self {
+            rate,
             control,
             compressor,
             wake,
         }
+    }
+
+    pub fn mode(&self) -> SpeakerMode {
+        self.control.get()
+    }
+
+    /// Known once the manager is built.
+    pub fn rate(&self) -> u32 {
+        self.rate.load(Ordering::Relaxed)
     }
 
     pub fn set(&mut self, mode: SpeakerMode) {
