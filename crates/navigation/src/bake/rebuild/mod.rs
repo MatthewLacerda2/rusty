@@ -4,6 +4,7 @@
 mod ahead;
 mod hand;
 mod sources;
+mod whole;
 
 pub(crate) use ahead::Ahead;
 
@@ -123,10 +124,7 @@ impl NavigationGraph {
     pub fn baked_spans(&self, scene: &Scene) -> SpanGrid {
         match &self.hand {
             Some(hand) => (**hand).clone(),
-            None => {
-                let all = self.sources_over(scene, vec![CellRect::all(self)]);
-                all.scratch(&mut |_| {}).eroded
-            }
+            None => self.spans_by_tile(scene),
         }
     }
 }

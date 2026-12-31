@@ -186,9 +186,10 @@ first.
   the lightmaps land they are applied (the reflection probes are captured under them), then the
   probe step runs (the light probes trace in the background, which is also where the materials' maps are
   read for their average colour, then each reflection probe takes a frame) and the console logs one summary line at the end.
-  The probe step's placement is planned whole in the frame it starts: about 11 s in a
-  release build on a Dust2-sized level (800 rooms, 200 m a side, 4 cores), 8 s of them
-  finding the level's spaces, so the editor stalls that long once.
+  The probe step's placement is planned whole in the frame it starts: about 10 s in a
+  release build on a Dust2-sized level (800 rooms, 200 m a side, 4 cores), 7 s of them
+  finding the level's spaces, and about 30 s on a 1 km city of 50,000 objects, so the
+  editor stalls that long once.
 - **From a script it logs its progress** (#1667), as Unity's batch-mode bake does: the
   verb blocks its caller until it returns, so a `play` scenario or a `session-mcp` call
   cannot poll, and instead the bake prints a line to **stderr** at each step and every
