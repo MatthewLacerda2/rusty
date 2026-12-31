@@ -181,23 +181,23 @@ fn build_skin_palettes(world: &mut World, _res: &mut Resources) {
 }
 
 #[cfg(test)]
-#[path = "standalone_tests.rs"]
+#[path = "../standalone_tests.rs"]
 mod standalone_tests;
 
 #[cfg(test)]
-#[path = "play_tests.rs"]
+#[path = "tests.rs"]
 mod play_tests;
 
 #[cfg(test)]
-#[path = "play_navmesh_tests.rs"]
+#[path = "navmesh_tests.rs"]
 mod play_navmesh_tests;
 
 #[cfg(test)]
-#[path = "play_sound_paths_tests.rs"]
+#[path = "sound_paths_tests.rs"]
 mod play_sound_paths_tests;
 
 #[cfg(test)]
-#[path = "import_tests/mod.rs"]
+#[path = "../import_tests/mod.rs"]
 mod import_tests;
 
 fn save_hulls() {
