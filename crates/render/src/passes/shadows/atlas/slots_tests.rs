@@ -1,5 +1,6 @@
 use glam::Vec3;
 
+use super::super::fit::AtlasSize;
 use super::super::persist_tests::{light, step, SIDE};
 use super::super::plan::{AtlasPlan, MAX_TILE};
 use super::super::view::{Frame, Reach};
@@ -29,7 +30,7 @@ fn view<'a>(lights: &'a [(LocalLight, bool)], ids: &'a [u32], eye: Vec3) -> Fram
         ids,
         view_proj: Camera::new(eye, -90.0, 0.0).build_view_projection(16.0 / 9.0),
         eye,
-        side: SIDE,
+        size: AtlasSize::of_side(SIDE),
         reach: Reach::ENDLESS,
     }
 }

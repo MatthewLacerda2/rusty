@@ -6,7 +6,7 @@ use glam::Vec3;
 
 use super::budget_tests::hall;
 use super::cache::StaticTiles;
-use super::persist_tests::{light, step, SIDE};
+use super::persist_tests::{light, step};
 use super::plan::{AtlasPlan, MAX_TILE};
 use super::slots::{tests::lcg, ShadowSlots, KEEP_FRAMES};
 use super::view::{Frame, Reach};
@@ -129,7 +129,7 @@ fn a_camera_swinging_through_a_grid_of_lamps_resizes_none_that_stays_in_view() {
                 ids: &ids,
                 view_proj: Camera::new(Vec3::ZERO, yaw, 0.0).build_view_projection(16.0 / 9.0),
                 eye: Vec3::ZERO,
-                side: SIDE,
+                size: super::AtlasSize::UNSAID,
                 reach: Reach::ENDLESS,
             };
             let plan = slots.plan(None, &view, |_| true);

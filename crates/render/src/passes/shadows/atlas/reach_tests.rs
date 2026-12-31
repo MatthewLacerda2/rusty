@@ -1,6 +1,7 @@
 use glam::Vec3;
 
 use super::budget_tests::hall;
+use super::fit::AtlasSize;
 use super::persist_tests::{light, SIDE};
 use super::plan::{AtlasPlan, MAX_TILE};
 use super::slots::ShadowSlots;
@@ -22,7 +23,7 @@ fn step(slots: &mut ShadowSlots, lights: &[LocalLight], z: f32, atlas: (u32, Rea
         ids: &ids,
         view_proj: Camera::new(eye, -90.0, 0.0).build_view_projection(16.0 / 9.0),
         eye,
-        side,
+        size: AtlasSize::of_side(side),
         reach,
     };
     slots.plan(None, &frame, |_| true)

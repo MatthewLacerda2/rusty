@@ -2,7 +2,8 @@
 
 use std::collections::BTreeMap;
 
-use super::alloc::{cells, CellGrid};
+use super::alloc::CellGrid;
+use super::fit::AtlasSize;
 use super::hysteresis::settle;
 use super::plan::{candidates, faces, AtlasPlan, Candidate};
 use super::share::{share, Claim, Share};
@@ -15,10 +16,10 @@ pub(super) const KEEP_FRAMES: u64 = 600;
 
 #[derive(Debug, Default)]
 pub(crate) struct ShadowSlots {
-    scene: Option<SceneId>,
-    frame: u64,
-    grid: CellGrid,
-    slots: BTreeMap<u32, Slot>,
+    pub(super) scene: Option<SceneId>,
+    pub(super) frame: u64,
+    pub(super) grid: CellGrid,
+    pub(super) slots: BTreeMap<u32, Slot>,
 }
 
 #[derive(Clone, Copy)]
@@ -46,10 +47,10 @@ impl ShadowSlots {
         frame: &Frame,
         alive: impl Fn(u32) -> bool,
     ) -> AtlasPlan {
-        if scene != self.scene || cells(frame.side) != self.grid.cells() {
+        if scene != self.scene || frame.size.cells() != self.grid.cells() {
             *self = Self {
                 scene,
-                grid: CellGrid::new(frame.side),
+                grid: CellGrid::new(frame.size),
                 ..Self::default()
             };
         }
@@ -83,7 +84,7 @@ impl ShadowSlots {
                     }
                     s.settled = k.settled;
                     if k.cramped {
-                        s.cramped = now;
+                        s.cramped = Some(now);
                     }
                 }
                 Some(_) => self.free(k.id),
@@ -132,7 +133,7 @@ impl ShadowSlots {
                 _ => w.settled,
             },
             holds_tiles: slot.is_some_and(|s| !s.evicted()),
-            may_grow: slot.is_some_and(|s| self.frame - s.cramped > KEEP_FRAMES),
+            may_grow: slot.is_some_and(|s| s.may_grow(self.frame)),
         }
     }
 
@@ -234,12 +235,12 @@ impl ShadowSlots {
     }
 
     /// Whether the tiles held are of this scene and this size of atlas.
-    pub(super) fn serves(&self, scene: SceneId, side: u32) -> bool {
-        self.scene == Some(scene) && cells(side) == self.grid.cells()
+    pub(super) fn serves(&self, scene: SceneId, size: AtlasSize) -> bool {
+        self.scene == Some(scene) && size.cells() == self.grid.cells()
     }
 
-    pub(super) fn grid_of(&self, scene: SceneId, side: u32) -> Option<CellGrid> {
-        (self.serves(scene, side)).then(|| self.grid.clone())
+    pub(super) fn grid_of(&self, scene: SceneId, size: AtlasSize) -> Option<CellGrid> {
+        (self.serves(scene, size)).then(|| self.grid.clone())
     }
 
     /// The tiles a light of `faces` faces holds, in view or not, and their size.
@@ -248,7 +249,7 @@ impl ShadowSlots {
         Some((&slot.origins, slot.size))
     }
 
-    fn evict(&mut self, id: u32) {
+    pub(super) fn evict(&mut self, id: u32) {
         if let Some(slot) = self.slots.get_mut(&id) {
             for origin in slot.origins.drain(..) {
                 self.grid.free(origin, slot.size);

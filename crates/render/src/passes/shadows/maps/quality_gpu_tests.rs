@@ -3,6 +3,7 @@ use super::Casting;
 use crate::Renderer;
 use glam::Vec3;
 use rusty_components::LightMode;
+use rusty_core::settings::quality::LampAtlas;
 use rusty_scene::Scene;
 
 const BOTH: Casting = Casting {
@@ -43,17 +44,17 @@ fn gpu_a_new_size_is_drawn_the_frame_it_is_set_and_the_other_maps_stay() {
     assert_eq!(sides(&r), [512, 2048]);
     assert!(r.shadow_renderer.views()[1] == maps[1], "the atlas stays");
     r.quality.shadows.sun_resolution = 1024;
-    r.quality.shadows.lamp_atlas_resolution = 512;
+    r.quality.shadows.lamp_atlas_resolution = LampAtlas::Side(512);
     let small_atlas = draw(&mut r, &mut kept, &scene);
     assert_eq!(sides(&r), [1024, 512]);
     assert_eq!(r.frame_counters.shadow_atlas_rebaked, 6, "every tile anew");
 
     // A renderer that never held another size draws the same.
     let mut fresh = pair.renderer(RES, RES);
-    fresh.quality.shadows.lamp_atlas_resolution = 512;
+    fresh.quality.shadows.lamp_atlas_resolution = LampAtlas::Side(512);
     let mut view = view(&fresh);
     assert!(draw(&mut fresh, &mut view, &scene) == small_atlas);
-    fresh.quality.shadows.lamp_atlas_resolution = 2048;
+    fresh.quality.shadows.lamp_atlas_resolution = LampAtlas::Side(2048);
     fresh.quality.shadows.sun_resolution = 512;
     assert!(draw(&mut fresh, &mut view, &scene) == coarse_sun);
 }
@@ -131,7 +132,8 @@ fn gpu_a_bakes_capture_reads_no_preset() {
     };
     let medium = capture(&mut r);
     let shadows = &mut r.quality.shadows;
-    (shadows.sun_resolution, shadows.lamp_atlas_resolution) = (256, 512);
+    shadows.sun_resolution = 256;
+    shadows.lamp_atlas_resolution = LampAtlas::Side(512);
     (shadows.sun_distance_scale, shadows.lamp_distance) = (0.125, 1.0);
     assert!(capture(&mut r) == medium);
     r.quality.shadows.active = false;

@@ -7,7 +7,7 @@ mod shadows;
 mod surface_cache;
 
 pub use presets::{QualityPreset, QualityPresets};
-pub use shadows::ShadowQuality;
+pub use shadows::{LampAtlas, ShadowQuality};
 pub use surface_cache::{Span, SurfaceCacheQuality};
 
 crate::named_enum! {

@@ -143,7 +143,6 @@ pub(super) fn shadows(r: &mut Renderer, view: &mut RenderView, ctx: &mut FrameCt
     };
     let commands = ctx.commands.as_mut().expect("opened above");
     let at = (base, view.aspect(), ctx.capture);
-    r.settle_shadow_maps(ctx.scene);
     r.run_shadow_passes(commands, ctx.scene, at, (&settings, &lod));
     r.bind_shadow_maps();
     ctx.lod = Some(lod);

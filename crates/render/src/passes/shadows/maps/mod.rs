@@ -1,9 +1,12 @@
 //! The sun's maps and the lamps' atlas are stand-ins of one texel until a scene
 //! needs them, then kept until it is replaced: a light that flashes never makes them twice.
 
+mod lamps;
+
 use super::cascades::MAX_CASCADES;
 use super::ShadowRenderer;
 use crate::clusters::PREVIEWS_UNBAKED;
+use crate::gpu::commands::Commands;
 use crate::gpu::textures::compressed::gpu_bytes;
 use crate::Renderer;
 use rusty_components::{LightComponent, LightType};
@@ -11,7 +14,7 @@ use rusty_core::settings::quality::ShadowQuality;
 use rusty_scene::light_mode::drawn_mode;
 use rusty_scene::lighting::lightmap_set::LightmapSet;
 use rusty_scene::serialize::SceneData;
-use rusty_scene::Scene;
+use rusty_scene::{Camera, Scene};
 
 /// Side, layers.
 pub(super) const STAND_IN: [u32; 2] = [1, 1];
@@ -71,7 +74,7 @@ impl ShadowRenderer {
     pub(crate) fn map_bytes(&self) -> [u64; 2] {
         let made = self.made();
         let sun = gpu_bytes(&self.static_texture) + gpu_bytes(&self.active_texture);
-        let lamps = super::atlas::bytes(self.atlas.texture.width());
+        let lamps = self.atlas.size().bytes();
         [
             if made.sun { sun } else { 0 },
             if made.lamps { lamps } else { 0 },
@@ -82,11 +85,10 @@ impl ShadowRenderer {
         [self.active_view.clone(), self.atlas.view.clone()]
     }
 
-    /// Made again where a size changed, let go with the shadows off.
+    /// Let go with the shadows off.
     fn fit_maps(&mut self, quality: &ShadowQuality) {
         self.cascade_size = quality.sun_resolution;
         self.hold_cascades(quality.active && self.made().sun);
-        self.atlas.resize(quality.lamp_atlas_resolution);
         if !quality.active {
             self.atlas.hold(false);
         }
@@ -120,21 +122,39 @@ impl Renderer {
         }
     }
 
-    /// To the preset each frame, to what a scene casts on its first.
-    pub(crate) fn settle_shadow_maps(&mut self, scene: &Scene) {
+    /// To the preset and the lamps each frame, to what a scene casts on its first. Gives the
+    /// staged lights' ids.
+    pub(crate) fn settle_shadow_maps(
+        &mut self,
+        commands: &mut Commands,
+        scene: &Scene,
+        (camera, capture): (&Camera, bool),
+    ) -> Vec<u32> {
         let aside = self.is_aside();
         let quality = self.shadow_quality();
         let shadows = &mut self.shadow_renderer;
         shadows.fit_maps(&quality);
-        if aside || shadows.settled.replace(scene.id()) == Some(scene.id()) {
-            return;
-        }
-        let casting = match quality.active {
+        let another = !aside && shadows.settled.replace(scene.id()) != Some(scene.id());
+        let casting = match another && quality.active {
             true => Casting::of_scene(scene),
             false => Casting::default(),
         };
-        shadows.hold_cascades(casting.sun);
-        shadows.atlas.hold(casting.lamps);
+        if another {
+            shadows.hold_cascades(casting.sun);
+            shadows.atlas.fit.begin();
+            if !casting.lamps {
+                shadows.atlas.hold(false);
+            }
+        }
+        let ids = match self.capture.static_only {
+            true => Vec::new(),
+            false => super::local_light_ids(scene, false),
+        };
+        self.size_lamp_atlas(commands, scene, (camera, capture), &quality, &ids);
+        if casting.lamps {
+            self.shadow_renderer.atlas.hold(true);
+        }
+        ids
     }
 
     pub(crate) fn warm_shadow_maps(&mut self, casting: Casting) {

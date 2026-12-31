@@ -6,7 +6,7 @@ use CubemapFace::{NegX, PosX};
 impl Rig {
     /// Another capture's first face.
     fn next(&mut self, lamps: &[Lamp]) -> AtlasPlan {
-        self.capture.begin(self.quality);
+        self.capture.begin(self.quality, self.size());
         self.face(lamps, PosX)
     }
 }
@@ -39,7 +39,7 @@ fn a_probe_that_ranks_the_lamps_the_other_way_finds_them_where_they_were() {
     rig.probe = PROBE - Vec3::X * 5.0;
     let first = rig.next(&lamps);
     rig.probe = PROBE + Vec3::X * 5.0;
-    rig.capture.begin(rig.quality);
+    rig.capture.begin(rig.quality, rig.size());
     let second = rig.face(&lamps, NegX);
     assert_eq!(first.shadows.len(), 2, "control");
     assert_ne!(first.shadows[0].0, second.shadows[0].0, "control");
@@ -105,10 +105,10 @@ fn a_lamp_of_another_type_since_gives_its_room_back_for_one_that_fits() {
 fn a_smaller_atlas_between_captures_leaves_no_room_of_the_old_one() {
     let mut rig = Rig::new();
     let lamps = [by_probe(1), by_probe(2)];
-    rig.quality.lamp_atlas_resolution = 1024;
+    rig.quality.lamp_atlas_resolution = LampAtlas::Side(1024);
     let old = rig.next(&lamps);
     assert!(old.tiles.iter().any(|t| t.origin[1] >= 512), "control");
-    rig.quality.lamp_atlas_resolution = 512;
+    rig.quality.lamp_atlas_resolution = LampAtlas::Side(512);
     let plan = rig.next(&lamps);
     assert_eq!(plan.shadows.len(), 2);
     assert!(plan.tiles.iter().flat_map(|t| t.origin).all(|o| o < 512));

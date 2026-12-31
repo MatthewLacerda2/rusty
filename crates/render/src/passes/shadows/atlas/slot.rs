@@ -1,7 +1,7 @@
 //! What a light keeps from one frame to the next.
 
 use super::alloc::cells;
-use super::slots::Kept;
+use super::slots::{Kept, KEEP_FRAMES};
 
 #[derive(Debug)]
 pub(super) struct Slot {
@@ -13,8 +13,9 @@ pub(super) struct Slot {
     pub settled: u32,
     pub seen: u64,
     pub off_band: u32,
-    /// The last frame the lights in view left it no room to grow.
-    pub cramped: u64,
+    /// The last frame the lights in view left it no room to grow, in an atlas of this size or
+    /// a larger one.
+    pub cramped: Option<u64>,
 }
 
 impl Slot {
@@ -25,12 +26,16 @@ impl Slot {
             settled: k.settled,
             seen: now,
             off_band: 0,
-            cramped: now,
+            cramped: Some(now),
         }
     }
 
     pub(super) fn cells(&self) -> u32 {
         self.origins.len() as u32 * cells(self.size)
+    }
+
+    pub(super) fn may_grow(&self, now: u64) -> bool {
+        self.cramped.is_none_or(|last| now - last > KEEP_FRAMES)
     }
 
     pub(super) fn evicted(&self) -> bool {

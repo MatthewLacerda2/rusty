@@ -39,9 +39,18 @@ impl TileBlit {
         self.source = source(device, &self.layout, static_view);
     }
 
+    /// What [`Self::copy`] reads.
+    pub(super) fn source(&self) -> wgpu::BindGroup {
+        self.source.clone()
+    }
+
     pub(super) fn copy<'a>(&'a self, pass: &mut wgpu::RenderPass<'a>) {
+        self.copy_from(pass, &self.source);
+    }
+
+    pub(super) fn copy_from(&self, pass: &mut wgpu::RenderPass, source: &wgpu::BindGroup) {
         pass.set_pipeline(&self.copy);
-        pass.set_bind_group(crate::gpu::ONLY_GROUP, &self.source, &[]);
+        pass.set_bind_group(crate::gpu::ONLY_GROUP, source, &[]);
         pass.draw(0..3, 0..1);
     }
 

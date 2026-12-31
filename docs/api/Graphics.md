@@ -1569,7 +1569,7 @@ without one, the middle preset):
     "texture_streaming": { "active": true, "budget_mb": 512 },
     "realtime_reflection_probes": { "active": true, "faces_per_frame": 1 },
     "shadows": { "active": true, "sun_resolution": 512, "sun_distance_scale": 0.5,
-      "lamp_atlas_resolution": 1024, "lamp_distance": 30 } }, … ] }
+      "lamp_atlas_resolution": "auto", "lamp_distance": 30 } }, … ] }
 ```
 
 A new project is seeded with `Low`, `Medium` and `High` (`Medium` first); the game may
@@ -1655,22 +1655,48 @@ Graphics.SetQualityPreset("Low", { texture_streaming = { budget_mb = 128 } })
 | `active` | shadow maps at all, the sun's and the lamps' | `true` | `true` | `true` |
 | `sun_resolution` | texels a side of each of the sun's cascades (a power of two, 256 to 4096) | `512` | `1024` | `1024` |
 | `sun_distance_scale` | multiplies the volume's shadow distance (`SetShadowDistance`; 0.125 to 4) | `0.5` | `1` | `1` |
-| `lamp_atlas_resolution` | texels a side of the atlas point and spot lights share, URP's *Shadow Atlas Resolution* (a power of two, 512 to 8192) | `1024` | `2048` | `4096` |
+| `lamp_atlas_resolution` | the atlas point and spot lights share, URP's *Shadow Atlas Resolution*: `"auto"`, sized by the lamps and the card (below), or texels a side (a power of two, 512 to 8192) | `"auto"` | `"auto"` | `"auto"` |
 | `lamp_distance` | metres from the camera past which a point or spot light draws no shadow (1 to 10000) | `30` | `60` | `100` |
 
 Over the last tenth of `lamp_distance` a lamp's shadow fades out; past it the lamp lights
 unshadowed and gives its atlas tiles back, so a far lamp's shadow costs nothing
 ([`Light`](Light.md), *Shadows*). **A far lamp without a shadow shines through walls**, so
 `lamp_distance` should reach across the largest room seen at once. The sun's maps take
-`32 × sun_resolution²` bytes and the atlas `8 × lamp_atlas_resolution²`: 32 MB each at
-`Medium`, 128 MB for `High`'s atlas. A change shows on the next frame, and only a map whose size changed is made
+`32 × sun_resolution²` bytes, 32 MB at `Medium`, and an atlas of a given side `8 × side²`, 32 MB
+at 2048. A change shows on the next frame, and only a map whose size changed is made
 again (its static casters drawn anew that frame); `active = false` frees both. Rays trace their
 own shadows (SSR's *Mixed*, the surface cache), which no key here changes, and a bake reads
 none of them. A value out of its range is refused.
 
 ```lua
 Graphics.SetQualityPreset("Low", { shadows = { lamp_distance = 45 } })
+Graphics.SetQualityPreset("High", { shadows = { lamp_atlas_resolution = 4096 } })  -- fixed: 128 MB
 ```
+
+**What `"auto"` gives** (#3343). In a window the atlas is the smallest size that holds the tiles of
+every lamp that casts within `lamp_distance`, in view or not, and of those a realtime probe shows:
+2, 4, 8 and so on to 512 MB. It is never more than a quarter of the video memory the card has free,
+what the atlas holds counted as free. For lamps that want 8, 133 and 600 MB:
+
+| Card, and what a game leaves free | 8 MB wanted | 133 MB wanted | 600 MB wanted |
+|---|---|---|---|
+| 1 GB, 700 MB | 8 MB | 128 MB | 128 MB |
+| 2 GB, 1500 MB | 8 MB | 256 MB | 256 MB |
+| 6 GB, 3600 MB | 8 MB | 256 MB | 512 MB |
+| 12 GB, 10000 MB | 8 MB | 256 MB | 512 MB |
+
+Room buys no sharper shadow than before: a lamp's tile is 512² at most at every size. It keeps
+lamps from being dropped, halved or baked again. A scene starts at the size its first frame wants.
+After that the atlas grows once more has been wanted for half a second, and every tile keeps its place and
+its bake. It shrinks once half has been enough for five seconds (longer each time it has to grow
+back, up to 80), and never by moving a tile of a lamp in view. When the card runs short it shrinks at the next
+reading, about a second at most, whatever is in view, and tiles that no longer fit are baked again.
+
+A given number stays, but is held to the same quarter. On a card that does not say what is free, and in
+a headless run (captures, tests), nothing follows the card: `"auto"` is 2048², 32 MB, at
+every preset, and a number is taken as it is. `make bench-scenes` sizes it as a window does.
+`Debug.Stats().video_memory.parts.lamp_atlas` reads what it holds, may take and wants
+([`Debug`](Debug.md)).
 
 A project with no presets runs the seeded
 `Medium` preset's values.

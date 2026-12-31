@@ -1,8 +1,11 @@
 use glam::{Vec3, Vec4};
 
+use super::fit::AtlasSize;
+use super::fit::Want;
 use super::persist_tests::SIDE;
-use super::plan::{plan, wanted_texels, AtlasPlan, MAX_TILE, MIN_TILE};
+use super::plan::{plan, AtlasPlan, MAX_TILE, MIN_TILE};
 use super::view::{Frame, Reach};
+use super::CaptureTiles;
 use crate::clusters::LocalLight;
 use rusty_components::LightComponent;
 use rusty_scene::{Camera, LightType};
@@ -31,7 +34,7 @@ fn plan_for(lights: &[(LocalLight, bool)]) -> AtlasPlan {
         ids: &[],
         view_proj: camera().build_view_projection(16.0 / 9.0),
         eye: Vec3::ZERO,
-        side: SIDE,
+        size: AtlasSize::of_side(SIDE),
         reach: Reach::ENDLESS,
     })
 }
@@ -66,17 +69,19 @@ fn every_casting_lamp_in_reach_wants_its_tiles_in_view_or_not() {
         (at(-60.0), true),
     ];
     let reach = Reach::of(50.0);
-    let wanted = wanted_texels(&Frame {
+    let frame = Frame {
         lights: &lights,
-        ids: &[],
+        ids: &[0, 1, 2, 3, 4],
         view_proj: camera().build_view_projection(16.0 / 9.0),
         eye: Vec3::ZERO,
-        side: MIN_TILE,
+        size: AtlasSize::LEAST,
         reach,
-    });
-    let texels = |size: u32| u64::from(size).pow(2);
+    };
+    let wanted = Want::of(&frame, None, &CaptureTiles::default());
     // The near spot and the point behind at the largest size, the far point at the smallest.
-    assert_eq!(wanted, 7 * texels(MAX_TILE) + 6 * texels(MIN_TILE));
+    let cells = |size: u32| u64::from(size / MIN_TILE).pow(2);
+    let now = 7 * cells(MAX_TILE) + 6 * cells(MIN_TILE);
+    assert_eq!(wanted, Want { now, kept: now });
 }
 
 #[test]
