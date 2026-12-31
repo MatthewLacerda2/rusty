@@ -1214,11 +1214,14 @@ machine's speed changes, so work redone though its inputs did not change fails C
 
 - **The scenes** are test games (*Test games*), built by their recipes, their saved scene
   drawn with no sim tick. One is the lab from its doorway room, whose camera runs the
-  surface cache: its rays differ a frame to the next, the same on every run, so the budget
-  holds the most of the held frames. Each one's line is in `budgets.rs`, held **both ways**: a count
+  surface cache. Each one's line is in `budgets.rs`, held **both ways**: a count
   over it fails, and so does one under it, so a budget lowered by a change is lowered in
   that change. Raising one takes a reason on its line. A failure names the count, the
   scene and the call sites that did the frame's work (`render::test_gpu::sites_of`).
+- **One count has a band:** `surface_cache_rays` is held within 5 % of its line, both ways
+  (`RAYS_BAND_PERCENT`, `budget.rs`). It is read back from the GPU and drifts from frame to
+  frame and between adapters, so no exact number holds on two of them; the most of the held
+  frames is what is compared.
 - **A stepped scene** (`tick.rs`, no GPU) holds a paused animator, a skinned mesh and a
   canvas, with nothing moving: each tick's `poses_sampled`, `skin_palettes_built` and
   `ui_layouts_computed` (`Debug.Stats`) are held both ways too.
@@ -1232,7 +1235,7 @@ machine's speed changes, so work redone though its inputs did not change fails C
 - **It does not see GPU time inside a pass**: a shader that does more work a pixel counts
   the same. That takes a desktop timing (`independent-review`, *Steering, by nature*).
 - The counts are pinned on lavapipe, which CI draws with. An adapter that culls, primes
-  or compresses otherwise may count differently.
+  or compresses otherwise may count differently; only the rays have a band for it.
 
 ## Performance budgets (frame stats, #433)
 A scenario can assert on performance the same way it asserts on behaviour. The harness

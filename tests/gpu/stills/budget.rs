@@ -4,6 +4,10 @@ use rusty::render::test_gpu::Site;
 use rusty::render::RenderCounters;
 use std::collections::BTreeMap;
 
+/// How far, in percent, `surface_cache_rays` may stray from its line either way: read back
+/// from the GPU, it drifts between frames and adapters.
+const RAYS_BAND_PERCENT: u64 = 5;
+
 /// The counts a budget holds. `submits` and `pipelines_built` are not work a still scene's
 /// inputs decide.
 #[derive(Clone, Copy)]
@@ -43,17 +47,24 @@ impl Budget {
         let mut wrong = String::new();
         for (count, budget) in self.pairs() {
             let got = counted[count];
-            if got > budget {
+            let (slack, band) = match count {
+                "surface_cache_rays" => (
+                    budget * RAYS_BAND_PERCENT / 100,
+                    format!(" (held within {RAYS_BAND_PERCENT}% of it, either way)"),
+                ),
+                _ => (0, String::new()),
+            };
+            if got > budget + slack {
                 wrong += &format!(
                     "still scene `{scene}`: {count} is {got} a frame, over its budget of \
-                     {budget}. Do the work only when what it reads changes, or raise the budget \
+                     {budget}{band}. Do the work only when what it reads changes, or raise the budget \
                      in tests/gpu/stills/budgets.rs with the reason on its line.\n{}",
                     who(count, sites)
                 );
-            } else if got < budget {
+            } else if got < budget - slack {
                 wrong += &format!(
                     "still scene `{scene}`: {count} is {got} a frame, under its budget of \
-                     {budget}. Lower it to {got} in tests/gpu/stills/budgets.rs, so the work \
+                     {budget}{band}. Lower it to {got} in tests/gpu/stills/budgets.rs, so the work \
                      cannot creep back.\n{}",
                     who(count, sites)
                 );
@@ -69,7 +80,7 @@ impl Budget {
 /// The frame's sites of `count`, each with how often it ran.
 fn who(count: &str, sites: &[Site]) -> String {
     let mut times: BTreeMap<String, u32> = BTreeMap::new();
-    // Rays are traced on the GPU: who sent them is the pass that dispatched them.
+    // Traced on the GPU: the pass that dispatched them sent them.
     let rays = count == "surface_cache_rays";
     let asked = |s: &&Site| match rays {
         true => s

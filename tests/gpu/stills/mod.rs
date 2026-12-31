@@ -2,6 +2,7 @@
 //! rest, held to counts that are the same on every machine (`docs/testing.md`, *A still
 //! scene's budget*). The budgets are in `budgets.rs`.
 
+mod band;
 mod budget;
 mod budgets;
 mod off;
