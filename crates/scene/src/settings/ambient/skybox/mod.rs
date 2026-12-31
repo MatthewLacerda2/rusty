@@ -9,6 +9,7 @@ use glam::Vec3;
 
 use crate::{Scene, Sh9, SkySettings, SkyboxSettings};
 
+pub(crate) use panorama::decodes_srgb;
 pub use panorama::AMBIENT_TEXEL_CAP;
 pub(super) use panorama::{is_projected, prepare};
 
