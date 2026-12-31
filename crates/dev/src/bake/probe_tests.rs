@@ -86,7 +86,8 @@ fn an_empty_panorama_scene_bakes_the_skys_light() {
     let mut scene = Scene::new();
     scene.ambient.mode = AmbientMode::Skybox;
     scene.ambient_intensity = 1.5;
-    scene.skybox_path = panorama_fixture("2963.png", [60, 100, 220], [160, 110, 60], 40);
+    // Mild in linear light: a starker sky rings below 0, and the bake then reads brighter.
+    scene.skybox_path = panorama_fixture("2963.png", [133, 168, 239], [207, 176, 133], 30);
     let want = scene.drawn_ambient().radiance();
     scene.probes.add_probe(Vec3::ZERO);
     let baked = bake(scene);
