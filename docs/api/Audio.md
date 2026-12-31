@@ -184,7 +184,7 @@ takes for every place a head can be to see one. Two points of a zone are **linke
 nothing of the zone's edge is between them, to 100 m. Only an opening leads from one zone to
 another. Unity has nothing like it; the shape follows Steam Audio's *Pathing*.
 
-```lua
+```lua no-run
 Navigation.Bake()                 -- first: it says where one can stand
 local r = Audio.BakePaths()
 print(r.zones, r.openings, r.points, r.links, r.bytes)
