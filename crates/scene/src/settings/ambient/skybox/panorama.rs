@@ -1,5 +1,5 @@
-//! A panorama's light in L2 SH, memoised by path, digest and import settings, a failed decode too.
-//! An answer holds, reading no file, until the write log names its file, sidecar or source.
+//! A panorama's L2 SH light, memoised by path, digest and import settings, failures too.
+//! Held, reading no file, until the write log names its file, sidecar or source.
 
 use std::f32::consts::PI;
 use std::path::{Path, PathBuf};
@@ -12,7 +12,7 @@ use rusty_asset::convert::{source_digest, Seen};
 use rusty_asset::sidecar::{meta_path, TextureSettings, TextureType};
 use rusty_asset::texture_import::{self, Texels, TextureKind};
 use rusty_asset::MapRef;
-use rusty_core::color::luminance;
+use rusty_core::color::{luminance, srgb_to_linear};
 use rusty_core::fs::freshness::Freshness;
 use rusty_core::fs::written::Stale;
 use rusty_core::project;
@@ -21,15 +21,18 @@ const KEPT: usize = 2 * crate::MOST_SKIES;
 
 type Key = (PathBuf, u64, TextureSettings);
 
+/// Light, and whether decoded from sRGB.
+type Light = (Sh9, bool);
+
 struct Remembered {
     freshness: Freshness,
     project: u64,
-    answers: Vec<(String, String, String, Option<Sh9>)>,
+    answers: Vec<(String, String, String, Option<Light>)>,
 }
 
 /// Locked `remembered` first, then `projected`.
 struct Memo {
-    projected: Mutex<Vec<(Key, Option<Sh9>)>>,
+    projected: Mutex<Vec<(Key, Option<Light>)>>,
     remembered: Mutex<Option<Remembered>>,
     #[cfg(test)]
     decodes: std::sync::atomic::AtomicUsize,
@@ -89,10 +92,14 @@ impl Remembered {
 }
 
 pub(super) fn radiance(path: &str) -> Option<Sh9> {
-    with_memo(|memo| radiance_in(memo, path))
+    with_memo(|memo| light_in(memo, path)).map(|(sh, _)| sh)
 }
 
-fn radiance_in(memo: &Memo, path: &str) -> Option<Sh9> {
+pub(crate) fn decodes_srgb(path: &str) -> bool {
+    with_memo(|memo| light_in(memo, path)).is_some_and(|(_, srgb)| srgb)
+}
+
+fn light_in(memo: &Memo, path: &str) -> Option<Light> {
     let mut remembered = memo.remembered.lock().unwrap_or_else(|e| e.into_inner());
     let remembered = remembered.get_or_insert_with(Remembered::new);
     remembered.refresh();
@@ -115,7 +122,7 @@ fn radiance_in(memo: &Memo, path: &str) -> Option<Sh9> {
     sh
 }
 
-fn projected(memo: &Memo, path: &str) -> Option<(PathBuf, Option<Sh9>)> {
+fn projected(memo: &Memo, path: &str) -> Option<(PathBuf, Option<Light>)> {
     let key = key(path)?;
     let mut kept = memo.projected.lock().unwrap_or_else(|e| e.into_inner());
     if let Some((_, sh)) = kept.iter().find(|(k, _)| *k == key) {
@@ -127,7 +134,7 @@ fn projected(memo: &Memo, path: &str) -> Option<(PathBuf, Option<Sh9>)> {
     Some((file, sh))
 }
 
-/// Decodes unlocked: the frame thread waits on neither.
+/// Decodes unlocked, so the frame waits on neither.
 pub(crate) fn prepare(path: &str) -> bool {
     with_memo(|memo| prepare_in(memo, path))
 }
@@ -154,7 +161,7 @@ fn key(path: &str) -> Option<Key> {
     Some((file, digest, settings))
 }
 
-fn keep(kept: &mut Vec<(Key, Option<Sh9>)>, key: Key, sh: Option<Sh9>) {
+fn keep(kept: &mut Vec<(Key, Option<Light>)>, key: Key, sh: Option<Light>) {
     kept.retain(|((f, _, _), _)| *f != key.0);
     if kept.len() == KEPT {
         kept.remove(0);
@@ -162,7 +169,7 @@ fn keep(kept: &mut Vec<(Key, Option<Sh9>)>, key: Key, sh: Option<Sh9>) {
     kept.push((key, sh));
 }
 
-fn counted_decode(memo: &Memo, key: &Key) -> Option<Sh9> {
+fn counted_decode(memo: &Memo, key: &Key) -> Option<Light> {
     #[cfg(test)]
     memo.decodes
         .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -181,15 +188,17 @@ pub(crate) fn is_projected(path: &str) -> bool {
     })
 }
 
-fn decode(file: &Path, settings: &TextureSettings) -> Option<Sh9> {
-    // Bytes undecoded, unlike the sky pass.
+fn decode(file: &Path, settings: &TextureSettings) -> Option<Light> {
     let loaded = texture_import::load(file, settings, TextureKind::Colour, false)?;
     let Texels::Image(image) = loaded.texels else {
         return None;
     };
     let size = (image.width(), image.height());
     if !texture_import::is_hdr(image.color()) {
-        return Some(project(size, bytes(image.to_rgba8().as_raw())));
+        // As the sky pass samples it.
+        let srgb = !texture_import::is_linear(settings);
+        let rgba = image.to_rgba8();
+        return Some((project(size, bytes(rgba.as_raw(), srgb)), srgb));
     }
     let top = match settings.texture_type {
         TextureType::Default => f32::MAX,
@@ -199,7 +208,7 @@ fn decode(file: &Path, settings: &TextureSettings) -> Option<Sh9> {
     let texels = floats
         .pixels()
         .map(|p| Vec3::from(p.0).min(Vec3::splat(top)));
-    Some(project(size, texels.map(capped)))
+    Some((project(size, texels.map(capped)), false))
 }
 
 /// Luminance before the exposure: uncapped, a sun disc lights twice, and rings.
@@ -213,9 +222,13 @@ fn capped(rgb: Vec3) -> Vec3 {
     }
 }
 
-pub(super) fn bytes(rgba: &[u8]) -> impl Iterator<Item = Vec3> + '_ {
+pub(super) fn bytes(rgba: &[u8], srgb: bool) -> impl Iterator<Item = Vec3> + '_ {
+    let table: [f32; 256] = std::array::from_fn(|b| match srgb {
+        true => srgb_to_linear(b as u8),
+        false => b as f32 / 255.0,
+    });
     rgba.chunks_exact(4)
-        .map(|p| Vec3::new(p[0] as f32, p[1] as f32, p[2] as f32) / 255.0)
+        .map(move |p| Vec3::from([p[0], p[1], p[2]].map(|b| table[b as usize])))
 }
 
 #[cfg(test)]

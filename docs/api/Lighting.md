@@ -1646,9 +1646,9 @@ during Play goes back on Stop, as every scene edit does.
   procedural setting) and never saved; a rewrite is seen as a texture's is: one the
   engine makes, or one the editor's file watch sees, while a shipped game re-reads
   nothing; a scripted ambient colour tinting the procedural sky re-projects
-  nothing. An HDR panorama lights with the radiance it is drawn
-  with. An 8-bit one's bytes are taken as light with no sRGB decode, where the sky pass and the
-  reflections decode them, so its mid tones light brighter than they look. One that cannot be read lights as the procedural sky does.
+  nothing. A panorama lights with the radiance it is drawn
+  with: an HDR one's as stored, an 8-bit (or 16-bit PNG) one's decoded from sRGB, unless its
+  import settings turn `srgb` off. One that cannot be read lights as the procedural sky does.
   **A texel's luminance counts for at most `1000`** (`AMBIENT_TEXEL_CAP`), its hue kept, in the
   image's own units, before the exposure. A sun disc is a directional light's to cast: at full range
   it would light the scene a second time, and ring in the three bands. Under the cap a disc of the real
