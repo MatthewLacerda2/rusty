@@ -11,6 +11,8 @@ pub(super) use rank::rank;
 pub use set::HeadSet;
 
 #[cfg(test)]
+mod bass_tests;
+#[cfg(test)]
 mod crossover_tests;
 #[cfg(test)]
 mod filter_tests;

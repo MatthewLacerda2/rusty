@@ -256,6 +256,9 @@ where a sound is.
   clip keeps the rest of its width. A stereo clip is mono at `1`, as under the pan.
 - **Direction** is the source's from the camera, its pitch and roll included. Within
   the near field (0.5 m) it fades to the centre, and at the ear it is unfiltered.
+- **The bass** (below 200 Hz) is as loud in both ears, at the near ear's level around
+  250 Hz, in every direction: a head does almost nothing to sound that low, so only the
+  delay between the ears is left.
 - **At most 32 voices are filtered**, the loudest by their gain (distance rolloff,
   occlusion and master volume, not their group's volume); the rest are panned, with no
   narrowing. A voice crosses from one to the other without a click, as does a change of

@@ -2,18 +2,18 @@ use glam::Vec3;
 
 use super::set::HeadSet;
 
-fn set(rate: u32) -> HeadSet {
+pub(super) fn set(rate: u32) -> HeadSet {
     HeadSet::embedded(rate).expect("the embedded set parses")
 }
 
 /// Both ears' filters and delays for `direction`.
-fn at(set: &HeadSet, direction: Vec3) -> (Vec<f32>, Vec<f32>, [f32; 2]) {
+pub(super) fn at(set: &HeadSet, direction: Vec3) -> (Vec<f32>, Vec<f32>, [f32; 2]) {
     let (mut l, mut r) = (vec![0.0; set.taps()], vec![0.0; set.taps()]);
     let delays = set.blend(direction.normalize(), 1.0, &mut l, &mut r);
     (l, r, delays)
 }
 
-fn gain(filter: &[f32], hz: f32, rate: f32) -> f32 {
+pub(super) fn gain(filter: &[f32], hz: f32, rate: f32) -> f32 {
     let w = std::f32::consts::TAU * hz / rate;
     let (re, im) = filter
         .iter()

@@ -5,9 +5,12 @@ Run it from anywhere; it needs numpy. For each measured direction it
 
 1. evens out the set's average response over the sphere (diffuse-field equalisation),
    so the dummy head's own ear canal is not added to the listener's,
-2. keeps the magnitude as a minimum-phase filter, which two neighbours blend without
+2. extends the bass: below 200 Hz both ears take the near ear's level at 200 to 300 Hz,
+   since a head does almost nothing down there and the measured roll-off is the
+   measuring speaker's and microphone's,
+3. keeps the magnitude as a minimum-phase filter, which two neighbours blend without
    combing, and
-3. keeps the time the sound takes to reach each ear apart, as a delay.
+4. keeps the time the sound takes to reach each ear apart, as a delay.
 
 Layout, little-endian: u32 taps, u32 sample rate, u32 responses, u32 rings, f32 scale;
 per response two f32 delays (samples, left then right) and two runs of `taps` i16; per
@@ -26,6 +29,8 @@ HERE = pathlib.Path(__file__).parent
 TAPS, RATE, N, UP = 128, 44100, 1024, 16
 # The equalisation is held flat outside this band and never boosts or cuts past this.
 EQ_BAND, EQ_LIMIT_DB = (150.0, 16000.0), 15.0
+# Flat up to the first, the measured response from the second, a raised cosine between.
+BASS_BLEND, BASS_LEVEL = (200.0, 400.0), (200.0, 300.0)
 
 
 def measured():
@@ -77,6 +82,17 @@ def minimum_phase(magnitude):
     return np.fft.irfft(np.exp(np.fft.rfft(cepstrum)), N)[:TAPS]
 
 
+def extend_bass(magnitudes):
+    """Both ears' magnitudes with the low end at the near ear's level."""
+    hz = np.fft.rfftfreq(N, 1.0 / RATE)
+    logs = np.log(np.maximum(magnitudes, 1e-5))
+    band = (hz >= BASS_LEVEL[0]) & (hz <= BASS_LEVEL[1])
+    level = logs[:, band].mean(axis=1).max()
+    low, high = BASS_BLEND
+    own = 0.5 - 0.5 * np.cos(np.pi * np.clip((hz - low) / (high - low), 0.0, 1.0))
+    return np.exp(level + own * (logs - level))
+
+
 def delay(response, filtered):
     """Samples `response` lags its minimum-phase form, by cross-correlation."""
     cross = np.fft.rfft(response, N) * np.conj(np.fft.rfft(filtered, N))
@@ -88,8 +104,10 @@ def delay(response, filtered):
 
 def response(ears, gain):
     """One direction as `[delays, filters]`."""
-    filters = [minimum_phase(np.abs(np.fft.rfft(ear, N)) * gain) for ear in ears]
-    delays = [delay(ear, f) for ear, f in zip(ears, filters)]
+    magnitudes = np.abs(np.fft.rfft(ears, N)) * gain
+    # The arrival is timed on the measured band, so the bass does not move it.
+    delays = [delay(ear, minimum_phase(m)) for ear, m in zip(ears, magnitudes)]
+    filters = [minimum_phase(m) for m in extend_bass(magnitudes)]
     return [np.array(delays), np.array(filters)]
 
 
@@ -113,7 +131,8 @@ def main():
     # Nothing was measured under -40: straight below is the lowest ring's average.
     lowest = rings[0][1]
     spectra = [np.abs(np.fft.rfft(responses[i][1][ear ^ s], N)) for _, i, s in lowest for ear in (0, 1)]
-    below = minimum_phase(np.exp(np.mean(np.log(np.maximum(spectra, 1e-5)), axis=0)))
+    average = np.exp(np.mean(np.log(np.maximum(spectra, 1e-5)), axis=0))
+    below = minimum_phase(extend_bass(average[None])[0])
     late = np.mean([responses[i][0] for _, i, _ in lowest])
     responses.append([np.array([late, late]), np.array([below, below])])
     rings.insert(0, (-90, [(a, len(responses) - 1, 0) for a, _, _ in lowest]))
