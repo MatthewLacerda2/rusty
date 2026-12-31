@@ -1,6 +1,6 @@
-"""main-health.sh files a run the one schedule started, and never a hand proof run (#2756).
+"""main-health.sh files a run dispatched on `main`, and never a hand proof run (#2756).
 
-Both are `workflow_dispatch`: `scheduled.yml` dispatches on `main`, a proof run
+Both are `workflow_dispatch`: `make full-run` dispatches on `main`, a proof run
 on its branch. The stubbed `gh` is `test_job_race.py`'s; every run here has a
 red job, so a run that is evaluated says `state=red` and one that is filtered
 out says `nothing to do`.
@@ -17,8 +17,8 @@ from pathlib import Path
 from tests import SCRIPTS
 from tests.health.test_job_race import GH, RUN, jobs
 
-SCHEDULED = {**RUN, "event": "workflow_dispatch"}
-PROOF = {**SCHEDULED, "head_branch": "2756-one-schedule"}
+DISPATCHED = {**RUN, "event": "workflow_dispatch"}
+PROOF = {**DISPATCHED, "head_branch": "2756-a-branch"}
 
 
 def health(run: dict, dry_run: str = "true") -> str:
@@ -35,12 +35,12 @@ def health(run: dict, dry_run: str = "true") -> str:
 
 
 @unittest.skipUnless(shutil.which("jq"), "the stubbed gh filters with jq")
-class ScheduledFilter(unittest.TestCase):
+class DispatchedFilter(unittest.TestCase):
     def test_a_dispatched_run_on_main_is_filed(self):
-        self.assertIn("state=red", health(SCHEDULED))
+        self.assertIn("state=red", health(DISPATCHED))
 
     def test_a_proof_run_of_a_branch_or_a_pull_request_run_is_not(self):
-        for run in (PROOF, {**SCHEDULED, "event": "pull_request"}):
+        for run in (PROOF, {**DISPATCHED, "event": "pull_request"}):
             with self.subTest(run=run):
                 self.assertIn("nothing to do", health(run, dry_run="false"))
 

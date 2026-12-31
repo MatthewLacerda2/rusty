@@ -41,8 +41,8 @@ on the committed tree: each gate that passes stamps the commit it ran on, and th
 ready hook refuses a PR whose head no stamp holds for (`docs/linting.md`, *The ready hook*).
 The plan
 picks tests by module folder and by name, the same for a coder, CI and the queue
-(`docs/linting.md`, *What the gates run*); the nightly run of `main` is what sees its
-misses. A change it
+(`docs/linting.md`, *What the gates run*); the full run of `main` at the end of a batch (`make full-run`) is what
+sees its misses. A change it
 cannot place runs every gate (`.github/scripts/gate_plan.py` says which). The
 `Makefile`'s `GATES` list mirrors `.github/workflows/{ci,lint}.yml` (`make
 scripts` fails when they drift), and `make help` names each gate.
@@ -417,10 +417,10 @@ is guarded by the determinism gate instead.
 Mutation and coverage are **signals, never gates**: neither fails a build, holds a
 merge or runs on a pull request.
 
-| | on request | weekly |
-|---|---|---|
-| mutation | a merged PR's `Mutation: diff` (or globs) line, dispatched by the queue after the merge; by hand, `make mutants-remote SCOPE=diff` (or globs) on `mutants-on-request.yml`: one runner, up to four for a large plan, each mutant tested by its crate and what depends on it, report and survivors' diffs in the terminal, posted as one comment on the branch's PR (open, or merged). One run per branch: a newer dispatch cancels the older and an unmerged close cancels what is left (`mutants-cancel.yml`); on `main` each run stands alone. A whole module is the same ask with its glob, by hand | never: no workflow mutates on a schedule (`test_on_request_only.py`) |
-| coverage | `gh workflow run coverage.yml --ref <branch>` | `coverage.yml`, started Mondays by `scheduled.yml`, ratchet table |
+| | on request (nothing runs on a schedule) |
+|---|---|
+| mutation | a merged PR's `Mutation: diff` (or globs) line, dispatched by the queue after the merge; by hand, `make mutants-remote SCOPE=diff` (or globs) on `mutants-on-request.yml`: one runner, up to four for a large plan, each mutant tested by its crate and what depends on it, report and survivors' diffs in the terminal, posted as one comment on the branch's PR (open, or merged). One run per branch: a newer dispatch cancels the older and an unmerged close cancels what is left (`mutants-cancel.yml`); on `main` each run stands alone. A whole module is the same ask with its glob, by hand |
+| coverage | `gh workflow run coverage.yml --ref <branch>` (or `main`): a ratchet table in the run's summary |
 
 **A branch that adds mechanism** (arithmetic, a state machine, a boundary) asks
 for a scoped run with a line in its description, `Mutation: diff` or
@@ -468,7 +468,7 @@ A survivor is a question, not a defect. Which ones to read, how one is answered
 `coverage-baseline.txt` holds line floors for `app`, `physics`, `navigation`
 and the two halves of the `script` crate, `script/scripting` and `script/api`,
 each floored on its own. It is a **ratchet, not a gate**: `coverage.yml` runs
-weekly and flags a drop without failing. Raise a floor as coverage improves;
+on request and flags a drop without failing. Raise a floor as coverage improves;
 lowering one needs an inline `# reason:` (`make scripts` fails otherwise).
 
 The platform layer (`shell`, `render`, `dev`) is unfloored. CI runs on Linux only,

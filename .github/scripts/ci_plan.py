@@ -63,7 +63,7 @@ def report(p: Plan, names: list[str]) -> str:
     said += [f"runs {c}'s {', '.join(modules)}: they hold or name what the diff changes" for c, modules in p.modules.items()]
     said += [f"with the smoke set: {p.smoke}"] if p.smoke else []
     said += [p.let_through] if p.let_through else []
-    said += [] if p.games else ["skips the test games: a signal, which the nightly run of main plays"]
+    said += [] if p.games else ["skips the test games: a signal, which the full run of main plays"]
     return "\n".join(said + [f"skips {n}: nothing in it names what the diff changes"
                              for n in names if n not in p.crates and n not in p.modules])
 

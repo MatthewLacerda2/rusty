@@ -17,7 +17,7 @@ that name those (the closure of `Renderer` is the crate). A file is a `namer` wh
 A name more than `WIDEST` files say is one everything goes through (`Renderer`, `Scene`):
 its users are not run, and the answer says so (`wide`), for the plan to run the smoke set.
 Names alone, so a word that only looks like one counts too: more runs, never less. What no
-name shows (a value read through a trait, a file format) is the nightly run's.
+name shows (a value read through a trait, a file format) is the full run's (`make full-run`).
 Pure over the sources it is given.
 """
 

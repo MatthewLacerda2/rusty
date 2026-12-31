@@ -127,8 +127,8 @@ steps: invoke them, name them in a brief; where they disagree, this file wins.
 - **Gates vs. signals — block on correctness, inform on quality.** A check proving
   **correctness** (build, test, clippy, the determinism guard, the size gate) is a
   **hard gate**, green-to-merge. One *auditing quality* (mutation, coverage) is an
-  **informational signal**: coverage runs **weekly** on `main` or on request, mutation
-  **only on request** over what someone names, never on a schedule. Neither runs on a pull
+  **informational signal**: both run **only on request**, mutation over what
+  someone names; **nothing runs on a schedule** (`main`'s full run, `make full-run`, ends a batch). Neither runs on a pull
   request or **blocks a merge**; each is **surfaced where the agent acts on it** (terminal, job summary); no hard gate where a signal does.
 
 ## Issues, labels & priority
