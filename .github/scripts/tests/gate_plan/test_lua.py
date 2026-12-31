@@ -74,6 +74,8 @@ class Types(unittest.TestCase):
                            (old.replace("1.0", "2.0").replace("A sky", "The sky"), set())):
             with self.subTest(new=new):
                 self.assertEqual(gate_lua.changed(old, new), found)
+        self.assertEqual(gate_lua.changed(None, old), {"Sky"})  # a new file, a type moved into it
+        self.assertEqual(gate_lua.changed(old, None), set())
 
     def test_each_changed_source_is_read_on_both_sides(self):
         with mock.patch.object(gate_config, "sides", return_value=("struct A;", "struct A(u8);")):

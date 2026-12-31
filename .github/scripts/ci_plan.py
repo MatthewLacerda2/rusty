@@ -99,8 +99,7 @@ def main() -> int:
     args = parser.parse_args()
     if args.pr:
         paths = pull_paths(os.environ.get("GITHUB_REPOSITORY", ""), args.pr)
-        compared = {"Makefile", gate_config.NEXTEST}
-        if paths and args.base and any(p in compared or p.endswith("Cargo.toml") for p in paths):  # old text is read from the base
+        if paths and args.base:  # every old side is read from the base, which a shallow checkout lacks
             subprocess.run(["git", "fetch", "--quiet", "--depth=1", "origin", args.base], cwd=ROOT, check=False)
     else:
         paths = diff_paths(args.base) if args.base else None

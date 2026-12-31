@@ -7,17 +7,19 @@ skipped it). The chain is **found, not listed**:
 
 1. **The changed types** (`changes`): each `struct`, `enum` or `type` of a changed `.rs` whose
    declaration, attributes included, differs from the old side. A change that moves no
-   declaration (a function's body) changes no type. A serde type that holds a changed one is
+   declaration (a function's body) changes no type. With no old side (a new file, or a base
+   the checkout does not hold, which the plan says) every type counts as changed. A serde type that holds a changed one is
    changed with it (`holders`): a table decodes into the whole of it.
 2. **The functions of the Lua API that reach one**: those of `crates/script/src/api/` whose
    code says it, or calls a function of `crates/edit/src/authoring/` that does.
 3. **The names they register**: the capitalised literals of a function that registers
-   (`put`, `create_function`, a `register_…` call), under the namespace its file, its folder's
-   `mod.rs` or its caller sets. A name built with `format!` or `concat!` cannot be read: the
+   (`put`, `create_function`, a `register_…` call; its file's constant list when it holds
+   none), under the namespace its file, its folder's `mod.rs` or its caller sets. A name built with `format!` or `concat!` cannot be read: the
    whole namespace's callers run. A function that registers nothing is followed to its callers
    in the API.
 4. **The tests whose string literals say one** (`Lighting.ApplySky`). A call that sits in a
-   `.lua` file a test loads is not seen.
+   `.lua` file a test loads is not seen, nor a type only a macro puts in its holder
+   (`snyder`'s `catalog!` makes `OpKind`).
 
 A type that more than `WIDEST` API files reach (`Scene`) is one everything goes through: it is
 not followed, as `gate_names.py` leaves such a name to the smoke set. Pure over the sources
@@ -49,7 +51,8 @@ REGISTERS = re.compile(r"\bput\w*\s*\(|\bcreate_function\w*\b|\bregister\w*\s*!?
 BUILT = re.compile(r'\b(?:format|concat)!\s*\(\s*"(?:(?:Get|Set)\w*|\w*\{\w*\}\w*"|(?:Get|Set)")'
                    r'|\bput\s*\(\s*[^,()]+,\s*(?![\s"])')
 NAME = re.compile(r'^"([A-Z]\w+)"$')
-NAMESPACE = re.compile(r'(?:\.set|global_table|rust_halves)\s*\(\s*(?:lua\s*,\s*)?"([A-Z]\w+)"'
+LIST = re.compile(r"\bconst\s+\w+\s*:\s*&?\[\s*&(?:'static\s+)?str\b[^\]]*\]\s*=\s*&?\[([^\]]*)\]")
+NAMESPACE = re.compile(r'(?:\bglobals(?:\(\))?\s*\.set|global_table|rust_halves)\s*\(\s*(?:lua\s*,\s*)?"([A-Z]\w+)"'
                        r'|\bconst\s+NS\s*:\s*&str\s*=\s*"([A-Z]\w+)"')
 
 
@@ -94,11 +97,12 @@ def declarations(text: str) -> dict[str, str]:
 
 
 def changed(old: str | None, new: str | None) -> set[str]:
-    """The types `new` declares otherwise than `old` did. A type that is gone names no one
-    the compiler would not find."""
-    if old is None or new is None:
+    """The types `new` declares otherwise than `old` did; all of them with no old side (a new
+    file, or one git cannot read), since a missing side runs more, never less. A type that is
+    gone names no one the compiler would not find."""
+    if new is None:
         return set()
-    before = declarations(old)
+    before = declarations(old) if old is not None else {}
     return {name for name, said in declarations(new).items() if before.get(name) != said}
 
 
@@ -108,23 +112,37 @@ def seen_outside(path: str, name: str, text: str) -> bool:
         and re.search(rf"\bpub\s+(?:struct|enum|type)\s+{name}\b", masked(text)) is not None
 
 
+def source(path: str) -> bool:
+    return path.endswith(".rs") and not gate_readers.is_test_file(path)
+
+
+def unread(paths: list[str], against: str | None = None, root: Path = fuzz_gate.ROOT) -> str | None:
+    """What the plan says when no old side of a changed source can be read."""
+    if not any(map(source, paths)) or gate_config.base_of(against, root):
+        return None
+    return ("the old side of the changed sources cannot be read (the base commit is not here), "
+            "so every type they declare is followed through Lua")
+
+
 def changes(paths: list[str], against: str | None = None, root: Path = fuzz_gate.ROOT) -> dict[str, set[str]]:
     """Each changed source of `paths` → the types whose declaration it changes."""
     found = {p: changed(*gate_config.sides(p, against, root)) for p in paths
-             if p.endswith(".rs") and not gate_readers.is_test_file(p)}
+             if source(p)}
     return {p: types for p, types in found.items() if types}
 
 
 def holders(path: str, types: set[str], names: gate_names.Names) -> dict[str, list[str]]:
     """`types` of the file `path` and every serde type that holds one, however far, each with
     the files that declare it."""
-    out = {name: [path] for name in types if seen_outside(path, name, names.sources.get(path, ""))}
+    text = names.sources.get(path, "")
+    private = {name for name in types if not seen_outside(path, name, text)}  # its serde form is held here
+    out = {name: [path] for name in types}
     todo = list(out)
     while todo:
         name = todo.pop()
         word = re.compile(rf"\b{name}\b")
         for file, text in names.sources.items():
-            if name not in text or not means(file, name, out[name], names):
+            if name not in text or name in private and file != path or not means(file, name, out[name], names):
                 continue
             for holder, said in declarations(text).items():
                 if holder != name and SERDE.search(said) and word.search(said):
@@ -133,7 +151,7 @@ def holders(path: str, types: set[str], names: gate_names.Names) -> dict[str, li
                         todo.append(holder)
                     if file not in out[holder]:
                         out[holder].append(file)
-    return out
+    return {name: homes for name, homes in out.items() if name not in private}
 
 
 @lru_cache(maxsize=None)
@@ -183,6 +201,16 @@ def means(file: str, name: str, homes: list[str], names: gate_names.Names) -> bo
     return any(path[-1] == name and roots & set(path[:2]) for path in gate_names.resolved(names.sources[file]))
 
 
+def modules(path: str) -> list[str]:
+    """The op's module and those over it: a re-export is called through one of them."""
+    return path.removeprefix(AUTHORING).removesuffix("/mod.rs").removesuffix(".rs").split("/")
+
+
+def listed(text: str) -> set[str]:
+    """The names a file's constant lists hold, which a function registers in a loop."""
+    return {name for items in LIST.findall(gate_readers.code(text)) for name in re.findall(r'"([A-Z]\w+)"', items)}
+
+
 def reaching(types: dict[str, list[str]], names: gate_names.Names) -> list[tuple[str, str]]:
     """The API's functions, as (file, name), that reach one of `types` (name → its files)."""
     sources = names.sources
@@ -193,7 +221,7 @@ def reaching(types: dict[str, list[str]], names: gate_names.Names) -> list[tuple
         ops = [(f, fn) for f, text in authoring.items() if name in text and means(f, name, homes, names)
                for fn, mask, _ in functions(text) if word.search(mask)]
         here = [(file, fn) for file, text in api.items() for fn, mask, _ in functions(text)
-                if word.search(mask) and means(file, name, homes, names) or any(re.search(rf"\b{op}\b\s*\(", mask) and stem(at) in text
+                if word.search(mask) and means(file, name, homes, names) or any(re.search(rf"\b{op}\b\s*\(", mask) and any(m in text for m in modules(at))
                                             for at, op in ops)]
         if len({file for file, _ in here}) <= WIDEST:
             out.update(dict.fromkeys(here))
@@ -246,7 +274,7 @@ def registered(types: dict[str, list[str]], names: gate_names.Names) -> set[tupl
         if REGISTERS.search(mask, max(signature, 0)):
             found = {m[1] for _, s in gate_readers.literals(strings) if (m := NAME.match(s))}
             tables = namespaces(file, api) or {""}
-            found -= tables
+            found = found - tables or listed(api[file])
             if built(mask[signature:], strings, helpers - {function}):
                 found = {""}
             out |= {(table, name) for table in tables for name in found if table or name}

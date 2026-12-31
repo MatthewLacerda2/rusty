@@ -387,10 +387,14 @@ def of(paths: list[str], packages: list[dict], makefile_text: bool = False, root
     old side of a manifest or a plan script is read at `against` (none: the merge base with
     `origin/main`)."""
     members = members_of(packages, root)
-    return plan(paths, members, (root / CI).read_text(), makefile_text, root=root,
-                printed_only=printed_only, manifests=gate_manifest.changes(paths, members, against, root),
-                same_code=gate_code.changes(paths, against, root),
-                types=gate_lua.changes(paths, against, root))
+    out = plan(paths, members, (root / CI).read_text(), makefile_text, root=root,
+               printed_only=printed_only, manifests=gate_manifest.changes(paths, members, against, root),
+               same_code=gate_code.changes(paths, against, root),
+               types=gate_lua.changes(paths, against, root))
+    unread = gate_lua.unread(paths, against, root)
+    if unread:
+        out.let_through = f"{out.let_through}; {unread}" if out.let_through else unread
+    return out
 
 
 def here() -> Plan:

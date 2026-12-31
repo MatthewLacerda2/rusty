@@ -238,7 +238,9 @@ a changed `.rs` moves (a serde type holding it too) is followed to the functions
 `crates/script/src/api/` that say it, or call one of `crates/edit/src/authoring/` that does,
 to the names those register, and to the tests whose string literals say one
 (`Lighting.ApplySky`). A name built with `format!` runs its whole namespace's callers. A body
-or comment edit moves no declaration and adds nothing. Not followed: a type more than 30 API
+or comment edit moves no declaration and adds nothing. A side that is missing runs more: every
+type of a new file counts as changed, and with no base commit every type of every changed source,
+which the plan says. Not followed: a type only a macro puts in its holder (`catalog!`'s ops), a type more than 30 API
 files reach (`Scene`), and a call that sits in a `.lua` file a test loads.
 
 A folder with no test runs those of the nearest folder over it that has some. A file in
