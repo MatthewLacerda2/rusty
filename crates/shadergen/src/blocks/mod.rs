@@ -69,8 +69,8 @@ pub struct Block {
     pub desc: &'static str,
     pub params: &'static [Param],
     pub helper: &'static str,
-    /// `{prev}` is the incoming value and `{args}` the instance's params (`, a, b`), which
-    /// the helper takes last, in `params` order.
+    /// `{prev}` is the incoming value, `{index}` the instance's place and `{args}` its params
+    /// (`, a, b`), which the helper takes last, in `params` order.
     pub call: &'static str,
     pub textures: &'static [&'static str],
     pub stage: Stage,

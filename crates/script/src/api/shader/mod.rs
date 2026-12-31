@@ -8,7 +8,7 @@ use from_lua::parse_recipe;
 use rusty_shadergen::assemble::assemble;
 use rusty_shadergen::bake::base_source;
 use rusty_shadergen::recipe::PassKind;
-use rusty_shadergen::validate::validate;
+use rusty_shadergen::validate::validate_recipe;
 use rusty_shadergen::{bake_recipe, engine_shader_dir, ShaderRecipe, DEFAULT_OUT_DIR};
 
 pub fn register(lua: &Lua) -> Reg {
@@ -65,7 +65,7 @@ fn bake(recipe: &ShaderRecipe, out_dir: Option<String>) -> mlua::Result<String> 
 fn dry_run(recipe: &ShaderRecipe) -> Result<Vec<String>, String> {
     let base = base_source(recipe.pass, engine_shader_dir())?;
     let module = assemble(recipe, &base)?;
-    validate(engine_shader_dir(), &module)
+    validate_recipe(engine_shader_dir(), recipe, &module)
 }
 
 fn parse_pass(name: &str) -> Result<PassKind, String> {

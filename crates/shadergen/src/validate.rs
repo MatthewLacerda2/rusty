@@ -1,9 +1,26 @@
-use super::compose;
+use super::recipe::ShaderRecipe;
+use super::{compose, custom};
 
 pub fn validate(base: &str, module: &str) -> Result<Vec<String>, String> {
     let mut composer = compose::composer_with_common(base)?;
     let naga = compose::compose(&mut composer, module, "authored.wgsl")?;
-    Ok(naga.entry_points.iter().map(|e| e.name.clone()).collect())
+    Ok(entries(&naga))
+}
+
+/// [`validate`], holding `recipe`'s `custom` blocks to what they may do.
+pub fn validate_recipe(
+    base: &str,
+    recipe: &ShaderRecipe,
+    module: &str,
+) -> Result<Vec<String>, String> {
+    if recipe.blocks.iter().all(|b| b.id != custom::ID) {
+        return validate(base, module);
+    }
+    custom::check(base, recipe, module).map(|naga| entries(&naga))
+}
+
+fn entries(naga: &compose::Module) -> Vec<String> {
+    naga.entry_points.iter().map(|e| e.name.clone()).collect()
 }
 
 #[cfg(test)]

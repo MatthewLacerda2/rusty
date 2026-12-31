@@ -38,12 +38,12 @@ impl Renderer {
                     merged.extend(own.iter().map(|(k, v)| (k.clone(), v.clone())));
                     (
                         ParamOwner::Entity(owner_scene, id, slot),
-                        layout.pack(&merged),
+                        layout.pack_drawn(&merged, asset.is_transparent()),
                     )
                 }
                 None => (
                     ParamOwner::Material(scene, key.to_owned()),
-                    layout.pack(&asset.shader_params),
+                    layout.pack_drawn(&asset.shader_params, asset.is_transparent()),
                 ),
             };
             self.materials
