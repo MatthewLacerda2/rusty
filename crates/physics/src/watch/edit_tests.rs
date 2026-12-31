@@ -56,6 +56,22 @@ fn shape(kind: u8) -> ColliderShape {
     }
 }
 
+fn character(height: u8) -> CharacterControllerComponent {
+    CharacterControllerComponent {
+        height: f32::from(height),
+        ..Default::default()
+    }
+}
+
+fn freeze(w: &mut World, e: u32, bits: u8) -> bool {
+    let axes = |b: u8| BVec3::new(b & 1 > 0, b & 2 > 0, b & 4 > 0);
+    let Some(mut rb) = w.rigidbody_mut(e) else {
+        return false;
+    };
+    (rb.freeze_position, rb.freeze_rotation) = (axes(bits), axes(bits >> 3));
+    true
+}
+
 pub fn edit_one(w: &mut World, e: u32, edit: &Phys) {
     match *edit {
         Phys::Collider(k) => {
@@ -90,20 +106,8 @@ pub fn edit_one(w: &mut World, e: u32, edit: &Phys) {
             .rigidbody_mut(e)
             .map(|mut rb| rb.mass = f32::from(m))
             .is_some(),
-        Phys::Freeze(bits) => w
-            .rigidbody_mut(e)
-            .map(|mut rb| {
-                let axes = |b: u8| BVec3::new(b & 1 > 0, b & 2 > 0, b & 4 > 0);
-                (rb.freeze_position, rb.freeze_rotation) = (axes(bits), axes(bits >> 3));
-            })
-            .is_some(),
-        Phys::Character(h) => {
-            let cc = CharacterControllerComponent {
-                height: f32::from(h),
-                ..Default::default()
-            };
-            w.set_character_controller(e, Some(cc))
-        }
+        Phys::Freeze(bits) => freeze(w, e, bits),
+        Phys::Character(h) => w.set_character_controller(e, Some(character(h))),
         Phys::NoCharacter => w.set_character_controller(e, None),
         Phys::Joint(other) => {
             let j = JointComponent {

@@ -49,9 +49,12 @@ fn differs(b: &RigidBody, s: &EntityBodyState) -> bool {
     state_differs(b, s, body_type(s), pose, gravity_scale(s.use_gravity), None)
 }
 
+fn kinematic(s: &mut EntityBodyState) {
+    s.kinematic = true;
+}
+
 #[test]
 fn each_body_field_alone_flips_state_differs() {
-    let kinematic = |s: &mut EntityBodyState| s.kinematic = true;
     for base in [snap(|_| {}), snap(kinematic)] {
         assert!(
             !differs(&holding(&base), &base),
@@ -74,6 +77,10 @@ fn each_body_field_alone_flips_state_differs() {
     for (n, edit) in dynamic.into_iter().enumerate() {
         assert!(differs(&held, &snap(edit)), "dynamic field {n}");
     }
+}
+
+#[test]
+fn each_pose_field_alone_flips_a_kinematic_body_s_state_differs() {
     let held = holding(&snap(kinematic));
     let moved: [fn(&mut EntityBodyState); 2] = [|s| s.pos = Vec3::ZERO, |s| s.rot = Quat::IDENTITY];
     for (n, edit) in moved.into_iter().enumerate() {
