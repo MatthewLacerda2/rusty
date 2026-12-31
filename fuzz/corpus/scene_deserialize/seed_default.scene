@@ -719,6 +719,7 @@
       "roughness": 0.5,
       "roughness_map": null,
       "normal_map": null,
+      "normal_scale": 1.0,
       "emissive": [
         0.0,
         0.0,
