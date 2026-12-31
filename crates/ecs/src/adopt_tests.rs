@@ -37,3 +37,17 @@ fn an_adopted_world_reads_as_replaced_and_its_next_edits_as_edits() {
     live.set_collider(2, Some(box_collider()));
     assert_eq!(live.changes(&mut colliders), Changes::Ids(vec![2]));
 }
+
+#[test]
+fn a_tick_s_counts_go_on_into_an_adopted_world_until_the_next_tick_starts() {
+    let mut live = World::new();
+    live.count_tick_work(|w| w.poses_sampled += 2);
+    live.adopt(World::new());
+    assert_eq!(
+        live.tick_work().poses_sampled,
+        2,
+        "a load mid-tick keeps them"
+    );
+    live.start_tick_work();
+    assert_eq!(live.tick_work(), Default::default());
+}

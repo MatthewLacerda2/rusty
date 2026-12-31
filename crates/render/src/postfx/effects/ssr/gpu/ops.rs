@@ -14,6 +14,9 @@ const SSR: OpCounts = OpCounts {
     buffers_grown: 0,
     pipelines_built: 0,
     lists_remade: 0,
+    // The frame the rays read, copied whole.
+    texture_copies: 1,
+    texels_copied: W as u64 * H as u64,
 };
 
 fn still(r: &mut Renderer, on: bool) -> OpCounts {
@@ -37,6 +40,8 @@ fn minus(a: OpCounts, b: OpCounts) -> OpCounts {
         buffers_grown: a.buffers_grown - b.buffers_grown,
         pipelines_built: a.pipelines_built - b.pipelines_built,
         lists_remade: a.lists_remade - b.lists_remade,
+        texture_copies: a.texture_copies - b.texture_copies,
+        texels_copied: a.texels_copied - b.texels_copied,
     }
 }
 

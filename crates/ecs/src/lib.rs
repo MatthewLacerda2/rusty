@@ -36,6 +36,7 @@ mod query_where_tests;
 mod skinned;
 #[cfg(test)]
 mod static_revision_tests;
+mod tick_work;
 #[doc(hidden)]
 pub mod walks;
 pub mod world;
@@ -50,6 +51,7 @@ pub use changes::{
     StaticSet, WorldPose,
 };
 pub use descendants::{Descendants, HierarchyPath};
+pub use tick_work::TickWork;
 pub use world::World;
 pub use world_space::{ColliderMut, TransformMut};
 

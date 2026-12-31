@@ -1184,14 +1184,19 @@ unit:
 A frame of a scene where nothing moves has a budget of **work**, in counts that no
 machine's speed changes, so work redone though its inputs did not change fails CI
 (`tests/gpu/stills/`). The counts are `render_passes`, `compute_passes`,
-`buffer_writes`, `bind_groups_created`, `textures_created`, `buffers_grown` and
-`lists_remade`.
+`buffer_writes`, `bind_groups_created`, `textures_created`, `buffers_grown`,
+`lists_remade`, `texture_copies`, `texels_copied` and `surface_cache_rays`.
 
 - **The scenes** are test games (*Test games*), built by their recipes, their saved scene
-  drawn with no sim tick. Each one's line is in `budgets.rs`, held **both ways**: a count
+  drawn with no sim tick. One is the lab from its doorway room, whose camera runs the
+  surface cache: its rays differ a frame to the next, the same on every run, so the budget
+  holds the most of the held frames. Each one's line is in `budgets.rs`, held **both ways**: a count
   over it fails, and so does one under it, so a budget lowered by a change is lowered in
   that change. Raising one takes a reason on its line. A failure names the count, the
   scene and the call sites that did the frame's work (`render::test_gpu::sites_of`).
+- **A stepped scene** (`tick.rs`, no GPU) holds a paused animator, a skinned mesh and a
+  canvas, with nothing moving: each tick's `poses_sampled`, `skin_palettes_built` and
+  `ui_layouts_computed` (`Debug.Stats`) are held both ways too.
 - **`lists_remade`** counts the renderer's kept lists made again. Each is a row of
   `KeptList` (`crates/render/src/gpu/ops/remade.rs`) and a `remade` call where its making
   starts, whether or not the result differs: **a new kept list adds both**, or nothing sees it redone every frame.
@@ -1323,7 +1328,8 @@ and remove its `assets/scenes/default.scene` line from the fixture's `.seeded`
   indirect draws), and
   the frame's GPU calls `render_passes`, `compute_passes`, `submits`,
   `bind_groups_created`, `buffer_writes` (counted through `render::gpu::ops`, as
-  the quiet `textures_created`, `buffers_grown`, `pipelines_built` and `lists_remade` are; a
+  the quiet `textures_created`, `buffers_grown`, `pipelines_built`, `lists_remade`,
+  `texture_copies` and `texels_copied` are; a
   render-CPU fix whose timing moves inside the spread proves itself by these).
   **Those are the counters every table prints; the bench reports every counter.**
   The rows are derived, not listed: every `Debug.Stats` key

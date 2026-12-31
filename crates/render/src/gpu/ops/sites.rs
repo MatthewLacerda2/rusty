@@ -4,7 +4,7 @@
 use std::cell::{Cell, RefCell};
 use std::panic::Location;
 
-use super::{remade, CountedQueue, KeptList};
+use super::{remade, CountedEncoder, CountedQueue, KeptList};
 
 /// One counted piece of work: the count, what it was called, and where it was asked.
 #[derive(Clone, Debug)]
@@ -21,6 +21,8 @@ pub enum Planted {
     List(KeptList),
     /// One `write_buffer`.
     Write,
+    /// A whole texture of [`PLANTED_SIDE`] a side, copied.
+    Copy,
 }
 
 thread_local! {
@@ -62,5 +64,31 @@ pub(crate) fn run_planted(device: &wgpu::Device, queue: &wgpu::Queue) {
             });
             queue.counted_write_buffer(&buffer, 0, &[0; 4]);
         }
+        Some(Planted::Copy) => copy_whole_texture(device, queue),
     }
+}
+
+const PLANTED_SIDE: u32 = 4;
+
+fn copy_whole_texture(device: &wgpu::Device, queue: &wgpu::Queue) {
+    let size = wgpu::Extent3d {
+        width: PLANTED_SIDE,
+        height: PLANTED_SIDE,
+        depth_or_array_layers: 1,
+    };
+    let [from, to] = ["Planted Copy From", "Planted Copy To"].map(|label| {
+        device.create_texture(&wgpu::TextureDescriptor {
+            label: Some(label),
+            size,
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Rgba8Unorm,
+            usage: wgpu::TextureUsages::COPY_SRC | wgpu::TextureUsages::COPY_DST,
+            view_formats: &[],
+        })
+    });
+    let mut encoder = device.create_command_encoder(&Default::default());
+    encoder.counted_copy_texture_to_texture(from.as_image_copy(), to.as_image_copy(), size);
+    queue.counted_submit([encoder.finish()]);
 }

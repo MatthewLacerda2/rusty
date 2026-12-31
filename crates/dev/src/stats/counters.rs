@@ -28,6 +28,9 @@ pub(super) fn record_world(stats: &mut FrameStats, world: &World, res: &Resource
     stats.record("scripts", res.script_manager.live_script_count() as f64);
     stats.record("skeletons", skinned.len() as f64);
     stats.record("bones", bones as f64);
+    for (key, count) in w.tick_work().pairs() {
+        stats.record(key, count as f64);
+    }
 }
 
 pub(super) fn record_changes(
