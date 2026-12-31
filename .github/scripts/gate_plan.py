@@ -48,6 +48,7 @@ From the files the branch changes against its merge base with `origin/main`
   (`gate_content.content`); one nothing names, the smoke set.
 - **Markdown that code reads** (`ci.yml`'s `code` filter), and a file beside a crate's
   sources, runs the tests that read it, found in the sources (`gate_readers.py`).
+- **A test that reaches a changed type only through a Lua call** (`gate_lua.py`) runs too.
 - **A `.rs` a test of the root package guards** (its `//! guards:` line, for a list or
   shape of another crate's) runs that test's module too.
 - **`doc`** when any `.rs` of the workspace changed; **`fuzz-check`** when the
@@ -80,6 +81,7 @@ import fuzz_gate
 import gate_code
 import gate_config
 import gate_content
+import gate_lua
 import gate_manifest
 import gate_modules
 import gate_names
@@ -218,7 +220,8 @@ def makefile_text_change(paths: list[str], against: str | None = None) -> bool:
 def plan(paths: list[str], members: dict[str, str], ci_yml: str, makefile_text: bool = False,
          sources: dict[str, str] | None = None, shaders: dict[str, str] | None = None, root: Path = ROOT,
          content: dict[str, str] | None = None, printed_only: bool = False,
-         manifests: dict[str, set[str]] | None = None, same_code: set[str] | None = None) -> Plan:
+         manifests: dict[str, set[str]] | None = None, same_code: set[str] | None = None,
+         types: dict[str, set[str]] | None = None) -> Plan:
     """Which gates `paths` can break. Needs no git or cargo; `sources`, `shaders` and
     `content` (path → text) are read from the checkout at `root` when not given, and only if the plan needs them.
 
@@ -229,7 +232,8 @@ def plan(paths: list[str], members: dict[str, str], ci_yml: str, makefile_text: 
     `printed_only`: nextest's config moves only what it prints (`gate_config.printed_only`).
     `manifests`: the changed manifests that can be narrowed, and the crates each runs
     (`gate_manifest.changes`). `same_code`: the changed scripts of the plan's own whose code
-    is what it was (`gate_code.changes`)."""
+    is what it was (`gate_code.changes`). `types`: the types whose declaration each changed source
+    changes (`gate_lua.changes`)."""
     out = Plan()
     read_md = code_read_markdown(ci_yml)
     crates: set[str] = set()
@@ -289,6 +293,11 @@ def plan(paths: list[str], members: dict[str, str], ci_yml: str, makefile_text: 
         out.doc |= rust and crate is not None
         if rust:
             add(path, gate_readers.guarding(path, names().sources))
+        if types and path in types:
+            through = gate_lua.tests(path, types[path], names())
+            if through is None:
+                return cannot(path, "a shared test helper reaches it through Lua")
+            add(path, through)
         if path.startswith(gate_content.GENERATOR):
             add(path, gate_content.every_game())
         if glob is not None:
@@ -380,7 +389,8 @@ def of(paths: list[str], packages: list[dict], makefile_text: bool = False, root
     members = members_of(packages, root)
     return plan(paths, members, (root / CI).read_text(), makefile_text, root=root,
                 printed_only=printed_only, manifests=gate_manifest.changes(paths, members, against, root),
-                same_code=gate_code.changes(paths, against, root))
+                same_code=gate_code.changes(paths, against, root),
+                types=gate_lua.changes(paths, against, root))
 
 
 def here() -> Plan:
