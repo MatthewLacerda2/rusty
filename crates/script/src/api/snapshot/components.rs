@@ -19,6 +19,7 @@ pub(crate) fn material_value(m: &MaterialAsset) -> Value {
         "metallic_map": m.metallic_map,
         "roughness_map": m.roughness_map,
         "normal_map": m.normal_map,
+        "normal_scale": m.normal_scale,
         "occlusion_map": m.occlusion_map,
         "specular_map": m.specular_map,
         "specular_color_map": m.specular_color_map,

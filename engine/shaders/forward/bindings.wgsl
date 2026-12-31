@@ -77,7 +77,7 @@ struct MaterialData {
     detail_smoothness_scale: f32,
     use_detail_mask: u32,
     detail_shift_per_object: u32,
-    detail_pad: u32,
+    normal_scale: f32,
     use_occlusion_map: u32,
     occlusion_strength: f32,
     use_specular_map: u32,

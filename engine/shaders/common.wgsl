@@ -187,7 +187,8 @@ fn apply_decal(
     var out = s;
     out.albedo = mix(s.albedo, texel.rgb * d.color.rgb, coverage * d.right.w);
     if (d.layers.y != NO_LAYER) {
-        let n = textureSampleGrad(t_data, samp, uv, i32(d.layers.y), uv_dx, uv_dy).xyz * 2.0 - 1.0;
+        var n = textureSampleGrad(t_data, samp, uv, i32(d.layers.y), uv_dx, uv_dy).xyz * 2.0 - 1.0;
+        n = vec3<f32>(n.xy * d.fade.z, select(max(n.z, 1e-4), n.z, d.fade.z == 1.0));
         let T = normalize(d.right.xyz - s.normal * dot(d.right.xyz, s.normal));
         let B = cross(s.normal, T);
         let bent = normalize(T * n.x + B * n.y + s.normal * n.z);

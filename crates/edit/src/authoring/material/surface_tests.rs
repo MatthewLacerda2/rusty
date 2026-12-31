@@ -125,3 +125,25 @@ fn tiling_and_offset_hints_follow_the_mapping() {
         .contains("down the surface"));
     assert_eq!(hint("blend_mode", UvMapping::Uv0), None);
 }
+
+#[test]
+fn the_normal_scale_is_held_to_hdrps_range_and_saves_with_the_material() {
+    let mut materials = MaterialLibrary::from([("k".to_string(), MaterialAsset::default())]);
+    let row = field("NormalScale");
+    assert!(!(row.shown)(&materials["k"]), "no map, no slider");
+    for (given, held) in [
+        (9.0, 8.0),
+        (-1.0, 0.0),
+        (f32::NAN, 0.0),
+        (f32::INFINITY, 8.0),
+        (0.5, 0.5),
+    ] {
+        set_surface(&mut materials, "k", row, SurfaceValue::Number(given)).unwrap();
+        assert_eq!(materials["k"].normal_scale, held, "given {given}");
+    }
+    let saved = serde_json::to_string(&materials["k"]).unwrap();
+    let loaded: MaterialAsset = serde_json::from_str(&saved).unwrap();
+    assert_eq!(loaded.normal_scale, 0.5);
+    let unsaid: MaterialAsset = serde_json::from_str("{}").unwrap();
+    assert_eq!(unsaid.normal_scale, 1.0);
+}

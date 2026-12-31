@@ -8,8 +8,7 @@ use rusty_edit::authoring::material as mat_ops;
 use rusty_scene::MaterialAsset;
 
 /// The map rows, in the Inspector's order: glTF's maps, then the occlusion map, the
-/// specular-level and specular-colour maps and the height map; `OcclusionStrength` sits
-/// in the surface fields, `HeightScale` and its step counts in the coordinate fields.
+/// specular-level and specular-colour maps and the height map. Their numbers are table rows.
 pub(super) fn draw(ui: &mut egui::Ui, materials: &mut BTreeMap<String, MaterialAsset>, key: &str) {
     for (label, kind) in [
         ("Use Metallic Map", MapKind::Metallic),
