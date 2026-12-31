@@ -12,7 +12,7 @@ pub fn set_skybox(scene: &mut Scene, path: &str) {
 
 /// Outside Play no tick runs, so it cuts.
 pub fn fade_skybox(scene: &mut Scene, path: &str, seconds: f32) {
-    match seconds > 0.0 && scene.is_playing() {
+    match scene.is_playing() {
         true => scene.begin_sky_fade(path, seconds),
         false => set_skybox(scene, path),
     }

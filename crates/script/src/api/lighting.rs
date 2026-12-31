@@ -35,11 +35,12 @@ fn register_skybox(lua: &mlua::Lua, table: &mlua::Table, scene: ApiCell<Scene>) 
         lua.create_function(
             move |lua, (path, opts): (Option<String>, Option<mlua::Table>)| {
                 let seconds = opts.map_or(Ok(0.0), |o| fade_seconds(&o))?;
-                env_ops::fade_skybox(
-                    &mut scene.get(lua)?.borrow_mut(),
-                    path.as_deref().unwrap_or(""),
-                    seconds,
-                );
+                let path = path.as_deref().unwrap_or("");
+                let scene = &mut scene.get(lua)?.borrow_mut();
+                match seconds > 0.0 {
+                    true => env_ops::fade_skybox(scene, path, seconds),
+                    false => env_ops::set_skybox(scene, path),
+                }
                 Ok(())
             },
         ),
