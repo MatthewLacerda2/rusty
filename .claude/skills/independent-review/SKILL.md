@@ -214,7 +214,7 @@ Paste every list whose trigger the PR hits.
   re-render: check only that the line is there and covers what the diff
   changes. A missing line, or one that skips a change the diff makes visible,
   is a finding. No gate plays a test game, so check the choice too: the line names the
-  game whose purpose covers the change (`docs/testing.md`, *Test games*), or says why
+  game that covers the change (`docs/testing.md`, *Which game proves which part*), or says why
   none does.
   A diff under `engine/shaders/` also carries the flagged rows of `make shader-cost
   BASE=origin/main` (or says none were flagged); a missing line is a finding, and
