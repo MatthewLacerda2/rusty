@@ -57,6 +57,8 @@ pub struct Layout {
     /// The level's rooms, streets and open air; `None` with nothing solid.
     pub spaces: Option<Spaces>,
     rays: Rays,
+    /// The colliders that say where actors are.
+    actors: Vec<Solid>,
 }
 
 impl Layout {
@@ -64,6 +66,7 @@ impl Layout {
         Self {
             spaces: Spaces::find(solids, spaces::CELL),
             rays: Rays::build(triangles(solids)),
+            actors: light::actors(solids),
         }
     }
 }

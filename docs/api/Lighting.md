@@ -429,7 +429,8 @@ ranks them.
 
   Light probes are sparser outside the first rank, and the reflection probe ceiling cuts the
   last first. With no nav surface, or one with no floor in any space, all spaces are of one
-  rank.
+  rank. A rank is a whole space's, and a plain is one space with the level on it, so far
+  open air thins by place instead (below).
 
 - **Light probes** — after Unity's Adaptive Probe Volumes (#3295): the spaces' air is shared
   out in cubes, one probe to each, **at any height**, so an object beside a tower's upper
@@ -443,6 +444,18 @@ ranks them.
     room actors only see into or never see. That is 8 m at the default, as far as a probe is taken to light (*GetBakeReport*,
     `reach`). The open air is a space up to 4 m from its surfaces, and past that there is
     no probe: an object higher up blends the nearest ones.
+  - **doubling with the distance** over open air far from where actors are: cubes of 16 m
+    where nothing of that is within 16 m, 32 m where nothing is within 32 m, and so on (at
+    the default spacing), so a plain far larger than the level costs a handful of probes.
+    *Where actors are* is the static solid **colliders**, the **manual light probes**, and,
+    in a scene that holds a `NavMeshAgent` or a `CharacterController`, where each of those
+    stands and the floor the nav surface gives them, waded floor included. With none of these nothing thins. A collider covering more than
+    65,536 m² (256 m a side) is the ground under everything and does not count (the floor
+    on it does, for a scene with an actor); a render mesh with no collider never does. So a
+    scene that holds no actor, its ground wider than that, thins far from its other colliders
+    and manual probes, though its nav surface covers the ground.
+    A far object is past a probe's 8 m: it blends its four nearest probes however far they
+    are, so it takes the light of a place tens or hundreds of metres off.
 
   No cube touches one a quarter its side in the same space or through an opening, so the
   spacing changes a step at a time. A probe stands at the free place nearest its cube's
@@ -466,10 +479,14 @@ ranks them.
     on each side, or a smaller `probeSpacing`. In a space outside the first rank probes stand
     further apart, so this reaches further: an object in a room actors only see into may take
     light from outside it.
-  - **No ceiling.** Nothing caps their count, so the ranks thin them and leave none out.
-  - **What it costs:** 144 bytes a probe, and its rays in the bake. A Dust2-sized level of
-    800 rooms gets about 19,700 (2.8 MB, 10 to 20 s to trace on 4 cores in a release build), a
-    1 km grid of streets and towers about 270,000 (39 MB). `probeSpacing` 8 is the knob for a
+  - **No ceiling, a warning.** Nothing caps their count. A bake planned with more than
+    250,000 says so in the console before it traces: the count, the size of the lighting
+    file, the largest static meshes and the ways out (`probeSpacing`, and
+    `Scene.SetStatic(id, false)` on far scenery). It still runs.
+  - **What it costs:** 144 bytes a probe in memory, about 850 in `<scene>.lighting.json`,
+    and its rays in the bake. A Dust2-sized level of 800 rooms gets about 19,700 (2.8 MB
+    in memory, 10 to 20 s to trace on 4 cores in a release build), a 1 km grid of streets
+    and towers about 270,000 (39 MB, a file of 230 MB). `probeSpacing` 8 is the knob for a
     level that needs fewer.
   - The layout has no regular grid, so objects blend the four nearest probes (`Probe.md`),
     found through a spatial index: about 1.5 µs a sample in a release build over 7,680

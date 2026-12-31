@@ -44,6 +44,7 @@ fn layout(scene: &Scene) -> Layout {
     Layout {
         spaces: Spaces::find(&solids, 0.5),
         rays: Rays::build(triangles(&solids)),
+        actors: Vec::new(),
     }
 }
 
