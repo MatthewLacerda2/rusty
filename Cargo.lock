@@ -2947,6 +2947,7 @@ dependencies = [
  "ktx2",
  "mlua",
  "proptest",
+ "rusty-acoustics",
  "rusty-ai",
  "rusty-app",
  "rusty-asset",
@@ -2976,6 +2977,13 @@ dependencies = [
  "serde",
  "serde_json",
  "xxhash-rust",
+]
+
+[[package]]
+name = "rusty-acoustics"
+version = "0.1.0"
+dependencies = [
+ "glam 0.33.12",
 ]
 
 [[package]]
@@ -3044,6 +3052,7 @@ dependencies = [
  "glam 0.33.12",
  "kira",
  "log",
+ "rusty-acoustics",
  "rusty-asset",
  "rusty-components",
  "rusty-core",
@@ -3091,6 +3100,7 @@ dependencies = [
  "log",
  "mlua",
  "pollster",
+ "rusty-acoustics",
  "rusty-ai",
  "rusty-app",
  "rusty-asset",
@@ -3296,6 +3306,7 @@ dependencies = [
  "glam 0.33.12",
  "image",
  "log",
+ "rusty-acoustics",
  "rusty-asset",
  "rusty-components",
  "rusty-core",

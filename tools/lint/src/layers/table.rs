@@ -32,6 +32,8 @@ const fn platform(module: &'static str, deps: &'static [&'static str]) -> Layer 
 pub const LAYERS: &[Layer] = &[
     sim("core", &[]).uses(&["rustc_hash", "xxhash_rust"]),
     sim("time", &[]),
+    // What a level's air is to sound: `audio` and `ai` both read it, so it names neither.
+    sim("acoustics", &[]),
     sim("font", &["core"]).uses(&["harfrust", "skrifa"]),
     sim("asset", &["core"]).uses(&[
         "bevy_mikktspace",
@@ -48,8 +50,11 @@ pub const LAYERS: &[Layer] = &[
     sim("shadergen", &["core"]).uses(&["naga", "naga_oil"]),
     sim("components", &["asset", "core", "snyder"]),
     sim("ecs", &["components", "core"]).uses(&["hecs"]),
-    sim("audio", &["asset", "components", "core"]).uses(&["kira"]),
-    sim("scene", &["asset", "components", "core", "ecs"]),
+    sim("audio", &["acoustics", "asset", "components", "core"]).uses(&["kira"]),
+    sim(
+        "scene",
+        &["acoustics", "asset", "components", "core", "ecs"],
+    ),
     sim(
         "edit",
         &[
@@ -154,6 +159,7 @@ pub const LAYERS: &[Layer] = &[
     platform(
         "dev",
         &[
+            "acoustics",
             "app",
             "asset",
             "components",

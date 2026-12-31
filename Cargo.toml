@@ -171,6 +171,7 @@ workspace = true
 [workspace.dependencies]
 # The workspace's own crates, named the same way by the members that depend on them.
 rusty-core = { path = "crates/core" }
+rusty-acoustics = { path = "crates/acoustics" }
 rusty-time = { path = "crates/time" }
 rusty-font = { path = "crates/font" }
 rusty-asset = { path = "crates/asset" }
@@ -333,6 +334,7 @@ rusty-asset = { workspace = true }
 rusty-core = { workspace = true }
 rusty-font = { workspace = true }
 rusty-time = { workspace = true }
+rusty-acoustics = { workspace = true }
 rusty-zimmer = { workspace = true }
 # The test build's getrandom features, so build and test share one graph (above).
 getrandom = { workspace = true }

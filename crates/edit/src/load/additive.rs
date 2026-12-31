@@ -45,6 +45,7 @@ pub fn join_prepared(scene: &mut Scene, prepared: PreparedScene) -> Joined {
     let carried = carried(document.data());
     let mut incoming = ahead.map_or_else(|| staged(document), |ahead| *ahead);
     light(&mut incoming, sidecars.lighting);
+    rusty_scene::sound_paths::apply(&mut incoming, sidecars.sound);
     let ids = incoming.world.ids().to_vec();
     let moves = Moves::past(ids.iter().copied(), scene.world.next_id());
     let (renames, _) = merge_materials(scene, &incoming.materials, Merge::Uniquify);
@@ -201,6 +202,7 @@ fn own_bakes(incoming: &mut Scene, moves: &Moves) -> SceneBakes {
         light: std::mem::take(&mut incoming.probes),
         reflection: std::mem::take(&mut incoming.reflection_probes),
         pvs: joined_pvs(incoming, moves),
+        sound: incoming.sound_paths.take(),
     }
 }
 
