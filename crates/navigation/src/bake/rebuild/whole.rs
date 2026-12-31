@@ -60,3 +60,7 @@ impl NavigationGraph {
         eroded
     }
 }
+
+#[cfg(test)]
+#[path = "whole_tests.rs"]
+mod tests;
