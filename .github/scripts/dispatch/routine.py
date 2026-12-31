@@ -18,6 +18,10 @@ hand for every coder, built the same way every time:
   routine is created, overrides it (a launch that waits in line loses it).
 - **`allowed_tools` includes `ToolSearch`**: the GitHub MCP tools load through
   it without being listed.
+- **No connectors are attached** (`clear_mcp_connections`): a routine made
+  without saying so gets every connector of the account. A coder reads a public
+  repository, where anyone can write, and needs none of them: it works through
+  git, `gh` and its environment's GitHub tools.
 
 The model is `dispatch/model.py`'s choice, passed in; a body on a model or effort
 it refuses is never built (`model.launchable`).
@@ -105,6 +109,7 @@ def job(title: str, prompt: str, environment_id: str, repository: str, now: date
         "name": title,
         "run_once_at": fire_time(now),
         "enabled": True,
+        "clear_mcp_connections": True,
         "job_config": {"ccr": {
             "environment_id": environment_id,
             "session_context": {
