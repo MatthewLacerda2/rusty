@@ -312,9 +312,10 @@ print(Assets.GetHumanoid("assets/models/brute.glb").bones.LeftFoot)
 
 Positions, normals, tangents (generated when absent, in the same handedness as a file's own:
 see `Material.SetNormalMap`), the first UV set for textures, the
-second (`TEXCOORD_1`) for lightmaps, the first set of joints and weights, and the vertex
-colours (`COLOR_0`, RGB or RGBA), which show only where a material asks for them
-(`vertex_colors`, off by default: [`Material`](Material.md)). Further UV, colour and joint sets are not read.
+second (`TEXCOORD_1`) for lightmaps, and the first set of joints and weights. Further UV and joint
+sets are not read, nor are vertex colours (`COLOR_0`) and shape keys (morph targets): a colour is a
+material's job ([`Material`](Material.md)). A `.blend`'s mesh with shape keys comes in as its basis
+shape, its modifiers applied, whatever the keys are set to.
 
 ### What a material's `extras` says
 

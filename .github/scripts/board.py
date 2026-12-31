@@ -48,8 +48,7 @@ Claude (#922 retired the template). The one exception is the `Kind:` line on a
 bug issue (#1173), which the operator decided.
 
 A **signal**, not a gate: it is about the board, and no merge waits on it. It
-runs weekly (`.github/workflows/board.yml`, into the job summary) and as `make
-board`. It exits 1 on findings and 2 when it could not run; the workflow goes
+runs as `make board`, and on request on GitHub (`.github/workflows/board.yml`, into the job summary). It exits 1 on findings and 2 when it could not run; the workflow goes
 red only on 2, so a red run means the audit broke, as with `coverage.yml`. Exceptions are
 inline with a reason: a branch in `KEEP` below, an issue whose body carries
 `<!-- board: keep, <reason> -->`. Both print their reason, so none is silent. A

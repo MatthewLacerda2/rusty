@@ -37,7 +37,7 @@ local function sidewalk(seed)
     } }
 end
 
--- A texture multiplies the vertex paint, so the kit's bake near white.
+-- A texture multiplies the material's colour, so the kit's bake near white.
 local function pale(source, low)
     return { id = "color", op = "map_range", from_min = 0, from_max = 1, to_min = low, to_max = 1,
              inputs = { source } }
@@ -94,10 +94,12 @@ local KIT = {
     end },
 }
 
-function Surfaces.kit(name, material, seed)
+KIT.red_brick, KIT.brownstone = KIT.brick, KIT.stone
+
+function Surfaces.kit(name, material, seed, color)
     local size, maps = KIT[name][1], KIT[name][2]
     local asset = { tiling = { 1 / size, 1 / size }, roughness = 1, maps = maps(seed),
-        vertex_colors = true }
+        base_color = color }
     -- Rails.
     if name == "metal" then asset.render_face = "Both" end
     Material.DefineAsset(material, asset)

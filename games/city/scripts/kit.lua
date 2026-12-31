@@ -19,8 +19,14 @@ local SURFACE = {
 local FLAT = {
     glass = { 0.2, 0.15 }, curtain = { 0.3, 0.1 }, blind = { 0, 0.2 }, awning = { 0, 0.9, "Both" },
 }
--- Fronts painted as brick.
-local BRICK_FRONTS = { tenement = true, deco = true }
+-- Linear.
+local COLOR = {
+    brick = { 0.37, 0.23, 0.14 }, red_brick = { 0.22, 0.04, 0.02 },
+    stone = { 0.35, 0.34, 0.32 }, brownstone = { 0.14, 0.066, 0.034 }, metal = { 0.07, 0.07, 0.065 },
+    roof = { 0.044, 0.042, 0.04 }, glass = { 0.014, 0.021, 0.027 }, curtain = { 0.1, 0.15, 0.19 },
+    blind = { 0.45, 0.43, 0.39 }, awning = { 0.076, 0.05, 0.03 },
+}
+local FRONTS = { tenement = "red_brick", deco = "brick", brownstone = "brownstone" }
 
 local function read()
     local files = {}
@@ -60,14 +66,14 @@ local function define(surface, seed)
     if FLAT[surface] then
         local m = FLAT[surface]
         Material.DefineAsset(name, { metallic = m[1], roughness = m[2], render_face = m[3],
-            vertex_colors = true })
+            base_color = COLOR[surface] })
     elseif surface == "roof" then
         Material.DefineAsset(name, { uv_mapping = "Triplanar", world_size = 2, roughness = 1,
-            vertex_colors = true,
+            base_color = COLOR.roof,
             normal_map = "assets/textures/asphalt_normal.png",
             roughness_map = "assets/textures/asphalt_roughness.png" })
     else
-        dofile("assets/scripts/surfaces.lua").kit(surface, name, seed)
+        dofile("assets/scripts/surfaces.lua").kit(surface, name, seed, COLOR[surface])
     end
     return name
 end
@@ -77,7 +83,7 @@ local function share(id, file, seed)
         local role = key:match("CityGen_(%a+)")
         local surface = SURFACE[role]
         if not surface then error("city: a kit material with no role: " .. key) end
-        if role == "facade" and BRICK_FRONTS[file:match("^%a+")] then surface = "brick" end
+        if role == "facade" then surface = FRONTS[file:match("^%a+")] or surface end
         shared[surface] = shared[surface] or define(surface, seed)
         Material.SetAt(id, slot - 1, shared[surface])
     end

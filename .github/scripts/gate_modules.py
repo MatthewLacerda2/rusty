@@ -36,7 +36,7 @@ import gate_suite
 from gate_readers import Reader
 
 #: Whole frames and whole ticks, for a change no single module's tests stand for: (file, module,
-#: what it is the look at). Few and quick: the nightly run of `main` is the full look.
+#: what it is the look at). Few and quick: the full run of `main` is the full look.
 SMOKE = [
     ("tests/gpu/stills/scene.rs", "gpu::stills::scene", "whole frames of four games' scenes, their work counted"),
     ("tests/gpu/cascaded_shadows_screenshot.rs", "gpu::cascaded_shadows_screenshot", "a lit frame's sun shadows"),

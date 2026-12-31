@@ -6,7 +6,6 @@ import re
 import subprocess
 import unittest
 
-import scheduled
 from merging.verdict import planned
 from tests import SCRIPTS
 from tests.proved.test_decider import imported, matches
@@ -54,9 +53,6 @@ class Fallbacks(unittest.TestCase):
             self.assertNotIn(var, whole)
             self.assertIn("cargo nextest run --profile ci", whole)
 
-    def test_the_nightly_run_of_main_passes_no_base(self):
-        ci = next(d for d in scheduled.NIGHTLY if d.workflow == "ci.yml")
-        self.assertNotIn("base", repr(ci))
 
 
 class Shards(unittest.TestCase):

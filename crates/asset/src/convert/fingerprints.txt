@@ -1,8 +1,9 @@
 # The converters' output, pinned: converter version fixture hash tool.
 # Written by `make bless-converters`, never by hand (docs/testing.md).
-blender 2 linked.blend 8dbd64669c30ea65 5.2.3
-blender 2 linked_lib.blend f75ebe81f88b78f9 5.2.3
-blender 2 textured.blend b646dfb457bd18fc 5.2.3
+blender 3 linked.blend 8dbd64669c30ea65 5.2.3
+blender 3 linked_lib.blend f75ebe81f88b78f9 5.2.3
+blender 3 painted.blend d01b1ed8d9f138a9 5.2.3
+blender 3 textured.blend b646dfb457bd18fc 5.2.3
 ufbx 15 embedded_textures.fbx cf9d54937a16648f -
 ufbx 15 mirrored_bone.fbx aa97a82e286aae8c -
 ufbx 15 missing_texture.fbx 5fb8dafdfdb88891 -

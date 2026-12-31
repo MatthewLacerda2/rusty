@@ -301,7 +301,7 @@ GPU_PROFILE := $(if $(filter llvmpipe lavapipe,$(ADAPTER)),, --profile desktop)
 test-gpu: ## The GPU tests alone (the dev feature set's), on ADAPTER (lavapipe when installed; a hardware one runs 4 at once). PR=<n> on a PR's head merged with main (PRS="a b" several in one run, POST=1 answers), the tests that diff can break; ALL=1 the whole group, FILTER='<nextest filter>'
 	$(if $(PR),$(if $(PRS),$(error give PR= or PRS=, not both)))$(if $(POST),$(if $(PRS),,$(error POST=1 goes with PRS=)))$(if $(PR),python3 .github/scripts/pr-tree.py $(GPU_PLANNED)$(PR) -- )$(if $(PRS),python3 .github/scripts/pr-tree.py --shared $(if $(filter 1,$(POST)),--post )$(GPU_PLANNED)$(PRS) -- )env RUSTY_REQUIRE_GPU=1 WGPU_ADAPTER_NAME='$(ADAPTER)' $(TEST)$(GPU_PROFILE) --features dev $(if $(FILTER),-E '$(FILTER)',$(GPU_TESTS))
 
-# Fresh proptest seeds, as the scheduled ci run draws (#1852): a signal, never a gate. A case
+# Fresh proptest seeds, as the full run of `main` draws (#1852): a signal, never a gate. A case
 # it finds is written to proptest-regressions/ and committed with its fix
 # (docs/testing.md). PROPTEST_CASES=<n> runs more cases per property.
 # Both feature sets run even when the first fails, and the exit says if either did.
@@ -367,6 +367,14 @@ mergeable: ## Did CI really run on this PR's head? make mergeable PR=524
 	@test -n "$(PR)" || { echo "mergeable: which pull request? e.g. make mergeable PR=524" >&2; exit 1; }
 	@python3 .github/scripts/mergeable.py $(PR)
 
+# The whole of `ci` and `lint` on `main`, on random proptest seeds: the net for a test the
+# gate plan missed, new advisories (`deny`) and `main`'s caches. A batch's last step
+# (`issue-batch`, *Finishing and reporting*); nothing runs it on a clock. It dispatches
+# both, waits, and exits 1 naming each red run and its failed jobs.
+.PHONY: full-run
+full-run: ## Every test and lint on GitHub's main, waited for, each red run named; a batch's last step. REF=<branch> is a branch's proof run
+	@python3 .github/scripts/full_run.py $(or $(REF),main)
+
 # `main`'s ruleset is code (#491): .github/rulesets/main.json requires `ci-gate`
 # and `lint-gate`. Read-only by default, exits 1 on drift; ARGS=--apply writes the
 # file to GitHub. Applying changes how the queue merges: do it between merges.
@@ -425,8 +433,8 @@ blockers: ## Diff body "Blocked by #N" against GitHub, both ways: ARGS='--fix [N
 # still standing, branch names off the convention, assignments older than a day
 # with no branch or PR, open issues with no type label, and open bugs with no
 # `Kind:` line or one their sub-issue parent contradicts (#1173), and `human` issues
-# whose body's first line is not `Human: <reason>` (#2666, #2702). A signal: it also
-# runs weekly (board.yml, into the run summary) and exits 1 on findings.
+# whose body's first line is not `Human: <reason>` (#2666, #2702). A signal: it exits 1 on
+# findings (board.yml runs it on GitHub on request, into the run summary).
 .PHONY: board
 board: ## Stray branches, stale assignments, unlabelled issues, bugs with no Kind, humans without a first-line reason, label descriptions that differ from CLAUDE.md. ARGS="--hours 48" sets the age
 	@python3 .github/scripts/board.py $(ARGS)
@@ -527,9 +535,9 @@ mutants-remote: ## Mutation on GitHub's runners, scoped. make mutants-remote SCO
 # (#1338): nextest's process per test hides a test that leaks process-wide state (the
 # working directory, a `static` left set); while cargo-mutants ran `cargo test`, such a
 # leak broke the mutation baseline of every branch after it (#1042, #1069, #1337, #1844).
-# A signal, never a gate: it runs on `main` in cargo-test.yml (scheduled.yml starts it), and this verb
-# runs it on demand. It runs on the gates' proptest seed
-# (PROPTEST_RNG_SEED, above; the scheduled run explores). `--quiet`, since its ~1,800 pass lines are
+# A signal, never a gate: cargo-test.yml runs it on GitHub on request, and this verb
+# runs it here. It runs on the gates' proptest seed
+# (PROPTEST_RNG_SEED, above; the full run explores). `--quiet`, since its ~1,800 pass lines are
 # output every agent pays for; `--no-fail-fast` runs every binary, and the failing tests
 # are named again at the end (the log stays in target/one-process.log).
 test-one-process: ## Signal: the dev suite under plain cargo test, one process per binary
@@ -548,8 +556,8 @@ test-one-process: ## Signal: the dev suite under plain cargo test, one process p
 # mounted as a crate-private module of the lib and every bin and the integration
 # suite folded in. A signal, never a
 # gate: it prints the report (and .lint/dead-pub.txt) and exits 0. About a minute
-# warm; the first run checks the copied crate's dependencies once. Weekly on `main`
-# in cargo-test.yml's `dead-pub` job, red only when no report came out (#1205).
+# warm; the first run checks the copied crate's dependencies once. On GitHub, on
+# request, cargo-test.yml's `dead-pub` job, red only when no report came out (#1205).
 dead-pub: ## Signal: pub items nothing uses, and items only tests use (tools/lint --dead-pub)
 	$(LINT) -- --dead-pub
 

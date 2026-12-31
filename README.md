@@ -79,8 +79,8 @@ each with a convex collider and a `Rigidbody`, and breaks when hit
 ([`Breakable`](docs/api/Breakable.md); [`Assets`](docs/api/Assets.md), *Models made
 to break*; `tools/breaker/break.py` makes one from a primitive). A
 `GrassRenderer` grows clumps of a small mesh over a ground from a seed (`docs/api/GrassRenderer.md`). A mesh's second UV map (glTF
-`TEXCOORD_1`) is its lightmap UV for baked lighting ([`Lighting`](docs/api/Lighting.md)), and
-its vertex colours (`COLOR_0`) multiply its material's base colour where the material asks ([`Material`](docs/api/Material.md)).
+`TEXCOORD_1`) is its lightmap UV for baked lighting ([`Lighting`](docs/api/Lighting.md)); its
+vertex colours and shape keys are not read ([`Assets`](docs/api/Assets.md)).
 
 The editor picks up a file changed outside the engine without a restart, as Unity's
 asset refresh does: a model re-exported from Blender, a texture saved from an image

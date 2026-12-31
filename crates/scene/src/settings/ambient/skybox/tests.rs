@@ -3,6 +3,7 @@ use glam::Vec3;
 use super::{panorama, procedural};
 use crate::lighting::probe_fill::fibonacci_sphere;
 use crate::{AmbientMode, AmbientRadiance, Scene, SkySettings};
+use rusty_core::color::srgb_to_linear;
 use rusty_test_support::panorama::fixture as panorama_fixture;
 
 const NORMALS: [Vec3; 5] = [
@@ -25,9 +26,9 @@ fn a_constant_panorama_lights_every_normal_alike() {
     let image = image::RgbaImage::from_pixel(128, 64, image::Rgba([51, 102, 204, 255]));
     let sky = AmbientRadiance::Sky(panorama::project(
         (128, 64),
-        panorama::bytes(image.as_raw()),
+        panorama::bytes(image.as_raw(), true),
     ));
-    let want = Vec3::new(0.2, 0.4, 0.8);
+    let want = Vec3::from([51, 102, 204].map(srgb_to_linear));
     for n in NORMALS {
         assert!(sky.at(n).abs_diff_eq(want, 2e-3), "{n}: {}", sky.at(n));
         assert!(
@@ -97,7 +98,10 @@ fn the_panorama_lights_by_direction_and_follows_its_file() {
     rusty_core::fs::written::note_written(&path);
     scene.skybox_path = path;
     let dim = scene.drawn_ambient().radiance().at(Vec3::Y);
-    assert!(dim.abs_diff_eq(Vec3::splat(10.0 / 255.0), 2e-3), "{dim}");
+    assert!(
+        dim.abs_diff_eq(Vec3::splat(srgb_to_linear(10)), 2e-3),
+        "{dim}"
+    );
 }
 
 #[test]
@@ -118,4 +122,22 @@ fn the_procedural_sky_lights_without_a_panorama_and_is_affine_in_its_colour() {
     }
     let missing = skybox_scene("no/such/sky.png").drawn_ambient();
     assert_eq!(missing.skybox, drawn.skybox);
+}
+
+#[test]
+fn an_8_bit_panorama_lights_as_the_sky_pass_samples_it() {
+    use rusty_asset::sidecar::{self, ImportSettings};
+    let path = panorama_fixture("grey.png", [128; 3], [128; 3], 0);
+    let lit = || {
+        let mut scene = skybox_scene(&path);
+        scene.ambient_intensity = 1.0;
+        scene.drawn_ambient().radiance().at(Vec3::Y)
+    };
+    let decoded = lit();
+    assert!(decoded.abs_diff_eq(Vec3::splat(0.216), 2e-3), "{decoded}");
+    let mut settings = ImportSettings::default();
+    settings.texture.srgb = false;
+    sidecar::save(std::path::Path::new(&path), &settings).unwrap();
+    let linear = lit();
+    assert!(linear.abs_diff_eq(Vec3::splat(0.502), 2e-3), "{linear}");
 }

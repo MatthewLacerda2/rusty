@@ -128,9 +128,8 @@ Per pull request:
    `agent` issue for a problem someone hits, a comment on the open `Decisions for the
    operator [date]` issue for a question about a decision (`cloud-brief.md`), or dropped.
    The session that carries out an answer says so under the comment and, once every
-   question is answered, closes the issue. If it asked for a scoped
-   mutation run (a `Mutation:` line, which the queue dispatches after the merge),
-   read the report when it lands on the merged PR (`ci-merge`, *Triaging a
+   question is answered, closes the issue. If you asked for a
+   mutation run on it (`ci-merge`, *The signals*; a coder never does), read the report when it lands on the merged PR (`ci-merge`, *Triaging a
    survivor*): each survivor is a question, so a follow-up names only the ones
    that show behaviour nothing asserts, and leaves the rest; no brief asks for
    zero survivors.

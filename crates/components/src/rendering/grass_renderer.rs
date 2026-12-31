@@ -18,7 +18,6 @@ rusty_core::named_enum! {
         #[default]
         None = "None",
         Texture = "Texture",
-        VertexColor = "VertexColor",
     }
 }
 

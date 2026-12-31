@@ -68,7 +68,7 @@ impl Budget {
             assert!(
                 !held.holders.iter().any(|h| h.thread == id),
                 "this test builds a second headless Renderer while it still holds the \
-                 first. Under plain `cargo test` (the nightly cargo-test run) tests share the budget, so two such tests each hold one \
+                 first. Under plain `cargo test` (the cargo-test run) tests share the budget, so two such tests each hold one \
                  slot and wait forever for a second (#1844). A test that needs two \
                  renderers alive at once takes both slots together: \
                  render::test_gpu::headless_pair_or_skip. An integration test \

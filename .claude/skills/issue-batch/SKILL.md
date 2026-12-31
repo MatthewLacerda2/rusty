@@ -477,6 +477,9 @@ game with them**, and build in a worktree what needs the new engine sooner.
    process until it reconnects.
 4. The games a merged change reaches (`local-games.md`): their engine version and what the
    change asks of them, then their row there.
+5. `make full-run`, once the queue is empty: `ci` and `lint` whole on `main`, the net for a test the
+   gate plan missed, new advisories and a random proptest seed. It waits (half an hour or more) and
+   names each red run and its failed jobs: file or fix those, and say in the report how it ended.
 
 **The report opens with `make checks SINCE=<batch start>`**: the unticked human
 checks, the merged reviews' `Improvements:` (each decided by then, every wrong
