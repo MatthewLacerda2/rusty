@@ -46,7 +46,7 @@ pub struct MaterialAsset {
     pub base_color: [f32; 3],
     #[serde(default)]
     pub base_color_map: Option<MapRef>,
-    /// Multiplies the mesh's own colours in (`COLOR_0`), which every reader ignores otherwise.
+    /// Multiplies the mesh's own colours in, which every reader ignores otherwise.
     #[serde(default)]
     pub vertex_colors: bool,
     #[serde(default)]

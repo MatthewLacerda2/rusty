@@ -36,13 +36,13 @@ not one hull), whichever a file has. The two `storefront_left` and
 ## Surfaces
 
 The kit ships no textures: each Nolan material is shared by every building, under one of these
-(`scripts/kit.lua`, `SURFACE`). The vertex colour is the paint, which each surface asks for
-(`vertex_colors`), and a texture multiplies it.
+(`scripts/kit.lua`, `SURFACE`), with one colour each (`COLOR`), which a texture multiplies. The
+files still hold Nolan's vertex colours, which the import does not read; `COLOR` is close to their mean.
 
 | Surface | Nolan materials (`CityGen_*`) | Texture (`scripts/surfaces.lua`), one repeat |
 |---|---|---|
-| brick | `brick`, and `facade` on tenements and deco setbacks | the library's `brick_wall`, paled, 1 m |
-| cut stone | `base`, `trim`, and `facade` elsewhere | ashlar blocks, 1.2 m |
+| brick | `brick`, and `facade` on tenements (in red) and deco setbacks | the library's `brick_wall`, paled, 1 m |
+| cut stone | `base`, `trim`, and `facade` elsewhere (brown on brownstones) | ashlar blocks, 1.2 m |
 | painted metal | `frame`, `door`, `metal`, `ac`, `shutter` | the library's `metal_painted_worn`, paled, 1 m |
 | asphalt | `roof` (its relief and roughness only), and the streets | the library's `asphalt`, 2 m |
 | sidewalk | none: the sidewalks and the lots' ground | concrete flags of 1.5 m, 3 m |

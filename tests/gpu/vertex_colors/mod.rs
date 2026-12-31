@@ -1,4 +1,4 @@
-//! A glTF cube carrying `COLOR_0` (its front one colour, its side another) draws as its
+//! A cube made in code with vertex colours (its front one, its side another) draws as its
 //! material's base colour times the vertex colour where the material asks, lit and unlit; else, as
 //! without one, as the material alone.
 
@@ -6,10 +6,9 @@ mod bake;
 
 use glam::Vec3;
 use rusty::components::mesh::primitives::generate_box;
-use rusty::components::MaterialAsset;
+use rusty::components::{MaterialAsset, MaterialComponent, MeshComponent};
 use rusty::dev::capture::CaptureHost;
 use rusty::dev::screenshot::capture_into;
-use rusty::edit::authoring::{instantiate_asset, material as mat_ops};
 use rusty::scene::{Camera, Scene};
 
 const FRONT: [u8; 4] = [255, 102, 26, 255];
@@ -18,70 +17,36 @@ const SIDE: [u8; 4] = [51, 153, 255, 0];
 const TINT: [f32; 3] = [0.9, 0.6, 0.8];
 const SIZE: (u32, u32) = (96, 64);
 
-/// A unit cube as a `.gltf` and its buffer, faces +Z and +X coloured when `coloured`.
-fn cube(coloured: bool) -> String {
+/// Places a unit cube, faces +Z and +X coloured when `coloured`. It has no lightmap UVs.
+fn cube(scene: &mut Scene, coloured: bool) -> u32 {
     let (vertices, indices) = generate_box(1.0, 1.0, 1.0);
-    let n = vertices.len();
-    let mut bin: Vec<u8> = Vec::new();
-    let floats = vertices.iter().map(|v| v.position);
-    for f in floats.chain(vertices.iter().map(|v| v.normal)).flatten() {
-        bin.extend_from_slice(&f.to_le_bytes());
-    }
-    for v in &vertices {
-        bin.extend_from_slice(&match v.normal {
-            [_, _, z] if z > 0.5 => FRONT,
-            [x, _, _] if x > 0.5 => SIDE,
-            _ => [255; 4],
-        });
-    }
-    indices
-        .iter()
-        .for_each(|i| bin.extend_from_slice(&i.to_le_bytes()));
-    let color = if coloured { r#", "COLOR_0": 2"# } else { "" };
-    let name = if coloured { "coloured" } else { "plain" };
-    let json = format!(
-        r#"{{ "asset": {{ "version": "2.0" }}, "scene": 0, "scenes": [ {{ "nodes": [0] }} ],
-  "nodes": [ {{ "mesh": 0 }} ], "materials": [ {{ "name": "Paint" }} ],
-  "meshes": [ {{ "name": "Cube", "primitives": [ {{ "material": 0, "indices": 3,
-    "attributes": {{ "POSITION": 0, "NORMAL": 1{color} }} }} ] }} ],
-  "accessors": [
-    {{ "bufferView": 0, "componentType": 5126, "count": {n}, "type": "VEC3",
-      "min": [-0.5, -0.5, -0.5], "max": [0.5, 0.5, 0.5] }},
-    {{ "bufferView": 1, "componentType": 5126, "count": {n}, "type": "VEC3" }},
-    {{ "bufferView": 2, "componentType": 5121, "normalized": true, "count": {n}, "type": "VEC4" }},
-    {{ "bufferView": 3, "componentType": 5125, "count": {i}, "type": "SCALAR" }} ],
-  "bufferViews": [
-    {{ "buffer": 0, "byteOffset": 0, "byteLength": {a} }},
-    {{ "buffer": 0, "byteOffset": {a}, "byteLength": {a} }},
-    {{ "buffer": 0, "byteOffset": {b}, "byteLength": {c} }},
-    {{ "buffer": 0, "byteOffset": {d}, "byteLength": {e} }} ],
-  "buffers": [ {{ "byteLength": {len}, "uri": "cube_{name}.bin" }} ] }}"#,
-        i = indices.len(),
-        a = n * 12,
-        b = n * 24,
-        c = n * 4,
-        d = n * 28,
-        e = indices.len() * 4,
-        len = bin.len(),
-    );
-    std::fs::write(crate::temp::file(&format!("cube_{name}.bin")), bin).unwrap();
-    let path = crate::temp::file(&format!("cube_{name}.gltf"));
-    std::fs::write(&path, json).unwrap();
-    path.to_string_lossy().into_owned()
+    let vertices: Vec<_> = (vertices.into_iter())
+        .map(|v| v.with_lightmap_uv([0.0; 2]))
+        .map(|v| match v.normal {
+            _ if !coloured => v,
+            [_, _, z] if z > 0.5 => v.with_color(FRONT),
+            [x, _, _] if x > 0.5 => v.with_color(SIDE),
+            _ => v,
+        })
+        .collect();
+    let id = scene.add_entity("Cube".to_string());
+    let mesh = MeshComponent::new(format!("Cube {coloured}"), vertices, indices);
+    scene.world.set_mesh(id, Some(mesh));
+    let paint = MaterialComponent::new("Paint");
+    scene.world.set_material(id, Some(paint));
+    id
 }
 
 /// The front's and the side's middle pixels, or `None` without an adapter.
 fn faces([coloured, asks]: [bool; 2], base_color: Vec3, is_lit: bool) -> Option<[[i32; 3]; 2]> {
     let mut scene = Scene::new();
-    let reference = format!("{}::Cube", cube(coloured));
-    let id = instantiate_asset(&mut scene, &reference, None, Vec3::ZERO).unwrap();
-    let key = mat_ops::keys(&scene.world, id).remove(0);
+    let id = cube(&mut scene, coloured);
     let material = MaterialAsset {
         base_color: base_color.to_array(),
         vertex_colors: asks,
         ..MaterialAsset::default()
     };
-    scene.materials.insert(key, material);
+    scene.materials.insert("Paint".into(), material);
     // A light's own mesh draws unlit.
     let dark = rusty::components::LightComponent {
         intensity: 0.0,
@@ -105,7 +70,7 @@ fn times(color: [u8; 4]) -> Vec3 {
 }
 
 #[test]
-fn a_gltf_cubes_vertex_colours_multiply_its_base_colour_only_where_the_material_asks() {
+fn a_cubes_vertex_colours_multiply_its_base_colour_only_where_the_material_asks() {
     let tint = Vec3::from(TINT);
     for is_lit in [true, false] {
         let Some(got) = faces([true; 2], tint, is_lit) else {
