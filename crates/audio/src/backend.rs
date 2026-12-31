@@ -5,6 +5,7 @@ use std::sync::Arc;
 use super::device::tap::Tap;
 use super::mixer::{GroupId, GroupMix};
 use super::speaker::SpeakerMode;
+use glam::Vec3;
 use rusty_components::ReverbParams;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -14,9 +15,10 @@ pub struct VoiceId(pub u64);
 pub struct VoiceMix {
     pub gain: f32,
     pub pan: f32,
-    /// The source's `spatial_blend` in `[0, 1]`: how far a stereo clip is downmixed
-    /// to mono before panning (`0` keeps its stereo image untouched).
+    /// `spatial_blend` in `[0, 1]`: how far a stereo clip is mixed to mono.
     pub spatial_blend: f32,
+    /// (right, up, ahead) from the listener; under unit length in the near field.
+    pub direction: Vec3,
     /// Playback rate (`Time.timeScale` for a time-scaled voice, else `1.0`).
     pub speed: f32,
     pub doppler: f32,
@@ -30,6 +32,7 @@ impl VoiceMix {
         gain: 1.0,
         pan: 0.0,
         spatial_blend: 0.0,
+        direction: Vec3::ZERO,
         speed: 1.0,
         doppler: 1.0,
         paused: false,
@@ -56,7 +59,7 @@ impl VoiceMix {
 pub struct PlayParams {
     pub clip: String,
     pub looping: bool,
-    /// The initial mix, so the first samples already play at the resolved state.
+    /// So the first samples already play resolved.
     pub mix: VoiceMix,
     pub group: GroupId,
 }
@@ -86,8 +89,7 @@ pub trait AudioBackend {
         None
     }
 
-    /// `seconds` of engine time went by: an offline mixer renders them now, a
-    /// device runs on its own clock and ignores it.
+    /// An offline mixer renders them now; a device runs on its own clock.
     fn advance(&mut self, _seconds: f64) {}
 }
 

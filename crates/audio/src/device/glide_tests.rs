@@ -123,6 +123,8 @@ fn a_glide_lands_on_its_target_and_recovers_from_a_nan() {
         blend: v,
         low_pass: v,
         doppler: v,
+        direction: Vec3::splat(v),
+        wet: v,
     };
     let mut g = at(0.0);
     for _ in 0..100_000 {

@@ -165,9 +165,11 @@ manifest, the row, then the compiler names every path left to fix.
 ## Profiles
 - `[profile.dev.package."*"]` optimises dependencies only, never a member, so a
   crate keeps the edit-loop's opt-level 0.
-- One member gets its own table at the dependencies' level: `rusty-zimmer`, whose
-  DSP inner loops every bake, the harness and the sound tests run hot, and which is
-  edited rarely, so its slower rebuild is seldom paid.
+- Two members get their own table at the dependencies' level, for DSP inner loops
+  that run hot, in crates edited rarely enough that the slower rebuild is seldom
+  paid: `rusty-zimmer` (every bake, the harness and the sound tests) and
+  `rusty-audio` (the device's thread, which `headphones_3d`'s filters would
+  starve unoptimised).
 - A dependency no test or frame runs hot gets its own `[profile.dev.package.<name>]`
   table back at opt-level 0, under its group's reason: the window and clipboard
   protocol crates, and host-only proc macros and build

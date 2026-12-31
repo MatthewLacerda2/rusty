@@ -50,6 +50,12 @@ pub fn resolve_voice(
         gain: gain * muffle,
         pan,
         spatial_blend: source.spatial_blend.clamp(0.0, 1.0),
+        // Zero for a 2D voice: a turning listener changes nothing of it.
+        direction: if source.spatial_blend > 0.0 {
+            spatial::direction(&env.listener, position)
+        } else {
+            Vec3::ZERO
+        },
         speed: if scaled { env.time_scale } else { 1.0 },
         doppler: 1.0,
         paused: scaled && (env.paused || env.time_scale <= 0.0),

@@ -7,6 +7,7 @@ mod defaults;
 mod effect_lists;
 mod effects;
 mod global;
+mod headphones_cost;
 mod mixer;
 mod occlusion;
 mod oneshot;
