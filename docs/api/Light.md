@@ -126,7 +126,8 @@ still shades, unshadowed, and is counted in `Debug.Stats().shadow_lights_dropped
 atlas is. Static casters (objects flagged static) are cached per tile, as the sun's
 cascades cache them: a light that does not move redraws only the dynamic casters in
 its tiles each frame (`shadow_atlas_cached` / `shadow_atlas_rebaked` count it), and
-a tile no dynamic caster reaches is not redrawn at all. A light **keeps its tiles**
+a tile no dynamic caster reaches is not redrawn at all. The sun's cascades do the
+same: one no dynamic caster, casting grass or redrawn static reaches is left as it is. A light **keeps its tiles**
 from frame to frame (#1711, HDRP's cached shadow atlas): one blinking to intensity
 0, leaving the view or losing the light budget keeps them for 600 rendered frames,
 so it comes back with its bake; a tile changes size only after the light's wanted
