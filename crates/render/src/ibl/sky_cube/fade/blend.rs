@@ -23,6 +23,9 @@ pub(super) struct Kept {
     holds: Option<Params>,
 }
 
+/// A cube, its weight and its tint.
+pub(super) type Weighed<'a> = (&'a Cube, f32, [f32; 4]);
+
 pub(crate) struct Blend {
     pipeline: LazyCompute,
     params: wgpu::Buffer,
@@ -46,12 +49,12 @@ impl Blend {
         &self.pipeline
     }
 
-    /// `skies`: each one's cube, weight and tint; at least one.
+    /// `skies`: at least one.
     pub(super) fn mix(
         &self,
         (device, queue): (&wgpu::Device, &wgpu::Queue),
         (kept, rebaked): (&mut Kept, bool),
-        (skies, out): (&[(&Cube, f32, [f32; 4])], &Cube),
+        (skies, out): (&[Weighed], &Cube),
         timer: Option<&GpuTimer>,
     ) {
         // An unused slot reads the last sky at weight 0.

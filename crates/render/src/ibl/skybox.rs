@@ -100,6 +100,32 @@ fn box_layout(
     })
 }
 
+/// Colour alone, with velocity, with the surface targets too; and the layout of [`LAYER`].
+fn fade_pipelines(
+    device: &wgpu::Device,
+    [camera_lighting, texture]: [&wgpu::BindGroupLayout; 2],
+    format: wgpu::TextureFormat,
+    registry: &mut ShaderRegistry,
+) -> ([LazyPipeline; 3], wgpu::BindGroupLayout) {
+    let uniform = crate::gpu::layout_entries::uniform_entry(0, wgpu::ShaderStages::FRAGMENT);
+    let layer = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("Sky Fade"),
+        entries: &[uniform],
+    });
+    let label = "Sky Fade Pipeline";
+    let kind = std::sync::Arc::new(SkyKind {
+        label,
+        shader: registry.load(device, "sky/fade.wgsl", "Sky Fade Shader"),
+        layout: box_layout(device, label, &[camera_lighting, texture, &layer]),
+        blend: SHARED,
+    });
+    let pipelines = [(false, false), (true, false), (true, true)].map(|targets| {
+        let kind = kind.clone();
+        LazyPipeline::new(device, move |device| kind.pipeline(device, format, targets))
+    });
+    (pipelines, layer)
+}
+
 #[derive(Clone, Copy)]
 pub(crate) struct SkyTargets {
     pub velocity: bool,
@@ -110,7 +136,6 @@ pub struct SkyboxRenderer {
     pipeline: wgpu::RenderPipeline,
     gradient_pipeline: wgpu::RenderPipeline,
     velocity: [[LazyPipeline; 2]; 2],
-    /// Colour alone, with velocity, with the surface targets too.
     fade: [LazyPipeline; 3],
     fade_layout: wgpu::BindGroupLayout,
     vertex_buffer: wgpu::Buffer,
@@ -142,21 +167,6 @@ impl SkyboxRenderer {
             layout: box_layout(device, "Sky Gradient Pipeline", &[camera_lighting_layout]),
             blend: wgpu::BlendState::REPLACE,
         };
-        let uniform = crate::gpu::layout_entries::uniform_entry(0, wgpu::ShaderStages::FRAGMENT);
-        let fade_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("Sky Fade"),
-            entries: &[uniform],
-        });
-        let fade = SkyKind {
-            label: "Sky Fade Pipeline",
-            shader: registry.load(device, "sky/fade.wgsl", "Sky Fade Shader"),
-            layout: box_layout(
-                device,
-                "Sky Fade Pipeline",
-                &[camera_lighting_layout, texture_layout, &fade_layout],
-            ),
-            blend: SHARED,
-        };
         let pipeline = panorama.pipeline(device, texture_format, (false, false));
         let gradient_pipeline = gradient.pipeline(device, texture_format, (false, false));
         let kinds = std::sync::Arc::new([panorama, gradient]);
@@ -168,13 +178,8 @@ impl SkyboxRenderer {
                 })
             })
         });
-        let fade = std::sync::Arc::new(fade);
-        let fade = [(false, false), (true, false), (true, true)].map(|targets| {
-            let fade = fade.clone();
-            LazyPipeline::new(device, move |device| {
-                fade.pipeline(device, texture_format, targets)
-            })
-        });
+        let layouts = [camera_lighting_layout, texture_layout];
+        let (fade, fade_layout) = fade_pipelines(device, layouts, texture_format, registry);
         let (vertex_buffer, index_buffer, num_indices) = Self::create_box_buffers(device);
 
         Self {
