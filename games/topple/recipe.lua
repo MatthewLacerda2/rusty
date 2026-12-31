@@ -66,6 +66,12 @@ local function materials()
     Material.DefineAsset("barrel", { base_color = { 0.8, 0.15, 0.05 }, metallic = 0.6, roughness = 0.4 })
     Material.DefineAsset("ball", { base_color = { 0.15, 0.15, 0.17 }, metallic = 0.3, roughness = 0.3 })
     Material.DefineAsset("scorch", { base_color = { 0.05, 0.04, 0.03 }, base_color_map = scorch, roughness = 1.0 })
+    for name, color in pairs({
+        Crate_surface = { 0.45, 0.27, 0.11 }, Crate_inside = { 0.27, 0.162, 0.066 },
+        Vase_surface = { 0.12, 0.3, 0.55 }, Vase_inside = { 0.072, 0.18, 0.33 },
+    }) do
+        Material.DefineAsset(name, { base_color = color, metallic = 0.0, roughness = 0.8 })
+    end
 end
 
 -- A primitive of full size `sx, sy, sz` centred at `x, y, z`, with a collider

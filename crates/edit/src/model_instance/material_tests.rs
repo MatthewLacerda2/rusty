@@ -16,9 +16,22 @@ fn wood_kit() -> String {
     .replace(r#""meshes": ["#, r#""materials": [ { "name": "Wood" } ], "meshes": ["#)
 }
 
-fn wall_material(scene: &Scene, root: u32) -> (String, [f32; 3], Vec<String>) {
+/// Defines `key`, as a project does for a name its model brings.
+fn define(scene: &mut Scene, key: &str) {
+    scene
+        .materials
+        .entry(key.to_string())
+        .or_default()
+        .base_color = RED;
+}
+
+fn wall_key(scene: &Scene, root: u32) -> String {
     let wall = child(scene, child(scene, root, "Kit"), "Wall");
-    let key = scene.world.material(wall).unwrap().materials[0].clone();
+    scene.world.material(wall).unwrap().materials[0].clone()
+}
+
+fn wall_material(scene: &Scene, root: u32) -> (String, [f32; 3], Vec<String>) {
+    let key = wall_key(scene, root);
     let colour = scene.materials[&key].base_color;
     let prefix = format!("{key} (");
     let copies = scene.materials.keys().filter(|k| k.starts_with(&prefix));
@@ -37,12 +50,10 @@ fn a_recoloured_part_keeps_its_colour_through_stop_load_and_scale() {
             false => KIT.to_string(),
         };
         let (mut scene, root) = spawn_file(file, &gltf, Vec3::ZERO);
-        let (key, _, _) = wall_material(&scene, root);
-        assert!(
-            key.ends_with(if part { "::Wood" } else { "::#default" }),
-            "{key}"
-        );
-        scene.materials.get_mut(&key).unwrap().base_color = RED;
+        let key = wall_key(&scene, root);
+        let default = key.ends_with("::#default");
+        assert!(if part { key == "Wood" } else { default }, "{key}");
+        define(&mut scene, &key);
 
         let snapshot = SceneSnapshot::capture(&scene);
         snapshot.restore(&mut scene);
@@ -76,8 +87,8 @@ fn a_recoloured_part_keeps_its_colour_through_stop_load_and_scale() {
 #[test]
 fn a_second_spawn_shares_the_edited_material() {
     let (mut scene, root) = spawn_file("rusty_1637_wood2.gltf", &wood_kit(), Vec3::ZERO);
-    let (key, _, _) = wall_material(&scene, root);
-    scene.materials.get_mut(&key).unwrap().base_color = RED;
+    let key = wall_key(&scene, root);
+    define(&mut scene, &key);
     let path = scene.world.prefab_link(root).unwrap().source.clone();
     let asset = rusty_asset::imported(std::path::Path::new(&path)).unwrap();
     let again = super::instantiate_model(&mut scene, &path, &asset, Vec3::X);
@@ -87,8 +98,8 @@ fn a_second_spawn_shares_the_edited_material() {
 #[test]
 fn a_lone_sub_object_spawn_keeps_the_edited_material() {
     let (mut scene, root) = spawn_file("rusty_1637_wood3.gltf", &wood_kit(), Vec3::ZERO);
-    let (key, _, _) = wall_material(&scene, root);
-    scene.materials.get_mut(&key).unwrap().base_color = RED;
+    let key = wall_key(&scene, root);
+    define(&mut scene, &key);
     let path = scene.world.prefab_link(root).unwrap().source.clone();
     let sub = format!("{path}::WallMesh");
     let lone = crate::asset_instance::instantiate_asset(&mut scene, &sub, None, Vec3::X);

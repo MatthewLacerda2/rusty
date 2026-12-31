@@ -1,20 +1,8 @@
-use std::path::PathBuf;
-
-use mlua::{Lua, Table};
-use rusty_asset::convert::texture_ref;
-
 use super::runtime;
+use mlua::{Lua, Table};
 use rusty_asset::sidecar::{
     parse_max_size, Compression, FilterMode, TextureSettings, TextureType, WrapMode,
 };
-
-pub(super) fn file(path: &str) -> mlua::Result<PathBuf> {
-    texture_ref::file(path).ok_or_else(|| {
-        runtime(format!(
-            "{path}: the model's import cache holds no such texture (import the model first)"
-        ))
-    })
-}
 
 pub(super) fn table(lua: &Lua, s: &TextureSettings) -> mlua::Result<Table> {
     let t = lua.create_table()?;
@@ -82,7 +70,3 @@ pub(super) fn settings(mut s: TextureSettings, t: &Table) -> mlua::Result<Textur
 #[cfg(test)]
 #[path = "texture_tests.rs"]
 mod tests;
-
-#[cfg(test)]
-#[path = "extracted_tests.rs"]
-mod extracted_tests;

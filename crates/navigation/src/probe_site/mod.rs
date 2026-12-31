@@ -22,13 +22,7 @@ pub(super) fn plan_on_nav_from(scene: &Scene, starts: &[Vec3]) -> Vec<Reflection
     let floor = floor_on_nav(scene, starts);
     let layout = Layout::of(&boxes(scene));
     let params = ReflectionPlacement::default();
-    plan_reflection_probes(
-        scene,
-        &layout,
-        floor.as_ref().map(|f| &f.grid),
-        &params,
-        &[],
-    )
+    plan_reflection_probes(scene, &layout, floor.as_ref(), &params, &[])
 }
 
 /// The light probes 4 m apart.

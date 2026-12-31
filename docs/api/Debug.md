@@ -80,7 +80,7 @@ Debug.Preview("assets/brick.png", "out/brick.png", { mesh = "cube", resolution =
 ```
 
 **Previewable kinds** — the same set the Inspector tab accepts, dispatched on the file
-extension: models (`gltf` / `glb` / `obj` / `fbx` / `blend`, rendered as themselves,
+extension: models (`gltf` / `glb` / `obj` / `fbx` / `blend`, their own geometry in the plain default material,
 centred and scaled to fit the frame by their bounds, so a 1 cm or a 50 m model both fill it), textures
 (`png` / `tga` / `jpg` / `jpeg` / `hdr` / `exr`, applied as the base-color map), and shaders (`wgsl`,
 which shades the stand-in mesh). Material assets have no on-disk file, so they have
@@ -88,7 +88,7 @@ their own call, below.
 
 **Material assets — `Debug.PreviewMaterial(name, out_png [, opts])`** (#404) renders a
 named asset from the scene's material library (anything `Material.DefineAsset` defined,
-or a glTF import brought in) on the stand-in mesh — the same picture its Inspector
+or one a style made) on the stand-in mesh — the same picture its Inspector
 Material card shows in its Preview tab. It is the assembled result, every map at once:
 albedo, metallic/roughness, normal and emissive maps, the render mode, and the authored
 `shader` with its stored runtime params (`Material.SetAssetShaderParam` values, else the

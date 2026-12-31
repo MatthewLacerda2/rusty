@@ -85,13 +85,6 @@ impl Dependency {
         })
     }
 
-    pub(super) fn unopened(path: &Path) -> Self {
-        Self {
-            path: path.to_path_buf(),
-            seen: Seen::Unreadable,
-        }
-    }
-
     pub fn path(&self) -> &Path {
         &self.path
     }
@@ -102,13 +95,6 @@ impl Dependency {
 
     pub fn found(&self) -> bool {
         matches!(self.seen, Seen::Read(_))
-    }
-
-    pub(super) fn now(&self) -> Self {
-        Self {
-            path: self.path.clone(),
-            seen: seen(&self.path),
-        }
     }
 
     pub(super) fn holds(&self) -> bool {

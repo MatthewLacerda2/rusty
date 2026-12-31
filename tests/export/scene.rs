@@ -1,5 +1,5 @@
-//! A saved scene that names an `.fbx`'s mesh (`::Quad`) and extracted texture
-//! (`#tex/Red`), loaded from an export, which has the cache but not the `.fbx`.
+//! A saved scene that names an `.fbx`'s mesh (`::Quad`) and its material's name,
+//! loaded from an export, which has the cache but not the `.fbx`.
 
 use std::io::Write;
 use std::path::Path;
@@ -15,15 +15,15 @@ const SCENE: &str = "assets/scenes/quad.scene";
 const LOADER: &str = "assets/scripts/load.lua";
 
 #[test]
-fn a_saved_scene_loads_its_model_and_texture_from_an_export() {
+fn a_saved_scene_loads_its_model_from_an_export() {
     let game = project(&[QUAD], START);
     save_scene(&game);
     // A game script loads the scene, as a main menu would.
     let lua = format!("local L = {{}}\nfunction L.Start(id) Scene.Load({SCENE:?}) end\nreturn L\n");
     std::fs::write(game.join(LOADER), lua).unwrap();
     let text = std::fs::read_to_string(game.join(SCENE)).expect("the saved scene");
-    let (mesh, texture) = (format!("{SOURCE}::Quad"), format!("{SOURCE}#tex/Red"));
-    assert!(text.contains(&mesh) && text.contains(&texture), "{text}");
+    let mesh = format!("{SOURCE}::Quad");
+    assert!(text.contains(&mesh) && text.contains("\"Red\""), "{text}");
 
     let out = crate::temp::dir().join("out");
     assert!(export(&game, &out).status.success());
@@ -38,12 +38,11 @@ fn a_saved_scene_loads_its_model_and_texture_from_an_export() {
     );
     let quad = entity(&results, "ExportedQuad");
     assert!(quad["bounds"].is_object(), "the mesh loads: {quad}");
-    assert_eq!(quad["material"]["texture"], texture.as_str());
-    // The fixture's `.dds` is skipped by design; nothing else may be warned of.
+    // Only the slot's undefined material may be warned of.
     let stderr = String::from_utf8_lossy(&ran.stderr);
     let warned = stderr
         .lines()
-        .filter(|l| l.contains("WARN") && !l.contains("skipped FBX texture `Bumps`"));
+        .filter(|l| l.contains("WARN") && !l.contains("no material named \"Red\""));
     assert_eq!(warned.collect::<Vec<_>>(), Vec::<&str>::new());
 }
 

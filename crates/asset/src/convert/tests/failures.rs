@@ -5,9 +5,8 @@ use super::super::stage::hook::{self, Step};
 use super::super::{converter_for, refresh, Converter};
 use std::path::{Path, PathBuf};
 
-const STEPS: [Step; 3] = [Step::ReadSource, Step::ExtractTexture, Step::WriteGltf];
+const STEPS: [Step; 2] = [Step::ReadSource, Step::WriteGltf];
 
-/// The fixture with embedded textures, so every step runs.
 fn fixture() -> PathBuf {
     rusty_core::project::checkout().join("tests/fixtures/models/embedded_textures.fbx")
 }

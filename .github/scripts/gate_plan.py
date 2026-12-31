@@ -20,6 +20,9 @@ From the files the branch changes against its merge base with `origin/main`
 - **A `Cargo.toml`** by what both sides parse to (`gate_manifest.py`): a comment or a
   reordering adds nothing; a member's own dependencies or features run that crate's tests and
   its dependents', with `clippy` and `doc`. Any other manifest change falls back.
+- **Nothing of its own for a script of the plan's** (`ci_plan.py`, `gate_*.py`,
+  `fuzz_gate.py`) whose code is what it was: only comments, docstrings or layout moved
+  (`gate_code.py`), so it is placed as any other script. Any other change to one falls back.
 - **`quick-gates` alone** for the root `.gitignore`: of the gates only `tools/lint` reads
   it, and `quick-gates` runs that.
 - **`clippy`** when any `.rs` of the workspace changed: it compiles every crate's
@@ -53,7 +56,7 @@ workflow or action, `Cargo.lock`, a manifest `gate_manifest.py` cannot narrow (i
 features and dependencies across the graph), a build script, the toolchain or cargo/nextest config, any file
 under a `fixtures/` directory (tests of crates its path does not name read them),
 Markdown that code reads with no reader found or one in a shared test helper, any
-path outside a crate that no rule here names (a new folder of `engine/`), a tooling file a Rust test runs or reads, the plan's own code, and a
+path outside a crate that no rule here names (a new folder of `engine/`), a tooling file a Rust test runs or reads, a change to the plan's own code, and a
 `cargo metadata` that fails.
 
 **One plan, every caller**: a coder's `make gates`, CI and the queue (`ci_plan.py`) and
@@ -72,6 +75,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import fuzz_gate
+import gate_code
 import gate_config
 import gate_content
 import gate_manifest
@@ -101,9 +105,7 @@ FALLBACK = [
     ("fuzz/corpus/**", "Rust tests load the fuzz corpus"),
     (".github/scripts/taa-quality.py", "tests/gpu/taa_quality.rs runs it"),
     (".github/scripts/taaquality/**", "tests/gpu/taa_quality.rs runs it"),
-    (".github/scripts/ci_plan.py", "it decides what runs"),
-    (".github/scripts/gate_*.py", "it decides what runs"),
-    (".github/scripts/fuzz_gate.py", "it decides what runs"),
+    *((glob, "it decides what runs") for glob in gate_code.SCRIPTS),
 ]
 #: A fixture no test reads: `make library-previews` alone runs it (`test_engine_content.py`
 #: holds that no source names it).
@@ -214,7 +216,7 @@ def makefile_text_change(paths: list[str], against: str | None = None) -> bool:
 def plan(paths: list[str], members: dict[str, str], ci_yml: str, makefile_text: bool = False,
          sources: dict[str, str] | None = None, shaders: dict[str, str] | None = None, root: Path = ROOT,
          content: dict[str, str] | None = None, printed_only: bool = False,
-         manifests: dict[str, set[str]] | None = None) -> Plan:
+         manifests: dict[str, set[str]] | None = None, same_code: set[str] | None = None) -> Plan:
     """Which gates `paths` can break. Needs no git or cargo; `sources`, `shaders` and
     `content` (path → text) are read from the checkout at `root` when not given, and only if the plan needs them.
 
@@ -224,7 +226,8 @@ def plan(paths: list[str], members: dict[str, str], ci_yml: str, makefile_text: 
 
     `printed_only`: nextest's config moves only what it prints (`gate_config.printed_only`).
     `manifests`: the changed manifests that can be narrowed, and the crates each runs
-    (`gate_manifest.changes`)."""
+    (`gate_manifest.changes`). `same_code`: the changed scripts of the plan's own whose code
+    is what it was (`gate_code.changes`)."""
     out = Plan()
     read_md = code_read_markdown(ci_yml)
     crates: set[str] = set()
@@ -266,6 +269,9 @@ def plan(paths: list[str], members: dict[str, str], ci_yml: str, makefile_text: 
             out.doc |= bool(ran)
             let_through(f"{path} runs every test of {', '.join(sorted(ran))}" if ran
                         else f"{path} adds no test: only comments or layout changed")
+            continue
+        if same_code and path in same_code:
+            let_through(f"{path} adds no test: only comments, docstrings or layout changed")
             continue
         why = next((why for glob, why in FALLBACK if matches(path, glob)), None)
         crate = crate_of(path, members)
@@ -366,11 +372,13 @@ def members_of(packages: list[dict], root: Path = ROOT) -> dict[str, str]:
 
 def of(paths: list[str], packages: list[dict], makefile_text: bool = False, root: Path = ROOT,
        printed_only: bool = False, against: str | None = None) -> Plan:
-    """The plan of `paths` over the checkout at `root`, whose workspace holds `packages`; a
-    manifest's old side is read at `against` (none: the merge base with `origin/main`)."""
+    """The plan of `paths` over the checkout at `root`, whose workspace holds `packages`; the
+    old side of a manifest or a plan script is read at `against` (none: the merge base with
+    `origin/main`)."""
     members = members_of(packages, root)
     return plan(paths, members, (root / CI).read_text(), makefile_text, root=root,
-                printed_only=printed_only, manifests=gate_manifest.changes(paths, members, against, root))
+                printed_only=printed_only, manifests=gate_manifest.changes(paths, members, against, root),
+                same_code=gate_code.changes(paths, against, root))
 
 
 def here() -> Plan:

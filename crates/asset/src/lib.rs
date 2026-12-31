@@ -38,7 +38,6 @@ pub use anim_data::{AnimationClip, Interpolation, JointTrack, Track};
 pub use animation_graph::{
     AnimationGraph, Condition, GraphEdge, GraphError, GraphNode, NumericOp, ParameterDeclaration,
 };
-pub use convert::texture_ref::MapRef;
 pub use import_cache::{imported, Imported, MeshRevision};
 pub use lightmap_uv::LightmapUvSettings;
 pub use lut::Lut;
@@ -48,6 +47,7 @@ pub use mesh_data::{ImportedAsset, JointTransform, MaterialData, SkinData, SubMe
 pub use model_node::{ModelNode, NodeBone};
 pub use reference::{AssetRef, REF_SEPARATOR};
 pub use sidecar::{import_and_sync_sidecar, ImportSettings, MeshColliderKind, SubObjectCollider};
+pub use texture_import::MapRef;
 
 use rusty_core::paths;
 use std::path::Path;

@@ -6,7 +6,7 @@
     clippy::print_stderr
 )]
 
-use super::{cache_location, converter_for, lock, stage, stamp_path};
+use super::{cache_location, converter_for, lock, stamp_path};
 use std::path::{Path, PathBuf};
 
 /// `read` false: the source is absent or unreadable. The one rule `stale` and
@@ -31,20 +31,6 @@ pub fn with_cache_files<T>(out: &Path, f: impl FnOnce(&[PathBuf]) -> T) -> T {
     if stamp.is_file() {
         files.push(stamp);
     }
-    for dir in stage::textures_dirs(out) {
-        files_under(&dir, &mut files);
-    }
     files.sort();
     f(&files)
-}
-
-fn files_under(dir: &Path, files: &mut Vec<PathBuf>) {
-    for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
-        let path = entry.path();
-        if path.is_dir() {
-            files_under(&path, files);
-        } else {
-            files.push(path);
-        }
-    }
 }

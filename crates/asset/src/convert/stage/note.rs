@@ -1,7 +1,6 @@
 //! The write log's half of a conversion: [`swapped_in`] notes the `.glb` and the
 //! **source** (what scenes name) so path-keyed caches drop what they read from the
-//! old one. Staged paths and the textures folder are never noted: their names carry
-//! the tag, so changed textures land at paths no cache has read.
+//! old one. Staged paths are never noted.
 
 use rusty_core::fs::written::note_written;
 use std::path::Path;

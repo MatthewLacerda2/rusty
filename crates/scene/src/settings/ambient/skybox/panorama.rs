@@ -8,7 +8,7 @@ use std::sync::Mutex;
 use glam::Vec3;
 
 use crate::Sh9;
-use rusty_asset::convert::{source_digest, texture_ref, Seen};
+use rusty_asset::convert::{source_digest, Seen};
 use rusty_asset::sidecar::{meta_path, TextureSettings, TextureType};
 use rusty_asset::texture_import::{self, Texels, TextureKind};
 use rusty_asset::MapRef;
@@ -75,16 +75,17 @@ impl Remembered {
             *self = Self::new();
             return;
         }
-        let changes = self.freshness.poll_with(texture_ref::exists);
+        let changes = self
+            .freshness
+            .poll_with(|p| std::path::Path::new(p).exists());
         if changes.stale.is_empty() {
             return;
         }
         let stale = Stale::new(changes.stale);
         self.answers.retain(|(path, file, meta, _)| {
-            !(texture_ref::is_written(&stale, path) || stale.matches(file) || stale.matches(meta))
+            !(stale.matches(path) || stale.matches(file) || stale.matches(meta))
         });
-        self.freshness
-            .forget_misses_where(|p| texture_ref::is_written(&stale, p));
+        self.freshness.forget_misses_where(|p| stale.matches(p));
     }
 }
 

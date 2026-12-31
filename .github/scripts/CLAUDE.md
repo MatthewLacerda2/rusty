@@ -78,7 +78,8 @@ coder *changing* it must know.
   `gate_names.py` finds who names a file, `gate_shaders.py` who builds a shader,
   `gate_readers.py` who reads a page or guards a path (a test's `//! guards:` line), `gate_config.py`
   whether a change to nextest's config moves only what it prints, `gate_manifest.py` which crates
-  a `Cargo.toml` edit can break,
+  a `Cargo.toml` edit can break, `gate_code.py` whether an edit to one of the plan's own scripts
+  changes its code,
   `gate_content.py` who plays a test game and who reads a content file of `engine/`, and `gate_suite.py` which root tests
   use a changed one. A new rule about a path goes in `gate_plan.py`; what it cannot place, or a plan that failed, runs everything.
 - **`.github/scripts/deps/` reads what an issue body says about its dependencies**

@@ -82,7 +82,7 @@ fn gpu_capture_writes_a_square_png_at_the_requested_resolution() {
 }
 
 #[test]
-fn gpu_a_centimetre_fbx_quad_previews_as_its_red_and_blue_textures() {
+fn gpu_a_centimetre_fbx_quad_previews_in_the_default_material() {
     let fixture =
         rusty_core::project::checkout().join("tests/fixtures/models/embedded_textures.fbx");
     let dir = rusty_test_support::temp::dir();
@@ -98,18 +98,11 @@ fn gpu_a_centimetre_fbx_quad_previews_as_its_red_and_blue_textures() {
         return;
     }
     let image = image::open(&out).unwrap().to_rgb8();
-    let count = |own: usize| {
-        // Dominant, not pure: the quad's Fresnel sheen of the sky greys both faces.
-        let hue = |p: &&image::Rgb<u8>| {
-            let others = (0..3).filter(|&c| c != own).map(|c| p[c]).max().unwrap();
-            p[own] > 96 && p[own] > others.saturating_add(48)
-        };
-        image.pixels().filter(hue).count()
-    };
-    let (red, blue) = (count(0), count(2));
-    eprintln!("red={red} blue={blue}");
-    assert!(
-        red > 64 * 64 / 50 && blue > 64 * 64 / 50,
-        "red={red} blue={blue}"
-    );
+    // Framed by its size in metres, the quad covers the middle, apart from the backdrop.
+    let (centre, corner) = (image.get_pixel(32, 32), image.get_pixel(1, 1));
+    assert_ne!(centre, corner, "the quad is drawn");
+    // Its file's colours, red and blue, are not: both slots draw the default.
+    let spread = |p: &image::Rgb<u8>| p.0.iter().max().unwrap() - p.0.iter().min().unwrap();
+    let hued = image.pixels().filter(|p| spread(p) > 48).count();
+    assert!(hued < 64 * 64 / 50, "hued={hued}");
 }

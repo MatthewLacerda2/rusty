@@ -14,18 +14,7 @@ material and attaches the reference. `SetTexture` sets the albedo (`base_color`)
 map; an empty path clears it. Any map path may be `"rt:<name>"` — a camera's render
 texture ([`Camera`](Camera.md#camera-entities-projection-and-render-textures-430)),
 the in-world security monitor: put it on the emissive map so the screen glows its
-picture whatever the lighting. A map may also be `"<model>#tex/<name>"`, a texture
-an imported model embeds (`assets/soldier.fbx#tex/Skin`): that is what instancing an
-`.fbx` with embedded textures puts on its material, resolved through the import cache
-whenever the texture is read, so a saved scene never names a cached file (#1130).
-`<name>` is the FBX texture element's own name, or, for a `.blend`, the name of an
-image packed into it (`assets/crate.blend#tex/Planks`). A texture with no name, one whose
-name starts with `#`, and every texture after the first to share a name is named by
-its position among the model's textures instead: `assets/soldier.fbx#tex/#2`. That
-form shifts when a texture is inserted before it in the FBX, so give textures
-distinct names. A texture that is a file on disk beside the model is not embedded and
-stays its plain path (`models/skin.png`), in a `.blend` too: only an image the
-conversion wrote into the import cache is a reference (#1072).
+picture whatever the lighting.
 
 | Function | Signature |
 |---|---|
@@ -43,7 +32,7 @@ conversion wrote into the import cache is a reference (#1072).
 | `Material.SetHeightMap` | `(id, path)` — HDRP Lit's *Displacement Mode: Pixel*, parallax occlusion mapping: the map's **red** channel is a height field, **white the surface and black the deepest point**, `HeightScale` deep (in the coordinate table below), and the view ray is marched through it so every map of the surface (base colour, metallic, roughness, normal, emissive, occlusion, specular level, the detail layer) is read where the ray meets it: mortar, grout and plank gaps keep their relief at a grazing angle, where a normal map alone slides flat. The march is HDRP's (`HeightMinSteps` to `HeightMaxSteps` steps, 5 to 15 by default, by how steeply the view crosses the height field, then one refinement between the last two); a pixel that starts on the height field's top (white) is the hit, so a plateau's far edge never draws the pit beyond it. The field's steepness grows with the depth, so the default 0.02 marches 5 steps down to about 6° above the surface and 8 at 2°, and the 0.2 cap marches 7 at 30°, 11 at 6° and 13 at 2° (computed from the shader's step formula). A deep scale seen low can therefore show the slices as steps on a slope. The march fades out over distance (past HDRP's *Lod Threshold*, mip 5 of the height map, over one level), so a far surface costs nothing and does not shimmer. Where the shift is nothing (past that fade, a level map) or changes smoothly, every map is filtered as it is without a height map, the sampler's anisotropy kept; only along a ridge the ray crosses is a map read at the flat surface's footprint, so the edge does not pick a far mip. Only the look moves: the surface's depth is the flat surface's, so its outline, the shadows it casts and receives, decals, SSAO, SSR and motion vectors see it flat (no depth offset, no self-shadowing), and a lightmap is read at UV1, never shifted. It applies to an `Opaque` material under `UV0` or `Planar`. Under `Planar`, which projects along world Y, a face keeps the whole shift up to about 45° from level and none past about 72°, so a steep face, where the projection stretches across it, draws as it does without a height map; on a `Cutout` or `Transparent` material, or under `Triplanar`, it is ignored, said once in the console. `""` clears it; a file that is missing or not loaded yet draws as no height map. A `Default` image named here becomes `SingleChannel` (`Assets.md`, `textureType`). Bake one with `Texture.Bake`'s `height` slot (`Texture.md`). The map uploads as its import says, which is `SingleChannel`, so **BC4** under the default `compression` (8-bit endpoints, eight levels in each 4×4 block), or uncompressed 8 bits with `compression = "None"`. Tested on a smooth bump field at 0.05 and at the 0.2 cap, seen 6° and 15° above it, the two draw alike (about 1% of pixels differ, by where a line falls within a pixel) and neither terraces: the steps that show at a deep scale are the march's slices, not the map's levels. A glTF has no height texture, so an import never fills it |
 | `Material.SetTexture` | `(id, path)` — the albedo map (sampled today) |
 | `Material.SetRenderMode` | `(id, mode)` — `"Opaque"` (default), `"Cutout"`, or `"Transparent"` (case-insensitive; an unknown name falls back to Opaque) |
-| `Material.SetRenderFace` / `GetRenderFace` | `(id, face)` [`render_face`] — URP Lit's *Render Face*, which faces of the mesh draw: `"Front"` (default, for opaque, cutout and transparent alike: back faces are culled, so a closed mesh never shows its inside), `"Back"` (only the faces turned away: the inside of a dome or a sky sphere) or `"Both"` (foliage cards, a glass pane, water seen from below). A face seen from behind is shaded with its normal flipped toward the viewer, so a `Both` plane is lit from whichever side it is seen. Every pass honours it: the opaque and transparent passes, the depth prepass and postpass, the shadow casters (a `Both` material casts from both faces, as `ShadowCasting` `"TwoSided"` does) and the selection outline. A mesh with a mirroring scale (one negative axis) keeps the same faces. Case-insensitive; an unknown name is an error naming the three. A `.gltf`/`.glb` material marked `doubleSided` imports as `"Both"` (as Unity's glTFast reads it); a `.blend` imports `"Front"`, whatever its Backface Culling, as Unity's `.blend` import does (Blender's glTF exporter marks every material whose Backface Culling is off, Blender's default, `doubleSided`), and an `.fbx` imports `"Front"`. Saved with the material; the Inspector's Material card shows it under the render mode |
+| `Material.SetRenderFace` / `GetRenderFace` | `(id, face)` [`render_face`] — URP Lit's *Render Face*, which faces of the mesh draw: `"Front"` (default, for opaque, cutout and transparent alike: back faces are culled, so a closed mesh never shows its inside), `"Back"` (only the faces turned away: the inside of a dome or a sky sphere) or `"Both"` (foliage cards, a glass pane, water seen from below). A face seen from behind is shaded with its normal flipped toward the viewer, so a `Both` plane is lit from whichever side it is seen. Every pass honours it: the opaque and transparent passes, the depth prepass and postpass, the shadow casters (a `Both` material casts from both faces, as `ShadowCasting` `"TwoSided"` does) and the selection outline. A mesh with a mirroring scale (one negative axis) keeps the same faces. Case-insensitive; an unknown name is an error naming the three. A model file's own `doubleSided` or Backface Culling is not read (*Imported materials*). Saved with the material; the Inspector's Material card shows it under the render mode |
 | `Material.SetAlpha` | `(id, a)` — base-color alpha in `[0,1]`; the blend factor for a `Transparent` material (ignored by Opaque/Cutout) |
 | `Material.SetAlphaCutoff` | `(id, c)` — alpha-test threshold in `[0,1]` for `Cutout`: fragments below it are discarded (default 0.5) |
 | `Material.SetShader` | `(id, name)` — render with the authored surface shader `name` (see *Surface shaders* below); `""` clears it back to the standard shader |
@@ -205,8 +194,7 @@ setter does, and raises an error naming what the field takes for a value it can'
 (an unknown name, a number for a boolean). Names are read in any case. The knobs
 follow Unity: URP Lit's blending options, and HDRP Lit's refraction, absorption and
 thin translucency; a dielectric's reflectance (`ior`, `specular`, `specular_color`)
-follows glTF's `KHR_materials_ior` and `KHR_materials_specular`, the format rusty
-imports, and applies to every material, opaque too. They leave out what HDRP spends most on (diffusion profiles,
+follows glTF's `KHR_materials_ior` and `KHR_materials_specular`, and applies to every material, opaque too. They leave out what HDRP spends most on (diffusion profiles,
 sphere and ray-traced refraction, order-independent transparency).
 
 | Function | Signature |
@@ -247,8 +235,9 @@ run of its mesh, in the mesh's order (Unity's `Renderer.sharedMaterials`, #1285)
 Importing a model splits each mesh into runs at every material boundary — a glTF
 mesh's primitives, an FBX mesh's per-polygon materials, an `.obj` object's `usemtl`
 groups — while the mesh stays one addressable sub-object (`model.fbx::Body`).
-Instancing it fills one slot per run with that run's imported material (the engine
-default for a run that names none). A primitive, or any one-material mesh, has one
+Instancing it fills one slot per run with the **name** of that run's material, and the slot
+wears the project's material of that name (*Imported materials*); a run with no material, or
+an unnamed one, gets the engine default. A primitive, or any one-material mesh, has one
 slot. As in Unity, the list and the runs need not match:
 
 - **fewer materials than runs:** a run past the end of the list is not drawn;
@@ -422,8 +411,8 @@ scales can take two classes. A coarser level of an `LODGroup` takes the width of
 and its slabs. A skinned mesh is measured in its bind pose, and the texture moves with its skin. A primitive, or
 a mesh a script built, comes from no file and is left alone.
 
-**A slot set by hand is kept.** A slot belongs to the style while it holds the material its
-import gave it, an untouched default, or a material some style made, which its name says:
+**A slot set by hand is kept.** A slot belongs to the style while it holds the material name its
+model gave it, an untouched default, or a material some style made, which its name says:
 `<style>.<surface>.<class>.<variant>`, then `plain` on a small or broad part without the joints
 its surface has, or the slab size and where the joints start on a fitted floor. Point it at
 anything else (`Material.SetAt`) and it is yours, through saves, prefabs and re-imports. Applying
@@ -457,8 +446,7 @@ and its key, and the scene stays as it was. So it does when a bake fails.
 ### Standalone material assets
 
 The setters above mutate the material an *entity* references. To author a reusable
-material as a **named asset** from scratch — decoupled from any entity, the way an
-imported glTF material is — define it directly into the library, then point an
+material as a **named asset** from scratch — decoupled from any entity — define it directly into the library, then point an
 entity's slot at the name (`Material.Set` / `Material.SetAt`). The asset round-trips through `SceneData`
 like any library material (no engine special-casing).
 
@@ -642,8 +630,8 @@ visible fallback.
 > material can draw every building in its own paint and still batch. This leaves glTF's rule,
 > which multiplies whenever `COLOR_0` is there, for Unity's (its Lit shaders ignore vertex
 > colours) and Unreal's (a material reads them on purpose): a model painted in its mesh and then
-> given a coloured texture would otherwise be painted twice. An **imported** model's materials
-> start with it off too, so one that relied on its mesh colours comes in plain; the importer keeps
+> given a coloured texture would otherwise be painted twice. A model's slots
+> wear materials of yours, so one that relies on its mesh colours needs them to ask; the importer keeps
 > the colours, so turning it on needs no new import.
 >
 > They are read as linear (no sRGB decode) and kept at 8 bits a channel, floats clamped to
@@ -653,34 +641,26 @@ visible fallback.
 > `COLOR_0`, an `.obj`, an `.fbx` (its colours are not converted) and every built-in primitive are
 > white, which changes nothing.
 
-> **Imported materials.** Instantiating a glTF model populates the material library
-> from the file's authored metallic-roughness materials and points each sub-object's
-> entity at the matching library entries via its `MaterialComponent`, one slot per
-> material run of its mesh (*Material slots*). The library key
-> is deterministic — `"<path>::<material-name>"` (or `"<path>::material_<index>"`
-> when the material is unnamed) — so sub-objects that share one glTF material share a
-> single library entry. glTF packs metallic + roughness in one texture; on import it
-> is mapped to *both* the engine's `metallic_map` and `roughness_map` (the shader
-> reads the blue/green channel from each). Its `occlusionTexture` (and strength)
-> imports into `occlusion_map`, so an ORM file names one image three times and
-> uploads it once; `KHR_materials_specular`'s `specularTexture` into
-> `specular_map` and its `specularColorTexture` into `specular_color_map`. **Every map is read through UV0**: a `texCoord` other than 0 on
-> any texture (most often an occlusion map authored on `TEXCOORD_1`) is not honoured,
-> and the import warns once per material and map. External texture URIs resolve to paths
-> relative to the glTF file; embedded images are not yet extracted (a follow-up). OBJ
-> imports only `Kd` (base color) and `map_Kd` (albedo) — it is static-mesh only.
-
-> **Starter materials.** The engine ships a small ready-to-go set so a new scene has
-> sane PBR values to grab instead of starting from raw factors. They live as an
-> ordinary glTF asset at `assets/materials/starter.gltf` — **no special-casing**: it
-> is discovered by `Assets.Manifest()` and imported through the same path as any user
-> model. The four materials are `Matte` (rough dielectric), `Metal` (polished
-> conductor), `Plastic` (smooth coloured dielectric), and `Emissive` (a glowing
-> dielectric). Instantiating the file populates the library with keys
-> `assets/materials/starter.gltf::Matte` (and so on for `Metal` / `Plastic` /
-> `Emissive`); point any entity's slot at one of those keys (`Material.Set`) to reuse it,
-> or copy its factors as the starting point for your own. No external textures — the
-> factors stand alone, so the set stays tiny and license-clean.
+> **Imported materials.** A model brings vertices and triangles, UVs, its rig, weights and clips,
+> and **names**. Of its materials the import keeps the slots and their names (and a glTF's
+> `extras.surface` and `extras.part_m`, *What each slot is*), nothing else: no colours, no factors,
+> no textures, whether embedded or on disk. This leaves Unity, which makes materials from a model:
+> here what a surface looks like is a material's job.
+>
+> A placed model's slot holds its material's name as the file gives it (`tw_black_metal`, no path),
+> and wears the material of that name, as `Material.Set` would. Define it before or after placing:
+> it is worn from then on. Placing a model adds nothing to the library. While no material has the
+> name, the slot draws the engine's plain default, and the console warns once per model and name,
+> when it is drawn:
+>
+> ```lua no-run
+> Material.DefineAsset("tw_black_metal", { base_color = {0.04, 0.04, 0.04}, metallic = 1, roughness = 0.5 })
+> Scene.Instantiate("assets/models/bar.blend")
+> ```
+>
+> A material setter on such a slot (`Material.SetColor`), or an edit on the Inspector's
+> Material card, defines the name, with the engine's defaults, for every slot that names it.
+> Only looking at the card defines nothing.
 
 ### Decals: `receive_decals` and `decal`
 

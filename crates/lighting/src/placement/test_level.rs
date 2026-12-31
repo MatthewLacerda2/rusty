@@ -114,7 +114,7 @@ pub fn plan_static(
     super::plan_reflection_probes(
         scene,
         &super::Layout::of(&boxes(scene)),
-        floor.as_ref().map(|f| &f.grid),
+        floor.as_ref(),
         params,
         &[],
     )

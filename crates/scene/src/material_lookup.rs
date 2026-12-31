@@ -1,3 +1,4 @@
+use crate::rehydrate::warn_once_of;
 use crate::{MaterialAsset, MaterialComponent, Scene};
 
 impl Scene {
@@ -34,5 +35,28 @@ impl Scene {
     pub fn material_assets_of(&self, id: u32) -> impl Iterator<Item = &MaterialAsset> {
         let count = self.world.material(id).map_or(0, |m| m.materials.len());
         (0..count).filter_map(move |slot| self.material_entry_at(id, slot).map(|(_, a)| a))
+    }
+
+    /// Says, once per model and name, that a model's slot names no material and so draws the
+    /// default. Said where it is drawn: defining the material first is never warned of. A
+    /// primitive's names are no file's.
+    pub fn warn_unworn(&self, id: u32, slot: usize) {
+        let Some(material) = self.world.material(id) else {
+            return;
+        };
+        let Some(name) = material.materials.get(slot) else {
+            return;
+        };
+        let mesh = self.world.mesh(id);
+        let asset = mesh.as_ref().and_then(|m| m.asset_ref.as_deref());
+        let Some((model, _)) = asset.and_then(|r| r.split_once(rusty_asset::REF_SEPARATOR)) else {
+            return;
+        };
+        warn_once_of(&format!("unworn:{model}:{name}"), || {
+            format!(
+                "{model}: no material named {name:?}, so its slot draws the default \
+                 (Material.DefineAsset({name:?}, ...) dresses it)"
+            )
+        });
     }
 }

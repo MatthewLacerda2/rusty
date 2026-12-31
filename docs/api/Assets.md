@@ -1,5 +1,11 @@
 ## `Assets`
 
+**A model brings vertices and triangles, UVs, its rig, weights and clips, and names; what it looks
+like is a material's job.** Its colours, factors and textures are not imported: each material slot
+holds the material's name and wears the project's material of that name
+([`Material`](Material.md#material-slots), *Material slots*). Cameras and lights are not
+imported either.
+
 The project's importable assets — the "see what I can place" half of authoring.
 `Assets.Manifest()` (alias `Assets.List()`) walks the open project's `assets/` folder, imports
 every model file (`.gltf`/`.glb`/`.obj`/`.fbx`/`.blend`; an `.fbx` or a `.blend` is read through the glTF it
@@ -168,9 +174,9 @@ works too, and so does Blender's duplicate suffix (the pieces of `Vase.001` are
 `Vase_BREAK0.001`, …). The rule reads the object's name in every format the importer takes,
 as `_LOD<n>` is read.
 
-It imports as one `Vase`, the whole with its mesh, materials and a collider (a
+It imports as one `Vase`, the whole with its mesh, material slots and a collider (a
 convex one, on the finest level of detail, unless the import settings give it another),
-and one child for each piece, **inactive**, with its own mesh and materials, a convex
+and one child for each piece, **inactive**, with its own mesh and material slots, a convex
 collider and a `Rigidbody` whose mass is the piece's share, by volume, of the default
 body's mass (1 kg split by the pieces' volumes, no piece under 0.01 kg). Placing the model (`Scene.Instantiate(path)`,
 `Scene.Instantiate(path .. "::Vase")`, the editor, a prefab) brings the pieces; a reference
@@ -308,7 +314,7 @@ Positions, normals, tangents (generated when absent, in the same handedness as a
 see `Material.SetNormalMap`), the first UV set for textures, the
 second (`TEXCOORD_1`) for lightmaps, the first set of joints and weights, and the vertex
 colours (`COLOR_0`, RGB or RGBA), which show only where a material asks for them
-(`vertex_colors`, off on an imported one: [`Material`](Material.md)). Further UV, colour and joint sets are not read.
+(`vertex_colors`, off by default: [`Material`](Material.md)). Further UV, colour and joint sets are not read.
 
 ### What a material's `extras` says
 
@@ -422,8 +428,7 @@ clamped sampler.
   `Normal` picks BC1 (half a byte) for an opaque colour map; rusty does not, because
   the pure-Rust BC1 encoders flatten a block of two contrasting colours (red beside
   blue) to one. The blocks and every mip are made at import, never at a draw, into
-  the project's import cache (`assets/generated/imported/<path>.bctex`, or beside
-  the model's cache for a texture a model embeds, below; a
+  the project's import cache (`assets/generated/imported/<path>.bctex`; a
   `"NormalMap"` copy also keeps how much each mip level's normals spread, which BC5's
   two channels cannot, for the renderer's specular AA, #1702), and made
   again only when the image, its type, `sRGB`, compression, max size or mipmaps, or
@@ -493,26 +498,7 @@ capped in the ambient alone ([`Lighting`](Lighting.md), *Environment*).
 `SetTextureImportSettings` changes only the keys it is given, writes the sidecar (a
 file with none gets one), and the texture is re-uploaded with the new settings on the
 next frame — the same verb the inspector's card runs. An unknown key or mode name is an
-error naming the known ones (a misspelled key is refused, never dropped), and a refused call writes nothing. A texture extracted from a converted model
-(`model.fbx#tex/Skin`, an FBX's embedded image or a `.blend`'s packed one) has no
-sidecar of its own: it imports with the defaults, typed by the slots the model's
-materials use it in, and is compressed like any image. Used only as a normal map it
-is a `"NormalMap"` (BC5); only as occlusion, a `"SingleChannel"` (BC4); only as a
-packed metallic/roughness or specular map, a `"Default"` with `sRGB` off; as a colour
-map (albedo, emissive, specular colour), or in two kinds of slot at once, a `"Default"` (BC7), which
-every slot reads whole. Its copy lives beside the model's cache
-(`<model's cache>.glb.bctex/<image>.bctex`), so a re-import of the model re-encodes
-only the images whose pixels changed, and an export ships it. In the editor it is
-compressed in the background as soon as the model converts (a scene load, an
-instancing, an import), not only before Play.
-
-`GetTextureImportSettings` takes such a texture by its reference
-(`model.fbx#tex/Skin`) or by its extracted file's path, and returns the settings
-its import uses (an embedded normal map says `"NormalMap"`); a reference the
-model's cache does not hold is an error. Its settings are **read-only**, as Unity's
-embedded textures are until extracted into the project:
-`SetTextureImportSettings` on one is an error saying so. To change them, save the
-image under `assets/` and point the material at that file.
+error naming the known ones (a misspelled key is refused, never dropped), and a refused call writes nothing.
 
 ```lua no-run
 Assets.SetTextureImportSettings("project/textures/pixel_font.png", { filterMode = "Point", compression = "None" })

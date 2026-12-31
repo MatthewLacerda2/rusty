@@ -2,6 +2,7 @@
 
 mod capture;
 mod level;
+mod limit;
 mod open;
 mod split;
 mod turn;
@@ -12,8 +13,8 @@ use glam::{Quat, Vec3};
 use self::level::Level;
 use self::split::Fitted;
 use super::fit::{each, projects};
-use super::Layout;
-use rusty_scene::lighting::floor::FloorGrid;
+use super::rank;
+use super::{Floors, Layout};
 use rusty_scene::lighting::settings::ReflectionSettings;
 use rusty_scene::{ReflectionProbe, Scene};
 
@@ -63,6 +64,12 @@ impl ReflectionPlan {
         probe
     }
 
+    /// The box's, in the world.
+    fn middle(&self) -> Vec3 {
+        let local = (self.box_min + self.box_max) * 0.5 - self.position;
+        self.position + self.rotation * local
+    }
+
     fn volume(&self) -> f32 {
         let size = (self.box_max - self.box_min).max(Vec3::ZERO);
         size.element_product()
@@ -81,11 +88,11 @@ impl ReflectionPlan {
     }
 }
 
-/// `floor` is where actors stand.
+/// A navmesh's `floor` ranks the spaces.
 pub fn plan_reflection_probes(
     scene: &Scene,
     layout: &Layout,
-    floor: Option<&FloorGrid>,
+    floor: Option<&Floors>,
     params: &ReflectionPlacement,
     manual: &[ReflectionProbe],
 ) -> Vec<ReflectionPlan> {
@@ -100,7 +107,8 @@ pub fn plan_reflection_probes(
         );
         return Vec::new();
     }
-    let level = Level::of(scene, (spaces, &layout.rays), floor);
+    let grid = floor.map(|f| &f.grid);
+    let level = Level::of(scene, (spaces, &layout.rays), grid);
     let walled: Vec<usize> = (0..spaces.spaces.len())
         .filter(|&s| !spaces.spaces[s].open && level.ours(s))
         .collect();
@@ -115,25 +123,16 @@ pub fn plan_reflection_probes(
     for space in &mut fitted {
         space.parts.retain(free);
     }
-    let all = |fitted: &[Fitted]| -> usize { fitted.iter().map(|f| f.parts.len()).sum() };
-    let wanted = all(&fitted) + usize::from(open.is_some());
-    if wanted > max {
-        join(&mut fitted, wanted - max, free);
+    let all: usize = fitted.iter().map(|f| f.parts.len()).sum();
+    let wanted = all + usize::from(open.is_some());
+    if wanted <= max {
+        let parts = fitted.into_iter().flat_map(|f| f.parts);
+        return parts.chain(open).collect();
     }
-    let parts = fitted.into_iter().flat_map(|f| f.parts);
-    let mut plans: Vec<ReflectionPlan> = parts.chain(open).collect();
-    if plans.len() > max {
-        keep_largest(&mut plans, max);
-    }
-    if wanted > max {
-        log::warn!(
-            "[Lighting] the level's {} spaces want {wanted} reflection probes, past the \
-             {max}-probe ceiling; placed {}, some spaces on fewer or none",
-            walled.len(),
-            plans.len()
-        );
-    }
-    plans
+    let ranks = rank::of(spaces, &layout.rays, floor);
+    let ranked = floor.is_some_and(|f| f.walked);
+    let max = (max, wanted);
+    limit::cut(&level, (fitted, open), (&ranks, ranked), max, free)
 }
 
 /// Leaves out the smallest spaces another's box holds.
@@ -146,32 +145,6 @@ fn drop_nooks(level: &Level, fitted: &mut Vec<Fitted>) {
         let space = &level.spaces.spaces[f.space];
         space.volume >= NOOK || !boxes.iter().any(|(_, b)| b.contains(space.widest))
     });
-}
-
-/// Gives split spaces their one box back, the least lost first.
-fn join(fitted: &mut [Fitted], over: usize, free: impl Fn(&ReflectionPlan) -> bool) {
-    let mut split: Vec<usize> = (0..fitted.len())
-        .filter(|&k| fitted[k].parts.len() > 1 && free(&fitted[k].whole))
-        .collect();
-    split.sort_by(|&a, &b| (fitted[a].gain.total_cmp(&fitted[b].gain)).then(a.cmp(&b)));
-    let mut left = over;
-    for k in split {
-        if left == 0 {
-            break;
-        }
-        left = left.saturating_sub(fitted[k].parts.len() - 1);
-        fitted[k].parts = vec![fitted[k].whole];
-    }
-}
-
-fn keep_largest(plans: &mut Vec<ReflectionPlan>, max: usize) {
-    let mut order: Vec<usize> = (0..plans.len()).collect();
-    let size = |k: usize| plans[k].volume();
-    order.sort_by(|&a, &b| size(b).total_cmp(&size(a)).then(a.cmp(&b)));
-    let mut keep = vec![false; plans.len()];
-    order.into_iter().take(max).for_each(|i| keep[i] = true);
-    let mut kept = keep.into_iter();
-    plans.retain(|_| kept.next().unwrap_or(false));
 }
 
 #[cfg(test)]

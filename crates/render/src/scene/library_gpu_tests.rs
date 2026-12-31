@@ -31,3 +31,6 @@ fn gpu_a_deleted_library_mesh_frees_its_buffers() {
         "made again, uploaded again"
     );
 }
+
+#[path = "unworn_gpu_tests.rs"]
+mod unworn;

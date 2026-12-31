@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use super::bundled::{self, STARTER_MATERIALS, STARTER_MATERIALS_PATH};
+use super::bundled;
 use super::manifest::{SeedManifest, SeedOutcome, SEED_MANIFEST_PATH};
 use super::scene_json;
 use crate::default_scene;
@@ -51,11 +51,7 @@ fn seed_default_scene_at(
 
 pub fn seed_default_scripts() {
     crate::authoring::ui::widgets::seed();
-    let mut files = embedded(bundled::SCRIPTS, Path::new(DEFAULT_SCRIPTS_DEST_DIR));
-    files.push((
-        PathBuf::from(STARTER_MATERIALS_PATH),
-        STARTER_MATERIALS.to_vec(),
-    ));
+    let files = embedded(bundled::SCRIPTS, Path::new(DEFAULT_SCRIPTS_DEST_DIR));
     seed_files(
         Path::new(SEED_MANIFEST_PATH),
         &files,
@@ -84,13 +80,9 @@ pub fn seed_workspace(root: &Path, samples: Option<&Path>) {
     let mut files = samples.map_or_else(Vec::new, |dir| lua_files(dir, &scripts));
     files.extend(embedded(bundled::SCRIPTS, &scripts));
     files.extend(embedded(bundled::UI_SCRIPTS, &root.join(SCRIPT_DIR)));
-    files.push((
-        root.join(STARTER_MATERIALS_PATH),
-        STARTER_MATERIALS.to_vec(),
-    ));
     for (to, bytes) in files {
         let parent = to.parent().unwrap_or(root);
-        // lint: allow(asset-write) the harness's scripts and materials, seeded before it builds
+        // lint: allow(asset-write) the harness's scripts, seeded before it builds
         let written = std::fs::create_dir_all(parent).and_then(|()| std::fs::write(&to, bytes));
         if let Err(e) = written {
             eprintln!("[Seed] seeding {} failed: {e}", to.display());

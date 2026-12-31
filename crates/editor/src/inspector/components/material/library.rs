@@ -39,8 +39,13 @@ pub(super) fn draw(
     ui: &mut egui::Ui,
     state: &MaterialDelete,
     key: &str,
+    defined: bool,
     action: &mut Option<MaterialAction>,
 ) {
+    if !defined {
+        ui.label(format!("Asset: {key} (not defined: draws the default)"));
+        return;
+    }
     match &state.confirm {
         Some(c) if c.key == key => draw_confirm(ui, key, &c.users, action),
         _ => {
