@@ -43,8 +43,8 @@ fn a_flat_layout_matches_the_scan() {
     let index = ProbeIndex::build(&probes).unwrap();
     let inside = |q: &Vec3| q.cmpge(Vec3::ZERO).all() && q.cmple(size).all();
     for at in queries(size).filter(inside) {
-        let work = index.nearest_counted(&probes, at).1;
-        assert!(work.is_some_and(|w| w < 64), "{work:?} cubes at {at}");
+        let looked = index.nearest_counted(&probes, at).1;
+        assert!(looked.is_some_and(|n| n < 100), "{looked:?} probes at {at}");
     }
 }
 
@@ -81,4 +81,18 @@ fn what_it_cannot_index_it_scans() {
     probes.push(Probe::new(Vec3::splat(5.0)));
     let at = Vec3::splat(5.0);
     assert_eq!(index.nearest(&probes, at), scan(&probes, at), "stale");
+}
+
+#[test]
+fn a_dense_level_on_a_sparse_plain_looks_at_few_probes() {
+    let size = Vec3::new(200.0, 8.0, 200.0);
+    let mut probes = scatter(4000, size);
+    let far = scatter(100, Vec3::new(9000.0, 0.0, 9000.0));
+    probes.extend(far.iter().map(|p| Probe::new(p.position - 4400.0)));
+    assert_same(&probes, size);
+    let index = ProbeIndex::build(&probes).unwrap();
+    for at in scatter(200, size).iter().map(|p| p.position) {
+        let looked = index.nearest_counted(&probes, at).1;
+        assert!(looked.is_some_and(|n| n < 100), "{looked:?} probes at {at}");
+    }
 }

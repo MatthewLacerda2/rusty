@@ -9,7 +9,7 @@ use std::collections::VecDeque;
 
 use glam::Vec3;
 
-use super::{NavigationGraph, SpanGrid};
+use super::{cores, NavigationGraph, SpanGrid, SpanRef};
 use rusty_core::collections::Map;
 
 pub const COVERED: f32 = 0.5;
@@ -86,15 +86,31 @@ impl NavigationGraph {
         let off = map.count() as u32;
         let mut sizes = vec![0usize; off as usize + 1];
         let mut area = vec![off; spans.spans.len()];
-        let mut cache: Map<crate::PolyRef, u32> = Map::default();
-        for s in spans.span_refs() {
-            let mut at = spans.span_world(s);
-            at.y = spans.surface_y(s, at.x, at.z);
-            let a = match self.poly_under(at) {
-                Some(r) => *cache.entry(r).or_insert_with(|| map.of(r).unwrap_or(off)),
-                None => off,
+        let polygons = self.locator();
+        let island: Map<crate::PolyRef, u32> = (self.poly_refs())
+            .map(|r| (r, map.of(r).unwrap_or(off)))
+            .collect();
+        let rows: Vec<i32> = (0..spans.height).collect();
+        // Millions of lookups on a city.
+        let under = cores::map(&rows, |&gz| {
+            let across = (0..spans.width).flat_map(|gx| {
+                let column = spans.span_range(gx, gz);
+                column.map(move |i| SpanRef {
+                    gx,
+                    gz,
+                    index: i as u32,
+                })
+            });
+            let of = |s: SpanRef| {
+                let mut at = spans.span_world(s);
+                at.y = spans.surface_y(s, at.x, at.z);
+                let under = polygons.poly_under(at).and_then(|r| island.get(&r));
+                (s.index, under.copied().unwrap_or(off))
             };
-            area[s.index as usize] = a;
+            across.map(of).collect::<Vec<_>>()
+        });
+        for (index, a) in under.into_iter().flatten() {
+            area[index as usize] = a;
             sizes[a as usize] += 1;
         }
         if sizes.last() == Some(&0) {
@@ -109,6 +125,9 @@ fn main_floor(spans: &SpanGrid, area: &[u32], sizes: &[usize]) -> Option<usize> 
     for gz in 0..spans.height {
         for gx in 0..spans.width {
             let column = spans.span_range(gx, gz);
+            if column.len() < 2 {
+                continue;
+            }
             for low in column.clone().filter(|&l| (area[l] as usize) < sizes.len()) {
                 let mut over: Vec<u32> = (low + 1..column.end).map(|u| area[u]).collect();
                 over.sort_unstable();

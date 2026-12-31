@@ -4,8 +4,8 @@
 # Pull requests carry no mutation job. Mutation is a signal — nothing it finds
 # may block a merge — and the per-PR job held runners the merge queue was
 # waiting on, for a report that could not change whether anything merged.
-# What replaces it is not silence: whoever just wrote tricky code asks for
-# exactly that code to be mutated, and reads the answer.
+# What replaces it is not silence: the orchestrator or the operator asks
+# for exactly the code they name to be mutated, and reads the answer.
 #
 # By hand, the way in is `make mutants-remote SCOPE=...`, which dispatches this
 # on the current branch, waits, downloads the report and prints it
@@ -30,9 +30,9 @@
 # survivors" from "no answer", and the run's conclusion is what it reads.
 # Survivors are a result and never turn it red.
 #
-# The merge queue is the usual caller (#1934): a coder writes a `Mutation:`
-# line in its pull request, and after the queue merges it, it dispatches this
-# on `main` with `commit` (the squash commit, checked out and diffed against
+# The merge queue is the usual caller (#1934): the orchestrator or the operator,
+# never the coder, writes a `Mutation:` line in a pull
+# request, and after the queue merges it, it dispatches this on `main` with `commit` (the squash commit, checked out and diffed against
 # its parent; globs keep that diff to the files they name, never widen it to
 # whole files, #2371) and `pr` (where the report goes), at most two at a time
 # (`.github/scripts/merging/after/`). Dispatching at ready, as coders did

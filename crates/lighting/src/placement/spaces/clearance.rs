@@ -1,6 +1,7 @@
 use std::sync::atomic::Ordering::Relaxed;
 
 use super::air::{Air, CELLS, MOST, OPEN, SIDE, STEPS};
+use super::columns::Columns;
 use super::cut::NONE;
 use super::NEAR;
 
@@ -23,21 +24,14 @@ fn layer(air: &Air, by: usize, tall: f32) {
         true => air.is_open(cell),
         false => d <= near,
     };
-    let mut sheet = vec![0.0f32; nx * nz];
-    let mut turned = vec![0.0f32; nx * nz];
-    let mut hull = Hull::default();
+    let mut read = vec![false; nx];
+    for block in blocks.clone() {
+        let x = air.corner(block)[0];
+        read[x..(x + SIDE).min(nx)].fill(true);
+    }
+    let mut sheets = Sheets::of(read, nz);
     for y in by * SIDE..((by + 1) * SIDE).min(ny) {
-        for (c, to) in sheet.iter_mut().enumerate() {
-            *to = upright(air.columns.runs(c), y, tall);
-        }
-        for (z, row) in sheet.chunks(nx).enumerate() {
-            hull.lower(row);
-            hull.read(|x, v| turned[x * nz + z] = v);
-        }
-        for (x, row) in turned.chunks(nz).enumerate() {
-            hull.lower(row);
-            hull.read(|z, v| sheet[z * nx + x] = v);
-        }
+        let turned = sheets.measure(&air.columns, y, tall);
         for (block, k) in blocks
             .clone()
             .flat_map(|b| (0..SIDE * SIDE).map(move |k| (b, k)))
@@ -50,7 +44,7 @@ fn layer(air: &Air, by: usize, tall: f32) {
             let (c, cell) = (z * nx + x, block * CELLS + y % SIDE * SIDE * SIDE + k);
             let floor = air.columns.runs(c).first().map_or(u32::MAX, |r| r.0);
             // From centre to centre, less half a solid cell.
-            let d = sheet[c].sqrt() - 0.5;
+            let d = turned[x * nz + z].sqrt() - 0.5;
             let steps = ((d * STEPS).round() as i64).clamp(1, i64::from(MOST)) as u16;
             let mark = match (d > 0.0 && y as u32 > floor, air.encloses(c, y)) {
                 (true, true) => steps,
@@ -59,6 +53,53 @@ fn layer(air: &Air, by: usize, tall: f32) {
             };
             air.clear[cell].store(mark, Relaxed);
         }
+    }
+}
+
+struct Sheets {
+    read: Vec<bool>,
+    nz: usize,
+    sheet: Vec<f32>,
+    turned: Vec<f32>,
+    rows: Vec<f32>,
+    hull: Hull,
+}
+
+impl Sheets {
+    fn of(read: Vec<bool>, nz: usize) -> Self {
+        let nx = read.len();
+        Self {
+            read,
+            nz,
+            sheet: vec![0.0; nx * nz],
+            turned: vec![0.0; nx * nz],
+            rows: vec![0.0; nx * SIDE],
+            hull: Hull::default(),
+        }
+    }
+
+    fn measure(&mut self, columns: &Columns, y: usize, tall: f32) -> &[f32] {
+        let (nx, nz) = (self.read.len(), self.nz);
+        for (c, to) in self.sheet.iter_mut().enumerate() {
+            *to = upright(columns.runs(c), y, tall);
+        }
+        for (band, some) in self.sheet.chunks(nx * SIDE).enumerate() {
+            let deep = some.len() / nx;
+            for (k, row) in some.chunks(nx).enumerate() {
+                self.hull.lower(row);
+                self.hull.read(|x, v| self.rows[x * SIDE + k] = v);
+            }
+            for x in (0..nx).filter(|&x| self.read[x]) {
+                let to = x * nz + band * SIDE;
+                self.turned[to..to + deep].copy_from_slice(&self.rows[x * SIDE..x * SIDE + deep]);
+            }
+        }
+        let read = &self.read;
+        for (_, row) in (self.turned.chunks_mut(nz).enumerate()).filter(|r| read[r.0]) {
+            self.hull.lower(row);
+            self.hull.read(|z, v| row[z] = v);
+        }
+        &self.turned
     }
 }
 

@@ -1,60 +1,61 @@
-//! A walk out by shells of occupied cubes returns exactly what `scan` does, ties to the
-//! lower index.
+//! A k-d tree matching `scan`, ties included: a sparse plain costs a dense level nothing.
 
-use glam::{IVec3, Vec3};
+use glam::Vec3;
 
 use super::{Probe, BLEND_PROBES};
 
 /// The blended probes and the next, whose distance fades the farthest one out.
 pub const FOUND: usize = BLEND_PROBES + 1;
-use rusty_core::collections::Map;
 
 /// Below this many a scan is as fast.
 const SCAN_BELOW: usize = 32;
-const PER_CELL: f32 = 2.0;
-/// Cubes along an axis past which a set is too spread to grid.
-const MAX_DIM: f32 = 1.0e6;
+const LEAF: usize = 8;
+/// Halving 2³² probes stays under this.
+const DEEP: usize = 64;
 
 pub type Nearest = [(f32, usize); FOUND];
 
 #[derive(Clone, Debug)]
 pub struct ProbeIndex {
-    origin: Vec3,
-    cell: f32,
-    last: IVec3,
-    cells: Map<IVec3, (u32, u32)>,
+    /// Each low half follows its node.
+    nodes: Vec<Node>,
     order: Vec<u32>,
     count: usize,
 }
 
+#[derive(Clone, Copy, Debug)]
+struct Node {
+    lo: Vec3,
+    hi: Vec3,
+    /// Its probes in `order`.
+    start: u32,
+    end: u32,
+    /// Its high half, or 0 in a leaf.
+    high: u32,
+}
+
+impl Node {
+    /// Never over a probe's, rounding included.
+    fn distance_squared(&self, at: Vec3) -> f32 {
+        (self.lo - at)
+            .max(at - self.hi)
+            .max(Vec3::ZERO)
+            .length_squared()
+    }
+}
+
 impl ProbeIndex {
     pub fn build(probes: &[Probe]) -> Option<Self> {
-        let finite = || (probes.iter().enumerate()).filter(|(_, p)| p.position.is_finite());
-        if finite().count() < SCAN_BELOW {
+        let finite = (probes.iter().enumerate()).filter(|(_, p)| p.position.is_finite());
+        let mut order: Vec<u32> = finite.map(|(i, _)| i as u32).collect();
+        if order.len() < SCAN_BELOW {
             return None;
         }
-        let (lo, hi) = finite().fold((Vec3::MAX, Vec3::MIN), |(lo, hi), (_, p)| {
-            (lo.min(p.position), hi.max(p.position))
-        });
-        let cell = cell_size(hi - lo, finite().count());
-        let span = (hi - lo) / cell;
-        if !cell.is_finite() || span.max_element() > MAX_DIM {
-            return None;
-        }
-        let key = |p: Vec3| ((p - lo) / cell).floor().as_ivec3();
-        let mut keyed: Vec<(IVec3, u32)> =
-            finite().map(|(i, p)| (key(p.position), i as u32)).collect();
-        keyed.sort_by_key(|&(k, i)| (k.z, k.y, k.x, i));
-        let mut cells = Map::default();
-        for (n, &(k, _)) in keyed.iter().enumerate() {
-            cells.entry(k).or_insert((n as u32, 0)).1 += 1;
-        }
+        let mut nodes = Vec::new();
+        split(probes, &mut order, 0, &mut nodes);
         Some(Self {
-            origin: lo,
-            cell,
-            last: key(hi),
-            cells,
-            order: keyed.into_iter().map(|(_, i)| i).collect(),
+            nodes,
+            order,
             count: probes.len(),
         })
     }
@@ -63,64 +64,66 @@ impl ProbeIndex {
         self.nearest_counted(probes, at).0
     }
 
+    /// And the probes looked at.
     fn nearest_counted(&self, probes: &[Probe], at: Vec3) -> (Nearest, Option<usize>) {
         if self.count != probes.len() || !at.is_finite() {
             return (scan(probes, at), None);
         }
-        let c = ((at - self.origin) / self.cell).floor();
-        if c.abs().max_element() > MAX_DIM {
-            return (scan(probes, at), None);
-        }
-        let c = c.as_ivec3();
-        let outside = (IVec3::ZERO - c).max(c - self.last).max(IVec3::ZERO);
-        let farthest = c.abs().max((c - self.last).abs());
-        let (first, last) = (outside.max_element(), farthest.max_element());
         let mut near = EMPTY;
-        let mut work = 0;
-        for r in first..=last {
-            work += self.shell(c, r, |run| {
-                for &i in run {
-                    offer(
-                        &mut near,
-                        probes[i as usize].position.distance_squared(at),
-                        i as usize,
-                    );
-                }
-            });
-            if work > self.order.len() {
-                return (scan(probes, at), None);
-            }
-            // A hair under `r` cubes, so rounding in the keys never stops the walk a shell early.
-            let reach = (r as f32 - 1.0e-3).max(0.0) * self.cell;
-            if near[FOUND - 1].0 < reach * reach {
-                break;
-            }
-        }
-        (near, Some(work))
-    }
-
-    fn shell(&self, c: IVec3, r: i32, mut f: impl FnMut(&[u32])) -> usize {
-        let span = |a: i32, last: i32| (a - r).max(0)..=(a + r).min(last);
         let mut looked = 0;
-        for z in span(c.z, self.last.z) {
-            for y in span(c.y, self.last.y) {
-                let inner = (z - c.z).abs() < r && (y - c.y).abs() < r;
-                let (mut x, end) = span(c.x, self.last.x).into_inner();
-                while x <= end {
-                    if inner && (x - c.x).abs() < r {
-                        x = c.x + r;
-                        continue;
+        let mut waiting = [(0.0f32, 0u32); DEEP];
+        let mut left = 1;
+        while left > 0 {
+            left -= 1;
+            let (mut from, mut k) = waiting[left];
+            // One as far as the worst may hold a lower index.
+            while from <= near[FOUND - 1].0 {
+                let node = &self.nodes[k as usize];
+                if node.high == 0 {
+                    for &i in &self.order[node.start as usize..node.end as usize] {
+                        let d = probes[i as usize].position.distance_squared(at);
+                        offer(&mut near, d, i as usize);
+                        looked += 1;
                     }
-                    looked += 1;
-                    if let Some(&(start, len)) = self.cells.get(&IVec3::new(x, y, z)) {
-                        f(&self.order[start as usize..(start + len) as usize]);
-                    }
-                    x += 1;
+                    break;
                 }
+                let [a, b] =
+                    [k + 1, node.high].map(|c| (self.nodes[c as usize].distance_squared(at), c));
+                let (near_half, far_half) = if b.0 < a.0 { (b, a) } else { (a, b) };
+                waiting[left] = far_half;
+                left += 1;
+                (from, k) = near_half;
             }
         }
-        looked
+        (near, Some(looked))
     }
+}
+
+fn split(probes: &[Probe], order: &mut [u32], start: usize, nodes: &mut Vec<Node>) {
+    let at = |i: u32| probes[i as usize].position;
+    let (lo, hi) = (order.iter()).fold((Vec3::MAX, Vec3::MIN), |(lo, hi), &i| {
+        (lo.min(at(i)), hi.max(at(i)))
+    });
+    let own = nodes.len();
+    nodes.push(Node {
+        lo,
+        hi,
+        start: start as u32,
+        end: (start + order.len()) as u32,
+        high: 0,
+    });
+    if order.len() <= LEAF {
+        return;
+    }
+    let axis = (hi - lo).max_position();
+    let half = order.len() / 2;
+    order.select_nth_unstable_by(half, |&a, &b| {
+        at(a)[axis].total_cmp(&at(b)[axis]).then(a.cmp(&b))
+    });
+    let (low, high) = order.split_at_mut(half);
+    split(probes, low, start, nodes);
+    nodes[own].high = nodes.len() as u32;
+    split(probes, high, start + half, nodes);
 }
 
 const EMPTY: Nearest = [(f32::INFINITY, usize::MAX); FOUND];
@@ -144,22 +147,6 @@ fn offer(near: &mut Nearest, d: f32, i: usize) {
         at -= 1;
     }
     near[at] = (d, i);
-}
-
-/// About `PER_CELL` probes a cube over the axes the set spreads along; a flat set's zero
-/// cube would grid it in millimetres.
-fn cell_size(extent: Vec3, count: usize) -> f32 {
-    let mut e = extent.to_array();
-    e.sort_by(|a, b| b.total_cmp(a));
-    let per = PER_CELL / count as f32;
-    let cube = (e[0] * e[1] * e[2] * per).cbrt();
-    let square = (e[0] * e[1] * per).sqrt();
-    let cell = match () {
-        _ if cube > 0.0 && e[2] >= cube => cube,
-        _ if square > 0.0 && e[1] >= square => square,
-        _ => e[0] * per,
-    };
-    cell.max(1.0e-3)
 }
 
 #[cfg(test)]

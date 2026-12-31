@@ -16,6 +16,7 @@ mod bake;
 mod bounds;
 #[cfg(test)]
 mod bounds_tests;
+mod cores;
 mod flood;
 mod grid;
 mod links;

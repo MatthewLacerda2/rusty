@@ -14,7 +14,7 @@ pub(super) const STEPS: f32 = 8.0;
 pub(super) const MOST: u16 = 0x1fff;
 pub(super) const OPEN: u16 = 0x8000;
 
-/// The air worth a space, stored in blocks; a block with none is not stored.
+/// The air worth a space; a block with none is not stored.
 pub(super) struct Air {
     pub columns: Columns,
     /// Per column, the cell under which the air is enclosed.
@@ -22,8 +22,24 @@ pub(super) struct Air {
     grid: [usize; 3],
     table: Vec<u32>,
     pub blocks: Vec<u32>,
+    corners: Vec<[u32; 3]>,
     /// Per cell, its clearance and marks; 0 with no air worth a space.
     pub clear: Vec<AtomicU16>,
+}
+
+impl Clone for Air {
+    fn clone(&self) -> Self {
+        let marks = self.clear.iter().map(|c| c.load(Relaxed));
+        Self {
+            columns: self.columns.clone(),
+            lid: self.lid.clone(),
+            grid: self.grid,
+            table: self.table.clone(),
+            blocks: self.blocks.clone(),
+            corners: self.corners.clone(),
+            clear: marks.map(AtomicU16::new).collect(),
+        }
+    }
 }
 
 impl Air {
@@ -49,12 +65,19 @@ impl Air {
             *slot = blocks.len() as u32;
             blocks.push(key as u32);
         }
+        let corners = (blocks.iter())
+            .map(|&key| {
+                let (x, rest) = (key as usize % grid[0], key as usize / grid[0]);
+                [x, rest / grid[2], rest % grid[2]].map(|v| (v * SIDE) as u32)
+            })
+            .collect();
         Self {
             columns,
             lid,
             grid,
             table,
             blocks,
+            corners,
             clear: Vec::new(),
         }
     }
@@ -91,14 +114,25 @@ impl Air {
     }
 
     pub fn corner(&self, block: usize) -> [usize; 3] {
-        let key = self.blocks[block] as usize;
-        let (x, rest) = (key % self.grid[0], key / self.grid[0]);
-        [x, rest / self.grid[2], rest % self.grid[2]].map(|v| v * SIDE)
+        self.corners[block].map(|v| v as usize)
     }
 
     pub fn place(&self, cell: usize) -> [usize; 3] {
         let ([x, y, z], i) = (self.corner(cell / CELLS), cell % CELLS);
         [x + i % SIDE, y + i / SIDE / SIDE, z + i / SIDE % SIDE]
+    }
+
+    /// Of an [`Air::inner`] cell.
+    pub fn within(cell: usize, [x, y, z]: [i32; 3]) -> usize {
+        cell.wrapping_add_signed((x + (z + y * SIDE as i32) * SIDE as i32) as isize)
+    }
+
+    /// All 26 neighbours in its block.
+    pub fn inner(cell: usize) -> bool {
+        let i = cell % CELLS;
+        [i % SIDE, i / SIDE % SIDE, i / SIDE / SIDE]
+            .iter()
+            .all(|&v| v > 0 && v + 1 < SIDE)
     }
 
     /// The stored cell at a place, off the grid none.

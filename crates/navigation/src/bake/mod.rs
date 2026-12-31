@@ -141,13 +141,25 @@ impl SpanGrid {
         region: CellRect,
         lap: rebuild::Lap,
     ) {
+        let cols = self.raw_columns(solids, (obstacles, modifiers), region, lap);
+        self.splice(region, &cols);
+        lap(Phase::Carve);
+    }
+
+    /// What [`SpanGrid::rebuild_raw`] writes over `region`.
+    fn raw_columns(
+        &self,
+        solids: impl IntoIterator<Item = impl std::borrow::Borrow<raster::Solids>>,
+        (obstacles, modifiers): (&[&ObstacleVolume], &[&ModifierVolume]),
+        region: CellRect,
+        lap: rebuild::Lap,
+    ) -> Columns {
         let solids = raster::rasterize(self, solids, region);
         let mut cols = self.build_columns(&solids, region);
         lap(Phase::Raster);
         carve::carve(self, &mut cols, region, obstacles);
         modifiers::apply(self, &mut cols, region, modifiers);
-        self.splice(region, &cols);
-        lap(Phase::Carve);
+        cols
     }
 }
 

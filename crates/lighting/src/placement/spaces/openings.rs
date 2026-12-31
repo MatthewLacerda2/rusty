@@ -1,6 +1,8 @@
+use std::sync::Mutex;
+
 use glam::{Vec2, Vec3, Vec3Swizzles};
 
-use super::air::{Air, STEPS};
+use super::air::{Air, CELLS, STEPS};
 use super::cut::NONE;
 use super::space::middle;
 use rusty_core::collections::Map;
@@ -21,16 +23,27 @@ const TURNS: usize = 32;
 
 /// Two doors between the same rooms are two openings.
 pub(super) fn between(air: &Air, label: &[u32]) -> Vec<Opening> {
-    let mut faces: Vec<(u32, u32, u32)> = Vec::new();
-    for (cell, &own) in label.iter().enumerate().filter(|l| *l.1 != NONE) {
-        for n in air.beside(cell).into_iter().flatten() {
-            if label[n] != NONE && label[n] > own {
-                faces.push((own, label[n], cell as u32));
+    let all = Mutex::new(Vec::new());
+    let blocks = label.chunks(CELLS).enumerate();
+    super::share(blocks.collect(), |(block, own): (usize, &[u32])| {
+        let mut faces: Vec<(u32, u32, u32)> = Vec::new();
+        for (k, &own) in own.iter().enumerate().filter(|l| *l.1 != NONE) {
+            let cell = block * CELLS + k;
+            for n in air.beside(cell).into_iter().flatten() {
+                if label[n] != NONE && label[n] > own {
+                    faces.push((own, label[n], cell as u32));
+                }
             }
         }
-    }
-    faces.sort_unstable();
-    faces.dedup();
+        faces.sort_unstable();
+        faces.dedup();
+        all.lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .append(&mut faces);
+    });
+    let mut faces = all.into_inner().unwrap_or_else(|e| e.into_inner());
+    // Merges the sorted parts.
+    faces.sort();
     let mut out = Vec::new();
     for pair in faces.chunk_by(|a, b| (a.0, a.1) == (b.0, b.1)) {
         let of = [pair[0].0 as usize, pair[0].1 as usize];
