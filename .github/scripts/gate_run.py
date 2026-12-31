@@ -60,7 +60,7 @@ class Recipes:
     seed: str  # the gates' proptest seed
     lint_clippy: list[str]  # the clippy recipe's `tools/lint` line
     hint: str  # the `test` recipe's missing-nextest line
-    dev_shards: list[str]  # the `test` recipe's `--partition` values for the `dev` suite
+    shards: dict[str, str]  # each partitioned part's `--partition` value in the `test` recipe
     heavy: list[str]  # `HEAVY_GATES`, in order
     parts: list[str]  # `TEST_PARTS`, in order
 
@@ -70,11 +70,14 @@ def recipes(makefile: str, ci_yml: str) -> Recipes:
     seed = re.search(r"^  PROPTEST_RNG_SEED: .* '(\d+)' ", ci_yml, re.M)[1]
     lint = next(c for c in gate_mirror.makefile_gates(makefile)["clippy"] if LINT + "Cargo.toml" in c)
     hint = re.search(r'echo "(test: cargo-nextest is not installed[^"]*)"', makefile)[1]
-    dev = [c.split() for c in gate_mirror.makefile_gates(makefile)["test"] if "--features dev" in c and "--partition" in c]
-    shards = [c[c.index("--partition") + 1] for c in dev]
+    shards = {}
+    for c in (c.split() for c in gate_mirror.makefile_gates(makefile)["test"] if "--partition" in c):
+        value = c[c.index("--partition") + 1]
+        k = value.removeprefix("count:").split("/")[0]
+        shards[("dev" if "--features" in c else "default") + k] = value
     listed = dict(re.findall(r"^([A-Z_]+) := (.*)$", makefile, flags=re.M))
     return Recipes(suite[suite.index("-E") + 1], seed, shlex.split(lint), hint, shards,
-                   listed["HEAVY_GATES"].split(), listed["TEST_PARTS"].split())
+                   listed["HEAVY_GATES"].split(), gate_mirror.test_parts(makefile))
 
 
 def current() -> Recipes:
@@ -105,9 +108,12 @@ def test_steps(p: Plan, r: Recipes) -> list[tuple[str, list[list[str]]]]:
     tests = picked(p)
     if not tests:
         return []
-    out = [("test-default", [[*NEXTEST, "-E", f"({r.suite}) & ({tests})"]])]
-    out += [(f"test-{part}", [[*NEXTEST, "--features", "dev", "--partition", shard, "-E", tests]])
-            for part, shard in zip((x for x in r.parts if x.startswith("dev")), r.dev_shards)]
+    out = []
+    for part, shard in r.shards.items():
+        dev = part.startswith("dev")
+        features = ["--features", "dev"] if dev else []
+        chosen = tests if dev else f"({r.suite}) & ({tests})"
+        out.append((f"test-{part}", [[*NEXTEST, *features, "--partition", shard, "-E", chosen]]))
     if p.crates:
         out.append(("test-doc", [DOCTEST, [*DOCTEST, "--features", "dev"]]))
     return out

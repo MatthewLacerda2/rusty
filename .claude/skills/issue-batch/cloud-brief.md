@@ -77,7 +77,7 @@ nothing to wait for.
   the refusal names each missing gate and its command. **Commit before the gates**:
   a gate run on uncommitted edits stamps nothing usable. A later commit voids only
   what it can break, and the command then ends in `ARGS=--since=<sha>` (for the
-  `dev` test parts, all eight); a merge of
+  test parts of a suite, all of them); a merge of
   `main` with no hand edit voids nothing (*Update once, last*). A refusal is never a
   reason to stand down: run each command it prints, one call apiece, and ready again.
 - For a proof run on a draft, dispatch the workflow on the branch instead of
@@ -169,14 +169,14 @@ What cloud coders' run logs taught; each one cost a coder real time.
   `make gates STEP=<step>` in a call of its own, so every result comes back in the
   call that ran it. Each passing step stamps itself for the ready hook. A step is
   `quick-gates` (seconds), `clippy`, `doc`, `test-<part>` (the Makefile's
-  `TEST_PARTS`: `default`, `dev1` to `dev8` and `doc`), `fuzz-check` or `deny`; a
+  `TEST_PARTS`: `default<k>`, `dev<k>` and `doc`), `fuzz-check` or `deny`; a
   plan that cannot place a change lists every one, and runs them as `make quick-gates`,
   `make clippy`, `make doc`, `make test PART=<part>`, `make fuzz-check` and
   `make deny` would.
   On a cold `target/`, warm the test builds in calls of their own first:
   `cargo nextest run --locked --no-run`, then the same with `--features dev`.
-  A red CI shard `build-test (dev, k/4)` is parts `dev<k>` and `dev<k+4>`
-  (`make test PART=<part>`). A part that warns it took over 420 s gets a line in the PR.
+  A red CI shard `build-test (dev, k/4)` is every fourth `dev` part from `dev<k>`
+  (`dev<k>`, `dev<k+4>`, …: `make test PART=<part>`). A part that warns it took over 420 s gets a line in the PR.
   After an edit, one call per step is enough.
 - **Edit and test one crate with `make loop`**, not a bare `cargo nextest run`:
   `make loop CRATE=rusty-render ARGS='--features dev <filter>'` rebuilds after an edit

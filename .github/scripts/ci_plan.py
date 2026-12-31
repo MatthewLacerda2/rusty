@@ -73,9 +73,10 @@ def outputs(paths: list[str], p: Plan, names: list[str], r: gate_run.Recipes) ->
     if p.fallback:
         return whole(p.fallback)
     filters = {name: cmds[0][cmds[0].index("-E") + 1] for name, cmds in gate_run.test_steps(p, r) if name != "test-doc"}
-    dev = next((f for name, f in filters.items() if name != "test-default"), "")
+    default, dev = (next((f for name, f in filters.items() if name.startswith(f"test-{suite}")), "")
+                    for suite in ("default", "dev"))
     return {"line": planned.line(paths, bool(filters)), "engine": "true" if filters else "false",
-            "default": filters.get("test-default", ""), "dev": dev, "doctests": "true" if p.crates else "false",
+            "default": default, "dev": dev, "doctests": "true" if p.crates else "false",
             "report": report(p, names)}
 
 

@@ -1,4 +1,4 @@
-"""A narrowed `dev` shard holds other tests than the full run's (#3335): the shards count as one set."""
+"""A narrowed shard holds other tests than the full run's (#3335): a suite's shards count as one set."""
 
 from __future__ import annotations
 
@@ -46,6 +46,15 @@ class Shards(unittest.TestCase):
         self.assertEqual(missing(DEV, full(B), asked), [])
         self.assertEqual(missing(DEV, {**full(A), **narrow(A)}, asked), [])
         self.assertEqual(missing(DEV, {"gates": (A, True), **narrow(A)}, asked), [])
+
+    def test_the_default_suites_parts_are_a_set_of_their_own(self):
+        defaults = ["test-default1", "test-default2"]
+        asked_all = lambda sha: {A: {*defaults, *DEV}, B: set(), HEAD: set()}.get(sha)
+        stamps = {**full(A, defaults), **full(HEAD, defaults[1:]), **narrow(A, defaults[:1])}
+        gaps = missing(defaults, stamps, asked_all)
+        self.assertEqual([(gate, since) for gate, why, since in gaps], [("test-default2", A)])
+        self.assertIn("the `default` parts are one set", gaps[0][1])
+        self.assertEqual(missing([*defaults, *DEV], {**full(HEAD), **stamps, **narrow(A, defaults)}, asked_all), [])
 
     def test_narrowed_runs_since_two_commits_are_no_set(self):
         stamps = {**full(A), **narrow(A, DEV[:4]), **narrow(B, DEV[4:])}

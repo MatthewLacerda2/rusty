@@ -113,7 +113,7 @@ def lap(name: str) -> None:
     if name.startswith("test-") and now - since > PART_LIMIT:
         print(f"warning: {name} took over {PART_LIMIT}s: each part of `make test` has to fit one cloud tool "
               "call of ten minutes (cloud-brief.md, *The container*). If the build was warm, split the "
-              "parts further (`TEST_PARTS` in the Makefile).")
+              "parts further (`DEFAULT_SPLIT`, `DEV_SPLIT` in the Makefile).")
 
 
 def cache_part() -> str:

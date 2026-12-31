@@ -24,7 +24,7 @@ A gate that runs locally but not in CI is a false green on every pull request, s
   job whose one-line `- { …, shard: k/n }` entries it read complete. A split
   whose matrix it cannot read is flagged, never passed.
 
-- a suite `make test` runs in parts (`PART=dev1` .. `dev8`, #2781) nests in CI's
+- a suite `make test` runs in parts (`PART=dev1`, `dev2`, …, #2781) nests in CI's
   split of it (`local_split_gaps`): its `--partition count:k/n` runs list each `k`
   of `1..n` once, and `n` is a multiple of the shard count `m` of CI's split of the
   same command. `count:` deals tests out in turn, so CI's shard `j/m` is exactly the
@@ -73,7 +73,7 @@ def makefile_gates(text: str) -> dict[str, list[str]]:
             recipes[target].append(line.strip())
         elif line and not line.startswith("#"):
             target = None
-    expand = lambda cmd: re.sub(r"\$\((\w+)\)", lambda m: variables.get(m[1], m[0]), cmd)
+    expand = lambda cmd: unroll(re.sub(r"\$\((\w+)\)", lambda m: variables.get(m[1], m[0]), cmd))
     gates = {}
     for gate in expand(variables["GATES"]).split():
         # `cmd || { …failure hint… }`: the hint is what a red gate prints, not
@@ -87,6 +87,22 @@ def makefile_gates(text: str) -> dict[str, list[str]]:
         # hook; it checks nothing, so CI owes no step for it.
         gates[gate] = [c for c in commands if not c.startswith("command -v ") and not STAMP.match(c)]
     return gates
+
+
+#: A recipe's counted loop, one run per part: `for k in $$(seq N); do …; done;`.
+LOOP = re.compile(r"for (\w+) in \$\$\(seq (\d+)\); do (.*?); done;")
+
+
+def unroll(line: str) -> str:
+    """A recipe line with each counted loop written out, `$$k` as its number."""
+    return LOOP.sub(lambda m: " ".join(m[3].replace(f"$${m[1]}", str(k)) + ";"
+                                       for k in range(1, int(m[2]) + 1)), line)
+
+
+def test_parts(makefile: str) -> list[str]:
+    """`TEST_PARTS`' names, from the counts the Makefile writes once."""
+    split = {name: int(n) for name, n in re.findall(r"^(DEFAULT|DEV)_SPLIT := (\d+)$", makefile, re.M)}
+    return [f"{suite.lower()}{k}" for suite in ("DEFAULT", "DEV") for k in range(1, split[suite] + 1)] + ["doc"]
 
 
 #: The stamp a gate writes when it passes (`gate_stamp.py`): bookkeeping for the

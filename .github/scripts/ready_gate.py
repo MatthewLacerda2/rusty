@@ -183,7 +183,7 @@ def command(gate: str, since: str | None = None) -> str:
 def missing(needed: list[str], stamps: dict[str, tuple | None], asked: Asked) -> list[tuple[str, str, str | None]]:
     """(gate, why, since) for each command still to run before the stamps hold at `HEAD`;
     `since` is the full run a narrowed one starts from. A gate is one set, except `make
-    test`'s `dev` parts: they are one together (`shards`)."""
+    test`'s parts of one suite: they are one together (`suites`)."""
     def holds(sha: str, gate: str) -> bool:
         since = asked(sha)
         return since is not None and gate not in since
@@ -224,22 +224,25 @@ def missing(needed: list[str], stamps: dict[str, tuple | None], asked: Asked) ->
         since = min(anchors, key=lambda sha: len(unrun(sha)))
         why = f"stamped at {since[:10]}, and the commits since can break it"
         if len(group) > 1:
-            why = f"the `dev` parts are one set, and the commits since {since[:10]} can break them"
+            suite = group[0].removeprefix("test-").rstrip("0123456789")
+            why = f"the `{suite}` parts are one set, and the commits since {since[:10]} can break them"
         return [stale(g, full(g)) for g in unrun(since)] + [(g, why, since) for g in narrowed(group, since)]
 
-    together = shards(needed)
-    groups = [together] if together else []
+    groups = suites(needed)
+    together = [gate for group in groups for gate in group]
     groups += [[gate] for gate in needed if gate not in together]
     gaps = [gap for group in groups for gap in judge(group)]
     return sorted(gaps, key=lambda gap: needed.index(gap[0]))
 
 
-def shards(needed: list[str]) -> list[str]:
-    """The `dev` parts of `make test`. nextest numbers a `--partition` after the filter,
-    and a narrowed run has its own, so its shard `k` holds other tests than a full run's:
-    only all of them since one commit cover what that commit's successors can break, on
-    top of each shard's full run there (or one that holds at `HEAD`)."""
-    return [gate for gate in needed if gate.startswith("test-dev")]
+def suites(needed: list[str]) -> list[list[str]]:
+    """The parts of `make test`, one group per partitioned suite. nextest numbers a
+    `--partition` after the filter, and a narrowed run has its own, so its shard `k`
+    holds other tests than a full run's: only all of a suite's since one commit cover
+    what that commit's successors can break, on top of each shard's full run there (or
+    one that holds at `HEAD`)."""
+    groups = [[gate for gate in needed if gate.startswith(f"test-{suite}")] for suite in ("default", "dev")]
+    return [group for group in groups if group]
 
 
 def refusal(head: str, gaps: list[tuple[str, str, str | None]]) -> str:
