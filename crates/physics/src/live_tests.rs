@@ -1,5 +1,6 @@
 use glam::Vec3;
 
+use super::writes::Frozen;
 use super::PhysicsWorld;
 use rusty_components::{ColliderComponent, ColliderShape, RigidBodyComponent};
 use rusty_scene::create::defaults::{default_collider, default_rigidbody};
@@ -43,13 +44,13 @@ fn a_rigidbody_mass_is_the_body_mass_whatever_its_size() {
     // An impulse of 10 N·s through the centre adds 2 m/s and no spin.
     let centre = scene.world.transform(small).unwrap().position;
     let (dv, dw) = world
-        .impulse_response(small, Vec3::X * 10.0, centre)
+        .impulse_response(small, (Vec3::X * 10.0, centre), Frozen::default())
         .unwrap();
     assert!(dv.abs_diff_eq(Vec3::X * 2.0, 1e-4), "{dv}");
     assert!(dw.length() < 1e-4, "{dw}");
     // Pushed +X above the centre, it spins about -Z (top forward).
     let (_, dw) = world
-        .impulse_response(small, Vec3::X, centre + Vec3::Y * 0.05)
+        .impulse_response(small, (Vec3::X, centre + Vec3::Y * 0.05), Frozen::default())
         .unwrap();
     assert!(dw.z < 0.0 && dw.x.abs() < 1e-4 && dw.y.abs() < 1e-4, "{dw}");
 }

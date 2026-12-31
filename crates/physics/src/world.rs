@@ -147,6 +147,9 @@ impl PhysicsWorld {
                 body.set_linear_damping(snap.damping.linear);
                 body.set_angular_damping(snap.damping.angular);
             }
+            if !snap.frozen.held_by(body) {
+                snap.frozen.hold(body);
+            }
             if body.gravity_scale() != scale {
                 // A full wake: rapier's setter only clears the sleep flag, so a
                 // weightless sleeper would doze off again.

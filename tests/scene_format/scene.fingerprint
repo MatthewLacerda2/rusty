@@ -486,6 +486,10 @@ scene.entities[].mesh.skeleton.bodies{}.rigidbody.angular_velocity: tuple(3)
 scene.entities[].mesh.skeleton.bodies{}.rigidbody.angular_velocity[]: f32
 scene.entities[].mesh.skeleton.bodies{}.rigidbody.collision_detection: enum Discrete|Continuous
 scene.entities[].mesh.skeleton.bodies{}.rigidbody.drag: f32
+scene.entities[].mesh.skeleton.bodies{}.rigidbody.freeze_position: tuple(3)
+scene.entities[].mesh.skeleton.bodies{}.rigidbody.freeze_position[]: bool
+scene.entities[].mesh.skeleton.bodies{}.rigidbody.freeze_rotation: tuple(3)
+scene.entities[].mesh.skeleton.bodies{}.rigidbody.freeze_rotation[]: bool
 scene.entities[].mesh.skeleton.bodies{}.rigidbody.is_kinematic: bool
 scene.entities[].mesh.skeleton.bodies{}.rigidbody.mass: f32
 scene.entities[].mesh.skeleton.bodies{}.rigidbody.use_gravity: bool
@@ -851,6 +855,10 @@ scene.entities[].rigidbody.angular_velocity: tuple(3)
 scene.entities[].rigidbody.angular_velocity[]: f32
 scene.entities[].rigidbody.collision_detection: enum Discrete|Continuous
 scene.entities[].rigidbody.drag: f32
+scene.entities[].rigidbody.freeze_position: tuple(3)
+scene.entities[].rigidbody.freeze_position[]: bool
+scene.entities[].rigidbody.freeze_rotation: tuple(3)
+scene.entities[].rigidbody.freeze_rotation[]: bool
 scene.entities[].rigidbody.is_kinematic: bool
 scene.entities[].rigidbody.mass: f32
 scene.entities[].rigidbody.use_gravity: bool

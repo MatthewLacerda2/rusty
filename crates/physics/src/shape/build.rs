@@ -11,7 +11,7 @@ use rusty_scene::Scene;
 use super::mesh::{build_mesh_shape, MeshFit, Skip};
 use crate::compound::world_pose;
 use crate::contact;
-use crate::writes::Damping;
+use crate::writes::{Damping, Frozen};
 
 pub(crate) enum BodyClass {
     Static,
@@ -102,18 +102,22 @@ pub(crate) struct BodyInputs {
     pub use_gravity: bool,
     pub collision_detection: CollisionDetection,
     pub damping: Damping,
+    pub frozen: Frozen,
 }
 
 pub(crate) fn body_inputs(world: &World, id: u32) -> BodyInputs {
     let rb = world.rigidbody(id);
     let rb = rb.as_deref();
+    let frozen = Frozen::of(rb);
+    let (velocity, angular_velocity) = frozen.velocity(rb);
     BodyInputs {
         class: class_of(world, id),
-        velocity: rb.map(|r| r.velocity).unwrap_or(Vec3::ZERO),
-        angular_velocity: rb.map(|r| r.angular_velocity).unwrap_or(Vec3::ZERO),
+        velocity,
+        angular_velocity,
         use_gravity: rb.is_none_or(|r| r.use_gravity),
         collision_detection: rb.map(|r| r.collision_detection).unwrap_or_default(),
         damping: Damping::of(rb),
+        frozen,
     }
 }
 
@@ -127,6 +131,7 @@ pub(crate) struct EntityBodyState {
     pub use_gravity: bool,
     pub ccd_enabled: bool,
     pub damping: Damping,
+    pub frozen: Frozen,
 }
 
 pub(crate) fn body_state(scene: &Scene, id: u32) -> Option<EntityBodyState> {
@@ -139,16 +144,19 @@ pub(crate) fn body_state(scene: &Scene, id: u32) -> Option<EntityBodyState> {
     // they always have a Rigidbody.
     let use_gravity = rb.is_some_and(|r| r.use_gravity);
     let collision_detection = rb.map(|r| r.collision_detection).unwrap_or_default();
+    let frozen = Frozen::of(rb);
+    let (vel, angular_velocity) = frozen.velocity(rb);
     Some(EntityBodyState {
         pos: pose.pos,
         rot: pose.rot,
-        vel: rb.map(|r| r.velocity).unwrap_or(Vec3::ZERO),
-        angular_velocity: rb.map(|r| r.angular_velocity).unwrap_or(Vec3::ZERO),
+        vel,
+        angular_velocity,
         kinematic: matches!(class, BodyClass::Kinematic),
         is_static: matches!(class, BodyClass::Static),
         use_gravity,
         ccd_enabled: ccd_enabled(collision_detection),
         damping: Damping::of(rb),
+        frozen,
     })
 }
 

@@ -1,7 +1,7 @@
 use crate::inspector::components::card::remove_component;
 use crate::widgets::DragRange;
 use egui_phosphor::regular as icon;
-use glam::Vec3;
+use glam::{BVec3, Vec3};
 use rusty_edit::authoring::ComponentKind;
 
 use crate::inspector::components::card::component_card;
@@ -60,6 +60,29 @@ fn draw_rb_drag(
     });
 }
 
+/// A Freeze row: an X, Y and Z box (Unity's *Constraints*), routed through the shared op.
+fn draw_rb_freeze(
+    ui: &mut egui::Ui,
+    world: &mut rusty_ecs::World,
+    id: u32,
+    (label, axes): (&str, BVec3),
+    op: fn(&mut rusty_scene::RigidBodyComponent, BVec3),
+) {
+    ui.horizontal(|ui| {
+        ui.label(label);
+        let mut on: [bool; 3] = axes.into();
+        let mut changed = false;
+        for (axis, on) in ["X", "Y", "Z"].into_iter().zip(&mut on) {
+            changed |= ui.checkbox(on, axis).changed();
+        }
+        if changed {
+            if let Some(mut r) = world.rigidbody_mut(id) {
+                op(&mut r, BVec3::from(on));
+            }
+        }
+    });
+}
+
 /// The Drag and Angular Drag rows.
 fn draw_rb_drags(
     ui: &mut egui::Ui,
@@ -108,6 +131,10 @@ pub fn draw_rigidbody(ui: &mut egui::Ui, world: &mut rusty_ecs::World, id: u32) 
         draw_rb_velocity(ui, world, id, rb.velocity);
         draw_rb_angular_velocity(ui, world, id, rb.angular_velocity);
         draw_rb_collision_detection(ui, world, id, rb.collision_detection);
+        let set = rigidbody_ops::set_freeze_position;
+        draw_rb_freeze(ui, world, id, ("Freeze Position", rb.freeze_position), set);
+        let set = rigidbody_ops::set_freeze_rotation;
+        draw_rb_freeze(ui, world, id, ("Freeze Rotation", rb.freeze_rotation), set);
     });
     if remove {
         remove_component(world, id, ComponentKind::RigidBody);

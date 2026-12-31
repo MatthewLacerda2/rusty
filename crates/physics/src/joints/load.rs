@@ -4,7 +4,7 @@
 //! it on a world joint): a weight welded a metre off its pivot reads zero, since gravity
 //! makes no torque about the weight's own centre.
 
-use glam::{Mat3, Quat, Vec3};
+use glam::{BVec3, Mat3, Quat, Vec3};
 use rapier3d::prelude::*;
 
 use crate::events::collision::VelocitySnapshot;
@@ -39,6 +39,15 @@ pub(super) fn anchor_torque(joint: &ImpulseJoint, bodies: &RigidBodySet) -> Vec3
     rows.iter().map(|r| r.torque * r.impulse).sum()
 }
 
+fn frozen(rb: &RigidBody) -> BVec3 {
+    let locked = rb.locked_axes();
+    BVec3::new(
+        locked.contains(LockedAxes::TRANSLATION_LOCKED_X),
+        locked.contains(LockedAxes::TRANSLATION_LOCKED_Y),
+        locked.contains(LockedAxes::TRANSLATION_LOCKED_Z),
+    )
+}
+
 pub(super) fn step_load(
     joint: &ImpulseJoint,
     bodies: &RigidBodySet,
@@ -51,7 +60,8 @@ pub(super) fn step_load(
     };
     let surplus = |h: RigidBodyHandle, rb: &RigidBody| match pre.get(&h) {
         Some(v) if rb.is_dynamic() && !rb.is_sleeping() => {
-            let free = v.lin + gravity * rb.gravity_scale() * dt;
+            let pull = Vec3::select(frozen(rb), Vec3::ZERO, gravity);
+            let free = v.lin + pull * rb.gravity_scale() * dt;
             (rb.linvel() - free, rb.angvel() - v.ang)
         }
         _ => (Vec3::ZERO, Vec3::ZERO),

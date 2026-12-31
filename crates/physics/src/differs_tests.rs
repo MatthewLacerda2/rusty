@@ -9,7 +9,7 @@ use super::live::body_type;
 use super::material::{combine_rule, material_differs};
 use super::shape::build::{gravity_scale, EntityBodyState};
 use super::world::state_differs;
-use super::writes::Damping;
+use super::writes::{Damping, Frozen};
 use rusty_components::{CombineMode, PhysicsMaterial};
 
 fn snap(edit: impl FnOnce(&mut EntityBodyState)) -> EntityBodyState {
@@ -26,6 +26,7 @@ fn snap(edit: impl FnOnce(&mut EntityBodyState)) -> EntityBodyState {
             linear: 0.0,
             angular: 0.05,
         },
+        frozen: Frozen::default(),
     };
     edit(&mut s);
     s
@@ -57,9 +58,11 @@ fn each_body_field_alone_flips_state_differs() {
             "a body holding its snapshot"
         );
     }
-    let dynamic: [fn(&mut EntityBodyState); 8] = [
+    let dynamic: [fn(&mut EntityBodyState); 10] = [
         |s| s.damping.linear = 1.0,
         |s| s.damping.angular = 0.0,
+        |s| s.frozen.position.y = true,
+        |s| s.frozen.rotation.z = true,
         |s| s.vel = Vec3::Z,
         |s| s.angular_velocity = Vec3::Z,
         |s| s.use_gravity = false,

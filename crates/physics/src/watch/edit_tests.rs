@@ -1,4 +1,4 @@
-use glam::Vec3;
+use glam::{BVec3, Vec3};
 use proptest::prelude::*;
 
 use rusty_components::{
@@ -19,6 +19,7 @@ pub enum Phys {
     NoBody,
     Velocity(i8),
     Mass(u8),
+    Freeze(u8),
     Character(u8),
     NoCharacter,
     Joint(Option<usize>),
@@ -37,6 +38,7 @@ pub fn phys() -> impl Strategy<Value = Phys> {
         1 => Just(Phys::NoBody),
         2 => any::<i8>().prop_map(Phys::Velocity),
         1 => (1u8..4).prop_map(Phys::Mass),
+        1 => (0u8..64).prop_map(Phys::Freeze),
         1 => (1u8..4).prop_map(Phys::Character),
         1 => Just(Phys::NoCharacter),
         1 => proptest::option::of(0usize..10).prop_map(Phys::Joint),
@@ -87,6 +89,13 @@ pub fn edit_one(w: &mut World, e: u32, edit: &Phys) {
         Phys::Mass(m) => w
             .rigidbody_mut(e)
             .map(|mut rb| rb.mass = f32::from(m))
+            .is_some(),
+        Phys::Freeze(bits) => w
+            .rigidbody_mut(e)
+            .map(|mut rb| {
+                let axes = |b: u8| BVec3::new(b & 1 > 0, b & 2 > 0, b & 4 > 0);
+                (rb.freeze_position, rb.freeze_rotation) = (axes(bits), axes(bits >> 3));
+            })
             .is_some(),
         Phys::Character(h) => {
             let cc = CharacterControllerComponent {
