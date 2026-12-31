@@ -2493,8 +2493,8 @@ SCOPE='crates/physics/src/**'`), made by hand. One way in:
 
 Why this shape: mutation is a signal, and a per-PR job held runners the merge
 queue was waiting on for a report that could not change whether anything merged.
-Whoever writes tricky mechanism asks for exactly that code to be mutated, on the
-pull request that wrote it, where someone will act on the answer. A scheduled sweep
+The orchestrator or the operator asks, for a small piece of code where a wrong result
+costs most, and acts on the answer; a coder never asks. A scheduled sweep
 of the whole sim held hundreds of runner-hours a week on the runners the gating CI
 needs, never finished, and no survivor follow-up ever came from its report, so it
 was retired (`test_on_request_only.py`, in `make scripts`, fails on any workflow
