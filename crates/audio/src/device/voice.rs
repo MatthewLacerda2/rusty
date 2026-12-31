@@ -1,12 +1,14 @@
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 
+use glam::Vec3;
 use kira::info::Info;
 use kira::sound::{Sound, SoundData};
 use kira::Frame;
 
 pub use super::control::VoiceControl;
 use super::decode::CachedClip;
+use super::hrtf::{Head, HeadSet};
 use super::lowpass::LowPass;
 
 pub fn mix_frame(frame: &[f32], pan: f32, spatial_blend: f32) -> (f32, f32) {
@@ -26,11 +28,10 @@ pub fn mix_frame(frame: &[f32], pan: f32, spatial_blend: f32) -> (f32, f32) {
     (l * left_gain, r * right_gain)
 }
 
-/// Seconds: the time constant a voice's glided parameters, and a rack's, follow with.
+/// Seconds: the glide's time constant, a rack's too.
 pub const SMOOTHING: f64 = 0.010;
 
-/// Within this a glide lands, so a settled voice plays its values bit for bit
-/// (−120 dB on a unit gain).
+/// A settled voice then plays bit for bit.
 const SNAP: f32 = 1e-6;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -40,6 +41,9 @@ struct Glide {
     blend: f32,
     low_pass: f32,
     doppler: f32,
+    direction: Vec3,
+    /// The ears' share against the pan.
+    wet: f32,
 }
 
 impl Glide {
@@ -50,10 +54,13 @@ impl Glide {
             (&mut self.blend, target.blend),
             (&mut self.low_pass, target.low_pass),
             (&mut self.doppler, target.doppler),
+            (&mut self.direction.x, target.direction.x),
+            (&mut self.direction.y, target.direction.y),
+            (&mut self.direction.z, target.direction.z),
+            (&mut self.wet, target.wet),
         ] {
             let next = *v + k * (t - *v);
-            // A step too small to move an `f32` lands too, or it never arrives; so does a
-            // non-finite one, so a NaN never sticks past its target.
+            // Lands on a step too small for `f32`, and on a NaN.
             *v = if next == *v || !next.is_finite() || (t - next).abs() <= SNAP {
                 t
             } else {
@@ -67,8 +74,7 @@ impl Glide {
     }
 }
 
-/// Not a kira sound: those pan constant-power and keep no channel count, which the
-/// stereo rule needs.
+/// Not a kira sound: those pan constant-power and drop the channel count.
 pub struct ClipSound {
     clip: CachedClip,
     looping: bool,
@@ -77,6 +83,8 @@ pub struct ClipSound {
     frame: Vec<f32>,
     filter: LowPass,
     glide: Option<Glide>,
+    head: Option<Head>,
+    ringing: usize,
 }
 
 impl ClipSound {
@@ -90,7 +98,14 @@ impl ClipSound {
             frame,
             filter: LowPass::default(),
             glide: None,
+            head: None,
+            ringing: 0,
         }
+    }
+
+    pub fn with_head(mut self, set: Arc<HeadSet>) -> Self {
+        self.head = Some(Head::new(set));
+        self
     }
 
     fn frame_at(&self, index: usize) -> &[f32] {
@@ -113,6 +128,32 @@ impl ClipSound {
         }
     }
 
+    fn hear(&mut self, panned: (f32, f32), glide: &Glide) -> (f32, f32) {
+        let Some(head) = self.head.as_mut() else {
+            return panned;
+        };
+        let (mono, side) = match self.frame[..] {
+            [] => (0.0, 0.0),
+            [mono] => (mono, 0.0),
+            [l, r, ..] => ((l + r) * 0.5, (l - r) * 0.5),
+        };
+        if glide.wet <= 0.0 {
+            head.listen(mono);
+            return panned;
+        }
+        let near = glide.direction.length().min(1.0);
+        let direction = glide.direction.try_normalize().unwrap_or(Vec3::Z);
+        let (l, r) = head.process(mono, direction, glide.blend * near);
+        // A stereo clip's remaining width, as under the pan.
+        let side = side * (1.0 - glide.blend);
+        let mix = |dry: f32, wet: f32| dry + (wet - dry) * glide.wet;
+        (mix(panned.0, l + side), mix(panned.1, r - side))
+    }
+
+    fn done(&self) -> bool {
+        self.run_out() && self.ringing == 0
+    }
+
     fn run_out(&self) -> bool {
         !self.looping && self.position >= self.clip.frames() as f64
     }
@@ -127,12 +168,18 @@ impl Sound for ClipSound {
             blend: c.spatial_blend.get(),
             low_pass: LowPass::coefficient(c.low_pass.get(), dt).unwrap_or(1.0),
             doppler: c.doppler.get(),
+            direction: c.direction(),
+            wet: f32::from(u8::from(
+                c.filtered.load(Ordering::Relaxed) && self.head.is_some(),
+            )),
         };
         let step = f64::from(c.speed.get()) * f64::from(self.clip.sample_rate()) * dt;
         if c.paused.load(Ordering::Relaxed) || c.stopped.load(Ordering::Relaxed) {
-            // Nothing to glide from after silence: a voice retuned while paused resumes
-            // on its targets, like a new one.
+            // A voice retuned while paused resumes on its targets.
             self.glide = None;
+            if let Some(head) = self.head.as_mut() {
+                head.reset();
+            }
             out.fill(Frame::ZERO);
             return;
         }
@@ -140,12 +187,19 @@ impl Sound for ClipSound {
         let mut glide = *self.glide.get_or_insert(target);
         for frame in out.iter_mut() {
             if self.run_out() {
-                *frame = Frame::ZERO;
-                continue;
+                if self.ringing == 0 {
+                    *frame = Frame::ZERO;
+                    continue;
+                }
+                self.ringing -= 1;
+            } else {
+                let tail = self.head.as_ref().filter(|_| glide.wet > 0.0);
+                self.ringing = tail.map_or(0, Head::tail);
             }
             glide.toward(&target, k);
             self.sample();
-            let mixed = mix_frame(&self.frame, glide.pan, glide.blend);
+            let panned = mix_frame(&self.frame, glide.pan, glide.blend);
+            let mixed = self.hear(panned, &glide);
             let (l, r) = self.filter.process(glide.filter(), mixed);
             *frame = Frame::new(l * glide.gain, r * glide.gain);
             self.position += step * f64::from(glide.doppler);
@@ -154,7 +208,7 @@ impl Sound for ClipSound {
         if self.looping && self.clip.frames() > 0 {
             self.position %= self.clip.frames() as f64;
         }
-        if self.run_out() {
+        if self.done() {
             self.control.finished.store(true, Ordering::Relaxed);
         }
     }

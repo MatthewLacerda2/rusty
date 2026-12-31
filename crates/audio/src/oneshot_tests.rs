@@ -15,7 +15,7 @@ fn shot_gain(distance: f32, rolloff: Rolloff) -> (f32, f32) {
     let voice = rec.borrow().last_voice();
     let started = rec.borrow().plays[0].1.mix.gain;
     let env = MixEnv {
-        listener: Listener::new(Vec3::new(0.0, 0.0, 1.0), Vec3::X),
+        listener: Listener::new(Vec3::new(0.0, 0.0, 1.0), Vec3::X, Vec3::Y),
         ..MixEnv::default()
     };
     m.apply_mix(&env, |_| None);

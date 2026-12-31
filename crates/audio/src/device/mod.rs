@@ -4,6 +4,7 @@ mod control;
 pub mod decode;
 mod gate;
 pub mod groups;
+pub mod hrtf;
 pub mod lowpass;
 pub mod output;
 pub mod reverb;

@@ -15,6 +15,7 @@ rusty_core::named_enum! {
     #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
     pub enum SpeakerMode {
         Headphones = "headphones",
+        Headphones3d = "headphones_3d",
         Tv = "tv",
         #[default]
         HomeTheater = "home_theater",
@@ -25,6 +26,7 @@ impl SpeakerMode {
     pub fn label(self) -> &'static str {
         match self {
             Self::Headphones => "Headphones",
+            Self::Headphones3d => "Headphones 3D",
             Self::Tv => "TV",
             Self::HomeTheater => "Home theater",
         }
@@ -36,7 +38,7 @@ impl SpeakerMode {
                 pan: mix.pan * HEADPHONE_WIDTH,
                 ..mix
             },
-            Self::Tv | Self::HomeTheater => mix,
+            Self::Headphones3d | Self::Tv | Self::HomeTheater => mix,
         }
     }
 

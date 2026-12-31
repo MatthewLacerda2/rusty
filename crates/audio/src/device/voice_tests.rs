@@ -47,6 +47,7 @@ fn control_clamps_out_of_range_values_and_tracks_liveness() {
         gain: -1.0,
         pan: -3.0,
         spatial_blend: 2.0,
+        direction: glam::Vec3::new(f32::NAN, 0.0, 0.0),
         speed: -1.0,
         doppler: f32::NAN,
         paused: false,

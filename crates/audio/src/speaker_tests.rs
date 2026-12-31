@@ -19,6 +19,7 @@ fn headphones_narrow_a_hard_pan_other_modes_pass_through() {
         "right ear not silent: {narrowed:?}"
     );
     assert_eq!(narrowed.gain, hard_left.gain);
+    assert_eq!(SpeakerMode::Headphones3d.shape(hard_left), hard_left);
     assert_eq!(SpeakerMode::Tv.shape(hard_left), hard_left);
     assert_eq!(SpeakerMode::HomeTheater.shape(hard_left), hard_left);
 }
