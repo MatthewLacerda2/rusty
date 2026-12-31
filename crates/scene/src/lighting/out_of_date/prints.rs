@@ -9,6 +9,7 @@ use crate::lighting::lightmap_set::{bakes_light, bakes_mesh};
 use crate::lighting::settings::BakeSettings;
 use crate::rules::material::{uv_st, world_scale};
 use crate::runtime::membership::Member;
+use crate::settings::ambient::decodes_srgb;
 use crate::{AmbientMode, AmbientSettings, LightType, Scene, SkySettings, SkyboxSettings};
 use rusty_components::mesh::{clip_runs, material_runs};
 use rusty_components::{MaterialAsset, MeshComponent, RenderFace, RenderMode};
@@ -268,7 +269,11 @@ fn environment_of(scene: &Scene, view: &EnvironmentView, lights: &[u32]) -> u64 
                     format!("{:?} {:?} {:?}", view.skybox_path, view.sky, view.skybox)
                 }
             };
-            format!("{} {color:?} {intensity:?} {mode}", a.mode.name())
+            let decoded = a.mode == AmbientMode::Skybox
+                && !view.skybox_path.is_empty()
+                && decodes_srgb(view.skybox_path);
+            let suffix = if decoded { " srgb" } else { "" };
+            format!("{} {color:?} {intensity:?} {mode}{suffix}", a.mode.name())
         }
     };
     rusty_core::hash::content(text.as_bytes())

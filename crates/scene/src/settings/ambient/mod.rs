@@ -10,6 +10,7 @@ use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
 pub use radiance::AmbientRadiance;
+pub(crate) use skybox::decodes_srgb;
 pub use skybox::{procedural_sky_color, AMBIENT_TEXEL_CAP};
 
 use crate::{LightType, Scene, Sh9, DEFAULT_AMBIENT_COLOR};
