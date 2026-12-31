@@ -5,11 +5,11 @@ use super::super::persist_tests::light;
 use super::super::plan::{AtlasPlan, MIN_TILE};
 use super::super::slots::{tests::lcg, ShadowSlots};
 use super::super::view::{Frame, Reach};
-use super::super::Tile;
+use super::super::{AtlasFit, AtlasSize, Tile, Want};
 use super::{Around, CaptureTiles, Held};
 use crate::clusters::LocalLight;
 use crate::ibl::cubemap_capture::{face_camera, CubemapFace};
-use rusty_core::settings::quality::ShadowQuality;
+use rusty_core::settings::quality::{LampAtlas, ShadowQuality};
 use rusty_scene::{Camera, LightType, Scene, SceneId};
 
 type Lamp = (u32, LocalLight);
@@ -42,11 +42,11 @@ fn by_player(id: u32) -> Lamp {
 impl Rig {
     fn new() -> Self {
         let quality = ShadowQuality {
-            lamp_atlas_resolution: 512,
+            lamp_atlas_resolution: LampAtlas::Side(512),
             ..ShadowQuality::default()
         };
         let mut capture = CaptureTiles::default();
-        capture.begin(quality);
+        capture.begin(quality, AtlasSize::of_side(512));
         Self {
             scene: Scene::new().id(),
             quality,
@@ -71,14 +71,17 @@ impl Rig {
             lights: &lights,
             far: 100.0,
         };
-        let held = held(&self.slots, self.scene, frame.side);
+        let held = held(&self.slots, self.scene, frame.size);
         let alive = |id| ids.contains(&id);
         self.capture.plan(held, &frame, around, alive)
     }
 
+    fn size(&self) -> AtlasSize {
+        AtlasFit::fixed(self.quality.lamp_atlas_resolution, None).unwrap()
+    }
+
     fn tore(&mut self, lamps: &[Lamp]) -> bool {
-        let side = self.quality.lamp_atlas_resolution;
-        let held = held(&self.slots, self.scene, side);
+        let held = held(&self.slots, self.scene, self.size());
         let alive = |id| lamps.iter().any(|l| l.0 == id);
         self.capture.tore(held, self.quality, alive)
     }
@@ -93,14 +96,14 @@ impl Rig {
             ids,
             view_proj: camera.build_view_projection(1.0),
             eye: camera.position,
-            side: self.quality.lamp_atlas_resolution,
+            size: self.size(),
             reach: Reach::ENDLESS,
         }
     }
 }
 
-fn held(slots: &ShadowSlots, scene: SceneId, side: u32) -> Held<'_> {
-    Held { slots, scene, side }
+fn held(slots: &ShadowSlots, scene: SceneId, size: AtlasSize) -> Held<'_> {
+    Held { slots, scene, size }
 }
 
 fn split(lamps: &[Lamp]) -> (Vec<u32>, Vec<(LocalLight, bool)>) {
@@ -122,6 +125,8 @@ fn overlap(a: &Tile, b: &Tile) -> bool {
 mod cases;
 #[path = "kept_tests.rs"]
 mod kept;
+#[path = "size_tests.rs"]
+mod size;
 
 #[test]
 fn captures_between_a_moving_players_frames_forget_none_of_its_tiles() {

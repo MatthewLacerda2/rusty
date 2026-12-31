@@ -4,6 +4,7 @@ use super::targets;
 use crate::{RenderView, Renderer, OFFSCREEN_FORMAT};
 use rusty_components::{CameraComponent, DofMode, SsrTracing};
 use rusty_core::frame_stats::{MemoryPart, VideoMemory};
+use rusty_core::settings::quality::LampAtlas;
 use rusty_scene::create::{create_entity, default_post_processing, Primitive};
 use rusty_scene::{Camera, Scene};
 
@@ -49,14 +50,14 @@ fn gpu_an_atlas_too_small_wants_more_than_its_limit_and_one_with_room_what_it_ho
     let scene = lamps(3);
     let mut view = view(&r);
     r.ask_video_memory(true);
-    r.quality.shadows.lamp_atlas_resolution = 512;
+    r.quality.shadows.lamp_atlas_resolution = LampAtlas::Side(512);
     let small = part(&draw(&mut r, &mut view, &scene), "lamp_atlas");
     let side = |s: u64| s * s * 8;
     assert_eq!(small.held, side(512));
     assert_eq!(small.limit, Some(side(512)));
     // Six faces each at the largest tile, the lamp behind the camera too.
     assert_eq!(small.wanted, Some(3 * 6 * side(512)));
-    r.quality.shadows.lamp_atlas_resolution = 4096;
+    r.quality.shadows.lamp_atlas_resolution = LampAtlas::Side(4096);
     let roomy = part(&draw(&mut r, &mut view, &scene), "lamp_atlas");
     assert_eq!(roomy.held, side(4096));
     assert_eq!(roomy.wanted, Some(roomy.held));

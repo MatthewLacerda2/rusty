@@ -24,6 +24,7 @@ impl Renderer {
         (settings, lod): (&ShadowSettings, &LodSelection),
     ) {
         let quality = self.shadow_quality();
+        let ids = self.settle_shadow_maps(commands, scene, (camera, capture));
         let at = (camera, aspect);
         let fitted = frame_cascades(scene, self.capture.static_only, at, (settings, &quality));
         self.upload_cascades(camera, &fitted);
@@ -35,7 +36,7 @@ impl Renderer {
         let time = self.capture.shader_time(scene);
         self.shadow_renderer
             .set_view(&self.queue, camera.position, time);
-        self.plan_shadow_atlas(scene, (camera, aspect, capture), &quality, masking);
+        self.plan_shadow_atlas(scene, (camera, aspect, capture), &quality, (masking, &ids));
 
         let grass = self.nearest_grass(scene, (camera, lod), capture);
         let encoder = commands.encoder();
@@ -103,7 +104,7 @@ impl Renderer {
         scene: &Scene,
         (camera, aspect, capture): (&Camera, f32, bool),
         quality: &ShadowQuality,
-        masking: bool,
+        (masking, ids): (bool, &[u32]),
     ) {
         let view_proj = camera.build_view_projection(aspect);
         let grid = ClusterGrid::new(camera, aspect);
@@ -115,24 +116,16 @@ impl Renderer {
         }
         let frame = atlas::Frame {
             lights: &requests,
-            ids: &[],
+            ids,
             view_proj,
             eye: camera.position,
-            side: quality.lamp_atlas_resolution,
+            size: self.shadow_renderer.atlas.size(),
             reach: Reach::of(quality.lamp_distance),
         };
-        if self.memory.asked() && !capture && !self.capture.static_only && !self.is_aside() {
-            // Not cut to the lights this camera shades: turning round shades the others.
-            let lights = if casts { staged.as_slice() } else { &[] };
-            let texels = atlas::wanted_texels(&atlas::Frame { lights, ..frame });
-            self.shadow_renderer.atlas.wanted = atlas::texel_bytes(texels);
-        }
         let plan = if self.capture.static_only || !casts {
             atlas::plan(&frame)
         } else {
-            let ids = local_light_ids(scene, false);
             debug_assert_eq!(ids.len(), requests.len(), "an id per staged light");
-            let frame = atlas::Frame { ids: &ids, ..frame };
             // A cube face's corner is √3 as far as its centre.
             let far = camera.far * 3f32.sqrt();
             let lights = &staged;
@@ -144,7 +137,7 @@ impl Renderer {
             self.clusters.set_shadow(light, first_tile);
         }
         if masking {
-            keep_masked_statics_out(scene, &requests, &mut plan);
+            keep_masked_statics_out(scene, (&requests, ids), &mut plan);
         }
         self.upload_local_lights();
         let c = &mut self.frame_counters;
@@ -153,7 +146,8 @@ impl Renderer {
         c.shadow_atlas_tiles = plan.tiles.len() as u32;
         c.shadow_atlas_texels = plan.texels();
         // A held-back resize is history: drawing the frame again counts towards it.
-        c.history_passes += u32::from(plan.resizing);
+        let growing = !capture && self.shadow_renderer.atlas.fit.growing();
+        c.history_passes += u32::from(plan.resizing || growing);
         self.shadow_renderer.atlas.update(&self.queue, plan.tiles);
     }
 }
@@ -161,14 +155,15 @@ impl Renderer {
 impl Renderer {
     /// A realtime probe's six faces start.
     pub(crate) fn begin_capture_shadows(&mut self) {
-        (self.shadow_renderer.atlas.capture).begin(self.quality.shadows);
+        let size = self.lamp_atlas_size();
+        (self.shadow_renderer.atlas.capture).begin(self.quality.shadows, size);
     }
 
     /// Whether the faces a realtime probe drew no longer match its next, so it starts over.
     pub(crate) fn capture_shadows_tore(&mut self, scene: &Scene) -> bool {
-        let quality = self.quality.shadows;
+        let (quality, size) = (self.quality.shadows, self.lamp_atlas_size());
         let atlas = &mut self.shadow_renderer.atlas;
-        let held = Held::of(&atlas.slots, scene, quality.lamp_atlas_resolution);
+        let held = Held::of(&atlas.slots, scene, size);
         (atlas.capture).tore(held, quality, |id| scene.world.contains(id))
     }
 
@@ -198,10 +193,9 @@ pub(super) fn fog_on(scene: &Scene) -> bool {
 
 fn keep_masked_statics_out(
     scene: &Scene,
-    requests: &[(clusters::LocalLight, bool)],
+    (requests, ids): (&[(clusters::LocalLight, bool)], &[u32]),
     plan: &mut atlas::AtlasPlan,
 ) {
-    let ids = local_light_ids(scene, false);
     for &(light, first) in &plan.shadows {
         if !ids.get(light).is_some_and(|&id| masked(scene, id)) {
             continue;

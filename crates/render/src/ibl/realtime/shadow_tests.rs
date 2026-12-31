@@ -6,6 +6,7 @@ use super::mode_tests::uncompressed;
 use super::room_tests::RES;
 use crate::readback::read_texture_rgba8;
 use crate::{RenderView, Renderer, OFFSCREEN_FORMAT};
+use rusty_core::settings::quality::LampAtlas;
 use rusty_scene::create::{create_entity, Primitive};
 use rusty_scene::{Camera, ProbeMode, RefreshMode, Scene, TimeSlicing};
 
@@ -70,7 +71,7 @@ fn gpu_a_capture_in_a_crowded_atlas_bakes_no_tile_of_the_players_again() {
     let Some(mut r) = uncompressed() else {
         return;
     };
-    r.quality.shadows.lamp_atlas_resolution = ATLAS;
+    r.quality.shadows.lamp_atlas_resolution = LampAtlas::Side(ATLAS);
     let scene = hall(6);
     draw(&mut r, &scene, -90.0);
     let still = draw(&mut r, &scene, -90.0);
@@ -96,7 +97,7 @@ fn gpu_two_probes_capturing_in_one_frame_bake_none_of_the_players_tiles() {
     let Some(mut r) = uncompressed() else {
         return;
     };
-    r.quality.shadows.lamp_atlas_resolution = ATLAS;
+    r.quality.shadows.lamp_atlas_resolution = LampAtlas::Side(ATLAS);
     r.quality.realtime_reflection_probes.faces_per_frame = 14;
     let mut scene = hall(6);
     let mut other = scene.reflection_probes.probes[0].clone();

@@ -96,28 +96,30 @@ the last active ambient light counts: it replaces the scene's ambient, the `Skyb
 `Baked` sun is not drawn live, so it is no sun here: outside a bake capture, which does draw
 it live and shadow it, a scene with no live directional light fits, draws and samples
 no cascade at all (#1713).
-**Shadow memory** (#3109): the sun's maps and the point and spot lights' atlas are 32 MB
-of GPU memory each at the `Medium` quality preset (its `shadows` sets their sizes,
-[`Graphics`](Graphics.md#quality-presets)), and neither exists in a scene that needs neither. A scene's load makes
+**Shadow memory** (#3109): the sun's maps are 32 MB of GPU memory at the `Medium` quality
+preset, and the point and spot lights' atlas is as large as the lamps in reach need and the card
+can spare (the preset's `shadows` sets both, [`Graphics`](Graphics.md#quality-presets)). Neither exists in a scene that needs neither. A scene's load makes
 the ones its lights may cast into, hidden lights and those of its prefab instances
 included. A light a script creates, or sets to cast or live, makes its maps on the first
 frame it shadows, so place a muzzle flash that casts in the scene (inactive is enough).
-Once made they are kept until another scene replaces this one or the preset changes their size, however often the light
-flashes. A point or
+Once made they are kept until another scene replaces this one, however often the light flashes; the
+preset, and for the atlas the lamps and the card, change their size. A point or
 spot light casts unless `SetCastShadows(id, false)`: a new one casts however it is made
 (the Create menu, Add Component, `Scene.CreateEntity`, `Scene.AddComponent`, a scene or
 prefab file that leaves `cast_shadows` out; a model import makes no lights). This departs
 from Unity, whose new point and spot lights cast none: a lamp that shines through a wall
 is never what was meant. Each live one costs a depth pass per tile, so turn off a
 lamp nothing stands before. A file that says `false` keeps it. Shadowed point and spot lights share one
-**shadow atlas** (#468), 2048² at `Medium`, 1024² at `Low` and 4096² at `High`: a spotlight takes one tile,
+**shadow atlas** (#468), which grows and shrinks with them (`lamp_atlas_resolution = "auto"`; a number fixes it): a spotlight takes one tile,
 a point light six (one per cube face), of 512² down to 128² by how much of the screen the light covers.
+In a window the atlas has room for every lamp in reach at the size it wants, so what follows is for a
+card short of memory, an atlas fixed by a number, a headless run and the half second before the atlas grows.
 **Every light in view gets a shadow before any gets a sharp one** (#3243). When the
 sizes they want do not fit, tiles are halved, the least important light's first
 (importance is screen coverage times intensity), until all fit; the room left over
 goes back to the most important first. So a hall of 50 lamps has 50 shadows, the
 dim ones soft. A light is dropped only when they do not fit even at 128² each (at
-`Medium`'s 2048², 256 tiles: 42 point lights, or 256 spots), the least important first, though a spot may
+2048², 256 tiles: 42 point lights, or 256 spots), the least important first, though a spot may
 take a tile too few for a more important point light's six. A dropped light
 still shades, unshadowed, and is counted in `Debug.Stats().shadow_lights_dropped`;
 `shadowed_lights`, `shadow_atlas_tiles` and `shadow_atlas_texels` show how full the
@@ -132,7 +134,7 @@ size has been out of its band for 15 frames in a row (a quarter of a step past
 either end of its own step, `[0.75 × size, 2.25 × size)`, never past the largest
 tile, so a light the camera walks into always wants it). A tile the atlas had to
 shrink to fit grows back once the lights in view have left it room for 600 frames
-in a row, and no light out of view still holds that room. So a camera turning away
+in a row, and no light out of view still holds that room, or as soon as the atlas itself grows. So a camera turning away
 and back re-bakes nothing when every light it passes fits the atlas. When they do
 not, a light that comes into view, or whose wanted size grows, takes the tiles of
 those out of view longest. One that lost its tiles comes back within those 600
@@ -144,7 +146,7 @@ important. A moving or
 turning light re-bakes every frame it moves, and so does a light whose tiles the
 atlas has to repack (a new light that the free space could hold only once
 rearranged).
-At `Medium`'s 2048² atlas sixteen 512² tiles fit, so one point light at full size takes
+At 2048² sixteen 512² tiles fit, so one point light at full size takes
 six of them, and three do not all fit at it. Every caster shadows
 into the atlas as it does into the cascades: cutout and dissolving materials clip
 their shadow, skinned meshes cast in their animated pose. Lit particles are not
@@ -169,7 +171,7 @@ hold, at their size, and moves, shrinks or frees none. A lamp the player's view 
 (behind the player, past `lamp_distance`) goes into the atlas's free room at 128² a tile, the most
 important to the probe first, and with no room left it lights the reflection unshadowed. That is
 settled once a capture, so all six faces agree: should the player's view need the room back
-between two faces, or the preset's `shadows` change, the lamp finds other free room or the capture
+between two faces, or the preset's `shadows` or the atlas's size change, the lamp finds other free room or the capture
 starts over. **The room lasts past the capture**: the next one, of the same probe or another, reads
 what was baked there, and a lamp is baked again only once it moved, the statics changed or the player's view
 drew over its tiles (`realtime_probe_tiles_baked` counts it). When free room runs out, a lamp the

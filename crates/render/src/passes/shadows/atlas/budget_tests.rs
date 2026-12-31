@@ -1,5 +1,6 @@
 use glam::Vec3;
 
+use super::fit::AtlasSize;
 use super::persist_tests::{light, step, SIDE};
 use super::plan::{plan, AtlasPlan, MAX_TILE, MIN_TILE};
 use super::slots::ShadowSlots;
@@ -40,7 +41,7 @@ fn plan_for(camera: &Camera, lights: &[(LocalLight, bool)]) -> AtlasPlan {
         ids: &[],
         view_proj: camera.build_view_projection(ASPECT),
         eye: camera.position,
-        side: SIDE,
+        size: AtlasSize::of_side(SIDE),
         reach: Reach::ENDLESS,
     })
 }

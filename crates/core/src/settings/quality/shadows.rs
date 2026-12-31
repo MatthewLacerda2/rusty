@@ -3,7 +3,42 @@ use serde_json::Value;
 
 use super::Span;
 
-/// How good shadows are and how far they reach, for the whole game.
+/// The size of the atlas the point and spot lights share.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(into = "Value", try_from = "Value")]
+pub enum LampAtlas {
+    Auto,
+    /// Texels a side.
+    Side(u32),
+}
+
+impl LampAtlas {
+    const AUTO: &'static str = "auto";
+}
+
+impl From<LampAtlas> for Value {
+    fn from(atlas: LampAtlas) -> Self {
+        match atlas {
+            LampAtlas::Auto => LampAtlas::AUTO.into(),
+            LampAtlas::Side(side) => side.into(),
+        }
+    }
+}
+
+impl TryFrom<Value> for LampAtlas {
+    type Error = String;
+
+    fn try_from(written: Value) -> Result<Self, String> {
+        if written == Self::AUTO {
+            return Ok(Self::Auto);
+        }
+        let side = written.as_u64().and_then(|side| u32::try_from(side).ok());
+        side.map(Self::Side)
+            .ok_or_else(|| format!("lamp_atlas_resolution {written}: want \"auto\" or a number"))
+    }
+}
+
+/// For the whole game.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ShadowQuality {
     /// The sun's and the lamps'.
@@ -12,15 +47,14 @@ pub struct ShadowQuality {
     pub sun_resolution: u32,
     /// Multiplies the volume's shadow distance.
     pub sun_distance_scale: f32,
-    /// Texels a side of the atlas the point and spot lights share.
-    pub lamp_atlas_resolution: u32,
+    pub lamp_atlas_resolution: LampAtlas,
     /// Metres from the camera past which a point or spot light draws no shadow.
     pub lamp_distance: f32,
 }
 
 impl ShadowQuality {
-    /// `(name, least, most)`, each a power of two: the atlas packs square power-of-two tiles, and
-    /// the cascades snap by eighths of a map.
+    /// `(name, least, most)`, each a power of two: the atlas packs such tiles, and the cascades
+    /// snap by eighths of a map.
     const SIDES: [(&'static str, u32, u32); 2] = [
         ("sun_resolution", 256, 4096),
         ("lamp_atlas_resolution", 512, 8192),
@@ -37,8 +71,12 @@ impl ShadowQuality {
             let Some(value) = number(name) else { continue };
             let whole = (least..=most).contains(&(value as u32)) && value.fract() == 0.0;
             if !(whole && (value as u32).is_power_of_two()) {
+                let auto = match name {
+                    "lamp_atlas_resolution" => "\"auto\" or ",
+                    _ => "",
+                };
                 return Err(format!(
-                    "{name} {value} is out of range: want a power of two from {least} to {most}"
+                    "{name} {value} is out of range: want {auto}a power of two from {least} to {most}"
                 ));
             }
         }

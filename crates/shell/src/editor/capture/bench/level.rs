@@ -32,6 +32,7 @@ pub fn rows(game: &mut GameWorld, opts: &Round) -> Result<Vec<Row>, String> {
     };
     renderer.set_switches(opts.switches);
     renderer.stream_textures(true);
+    renderer.fit_memory(true);
     if opts.warm {
         renderer.warm_pipelines(false);
     }

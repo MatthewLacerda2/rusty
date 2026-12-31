@@ -106,7 +106,7 @@ a `.wgsl` there too.** The root `CLAUDE.md` keeps the project-wide rules;
   `hiz/hidden.wgsl`; both cull shaders import it and `hiz/scan.wgsl`, which keeps a batch's order.
 - **The shadow maps are stand-ins until a scene needs them** (`passes::shadows::maps`), so no
   bind group of them is kept on a view, which would hold maps let go: `bind_shadow_maps` rebuilds
-  the renderer's one, and any other is made and dropped within its frame; a new kind of light that casts is counted in `Casting`.
+  the renderer's one, and any other is made and dropped within its frame; a new kind of light that casts is counted in `Casting`. The lamps' atlas changes size in `size_lamp_atlas` alone, before a frame's tiles are planned (`atlas::fit`); a cache that holds room in it counts what it needs in `Want::of`.
 - **Rays trace the scene's static geometry through `render::rays`**: a two-level tree (one
   per mesh, shared by its instances, and a top one over the static objects) kept on
   `RenderScene::rays`, rebuilt only after `RayTree::touch` (the hooks that touch the casters)

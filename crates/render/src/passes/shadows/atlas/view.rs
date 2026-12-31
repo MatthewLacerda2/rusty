@@ -2,6 +2,7 @@
 
 use glam::{Mat4, Vec3};
 
+use super::fit::AtlasSize;
 use crate::clusters::LocalLight;
 
 #[derive(Clone, Copy)]
@@ -10,8 +11,8 @@ pub(crate) struct Frame<'a> {
     pub ids: &'a [u32],
     pub view_proj: Mat4,
     pub eye: Vec3,
-    /// The atlas's texels a side.
-    pub side: u32,
+    /// The atlas's.
+    pub size: AtlasSize,
     pub reach: Reach,
 }
 

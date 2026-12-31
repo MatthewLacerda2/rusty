@@ -9,6 +9,9 @@ fn the_card_is_read_again_a_second_later_and_not_before() {
         asked: false,
         read_at,
         card: None,
+        reader: |_| None,
+        fits: false,
+        atlas: 0,
         structures: 0,
         table: None,
     };
