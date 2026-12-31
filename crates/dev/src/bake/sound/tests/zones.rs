@@ -92,3 +92,31 @@ fn a_hand_placed_zone_wins() {
     // Ten metres of open side, crossed at more places than one.
     assert!(p.openings[0].spots.len() > 1, "{:?}", p.openings);
 }
+
+#[test]
+fn air_too_low_to_stand_in_is_a_zone_only_where_it_joins_two() {
+    // Two rooms with 4 m between them, and in it a crawl space 1.2 m high.
+    let between = |ends: [f32; 2]| {
+        let mut all = shell([24.0, 4.0, 6.0]);
+        all.push(([10.0, 1.2, 0.0], [14.0, 4.0, 6.0]));
+        let side = |x: f32| ([x, 0.0, 0.0], [x + 0.3, 1.2, 6.0]);
+        all.extend(ends.into_iter().filter(|x| *x > 0.0).map(side));
+        paths(&all)
+    };
+    let low = |p: &rusty_acoustics::SoundPaths| {
+        let within = |z: &&rusty_acoustics::Zone| !z.open && z.max.y < 1.5;
+        p.zones.iter().filter(within).count()
+    };
+    let through = between([0.0, 0.0]);
+    assert_eq!(
+        (walled(&through), low(&through)),
+        (3, 1),
+        "{:?}",
+        through.openings
+    );
+    assert_eq!(through.openings.len(), 2);
+    let dead_end = between([0.0, 13.7]);
+    assert_eq!((walled(&dead_end), low(&dead_end)), (2, 0));
+    let shut = between([10.0, 13.7]);
+    assert_eq!((walled(&shut), low(&shut)), (2, 0));
+}

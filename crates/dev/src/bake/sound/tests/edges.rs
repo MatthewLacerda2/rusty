@@ -61,19 +61,17 @@ fn a_sealed_room_is_one_zone_that_opens_to_nothing() {
     let inside = |z: &&rusty_acoustics::Zone| !z.open;
     assert_eq!(paths.zones.iter().filter(inside).count(), 1);
     assert_eq!((r.openings, r.found.sealed), (0, r.zones));
+    assert!(r.summary().contains("open to no other"), "{}", r.summary());
     assert!(r.bytes > 0 && r.bytes == path_of(&path).metadata().unwrap().len());
 }
 
-#[test]
-fn every_place_a_head_can_be_sees_a_point_of_its_zone() {
+/// Looks from every place a head can be in the air under `to`: all of it, when not `walked`.
+fn all_see(boxes: &[super::Box3], to: Vec3, walked: bool) {
     use rusty_lighting::placement::spaces::{Cut, Spaces, CELL};
-    let mut all = door();
-    all.push(([3.0, 0.0, 3.0], [5.0, 2.5, 5.0]));
-    all.push(([13.0, 0.0, 6.0], [18.0, 1.5, 7.0]));
-    let scene = level(&all);
+    let scene = level(boxes);
     let nav = walk(&scene);
     let settings = Settings::default();
-    let input = SoundInput::gather(&scene, Some(&nav), settings);
+    let input = SoundInput::gather(&scene, walked.then_some(&nav), settings);
     let cut = Cut {
         least_opening: settings.min_opening,
         least_space: settings.min_zone,
@@ -92,13 +90,38 @@ fn every_place_a_head_can_be_sees_a_point_of_its_zone() {
     let mut looked = 0;
     for c in (0..spaces.cell_count()).filter(|&c| spaces.space_of(c).is_some()) {
         let at = spaces.centre(c);
-        let inside = at.cmpgt(Vec3::ZERO).all() && at.y < 2.9 && at.x < 20.0 && at.z < 10.0;
+        let inside = at.cmpgt(Vec3::ZERO).all() && at.cmplt(to).all();
         if inside && spaces.room(c) >= CELL {
             looked += 1;
             assert!(points.iter().any(|&p| spaces.sees(p, c)), "{at} sees none");
         }
     }
-    assert!(looked > 10_000, "{looked}");
+    assert!(looked > 1_000, "{looked}");
+}
+
+#[test]
+fn every_place_a_head_can_be_sees_a_point_of_its_zone() {
+    let mut all = door();
+    all.push(([3.0, 0.0, 3.0], [5.0, 2.5, 5.0]));
+    all.push(([13.0, 0.0, 6.0], [18.0, 1.5, 7.0]));
+    // A thicket, so a few places in it see little of each other.
+    all.extend((0..12).map(|k| {
+        let (x, z) = (12.0 + (k % 4) as f32 * 1.6, 0.7 + (k / 4) as f32 * 1.5);
+        let x = x + (k / 4) as f32 * 0.45;
+        ([x, 0.0, z], [x + 0.6, 4.0, z + 0.4])
+    }));
+    all_see(&all, Vec3::new(20.0, 2.9, 10.0), true);
+}
+
+#[test]
+fn niches_narrower_than_a_sample_are_seen_into_too() {
+    let mut all = shell([20.0, 3.0, 2.5]);
+    let pier = |k: i32| {
+        let x = k as f32 * 1.5;
+        ([x, 0.0, 1.5], [x + 0.75, 3.0, 2.5])
+    };
+    all.extend((0..14).map(pier));
+    all_see(&all, Vec3::new(20.0, 2.0, 2.5), false);
 }
 
 #[test]
