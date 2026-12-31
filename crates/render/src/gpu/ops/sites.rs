@@ -77,6 +77,7 @@ fn copy_whole_texture(device: &wgpu::Device, queue: &wgpu::Queue) {
         depth_or_array_layers: 1,
     };
     let [from, to] = ["Planted Copy From", "Planted Copy To"].map(|label| {
+        // lint: allow(gpu-ops) planted work moves the copy counts alone
         device.create_texture(&wgpu::TextureDescriptor {
             label: Some(label),
             size,
