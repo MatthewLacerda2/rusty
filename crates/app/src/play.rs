@@ -91,7 +91,14 @@ pub(super) fn register(app: &mut App) {
         .add_system(Stage::FixedUpdate, super::systems::sky::fade_sky)
         .add_system(Stage::FixedUpdate, advance_frame)
         .add_system(Stage::Render, build_skin_palettes)
-        .add_system(Stage::Startup, perception::reset_sight_rays);
+        .add_system(Stage::Startup, perception::reset_sight_rays)
+        .add_system(Stage::Startup, say_stale_sound_paths);
+}
+
+fn say_stale_sound_paths(world: &mut World, res: &mut Resources) {
+    let path = res.script_manager.scene_path_cell();
+    let scene = world.scene.borrow();
+    scene.say_stale_sound_paths(path.borrow().as_deref());
 }
 
 /// Before any script draws, so a one-tick line lives until the next tick.

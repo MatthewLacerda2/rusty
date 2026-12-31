@@ -8,6 +8,7 @@ use crate::EditorUi;
 use rusty_dev::bake::lighting::LightingBakeReport;
 use rusty_dev::bake::lightmap::{Baked, LightmapBakeJob};
 use rusty_dev::bake::occlusion::OcclusionBakeJob;
+use rusty_dev::bake::sound::SoundBakeJob;
 use rusty_dev::bake::steps::LightingBake;
 use rusty_navigation::NavigationGraph;
 use rusty_scene::{Scene, SceneId};
@@ -17,6 +18,7 @@ mod outcome;
 mod poll;
 mod progress;
 mod settings;
+mod sound;
 mod start;
 pub use poll::{poll, poll_undrawn};
 use progress::draw_progress;
@@ -48,6 +50,12 @@ enum Step {
         saved: rusty_edit::LightingSave,
         path: String,
     },
+    Sound {
+        job: SoundBakeJob,
+        path: String,
+        summary: String,
+        needs_save: bool,
+    },
     /// Bake Occlusion: the PVS alone.
     OcclusionOnly {
         job: OcclusionBakeJob,
@@ -68,6 +76,7 @@ impl ActiveBake {
             Step::Lightmaps(job) => job.scene_path(),
             Step::Probes { path, .. }
             | Step::Occlusion { path, .. }
+            | Step::Sound { path, .. }
             | Step::OcclusionOnly { path, .. } => path,
         }
     }

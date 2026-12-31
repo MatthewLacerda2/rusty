@@ -168,6 +168,10 @@ fn activate(
             None => nav.start_tracked_with(&mut scene, baked.as_deref()),
         });
     }
+    world
+        .scene
+        .borrow()
+        .say_stale_sound_paths(Some(path.as_str()));
     *res.script_manager.scene_path_cell().borrow_mut() = Some(path.clone());
     timed(probe, "sources", || {
         super::audio::start_sources(world, res, |id| !survivors.contains(&id));

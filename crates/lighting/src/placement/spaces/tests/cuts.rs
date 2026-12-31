@@ -86,6 +86,13 @@ fn a_line_is_seen_along_through_one_space_only() {
     assert!(sees((1.0, 1.0), (9.0, 1.0)) && sees((1.0, 1.0), (3.0, 9.0)));
     assert!(!sees((1.0, 1.0), (9.0, 9.0)), "a pillar in the way");
     assert!(!sees((9.0, 5.0), (12.0, 5.0)), "through the door");
+    let [lo, hi] = s.clear_box(cell(1.0, 1.0));
+    let size = [0, 1, 2].map(|a| (hi[a] - lo[a] + 1) as f32 * CELL);
+    assert_eq!(size[1], 4.0, "floor to roof");
+    assert!(
+        (size[0] * size[2] - 40.0).abs() < 5.0,
+        "beside the pillar: {size:?}"
+    );
     let open = s.openings.iter().position(|o| (o.width - 2.0).abs() < 0.3);
     let faces: Vec<[usize; 2]> = s.faces(open.expect("a door")).collect();
     assert!(faces.len() > 50, "{}", faces.len());

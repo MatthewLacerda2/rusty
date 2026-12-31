@@ -6,6 +6,11 @@ use super::super::Spaces;
 
 /// The grid as another reads it: a cell is its number, under [`Spaces::cell_count`].
 impl Spaces {
+    /// Its least corner, and its cells along each axis.
+    pub fn grid(&self) -> (Vec3, [usize; 3]) {
+        (self.air.columns.frame.origin, self.air.columns.frame.dims)
+    }
+
     pub fn cell_count(&self) -> usize {
         self.label.len()
     }
@@ -26,17 +31,16 @@ impl Spaces {
         (label != NONE).then_some(label as usize)
     }
 
-    /// The cells on its six sides, whatever is in them.
     pub fn beside(&self, cell: usize) -> [Option<usize>; 6] {
         self.air.beside(cell)
     }
 
-    /// Metres, level, from its middle to the nearest place not of its space.
+    /// Metres, level, to the nearest place not of its space.
     pub fn room(&self, cell: usize) -> f32 {
         f32::from(self.air.across(cell)) / STEPS * self.cell()
     }
 
-    /// The faces an opening is made of: a cell of its lower space and the one across.
+    /// Of an opening: each a cell of its lower space and the one across.
     pub fn faces(&self, opening: usize) -> impl Iterator<Item = [usize; 2]> + '_ {
         let to = self.openings[opening].spaces[1];
         let across = move |&cell: &usize| {
@@ -46,6 +50,33 @@ impl Spaces {
                 .map(move |n| [cell, n])
         };
         self.faces[opening].iter().flat_map(across)
+    }
+
+    pub fn place(&self, cell: usize) -> [i32; 3] {
+        self.air.place(cell).map(|v| v as i32)
+    }
+
+    /// The ends of a box all of its space.
+    pub fn clear_box(&self, cell: usize) -> [[i32; 3]; 2] {
+        let own = self.label[cell];
+        let free = |at: [i32; 3]| self.air.cell(at).is_some_and(|c| self.label[c] == own);
+        let mut ends = [self.place(cell); 2];
+        let mut growing: Vec<(usize, usize)> = (0..6).map(|k| (k / 3, k % 3)).collect();
+        while !growing.is_empty() {
+            growing.retain(|&(end, axis)| {
+                let mut side = ends;
+                side[end][axis] += [-1, 1][end];
+                side[1 - end][axis] = side[end][axis];
+                let [lo, hi] = side;
+                let clear = (lo[1]..=hi[1])
+                    .all(|y| (lo[2]..=hi[2]).all(|z| (lo[0]..=hi[0]).all(|x| free([x, y, z]))));
+                if clear {
+                    ends[end][axis] = lo[axis];
+                }
+                clear
+            });
+        }
+        ends
     }
 
     /// Whether the straight line between two cells' middles stays in their one space, and so do

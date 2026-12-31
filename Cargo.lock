@@ -3141,6 +3141,7 @@ dependencies = [
  "glam 0.33.12",
  "image",
  "log",
+ "rusty-acoustics",
  "rusty-asset",
  "rusty-components",
  "rusty-core",

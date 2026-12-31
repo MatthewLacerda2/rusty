@@ -51,6 +51,8 @@ Dev builds read it back with `Debug.AudioEvents` and the live per-source roster 
 | `Audio.GetOcclusionSettings` | `()` | table — `strength`, `layer_mask`, `voices_per_tick` |
 | `Audio.SetOcclusionEnabled` | `(id, bool)` | — sets the entity's `AudioSource.occlusion_enabled` (default `true`); an entity with no `AudioSource` is an error |
 | `Audio.GetOcclusionEnabled` | `(id)` | `bool` — the source's `occlusion_enabled`, or `nil` with no `AudioSource` |
+| `Audio.BakePaths` *(dev-only)* | `([{ min_opening, min_zone }])` | table — finds the open scene's [sound paths](#sound-paths) and writes them beside it as `<scene>.soundpaths`; `zones`, `openings`, `points`, `links` and `bytes` count them. `min_opening` is the narrowest gap that joins two zones, in metres (default 0.5), `min_zone` the smallest zone kept as one, in cubic metres (default 8); one left out keeps what the scene's last bake had. An unsaved scene, Play, several loaded scenes, an unknown key or a value out of range is an error |
+| `Audio.GetBakeReport` *(dev-only)* | `()` | table — the report the last `Audio.BakePaths()` wrote beside the scene ([below](#sound-paths)); `nil` when there is none |
 | `Audio.SetDopplerLevel` | `(id, level)` | — sets the entity's `AudioSource.doppler_level` (default `1`; `0` off, above `1` exaggerated; a negative or non-finite value stores `0`); an entity with no `AudioSource` is an error. See [Doppler](#doppler) |
 | `Audio.GetDopplerLevel` | `(id)` | `number` — the source's `doppler_level`, or `nil` with no `AudioSource` |
 | `Audio.GetDoppler` | `(id)` | `number` — the doppler rate the source's voice plays at as of the last tick (`343/293` for one closing at 50 m/s); `1` when not playing |
@@ -168,6 +170,64 @@ Material transmission, diffraction and portals are not modelled.
 Audio.SetOcclusionSettings({ layer_mask = ~(1 << 8) })  -- all but layer 8 (characters)
 Audio.SetOcclusionEnabled(radio, false)   -- this one carries through walls
 ```
+
+### Sound paths
+
+**No sound is changed by them yet**: they are the map a sound's way round a wall will be
+found on, through the doorway and not through the wall.
+
+`Audio.BakePaths()` splits the level's open air into **zones** (a room, a corridor, a
+stretch of street) at the places where it narrows. An **opening** joins two zones: a door,
+a window, the mouth of a street, the top of a stair. Each zone holds **points**: one in the
+middle of each opening (one for about every 4 m of a wide one), and as many inside as it
+takes for every place a head can be to see one. Two points of a zone are **linked** when
+nothing of the zone's edge is between them, to 100 m. Only an opening leads from one zone to
+another. Unity has nothing like it; the shape follows Steam Audio's *Pathing*.
+
+```lua
+Navigation.Bake()                 -- first: it says where one can stand
+local r = Audio.BakePaths()
+print(r.zones, r.openings, r.points, r.links, r.bytes)
+Debug.DrawSoundPaths(60)          -- look at them, for a minute of play
+```
+
+- **What closes a way:** the colliders of **static** entities, on the layers
+  [occlusion](#occlusion) looks at by default (all), triggers left out. A mesh without a
+  collider closes nothing, and neither does anything that moves: a door that is not static
+  leaves its doorway open.
+- **Which air counts:** a zone is kept when the navmesh lets someone stand in it, under the
+  play height ([`Lighting`](Lighting.md), *Which cells are sampled*), a walkable roof too,
+  and so is air that only joins two openings of such zones, as a shaft does. **Bake the
+  navmesh first**: with none that is current, all the air near a surface is kept, and the
+  console line says so.
+- **How narrow:** the level is cut in 0.25 m cells. A gap under `min_opening` joins nothing,
+  whatever is asked under 0.5 m counting as that. A cell a wall only touches counts as
+  wall, so an opening is found for sure once it is about half a metre wider than
+  `min_opening`: a 1 m door is, by default. An opening must be as high as it must be
+  wide.
+- **Where the zones are wrong**, place a [`SoundZone`](SoundZone.md): the air in its box is
+  one zone.
+- **The file** is one per scene, like its navmesh: a save writes it, *Save As* takes it
+  along, a build ships it, and each scene loaded additively brings its own. A piece of a
+  streamed world is baked by itself (open the piece, then bake): `Editor.SplitScene` gives
+  its pieces none. A file that cannot be read is refused with a console line, and the next
+  save removes it.
+- **Out of date:** the file records which colliders, `SoundZone`s and navmesh settings it
+  was found from. When Play starts, or a `Scene.Load` in Play lands, on a scene that has
+  changed since, one console line names what moved, came or went; the old paths stay in
+  use. A resized collider reads as one removed and one added. `Lighting.Generate()` and the
+  editor's button bake them again, for a scene that has them and has changed.
+- **A level with no static collider** has no zone, and any old file is removed; a sealed
+  room is a zone no opening leads to. The console line says both.
+- **A level too large** for the grid (64 million cells near a surface) is cut in larger
+  cells, and the console line says how large and which openings that may miss.
+- **The same scene gives the same bytes**, on any number of cores.
+
+`Audio.BakePaths()` also writes `<scene>.bake/soundpaths.json`, which `Audio.GetBakeReport()`
+returns: the fields every bake report has ([`Lighting`](Lighting.md), *Bake reports*), the
+settings, `zones`, `openings`, `points`, `links`, `sealedZones` (no opening leads to them),
+`navmesh` (whether one said where to stand), `cellSize` in metres, and `mostPoints`, the 20
+zones with the most points, each with its box, volume and counts.
 
 ### Time scale and pause
 
