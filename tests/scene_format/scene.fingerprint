@@ -267,7 +267,7 @@ scene.entities[].collider: option
 scene.entities[].grass_renderer.cast_shadows: bool
 scene.entities[].grass_renderer.density: f32
 scene.entities[].grass_renderer.draw_distance: f32
-scene.entities[].grass_renderer.mask: enum None|Texture|VertexColor
+scene.entities[].grass_renderer.mask: enum None|Texture
 scene.entities[].grass_renderer.mask_map: option
 scene.entities[].grass_renderer.mask_map: string
 scene.entities[].grass_renderer.material: option

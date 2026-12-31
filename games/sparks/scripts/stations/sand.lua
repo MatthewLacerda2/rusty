@@ -68,12 +68,12 @@ function Sand.build(kit)
         { id = "dissolve", params = { edge_width = 0.02, edge_color = { 0.2, 0.13, 0.07 } } },
     } })
 
-    Material.DefineAsset("Sand", { metallic = 0.0, roughness = 0.95, render_face = "Both" })
+    Material.DefineAsset("Sand", { base_color = { 0.55, 0.4, 0.22 },
+        metallic = 0.0, roughness = 0.95, render_face = "Both" })
     local id = Scene.Instantiate(MODEL .. "::Castle", "Castle")
     Transform.SetPosition(id, x, 0, z)
     Transform.SetRotation(id, 0, 25, 0)
     Transform.SetLocalScale(id, 0.85, 0.85, 0.85)
-    Material.SetVertexColors(id, true)
     Material.SetShader(id, "to_sand")
     Material.SetShaderTexture(id, "mask", MASKS.fall)
     kit.lamps("Castle", x, { Key = { -2.2, 3, 3.4, 10 }, Rim = { 2.2, 2.4, -0.8, 6 } })

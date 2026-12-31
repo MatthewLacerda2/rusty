@@ -35,12 +35,12 @@ function Dissolve.build(kit)
     } })
 
     local x, y, z = Dissolve.x - 0.15, 1.25, 1.5
-    Material.DefineAsset("Monkey", { metallic = 0.0, roughness = 0.7, render_face = "Both" })
+    Material.DefineAsset("Monkey", { base_color = { 0.33, 0.19, 0.12 },
+        metallic = 0.0, roughness = 0.7, render_face = "Both" })
     local id = Scene.Instantiate(MODEL .. "::Monkey", "Monkey")
     Transform.SetPosition(id, x, y, z)
     Transform.SetRotation(id, 0, 8, 0)
     Transform.SetLocalScale(id, 0.8, 0.8, 0.8)
-    Material.SetVertexColors(id, true)
     Material.SetShader(id, "to_dust")
     Material.SetShaderTexture(id, "mask", MASKS.death)
     kit.lamps("Monkey", Dissolve.x, { Key = { -1.6, 2.9, 3.6, 9 }, Rim = { 1.9, 2.4, -0.4, 6 } })

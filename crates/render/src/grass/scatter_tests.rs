@@ -14,14 +14,10 @@ const SOWING: Sowing = Sowing {
     size_variation: 0.5,
 };
 
-/// A triangle of 20 m legs in the +x +z quarter, its red 0 at the origin and 1 at the far ends.
+/// A triangle of 20 m legs in the +x +z quarter.
 fn corner() -> (Vec<Vertex>, Vec<u32>) {
     let at = [[0.0, 0.0, 0.0], [0.0, 0.0, 20.0], [20.0, 0.0, 0.0]];
-    let vertices = at.map(|p| {
-        let mut v = Vertex::new(Vec3::from_array(p), Vec3::Y, [0.0; 2]);
-        v.color = [if p == [0.0; 3] { 0 } else { 255 }, 0, 0, 255];
-        v
-    });
+    let vertices = at.map(|p| Vertex::new(Vec3::from_array(p), Vec3::Y, [0.0; 2]));
     (vertices.to_vec(), vec![0, 1, 2])
 }
 
@@ -165,8 +161,7 @@ fn a_mask_thins_and_leaves_none_where_it_is_0() {
         right.iter().all(|c| stands_in(c, &whole)),
         "it moves no other"
     );
-    let thinned = all(&surface, &SOWING, &Mask::Vertices);
-    // The red averages 2/3 over the triangle.
+    let thinned = all(&surface, &SOWING, &red([170, 170]));
     let share = thinned.len() as f32 / whole.len() as f32;
     assert!((share - 2.0 / 3.0).abs() < 0.06, "{share}");
 }

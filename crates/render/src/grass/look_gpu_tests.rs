@@ -100,16 +100,15 @@ fn gpu_grass_is_lit_and_shadowed_and_casts_none() {
 }
 
 #[test]
-fn gpu_a_vertex_mask_and_a_shared_library_mesh_draw() {
+fn gpu_a_mask_map_and_a_shared_library_mesh_draw() {
     let Some(mut r) = renderer() else { return };
     let (mut scene, ground) = meadow(4.0);
-    let mut mesh = scene.world.mesh_mut(ground).unwrap();
-    for v in mesh.vertices_mut() {
-        v.color[0] = if v.position[0] < 0.0 { 0 } else { 255 };
-    }
-    drop(mesh);
+    let file = rusty_test_support::temp::dir().join("grass_half.png");
+    let half = image::GrayImage::from_fn(2, 1, |x, _| image::Luma([x as u8 * 255]));
+    half.save(&file).unwrap();
     let mut grass = scene.world.grass_renderer_mut(ground).unwrap();
-    grass.mask = GrassMask::VertexColor;
+    grass.mask = GrassMask::Texture;
+    grass.mask_map = Some(file.to_string_lossy().into_owned().as_str().into());
     grass.mesh = Some("tuft".into());
     drop(grass);
     let none = shot(&mut r, &scene, &walker()).1.grass_clumps;
@@ -123,7 +122,7 @@ fn gpu_a_vertex_mask_and_a_shared_library_mesh_draw() {
     let (short, n) = shot(&mut r, &scene, &walker());
     scene.world.grass_renderer_mut(ground).unwrap().mask = GrassMask::None;
     let whole = shot(&mut r, &scene, &walker()).1.grass_clumps;
-    scene.world.grass_renderer_mut(ground).unwrap().mask = GrassMask::VertexColor;
+    scene.world.grass_renderer_mut(ground).unwrap().mask = GrassMask::Texture;
     let half = f64::from(n.grass_clumps) / f64::from(whole);
     assert!((half - 0.5).abs() < 0.1, "{half}");
     scene.define_mesh("tuft", tuft(3.0)).unwrap();
