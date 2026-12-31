@@ -94,18 +94,9 @@ nothing to wait for.
   and the PR is readied only after. A figure nobody can trace is worse than no
   figure. If the run is still going when you would end, say so in the
   description and leave the PR a draft naming the run.
-- **A branch that adds mechanism asks for a scoped mutation run** with a line of
-  its own in the PR description: `Mutation: diff` by default. Globs
-  (`Mutation: crates/physics/src/**`) only keep a large diff to its mechanism
-  files: they narrow what the branch changed, never widen it to whole files.
-  **Never dispatch `mutants-on-request.yml` yourself**: runs
-  dispatched at ready hold runners the gating CI that merges PRs waits behind.
-  The merge queue dispatches the run after it merges your PR, on `main` at the
-  squash commit, two at a time, and the report lands as a comment on your merged
-  PR; the orchestrator reads it there and launches a follow-up only for
-  survivors in code this branch wrote. The line is the whole ask: write it, mark
-  the PR ready and end. A branch that changed no Rust gets no run even when it
-  asks.
+- **Never ask for a mutation run**: no `Mutation:` line in the PR description, no
+  dispatch of `mutants-on-request.yml`. The orchestrator or the operator asks,
+  for code they name; your tests are what holds your change.
 - **Every test you add, or whose assertions you change, is seen to fail.**
   Before readying, break what it guards (stub the function, revert the fix,
   flip the mask or constant it holds), run it, see it fail for that reason, and
@@ -175,8 +166,8 @@ What cloud coders' run logs taught; each one cost a coder real time.
   `make deny` would.
   On a cold `target/`, warm the test builds in calls of their own first:
   `cargo nextest run --locked --no-run`, then the same with `--features dev`.
-  A red CI shard `build-test (dev, k/4)` is every fourth `dev` part from `dev<k>`
-  (`dev<k>`, `dev<k+4>`, …: `make test PART=<part>`). A part that warns it took over 420 s gets a line in the PR.
+  A red CI shard `build-test (dev, k/6)` is every sixth `dev` part from `dev<k>`
+  (`dev<k>`, `dev<k+6>`: `make test PART=<part>`). A part that warns it took over 420 s gets a line in the PR.
   After an edit, one call per step is enough.
 - **Edit and test one crate with `make loop`**, not a bare `cargo nextest run`:
   `make loop CRATE=rusty-render ARGS='--features dev <filter>'` rebuilds after an edit
@@ -266,7 +257,7 @@ What cloud coders' run logs taught; each one cost a coder real time.
   (`docs/testing.md`, *Which adapters a GPU tolerance holds on*).
 - Never fall back to `cargo test`: CI runs nextest, and its per-test process
   isolation and the `gpu` test group are what the gate measures.
-- Don't run `cargo mutants` locally; ask for a scoped run (above).
+- Don't run `cargo mutants` locally.
 - **A survivor is a question, not a defect** (`ci-merge`, *Triaging a survivor*):
   test the ones that show behaviour nothing asserts, through the callers'
   interface, named for the behaviour and beside its other tests, never for a

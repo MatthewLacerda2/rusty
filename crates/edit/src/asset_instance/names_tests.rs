@@ -11,7 +11,7 @@ use crate::{apply_scene_data, to_scene_data};
 use rusty_asset::MaterialData;
 use rusty_scene::{MaterialAsset, Scene};
 
-/// Colours, factors, textures (one not on disk), a camera and a light.
+/// Colours, vertex colours, a shape key, factors, textures (one not on disk), a camera and a light.
 const DRESSED: &str = r#"{
   "asset": { "version": "2.0" },
   "extensionsUsed": [ "KHR_lights_punctual" ],
@@ -25,8 +25,10 @@ const DRESSED: &str = r#"{
   ],
   "cameras": [ { "type": "perspective", "perspective": { "yfov": 1.0, "znear": 0.1 } } ],
   "meshes": [ { "name": "Part", "primitives": [
-    { "attributes": { "POSITION": 0 }, "material": 0 },
-    { "attributes": { "POSITION": 0 }, "material": 1 } ] } ],
+    { "attributes": { "POSITION": 0, "COLOR_0": 0 }, "targets": [ { "POSITION": 0 } ],
+      "material": 0 },
+    { "attributes": { "POSITION": 0 }, "targets": [ { "POSITION": 0 } ],
+      "material": 1 } ], "weights": [ 1.0 ] } ],
   "images": [ { "uri": "no_such.png" } ],
   "textures": [ { "source": 0 } ],
   "materials": [
@@ -67,6 +69,10 @@ fn a_model_brings_geometry_and_names_and_nothing_of_what_it_looks_like() {
         ..MaterialData::default()
     };
     assert_eq!(asset.materials, [named("tw_steel"), named("tw_wood")]);
+    let vertices = &asset.sub_meshes[0].vertices;
+    assert!(vertices.iter().all(|v| v.color == [255; 4]), "unpainted");
+    let reach = vertices.iter().flat_map(|v| v.position);
+    assert_eq!(reach.fold(0.0, f32::max), 1.0, "the shape key moves none");
     assert_eq!(worn(&scene, id), ["tw_steel", "tw_wood"]);
     assert!(scene.materials.is_empty(), "nothing joins the library");
     assert!(scene.world.camera(id).is_none() && scene.world.light(id).is_none());

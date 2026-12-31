@@ -32,7 +32,7 @@ workflows' `changes` job diffs against it, so a Markdown-only pull request
 skips its build steps as a pull request's run does, and one touching a doc the
 tests read (`verdict.changes.CODE_DOCS`) builds, and `ci` plans its tests from that
 diff (`ci_plan.py`, #3007). A train passes its own `base`. A dispatch without one (a
-proof run, a scheduled one) builds and tests everything.
+proof run, the full run of `main`) builds and tests everything.
 """
 
 from __future__ import annotations

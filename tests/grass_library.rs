@@ -32,7 +32,7 @@ fn a_save_holds_the_settings_alone_and_the_library_entries_they_name() {
     let grass = GrassRendererComponent {
         mesh: Some("tuft".into()),
         material: Some("blades".into()),
-        mask: GrassMask::VertexColor,
+        mask: GrassMask::Texture,
         seed: 3,
         ..Default::default()
     };

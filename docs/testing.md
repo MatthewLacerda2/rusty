@@ -277,10 +277,10 @@ its check and its command changed to match).
   branch, which lavapipe hides and Metal does not.
 - CI (`.github/workflows/ci.yml`) and `make test` run the engine suite with
   **cargo-nextest** plus `cargo test --doc`, both feature sets; the lint xtask keeps
-  plain `cargo test`. On Linux, `build-test` is a matrix of five parallel jobs
+  plain `cargo test`. On Linux, `build-test` is a matrix of seven parallel jobs
   (#2264): `build-test (default, 1/1)` runs the default suite (all but the GPU group,
   which the `dev` suite runs: *Which suite runs the GPU tests*), and `build-test (dev,
-  1/4)` to `(dev, 4/4)` split the `dev` one with nextest's `--partition count:k/4`;
+  1/6)` to `(dev, 6/6)` split the `dev` one with nextest's `--partition count:k/6`;
   each prints its twenty slowest tests (step *Slowest tests*, read from the shard's own `junit.xml`), and each runs the GPU and
   OIDN canaries again on its own runner (step *Canaries*), since a partition puts each
   canary in one shard only. Each feature set's first shard also runs its doctests, and
@@ -432,7 +432,7 @@ which caches it, #1973). What it buys over `cargo test`:
 - **In parts that each fit one cloud tool call**: `make test PART=<part>` runs one of
   `default<k>` (the default suite in the Makefile's `DEFAULT_SPLIT` parts), `dev<k>` (the
   `dev` suite in `DEV_SPLIT`), both by nextest's `--partition count:k/n` (each a multiple
-  of CI's shard count, so a red `build-test (dev, k/4)` re-runs as every fourth `dev` part
+  of CI's shard count, so a red `build-test (dev, k/6)` re-runs as every sixth `dev` part
   from `dev<k>`) and `doc` (both
   doctest runs); plain `make test` runs them all. A part that took over 420 s prints
   a warning (a signal, not a gate), since a cloud tool call ends at ten minutes.
@@ -444,8 +444,8 @@ which caches it, #1973). What it buys over `cargo test`:
   Makefile exports it to every recipe), so a red proptest comes from the
   branch under test, never from a seed that happened to draw an old bug. An exported
   `PROPTEST_RNG_SEED` wins, to reproduce a reported seed. Exploring reports and never
-  blocks: the scheduled `ci.yml` run (`scheduled.yml` starts it on every night `main`
-  moved, and every Monday) and `make test-explore` draw fresh seeds
+  blocks: the full run of `main` (`make full-run`, at the end of a batch) and
+  `make test-explore` draw fresh seeds
   (`PROPTEST_CASES=<n>` for more cases). Whichever finds a case, commit its `cc` line
   with the fix, to the file proptest names when it fails: `proptest-regressions/<module
   path>.txt` beside the nearest folder holding the test's `lib.rs` (the root's for
@@ -457,13 +457,12 @@ which caches it, #1973). What it buys over `cargo test`:
 - **No retries.** A retried pass is still green, and a flaky test is a bug.
 
 `cargo test` still works and is still correct — nothing in the suite depends on the
-runner — but the gate is nextest. A scheduled signal holds the promise: `cargo-test.yml`
-runs plain `cargo test`, both feature sets, on `main` every night after a merge and every
-Monday (`scheduled.yml`, the one schedule), and a red run fails the scheduler's run,
-which `main-health` files naming it (#981). It is what catches a test that **leaks
+runner — but the gate is nextest. A signal checks the promise when asked: `cargo-test.yml`
+runs plain `cargo test`, both feature sets (`gh workflow run cargo-test.yml --ref main`),
+and `main-health` files a red run on `main` (#981). It is what catches a test that **leaks
 process-wide state** (a moved working directory, a `static` left set): nextest's
 process per test hides one, but `cargo test`, which the mutation runs use too, puts a
-binary's tests in one process, so before the signal ran on `main` such a leak broke the
+binary's tests in one process, so before the signal existed such a leak broke the
 mutation baseline of every branch until a mutation run failed (#1042, #1069, #1337).
 It is a signal, not a PR gate, because it would add about two minutes to every PR's
 CI for a leak that only breaks the informational mutation runs (#1338).
@@ -1021,7 +1020,7 @@ game and the shots it looked at. **A game is a signal its coder picks, not a gat
 generator or the code that plays them (then `grove`, the heaviest). Read *What it is for* below and play the one that covers the change
 (`make game-test NAME=<game>`): a navigation change plays no visual game, a probe change no
 puzzle. The `Looked at` line names it, or says why none fits, and the reviewer checks the
-choice. The nightly run of `main` plays them all. Each lives in a folder under `games/`, and only its
+choice. The full run of `main` (`make full-run`) plays them all. Each lives in a folder under `games/`, and only its
 recipe and scripts are committed; the project is regenerable output.
 
 | Game | What it is for |
@@ -1068,7 +1067,7 @@ often for a golden image to hold, so the shots are for looking. Without a GPU or
 lavapipe a shot is logged as skipped, as every GPU test skips. The same command runs
 locally, in a worktree and in a cloud session: every clone has `games/`, and each
 worktree writes its own `target/games/`. `gpu::test_games` runs `game --test` on
-every folder under `games/` in the nightly run of `main`, one test per game so nextest runs them side by
+every folder under `games/` in the full run of `main`, one test per game so nextest runs them side by
 side (#2070).
 
 **Each game has a budget of CPU time, counted in yardsticks** for `game --test` at its
@@ -2456,14 +2455,14 @@ Targets are deliberately differentiated:
 - **No floor on the platform layer** (the layer table's non-sim rows) — headless
   coverage there is low-value.
 
-It runs **weekly** (`coverage.yml`, Mondays, plus `workflow_dispatch`), never on
+It runs **on request** (`coverage.yml`, a `workflow_dispatch`), never on
 a pull request and not after every merge (#750): one job re-measures each floored
 module and ratchets it against `coverage-baseline.txt`, landing as a job-summary
 table that flags any module below its floor. A drop never fails the run; a red
-run means the instrument broke, and `main-health` files it. To measure a branch,
-dispatch it there: `gh workflow run coverage.yml --ref <branch>`.
+run means the instrument broke, and `main-health` files it on `main`. To measure a branch
+(or `main`), dispatch it there: `gh workflow run coverage.yml --ref <branch>`.
 
-Why weekly: the ratchet moves slowly, and a batch merging ~40 pull requests a day
+Why only then: the ratchet moves slowly, and a batch merging ~40 pull requests a day
 paid for ~40 tables nobody read in between. The per-PR diff-cover comment went
 with the per-PR job; the honest question "did my new code get tested?" is
 answered locally, below, or by a scoped mutation run, which asks it harder.
@@ -2490,12 +2489,12 @@ SCOPE='crates/physics/src/**'`), made by hand. One way in:
 
 | Run | Trigger | Scope | Where it lands |
 |---|---|---|---|
-| **On request** (`mutants-on-request.yml`) | a PR's `Mutation: diff` (or globs) line, which the merge queue dispatches on `main` after the merge, two at a time (#1934); `make mutants-remote SCOPE=...`; or a dispatch with a `scope` input | `diff` (the branch against `origin/main`, or with `commit` the merged squash commit against its parent) or path globs (separated by spaces or commas; with `commit`, as from a merged PR's line, globs keep that commit's diff to the files they name and never widen it, and globs matching no changed file plan nothing and say so, green; by hand, without `commit`, they mutate the named files whole; a brace such as `crates/{core,physics}/src/**` is expanded, since git's glob dialect has none), turned by `.github/scripts/mutants-scope.py` into one `--in-diff` per cargo workspace the scope reaches: the engine's, and each directory whose `Cargo.toml` opens its own `[workspace]` (`tools/lint`, run inside it with its own `cargo test`; a cargo-fuzz crate such as `fuzz/` is named as having nothing to run), in one report (#2201); one runner, or up to four for a plan too large for one (`mutants-request.py shards`, #2283), each with a 2 h 45 budget, merged into one report; a `diff` past what four measure runs at the cap and names what it never reached, while a whole-file ask planning more than 1.5 times that is refused in the `plan` job, red, before any shard starts, with each file's mutant count largest first (`mutants-request.py refuse`); one run per branch, a newer dispatch cancelling the older and an unmerged close of the PR cancelling what is left, while a merged PR's run finishes (`mutants-cancel.yml`, #1530) | printed in the terminal by `make mutants-remote`; the run summary and a `mutants-report` artifact (`report.md`, `survivors.diff`); `report.md` also as one comment on the branch's open PR, or its merged one (the `pr` input for the queue's runs), edited in place by later runs (#912), except that a run with no answer adds its line below the earlier report rather than replacing it (#2201) |
+| **On request** (`mutants-on-request.yml`) | a `Mutation: diff` (or globs) line the orchestrator adds to a PR, never its coder, which the merge queue dispatches on `main` after the merge, two at a time (#1934); `make mutants-remote SCOPE=...`; or a dispatch with a `scope` input | `diff` (the branch against `origin/main`, or with `commit` the merged squash commit against its parent) or path globs (separated by spaces or commas; with `commit`, as from a merged PR's line, globs keep that commit's diff to the files they name and never widen it, and globs matching no changed file plan nothing and say so, green; by hand, without `commit`, they mutate the named files whole; a brace such as `crates/{core,physics}/src/**` is expanded, since git's glob dialect has none), turned by `.github/scripts/mutants-scope.py` into one `--in-diff` per cargo workspace the scope reaches: the engine's, and each directory whose `Cargo.toml` opens its own `[workspace]` (`tools/lint`, run inside it with its own `cargo test`; a cargo-fuzz crate such as `fuzz/` is named as having nothing to run), in one report (#2201); one runner, or up to four for a plan too large for one (`mutants-request.py shards`, #2283), each with a 2 h 45 budget, merged into one report; a `diff` past what four measure runs at the cap and names what it never reached, while a whole-file ask planning more than 1.5 times that is refused in the `plan` job, red, before any shard starts, with each file's mutant count largest first (`mutants-request.py refuse`); one run per branch, a newer dispatch cancelling the older and an unmerged close of the PR cancelling what is left, while a merged PR's run finishes (`mutants-cancel.yml`, #1530) | printed in the terminal by `make mutants-remote`; the run summary and a `mutants-report` artifact (`report.md`, `survivors.diff`); `report.md` also as one comment on the branch's open PR, or its merged one (the `pr` input for the queue's runs), edited in place by later runs (#912), except that a run with no answer adds its line below the earlier report rather than replacing it (#2201) |
 
 Why this shape: mutation is a signal, and a per-PR job held runners the merge
 queue was waiting on for a report that could not change whether anything merged.
-Whoever writes tricky mechanism asks for exactly that code to be mutated, on the
-pull request that wrote it, where someone will act on the answer. A scheduled sweep
+The orchestrator or the operator asks, for a small piece of code where a wrong result
+costs most, and acts on the answer; a coder never asks. A scheduled sweep
 of the whole sim held hundreds of runner-hours a week on the runners the gating CI
 needs, never finished, and no survivor follow-up ever came from its report, so it
 was retired (`test_on_request_only.py`, in `make scripts`, fails on any workflow
@@ -2530,7 +2529,7 @@ gate's summary). They once stayed on `cargo test` (#484), and the baseline broke
 times on a test the gate passed, each a test leaning on a process of its own (#1042,
 #1069, #1337) or, the last, two GPU tests each holding a renderer and waiting for a
 second (#1844): a runner unlike the gate's finds the next such difference in every
-branch's mutation run. Plain `cargo test` stays the scheduled `cargo-test.yml` signal,
+branch's mutation run. Plain `cargo test` stays the `cargo-test.yml` signal,
 where a runner difference is the finding. The mutation jobs render: they install
 lavapipe and set `RUSTY_REQUIRE_GPU=1` (#785), and the nextest `gpu` group bounds them.
 Doctests are left out: nextest doesn't run them (`make test` does), so a mutant only a
@@ -2653,8 +2652,8 @@ each file a crash was found with. New interesting inputs accrete in the first
 corpus directory given, so point a long run at a scratch one before the
 committed corpus (`cargo +nightly fuzz run model_import /tmp/m fuzz/corpus/model_import`)
 and commit only a seed worth keeping. No CI job *runs* the fuzzer — fuzzing is run for as long as the
-operator wants; a short time-boxed CI smoke batch could be added later, started by
-`scheduled.yml` (the one schedule), if regression pressure is wanted.
+operator wants; a short time-boxed CI smoke batch could be added later, started with
+`make full-run`, if regression pressure is wanted.
 
 ## Parallel agent builds & disk
 

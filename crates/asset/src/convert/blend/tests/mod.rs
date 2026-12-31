@@ -11,6 +11,7 @@ mod fingerprint;
 mod known;
 mod linked;
 mod locate;
+mod painted;
 mod run;
 
 pub(super) fn fixture(name: &str) -> PathBuf {
