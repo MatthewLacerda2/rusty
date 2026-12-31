@@ -925,6 +925,12 @@ scene.entities[].shape.shadow.offset: tuple(2)
 scene.entities[].shape.shadow.offset[]: f32
 scene.entities[].shape.thickness: f32
 scene.entities[].shape: option
+scene.entities[].sound_zone.active: bool
+scene.entities[].sound_zone.center: tuple(3)
+scene.entities[].sound_zone.center[]: f32
+scene.entities[].sound_zone.size: tuple(3)
+scene.entities[].sound_zone.size[]: f32
+scene.entities[].sound_zone: option
 scene.entities[].text.alignment: enum TopLeft|TopCenter|TopRight|MiddleLeft|MiddleCenter|MiddleRight|BottomLeft|BottomCenter|BottomRight
 scene.entities[].text.auto_size: bool
 scene.entities[].text.auto_size_max: f32
