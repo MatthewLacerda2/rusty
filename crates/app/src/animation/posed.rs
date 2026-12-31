@@ -30,7 +30,8 @@ pub fn posed_palette(skin: &SkinData, clip: &AnimationClip, time: f32) -> Vec<Ma
         &anim,
         &scene.world.mesh(owner).expect("the rig was given its mesh"),
         None,
-    );
+    )
+    .expect("the rig has a clip to sample");
     assert!(
         !writes.is_empty(),
         "the clip posed no bone: the palette would be the bind one"

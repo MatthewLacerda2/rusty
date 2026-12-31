@@ -27,10 +27,8 @@ pub fn bone_writes(
     anim: &AnimatorComponent,
     mesh: &MeshComponent,
     graph: Option<&AnimationGraph>,
-) -> Vec<(u32, TransformComponent)> {
-    let Some((skin, mut pose)) = sample_pose(anim, mesh, graph) else {
-        return Vec::new();
-    };
+) -> Option<Vec<(u32, TransformComponent)>> {
+    let (skin, mut pose) = sample_pose(anim, mesh, graph)?;
     // Lengths before the root motion is stripped, so the hips' held height is the character's.
     if let Some(lengths) = anim.bone_lengths.lengthened(skin, &anim.root_bone) {
         lengths.apply(&mut pose);
@@ -42,12 +40,13 @@ pub fn bone_writes(
     }
     let bones = &mesh.skeleton.bones;
     if bones.len() != pose.len() {
-        return Vec::new();
+        return Some(Vec::new());
     }
-    pose.into_iter()
+    let writes = pose
+        .into_iter()
         .enumerate()
-        .filter_map(|(slot, local)| Some((bones[slot]?, bone_local(skin, slot, local?))))
-        .collect()
+        .filter_map(|(slot, local)| Some((bones[slot]?, bone_local(skin, slot, local?))));
+    Some(writes.collect())
 }
 
 /// A root joint's bone hangs off the skinned entity, so the root offset (an `Armature` node) is

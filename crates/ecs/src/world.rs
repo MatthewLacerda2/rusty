@@ -33,6 +33,7 @@ pub struct World {
     pub(super) awaited: BTreeMap<u32, BTreeSet<u32>>,
     pub(super) names: Names,
     pub(super) skinned: super::skinned::SkinnedIndex,
+    pub(super) tick_work: std::cell::Cell<crate::TickWork>,
 }
 
 impl Default for World {
@@ -58,6 +59,7 @@ impl World {
             awaited: BTreeMap::new(),
             names: Names::default(),
             skinned: Default::default(),
+            tick_work: Default::default(),
         }
     }
 
@@ -155,8 +157,10 @@ impl World {
         changes.reset_scratch();
         let writes = self.writes.wrapping_add(staged.writes).wrapping_add(1);
         let changes = changes.into();
+        let tick_work = self.tick_work.clone();
         let adopted = World {
             changes,
+            tick_work,
             writes,
             ..staged
         };
