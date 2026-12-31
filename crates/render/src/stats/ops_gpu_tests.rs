@@ -17,19 +17,16 @@ const STILL: OpCounts = OpCounts {
     buffers_grown: 0,
     pipelines_built: 0,
     lists_remade: 0,
+    texture_copies: 1,
+    texels_copied: 4 << 20,
 };
 
 /// [`STILL`] with the GPU cull on, less [`with_prepass`]'s pass too.
 const STILL_CULLING: OpCounts = OpCounts {
     render_passes: 8,
     compute_passes: 2,
-    submits: 3,
-    bind_groups_created: 3,
     buffer_writes: 21,
-    textures_created: 0,
-    buffers_grown: 0,
-    pipelines_built: 0,
-    lists_remade: 0,
+    ..STILL
 };
 
 /// A timed frame splits the pyramid from the test; lavapipe, with no timestamps, is

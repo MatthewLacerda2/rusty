@@ -6,7 +6,7 @@ use std::path::Path;
 use rusty::core::project::Access;
 use rusty::dev::game::{self, Params};
 use rusty::dev::harness::Harness;
-use rusty::render::test_gpu::{plant, sites_of, KeptList, Planted};
+use rusty::render::test_gpu::{sites_of, KeptList};
 
 use super::budget::Budget;
 use super::budgets;
@@ -18,7 +18,15 @@ const HELD: u32 = 6;
 
 /// The game's scene, settled and ready to draw, with the names of the lists made while it
 /// settled; `None` with no adapter.
-fn still(name: &str, out: &Path) -> Option<(Harness, Vec<String>)> {
+pub(super) fn still(name: &str, out: &Path) -> Option<(Harness, Vec<String>)> {
+    still_after(name, out, |_| {})
+}
+
+pub(super) fn still_after(
+    name: &str,
+    out: &Path,
+    ready: impl FnOnce(&Harness),
+) -> Option<(Harness, Vec<String>)> {
     let found = game::find(&game::games_dir(), name).unwrap();
     game::generate(&found, out, &Params::default()).unwrap();
     let opened = rusty::core::project::open(out, Access::Run).unwrap();
@@ -26,6 +34,7 @@ fn still(name: &str, out: &Path) -> Option<(Harness, Vec<String>)> {
     let mut harness =
         Harness::on_project_scene(out.join("cache/still"), &scene, opened.settings).unwrap();
     harness.set_size(320, 180);
+    ready(&harness);
     let renderer = harness.renderer()?;
     renderer.stream_textures(true);
     let (_, sites) = sites_of(|| assert!(harness.settle((320, 180), SETTLE), "{name} renders"));
@@ -37,10 +46,18 @@ fn still(name: &str, out: &Path) -> Option<(Harness, Vec<String>)> {
     Some((harness, lists))
 }
 
-fn hold(name: &str, harness: &mut Harness, budget: &Budget) -> Result<(), String> {
-    for _ in 0..HELD {
-        let (frame, sites) = sites_of(|| harness.render_frame().expect("a frame"));
-        budget.hold(name, &frame.counters.ops, &sites)?;
+pub(super) fn hold(name: &str, harness: &mut Harness, budget: &Budget) -> Result<(), String> {
+    let frames: Vec<_> = (0..HELD)
+        .map(|_| sites_of(|| harness.render_frame().expect("a frame")))
+        .collect();
+    // Rays differ frame to frame: hold the most.
+    let rays = frames
+        .iter()
+        .map(|(f, _)| f.counters.surface_cache_rays)
+        .max();
+    for (mut frame, sites) in frames {
+        frame.counters.surface_cache_rays = rays.unwrap_or(0);
+        budget.hold(name, &frame.counters, &sites)?;
     }
     Ok(())
 }
@@ -119,30 +136,5 @@ fn gpu_a_scene_s_first_frames_say_which_lists_they_make() {
                 KeptList::RayProbes,
             ],
         );
-    });
-}
-
-#[test]
-fn gpu_a_list_or_a_write_planted_in_every_frame_fails_the_budget() {
-    rusty_test_support::alone!(|| {
-        let out = crate::temp::dir().join("still_planted");
-        let Some((mut harness, _)) = still("smoke", &out) else {
-            return;
-        };
-        for (work, count, at) in [
-            (Planted::List(KeptList::MipPlan), "lists_remade", "mip plan"),
-            (Planted::Write, "buffer_writes", "gpu/ops/sites.rs"),
-        ] {
-            plant(Some(work));
-            let failed = hold("smoke", &mut harness, &budgets::SMOKE);
-            plant(None);
-            let said = failed.expect_err("planted work passes the budget");
-            assert!(said.contains(&format!("`smoke`: {count} is")), "{said}");
-            assert!(
-                said.contains("over its budget") && said.contains(at),
-                "{said}"
-            );
-        }
-        hold("smoke", &mut harness, &budgets::SMOKE).unwrap();
     });
 }

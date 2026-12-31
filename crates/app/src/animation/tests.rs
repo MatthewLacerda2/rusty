@@ -152,7 +152,7 @@ fn bone_writes_cover_only_the_driven_joints() {
     mesh.skeleton.bones = vec![Some(10), Some(11)];
     let mut anim = looping_animator("Slide");
     anim.base.time = 0.5;
-    let writes = bone_writes(&anim, &mesh, None);
+    let writes = bone_writes(&anim, &mesh, None).expect("a pose");
     assert_eq!(writes.len(), 1);
     assert_eq!(writes[0].0, 10);
     assert!(writes[0]
@@ -160,7 +160,7 @@ fn bone_writes_cover_only_the_driven_joints() {
         .position
         .abs_diff_eq(Vec3::new(1.0, 0.0, 0.0), 1e-5));
     mesh.skeleton.bones.clear();
-    assert!(bone_writes(&anim, &mesh, None).is_empty());
+    assert!(bone_writes(&anim, &mesh, None).is_some_and(|w| w.is_empty()));
 }
 
 fn named_clip(name: &str, end: f32) -> AnimationClip {

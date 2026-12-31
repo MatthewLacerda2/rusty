@@ -125,6 +125,7 @@ impl GameWorld {
     }
 
     fn run_schedule_frame(&mut self) {
+        self.world.scene.borrow().world.start_tick_work();
         let schedule = std::mem::take(&mut self.resources.schedule);
         schedule.run_frame(&mut self.world, &mut self.resources);
         self.resources.schedule = schedule;
