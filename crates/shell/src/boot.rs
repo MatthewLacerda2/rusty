@@ -105,6 +105,7 @@ pub fn load_game(plan: &BootPlan) -> GameWorld {
     let input = Rc::new(RefCell::new(InputState::new()));
     let mut game = GameWorld::new(scene, input, nav, console);
     game.set_scene_loader(Box::new(super::frame::load::worker::Threaded::warming()));
+    game.read_skies_ahead();
     #[cfg(feature = "dev")]
     {
         rusty_dev::stats::install(&mut game);

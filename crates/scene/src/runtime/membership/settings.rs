@@ -34,6 +34,7 @@ impl Scene {
     }
 
     pub(super) fn put_settings(&mut self, settings: SceneSettings) {
+        self.end_sky_fade();
         self.skybox_path = settings.skybox_path;
         self.skybox = settings.skybox;
         self.ambient_color = settings.ambient_color;

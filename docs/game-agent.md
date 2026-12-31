@@ -212,6 +212,8 @@ For a sky, day or night, `Texture.BakeSky` makes the true one of a place, a date
 (`docs/api/Texture.md`, *A sky from a place and a moment*).
 For a time of day with no place in mind, `{ sky = "morning" }` (or `afternoon`, `evening`, `night`) is one of the engine's
 four (`docs/api/Texture.md`, *The engine's four skies*).
+A day that passes goes from one sky to the next with `Lighting.SetSkybox(path, { fade = seconds })`, which loads in the
+background (`docs/api/Lighting.md`, *A sky that fades in*).
 
 ## Look at a material before it goes into a level
 

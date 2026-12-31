@@ -154,6 +154,7 @@ fn drop_old_world(scene: &mut Scene) {
     scene.forget_edits();
     scene.shader_overrides.clear_all();
     scene.ragdolls = Default::default();
+    scene.end_sky_fade();
     // Persistent decals: a Play load took them out first; Stop's restore puts its own back.
     scene.clear_decals(false);
     #[cfg(feature = "dev")]

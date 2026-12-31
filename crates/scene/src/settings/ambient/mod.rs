@@ -102,6 +102,10 @@ impl crate::SceneData {
     }
 }
 
+pub fn read_sky(path: &str) -> bool {
+    skybox::prepare(path)
+}
+
 /// Test hook: whether the panorama at `path` is already projected.
 #[doc(hidden)]
 pub fn sky_is_projected(path: &str) -> bool {

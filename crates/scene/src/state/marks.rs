@@ -117,6 +117,7 @@ pub const MARKS: &[Mark] = marks! {
     "debug_lines" => |s, _| s.debug_lines.push(Vec3::ZERO, Vec3::X, [1.0; 4], 7),
         s.debug_lines.lines().len() == 1;
     "cameras" => |s, b| s.cameras.cuts.cut(Some(b)), s.cameras.cuts.of(Some(b)) == 1;
+    "sky_fade" => |s, _| s.begin_sky_fade("marked.hdr", 1.0), s.sky_fades();
     "shader_time" => |s, _| s.shader_time = 7.5, s.shader_time == 7.5;
     "ui_time" => |s, _| s.ui_time = 7.5, s.ui_time == 7.5;
     "inspected_reflection_probe" => |s, _| s.inspected_reflection_probe = Some(7),

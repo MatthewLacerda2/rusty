@@ -1548,7 +1548,7 @@ during Play goes back on Stop, as every scene edit does.
 | Function | Signature | Returns |
 |---|---|---|
 | `Lighting.GetSkybox` | `()` | the panorama's path, `""` for the procedural sky |
-| `Lighting.SetSkybox` | `(path)` | — |
+| `Lighting.SetSkybox` | `(path, [{ fade = seconds }])` | — (*A sky that fades in*, below) |
 | `Lighting.ApplySky` | `(sky, [light])` | — (*A baked sky*, below) |
 | `Lighting.GetSkyboxExposure` | `()` | number |
 | `Lighting.SetSkyboxExposure` | `(exposure)` | — |
@@ -1580,7 +1580,7 @@ during Play goes back on Stop, as every scene edit does.
 | `Lighting.SetCloudOpacity` | `(opacity)` | — |
 
 - **The skybox** is an equirectangular panorama image, its path written as the
-  Scene Settings panel takes it (`"assets/textures/sky.png"`). The next frame loads it and re-captures the
+  Scene Settings panel takes it (`"assets/textures/sky.png"`). Without a `fade` the next frame loads it and re-captures the
   sky's reflection cube from it, so reflections follow. `""` (or `nil`) goes back to
   the procedural sky (below). A path that loads
   nothing draws the renderer's fallback texture, as it would from the scene file.
@@ -1673,6 +1673,61 @@ during Play goes back on Stop, as every scene edit does.
   the ambient colour (or the gradient's colours), not the sky's: the sky's colours
   light nothing, as Unity's skybox lights nothing in those modes. In `Skybox` mode
   they are the light (clouds included, by their average brightness).
+
+### A sky that fades in
+
+**`Lighting.SetSkybox(path, { fade = seconds })`** brings the new sky in over that many seconds in place
+of a cut. The image is read off the main thread and the old sky stays until it is ready, so the
+game does not stop for it. `GetSkybox` answers the new path from the call on.
+
+- **All the sky feeds fades together**: the sky drawn, the `"Skybox"` ambient, what reflects the sky and
+  the surface cache's rays that miss. Each sky's reflection cube is captured once and the two are
+  mixed, so a fade costs a small pass a frame and no capture, unless the script changes the new
+  sky's look every frame. A baked probe or lightmap keeps the light it was baked with, as with any change of sky.
+- **Each sky keeps its own exposure, rotation and tint**, and a procedural one its colours and clouds. `SetSkyboxExposure`,
+  `SetSkyboxRotation` and `SetSkyboxTint` set the new sky's from the call on, so **call `SetSkybox`
+  first**, then set its look: a look set before the call lands on the old sky, at once.
+- **It runs on game time**: slowed by `Time.SetTimeScale`, held by a pause.
+- **A call during a fade starts from what is on screen**, with no jump. Up to four skies are drawn at once: a call
+  that would need a fifth drops the faintest. The path already set starts no new fade.
+- **With no `fade`, or `0`, it cuts**, during a fade too, and loads the image in the frame that draws it. Outside
+  Play no time runs, so every call cuts. `""` fades to the procedural sky.
+- **A file that is missing or no image keeps the old sky**, with one console warning, until another sky is set; the same call may
+  be made again once the file is there.
+- **A scene load ends it** on the scene's own sky, an additive one included, so in a streamed world a
+  piece that lands cuts to the new sky; so do Play, Stop and `Scene.SetActiveScene`. Nothing of a fade is saved.
+- The old image leaves the video memory when the fade ends, unless something else draws it.
+
+A NaN, infinite or negative `fade`, one that is no number, and any other option are errors, and change nothing.
+
+A day cycle, its skies made ahead by `Texture.BakeSky`:
+
+```lua no-run
+local hours = {
+    { at = 6, sky = "assets/textures/dawn.hdr", exposure = 1.2 },
+    { at = 10, sky = "assets/textures/noon.hdr", exposure = 1.0 },
+    { at = 18, sky = "assets/textures/dusk.hdr", exposure = 1.2 },
+    { at = 21, sky = "assets/textures/night.hdr", exposure = 2.0 },
+}
+local SECONDS_AN_HOUR = 60
+local clock, current = 6, nil
+
+return {
+    Update = function(id, dt)
+        clock = (clock + dt / SECONDS_AN_HOUR) % 24
+        local now = hours[#hours] -- before the first hour it is still night
+        for _, h in ipairs(hours) do
+            if clock >= h.at then now = h end
+        end
+        if now ~= current then
+            -- the first sky of the game cuts in, the rest take half an hour
+            Lighting.SetSkybox(now.sky, { fade = current and SECONDS_AN_HOUR / 2 or 0 })
+            Lighting.SetSkyboxExposure(now.exposure)
+            current = now
+        end
+    end,
+}
+```
 
 ### A baked sky
 

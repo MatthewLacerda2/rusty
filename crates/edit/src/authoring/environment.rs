@@ -6,7 +6,16 @@ use rusty_scene::rules::sanitize::{
 use rusty_scene::{AmbientMode, AmbientSettings, Scene, SkySettings, SkyboxSettings};
 
 pub fn set_skybox(scene: &mut Scene, path: &str) {
+    scene.end_sky_fade();
     scene.skybox_path = path.to_string();
+}
+
+/// Outside Play no tick runs, so it cuts.
+pub fn fade_skybox(scene: &mut Scene, path: &str, seconds: f32) {
+    match scene.is_playing() {
+        true => scene.begin_sky_fade(path, seconds),
+        false => set_skybox(scene, path),
+    }
 }
 
 pub fn set_skybox_exposure(skybox: &mut SkyboxSettings, exposure: f32) {

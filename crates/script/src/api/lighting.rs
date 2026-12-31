@@ -32,14 +32,40 @@ fn register_skybox(lua: &mlua::Lua, table: &mlua::Table, scene: ApiCell<Scene>) 
     put(
         table,
         "SetSkybox",
-        lua.create_function(move |lua, path: Option<String>| {
-            env_ops::set_skybox(
-                &mut scene.get(lua)?.borrow_mut(),
-                path.as_deref().unwrap_or(""),
-            );
-            Ok(())
-        }),
+        lua.create_function(
+            move |lua, (path, opts): (Option<String>, Option<mlua::Table>)| {
+                let seconds = opts.map_or(Ok(0.0), |o| fade_seconds(&o))?;
+                let path = path.as_deref().unwrap_or("");
+                let scene = scene.get(lua)?;
+                let scene = &mut scene.borrow_mut();
+                match seconds > 0.0 {
+                    true => env_ops::fade_skybox(scene, path, seconds),
+                    false => env_ops::set_skybox(scene, path),
+                }
+                Ok(())
+            },
+        ),
     )
+}
+
+fn fade_seconds(opts: &mlua::Table) -> mlua::Result<f32> {
+    let refused = |why: String| mlua::Error::runtime(format!("Lighting.SetSkybox: {why}"));
+    for pair in opts.pairs::<mlua::Value, mlua::Value>() {
+        let key = pair?.0.to_string()?;
+        if key != "fade" {
+            return Err(refused(format!(
+                "unknown option {key:?}; expected \"fade\""
+            )));
+        }
+    }
+    let fade = opts.get::<Option<f32>>("fade");
+    let fade = fade.map_err(|_| refused("fade must be a number of seconds".into()))?;
+    match fade.unwrap_or(0.0) {
+        s if s.is_finite() && s >= 0.0 => Ok(s),
+        s => Err(refused(format!(
+            "fade must be a finite number of seconds, 0 or more, not {s}"
+        ))),
+    }
 }
 
 /// Unity's *Skybox/Panoramic* `_Exposure`, `_Rotation` and `_Tint`.

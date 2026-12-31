@@ -142,7 +142,7 @@ impl crate::Renderer {
         let probes = self.reflection_probes.uniforms();
         lighting_uniform.refl_probes[..probes.len()].copy_from_slice(probes);
         apply_capture(&mut lighting_uniform, self.capture);
-        if self.skybox_texture.is_some() {
+        if self.skybox_texture.is_some() || self.sky_fade.view().is_some() {
             lighting_uniform.sky_textured = 1.0;
         }
         lighting_uniform

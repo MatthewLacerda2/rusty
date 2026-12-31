@@ -5,5 +5,6 @@ pub(crate) mod origin;
 pub(super) mod particles;
 pub(super) mod perception;
 pub(super) mod physics;
+pub(super) mod sky;
 pub(super) mod trails;
 pub(super) mod ui;

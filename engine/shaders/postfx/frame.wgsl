@@ -16,8 +16,8 @@
 @group(0) @binding(5) var t_skybox: texture_2d<f32>;
 // The panorama's own sampler (wrapping), not `s_color`'s clamp: its seam at φ = ±π
 // must wrap as the skybox pass's does. No built-in effect reads the panorama. It is
-// the file's own texels, without `sky::panorama`'s look; without one, the missing-texture
-// checker, never light.
+// the file's own texels, without `sky::panorama`'s look, and during a fade the old sky's;
+// without one, the missing-texture checker, never light.
 @group(0) @binding(6) var s_skybox: sampler;
 // The view's grading LUT: grade + tonemap, read by `lut_sample`.
 @group(0) @binding(7) var t_lut: texture_3d<f32>;
