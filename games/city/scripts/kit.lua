@@ -21,11 +21,12 @@ local FLAT = {
 }
 -- Linear.
 local COLOR = {
-    brick = { 0.34, 0.2, 0.12 }, stone = { 0.34, 0.33, 0.3 }, metal = { 0.16, 0.16, 0.15 },
+    brick = { 0.37, 0.23, 0.14 }, red_brick = { 0.22, 0.04, 0.02 },
+    stone = { 0.35, 0.34, 0.32 }, brownstone = { 0.14, 0.066, 0.034 }, metal = { 0.07, 0.07, 0.065 },
     roof = { 0.044, 0.042, 0.04 }, glass = { 0.014, 0.021, 0.027 }, curtain = { 0.1, 0.15, 0.19 },
     blind = { 0.45, 0.43, 0.39 }, awning = { 0.076, 0.05, 0.03 },
 }
-local BRICK_FRONTS = { tenement = true, deco = true }
+local FRONTS = { tenement = "red_brick", deco = "brick", brownstone = "brownstone" }
 
 local function read()
     local files = {}
@@ -82,7 +83,7 @@ local function share(id, file, seed)
         local role = key:match("CityGen_(%a+)")
         local surface = SURFACE[role]
         if not surface then error("city: a kit material with no role: " .. key) end
-        if role == "facade" and BRICK_FRONTS[file:match("^%a+")] then surface = "brick" end
+        if role == "facade" then surface = FRONTS[file:match("^%a+")] or surface end
         shared[surface] = shared[surface] or define(surface, seed)
         Material.SetAt(id, slot - 1, shared[surface])
     end

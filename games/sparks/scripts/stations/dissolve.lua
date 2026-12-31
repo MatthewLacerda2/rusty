@@ -35,8 +35,15 @@ function Dissolve.build(kit)
     } })
 
     local x, y, z = Dissolve.x - 0.15, 1.25, 1.5
-    Material.DefineAsset("Monkey", { base_color = { 0.33, 0.19, 0.12 },
-        metallic = 0.0, roughness = 0.7, render_face = "Both" })
+    local function paint(hair, face, ear, eye)
+        return string.format("mix(mix(mix(%g, %g, smoothstep(0.77, 0.85, a.b)), %g, " ..
+            "smoothstep(0.35, 0.39, abs(a.r - 0.5)) * step(a.b, 0.3)), %g, step(0.745, u) * step(v, 0.51))",
+            hair, face, ear, eye)
+    end
+    Material.DefineAsset("Monkey", { maps = { resolution = 512, seed = kit.seed, nodes = { at,
+        { id = "paint", op = "expression", inputs = { "at" }, r = paint(0.16, 0.62, 0.7, 0.9),
+            g = paint(0.07, 0.36, 0.3, 0.9), b = paint(0.03, 0.2, 0.22, 0.85) },
+    }, outputs = { base_color = "paint" } }, metallic = 0.0, roughness = 0.7, render_face = "Both" })
     local id = Scene.Instantiate(MODEL .. "::Monkey", "Monkey")
     Transform.SetPosition(id, x, y, z)
     Transform.SetRotation(id, 0, 8, 0)

@@ -94,6 +94,8 @@ local KIT = {
     end },
 }
 
+KIT.red_brick, KIT.brownstone = KIT.brick, KIT.stone
+
 function Surfaces.kit(name, material, seed, color)
     local size, maps = KIT[name][1], KIT[name][2]
     local asset = { tiling = { 1 / size, 1 / size }, roughness = 1, maps = maps(seed),
