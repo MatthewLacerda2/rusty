@@ -46,7 +46,8 @@ pub fn register(lua: &Lua, ctx: &ApiCtx) -> Reg {
 
 pub fn listener(camera: &RefCell<Camera>, scene: &Scene) -> Listener {
     let cam = rusty_scene::game_camera_from_scene(&camera.borrow(), scene);
-    Listener::new(cam.position, cam.right())
+    let up = cam.right().cross(cam.forward());
+    Listener::new(cam.position, cam.right(), up)
 }
 
 /// The one lookup `GetSpatial`, `push_frame`'s mix and `dev`'s `Debug.AudioVoices` share, so
@@ -180,8 +181,8 @@ fn register_oneshot_and_master(
     )
 }
 
-/// `GetSpeakerMode` / `SetSpeakerMode` — the output profile (`headphones` / `tv` /
-/// `home_theater`). Output shaping only: the sim never reads it.
+/// `GetSpeakerMode` / `SetSpeakerMode` — the output profile (`headphones` /
+/// `headphones_3d` / `tv` / `home_theater`). Output shaping only: the sim never reads it.
 fn register_speaker_mode(
     lua: &mlua::Lua,
     table: &mlua::Table,

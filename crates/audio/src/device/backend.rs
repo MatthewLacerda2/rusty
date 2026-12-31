@@ -8,6 +8,7 @@ use kira::{AudioManager, AudioManagerSettings, Capacities};
 use super::capture::Clocked;
 use super::decode::ClipCache;
 use super::groups::{GroupTracks, MasterStrip, VOICES_PER_GROUP};
+use super::hrtf::{rank, HeadSet};
 use super::output::OutputStage;
 use super::tap::{Tap, TapEffect};
 use super::voice::{ClipSound, ClipSoundData, VoiceControl};
@@ -24,6 +25,8 @@ pub struct KiraBackend<B: Backend = DefaultBackend> {
     voices: Map<VoiceId, Arc<VoiceControl>>,
     cache: ClipCache,
     tap: Arc<Tap>,
+    /// The ears' responses at the device's rate.
+    heads: Arc<HeadSet>,
 }
 
 impl KiraBackend {
@@ -48,7 +51,9 @@ impl<B: Backend> KiraBackend<B> {
             backend_settings: settings,
         })
         .ok()?;
+        let heads = Arc::new(HeadSet::embedded(output.rate())?);
         Some(Self {
+            heads,
             groups: GroupTracks::new(&mut manager, master)?,
             manager,
             output,
@@ -56,6 +61,15 @@ impl<B: Backend> KiraBackend<B> {
             cache: ClipCache::new(),
             tap,
         })
+    }
+
+    /// Hand `headphones_3d`'s filters to the loudest voices.
+    fn rank(&self) {
+        if self.output.mode() == SpeakerMode::Headphones3d {
+            rank(self.voices.iter().map(|(&id, c)| (id, &**c)));
+        } else {
+            self.voices.values().for_each(|c| c.unfilter());
+        }
     }
 
     #[cfg(test)]
@@ -80,7 +94,13 @@ impl<B: Backend + Clocked> AudioBackend for KiraBackend<B> {
         // Mix before starting so the first samples already play at the resolved
         // state (a paused voice starts paused).
         let control = VoiceControl::new(&params.mix);
-        let sound = ClipSound::new(clip, params.looping, Arc::clone(&control));
+        let sound = ClipSound::new(clip, params.looping, Arc::clone(&control))
+            .with_head(Arc::clone(&self.heads));
+        // Ranked before it starts, so a filtered voice's first samples already are.
+        if self.output.mode() == SpeakerMode::Headphones3d {
+            let others = self.voices.iter().filter(|(&v, _)| v != id);
+            rank(others.map(|(&v, c)| (v, &**c)).chain([(id, &*control)]));
+        }
         if track.play(ClipSoundData(sound)).is_err() {
             return false;
         }
@@ -114,6 +134,7 @@ impl<B: Backend + Clocked> AudioBackend for KiraBackend<B> {
 
     fn set_speaker_mode(&mut self, mode: SpeakerMode) {
         self.output.set(mode);
+        self.rank();
     }
 
     fn add_group(&mut self, id: GroupId, parent: Option<GroupId>) {
@@ -134,6 +155,7 @@ impl<B: Backend + Clocked> AudioBackend for KiraBackend<B> {
 
     fn advance(&mut self, seconds: f64) {
         self.groups.maintain();
+        self.rank();
         self.manager.backend_mut().advance(seconds);
     }
 }

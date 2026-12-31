@@ -81,3 +81,24 @@ fn a_swapped_in_backend_takes_the_current_mode() {
     assert_eq!(rec.borrow().speaker_modes, vec![SpeakerMode::Tv]);
     assert_eq!(m.speaker_mode(), SpeakerMode::Tv);
 }
+
+#[test]
+fn headphones_3d_hands_over_where_the_source_is_and_leaves_the_pan() {
+    let (backend, rec) = RecordingBackend::new();
+    let mut m = AudioMaestro::with_backend(backend);
+    m.set_speaker_mode(SpeakerMode::Headphones3d);
+    // The default listener faces -Z: a source up, to the left and behind.
+    let (src, _) = hard_left();
+    m.play_source(1, &src, [-1.0, 2.0, 2.0], 0);
+    let handed = rec.borrow().current(rec.borrow().last_voice()).unwrap();
+    let expected = Vec3::new(-1.0, 2.0, -2.0) / 3.0;
+    assert!((handed.direction - expected).length() < 1e-6, "{handed:?}");
+    assert!(
+        (handed.pan + 1.0 / 3.0).abs() < 1e-6,
+        "not narrowed: {handed:?}"
+    );
+    // Half way into the near field, half way to the centre.
+    m.play_source(2, &src, [0.0, 0.25, 0.0], 0);
+    let near = rec.borrow().current(rec.borrow().last_voice()).unwrap();
+    assert!((near.direction - Vec3::Y * 0.5).length() < 1e-6, "{near:?}");
+}
