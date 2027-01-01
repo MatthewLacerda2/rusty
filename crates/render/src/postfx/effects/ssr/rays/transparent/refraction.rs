@@ -51,8 +51,13 @@ const BENDS: u32 = 256;
 const STEP: f32 = 0.05;
 const REACH: f32 = 273.0;
 
-/// The march's steps and how each outgrows the last, for one reach whatever their count.
-pub(crate) fn march(quality: RefractionQuality) -> [u32; 2] {
+/// `StackShared::refraction`.
+pub(crate) fn knobs(quality: RefractionQuality) -> ([u32; 2], f32) {
+    (march(quality), ray_length(quality))
+}
+
+/// The steps and how each outgrows the last, for one reach whatever their count.
+fn march(quality: RefractionQuality) -> [u32; 2] {
     let steps = quality.steps.clamp(1, 256);
     let reach = |growth: f32| {
         (0..steps)
@@ -70,7 +75,7 @@ pub(crate) fn march(quality: RefractionQuality) -> [u32; 2] {
     [steps, low.to_bits()]
 }
 
-pub(crate) fn ray_length(quality: RefractionQuality) -> f32 {
+fn ray_length(quality: RefractionQuality) -> f32 {
     match quality.ray_length.is_nan() {
         true => 1.0,
         false => quality.ray_length.clamp(1.0, 500.0),

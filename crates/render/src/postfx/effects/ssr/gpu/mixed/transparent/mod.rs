@@ -1,5 +1,7 @@
 //! A translucent floor under *Mixed*: its own march cannot see the cube off screen, its ray can.
 
+mod refraction;
+
 use super::super::fixture::{paint, place, MIRROR};
 use super::{red_share, room, shot, shot_in, H, W};
 use crate::{RenderView, Renderer, OFFSCREEN_FORMAT};

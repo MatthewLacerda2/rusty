@@ -2,9 +2,9 @@
 
 use glam::Vec3;
 
-use super::super::fixture::{paint, place, MIRROR};
-use super::transparent::pool;
-use super::{mean, red_share, H, W};
+use super::super::super::fixture::{paint, place, MIRROR};
+use super::super::{mean, red_share, H, W};
+use super::pool;
 use crate::{RenderView, Renderer, OFFSCREEN_FORMAT};
 use rusty_components::{PostProcessingComponent, RefractionModel, RenderMode, SsrTracing};
 use rusty_scene::create::{create_entity, Primitive};
@@ -32,7 +32,7 @@ fn beside(traced: bool, tune: impl FnOnce(&mut PostProcessingComponent)) -> Scen
 
 fn drawn(r: &mut Renderer, scene: &Scene) -> (Vec<u8>, [u64; 2]) {
     let mut view = RenderView::offscreen(&r.device, OFFSCREEN_FORMAT, W, H);
-    let px = super::shot_in(r, &mut view, scene);
+    let px = super::super::shot_in(r, &mut view, scene);
     let c = &r.frame_counters;
     (px, [c.ssr_ray_texels, c.refraction_ray_texels])
 }
@@ -52,7 +52,7 @@ fn moved(a: &[u8], b: &[u8]) -> (usize, (usize, usize)) {
 
 #[test]
 fn gpu_a_traced_glass_leaves_mixeds_reflection_as_it_was_whatever_either_divisor() {
-    let Some(mut r) = super::super::fixture::renderer() else {
+    let Some(mut r) = super::super::super::fixture::renderer() else {
         return;
     };
     let (plain, counts) = drawn(&mut r, &beside(false, |_| {}));
@@ -70,7 +70,7 @@ fn gpu_a_traced_glass_leaves_mixeds_reflection_as_it_was_whatever_either_divisor
 
 #[test]
 fn gpu_one_surface_keeps_its_reflected_and_its_refracted_ray_apart() {
-    let Some(mut r) = super::super::fixture::renderer() else {
+    let Some(mut r) = super::super::super::fixture::renderer() else {
         return;
     };
     let both = |traced: bool, tracing: SsrTracing| {

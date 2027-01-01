@@ -154,14 +154,9 @@ impl Renderer {
         // A reflection has no depth of its own for TAA to see it uncovered by.
         let gone = || history.lost(|id| rs.objects.get(&id).is_some_and(|o| o.shown));
         let gone = (mirrors || !glass.is_empty()) && gone();
-        if gone {
-            unsettle(transparent, refracts);
-        }
-        if rays_moved {
-            unsettle(transparent, |item| {
-                is_still(item) && item.key.traits.traces_refraction
-            });
-        }
+        unsettle(transparent, |item| {
+            refracts(item) && (gone || (rays_moved && item.key.traits.traces_refraction))
+        });
         if mirrors && (rays_moved || !movers.is_empty() || gone) {
             unsettle(transparent, |item| reflects(item, traces));
         }

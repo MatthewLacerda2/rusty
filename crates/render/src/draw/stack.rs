@@ -79,20 +79,13 @@ impl Renderer {
     ) -> Commands {
         let aspect = view.aspect();
         let (view_projs, cameras) = matrices(&pass, aspect);
-        let graphics = self.graphics(pass.editor_mode);
+        let (full, editing) = (pass.full_post_fx, pass.editor_mode);
+        let graphics = self.graphics(editing);
         let own_pipeline = view.has_forward_override();
-        let ssr = ssr_enabled(pass.post, graphics, pass.full_post_fx) && !own_pipeline;
-        let moving =
-            motion::target_wanted(pass.post, graphics, pass.full_post_fx, pass.editor_mode)
-                && !own_pipeline;
+        let ssr = ssr_enabled(pass.post, graphics, full) && !own_pipeline;
+        let moving = motion::target_wanted(pass.post, graphics, full, editing) && !own_pipeline;
         let velocity = velocity_target(moving, ssr);
-        let taa_on = taa::runs(
-            view,
-            pass.post,
-            graphics,
-            pass.full_post_fx,
-            pass.editor_mode,
-        );
+        let taa_on = taa::runs(view, pass.post, graphics, full, editing);
         view.post_fx
             .fit_chain(&self.device, taa::chain_size(view, taa_on));
         view.post_fx.custom.enter(scene.id());
@@ -108,7 +101,6 @@ impl Renderer {
         let keeps = !own_pipeline && !self.capture.static_only;
         let taa = taa::begin(view, &self.device, taa_on, taa_knobs(pass.post.camera));
         let cache = (view.post_fx.targets.get::<SurfaceCache>()).and_then(SurfaceCache::beside);
-        let bent = graphics.quality.ray_traced_refraction;
         let shared = StackShared {
             aspect,
             view_projs,
@@ -117,15 +109,15 @@ impl Renderer {
             prev_time,
             taa,
             fog: FogUniform::from_settings(&scene.fog),
-            ssao: SsaoPlan::for_volume(pass.post.volume, self.graphics(pass.editor_mode)),
+            ssao: SsaoPlan::for_volume(pass.post.volume, graphics),
             ssr_march: transparent::camera_march(pass.post, graphics, ssr),
-            refraction: (refraction::march(bent), refraction::ray_length(bent)),
+            refraction: refraction::knobs(graphics.quality.ray_traced_refraction),
             ssil: ssil::begin(&mut view.post_fx, (&pass, graphics, key), (keeps, cache)),
             surface_cache: cache.is_some(),
             volumetric: volumetric_fog::begin(&mut view.post_fx, (&pass, graphics, key), keeps),
         };
-        let history = reads_history(view, (&pass, graphics, taa_on), &shared);
-        self.frame_counters.history_passes += u32::from(history);
+        self.frame_counters.history_passes +=
+            u32::from(reads_history(view, (&pass, graphics, taa_on), &shared));
         let commands = self.draw_cameras(view, scene, (&pass, &shared), commands);
         view.post_fx.motion.history.end();
         commands
