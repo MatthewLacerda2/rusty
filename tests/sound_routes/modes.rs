@@ -85,6 +85,7 @@ fn the_scene_now_active_changes_what_is_heard() {
 
     s.command(&format!("Scene.Load('{deaf}', 'Additive')"))
         .unwrap();
+    step(&mut s, 1);
     s.eval(&format!("Scene.SetActiveScene('{deaf}')")).unwrap();
     step(&mut s, 30);
     let [open, _, metres, share] = heard(&s, "Radio");
