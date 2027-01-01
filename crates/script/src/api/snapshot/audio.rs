@@ -1,6 +1,6 @@
 use serde_json::{json, Value};
 
-use rusty_components::{AudioSourceComponent, ReverbZoneComponent};
+use rusty_components::{AudioSourceComponent, ReverbZoneComponent, SoundZoneComponent};
 
 pub(crate) fn audio_value(a: &AudioSourceComponent) -> Value {
     json!({
@@ -15,6 +15,14 @@ pub(crate) fn audio_value(a: &AudioSourceComponent) -> Value {
         "output_group": a.output_group,
         "occlusion_enabled": a.occlusion_enabled,
         "doppler_level": a.doppler_level,
+    })
+}
+
+pub(crate) fn sound_zone_value(z: &SoundZoneComponent) -> Value {
+    json!({
+        "active": z.active,
+        "center": super::vec3(z.center),
+        "size": super::vec3(z.size),
     })
 }
 
@@ -34,4 +42,5 @@ pub(crate) fn reverb_zone_value(z: &ReverbZoneComponent) -> Value {
 super::fields::snapshot! {
     AudioSourceComponent => audio_value,
     ReverbZoneComponent => reverb_zone_value,
+    SoundZoneComponent => sound_zone_value,
 }

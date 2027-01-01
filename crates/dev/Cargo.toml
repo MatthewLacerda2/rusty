@@ -12,6 +12,7 @@ dev = ["dep:libloading", "rusty-ai/dev", "rusty-app/dev", "rusty-asset/dev", "ru
 workspace = true
 
 [dependencies]
+rusty-acoustics = { workspace = true }
 rusty-app = { workspace = true }
 rusty-asset = { workspace = true }
 rusty-components = { workspace = true }

@@ -28,7 +28,10 @@ pub fn navmesh_path(scene_path: &str) -> PathBuf {
 pub fn save_navmesh(scene: &Scene, scene_path: &str) -> Result<Saved, String> {
     let path = navmesh_path(scene_path);
     let want = scene.navmesh.bytes.as_ref();
-    scene.bake_files.store_shared(&path, want, "Navigation")
+    scene
+        .disk_text
+        .bakes
+        .store_shared(&path, want, "Navigation")
 }
 
 pub struct NavmeshFile {
@@ -62,12 +65,12 @@ pub fn apply_navmesh(scene: &mut Scene, file: NavmeshFile) {
                 "[Navigation] could not read {} ({e}): Play bakes the navmesh in full",
                 path.display()
             );
-            scene.bake_files.unreadable(&path, &e.to_string());
+            scene.disk_text.bakes.unreadable(&path, &e.to_string());
             scene.navmesh = SavedNavmesh::default();
             return;
         }
     };
-    scene.bake_files.loaded_shared(&path, bytes.as_ref());
+    scene.disk_text.bakes.loaded_shared(&path, bytes.as_ref());
     scene.navmesh = SavedNavmesh { bytes };
 }
 
@@ -79,7 +82,7 @@ impl Scene {
     /// The one place a bake's output lands, so the next save writes it even over a
     /// newer file another process baked.
     pub fn put_baked_navmesh(&mut self, bytes: Arc<[u8]>) {
-        self.bake_files.baked(SUFFIX);
+        self.disk_text.bakes.baked(SUFFIX);
         self.navmesh = SavedNavmesh::new(Some(bytes));
     }
 }

@@ -113,7 +113,7 @@ case-insensitive: `Mesh` (aliases `MeshFilter`, `MeshRenderer`), `Light`, `Anima
 `NavObstacle`), `OffMeshLink` (alias `NavMeshLink`), `NavMeshModifierVolume` (alias
 `NavModifierVolume`), `NavMeshModifier` (alias `NavModifier`), `AIPerception` (alias `Perception`), `Camera`, `Particles` (alias `ParticleSystem`),
 `PostProcessing`, `Audio` (alias `AudioSource`), `AudioReverbZone` (alias
-`ReverbZone`), `Canvas`, `RectTransform`,
+`ReverbZone`), `SoundZone`, `Canvas`, `RectTransform`,
 `Image`, `CanvasGroup`, `RectMask` (alias `RectMask2D`), `Mask`,
 `BackdropFilter` (alias `Backdrop`), `Text` (aliases
 `TextMeshPro`, `TextMeshProUGUI`), `Shape`, `Selectable`, `LayoutGroup`, `LayoutElement` (alias

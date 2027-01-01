@@ -12,6 +12,8 @@ use crate::Scene;
 pub struct DiskText {
     pub(super) last: RefCell<BTreeMap<String, Record>>,
     pub(crate) saves: crate::edits::Saves,
+    /// The bakes beside them.
+    pub(crate) bakes: super::BakeFiles,
 }
 
 #[derive(Clone)]

@@ -12,6 +12,7 @@ pub mod queue;
 pub mod ray_mesh;
 pub mod reflection;
 pub mod report;
+pub mod sound;
 pub mod stand_ins;
 pub mod steps;
 

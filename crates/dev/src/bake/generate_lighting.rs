@@ -1,4 +1,5 @@
-//! Generate Lighting: lightmaps, probes, then the PVS. The editor steps these functions
+//! Generate Lighting: lightmaps, probes, the PVS, then the sound paths of a scene that has
+//! some. The editor steps these functions
 //! across frames; `Lighting.Generate()` runs the same ones in line, so the two never drift.
 
 use crate::bake::lighting::{run_to_end, start_lighting, LightingBakeParams, LightingBakeReport};
@@ -77,6 +78,9 @@ pub fn generate_lighting(
         let lighting = (lightmaps, probes, saved);
         let report = finish(scene, path, lighting, occlusion);
         let report = report.inspect_err(|_| scene.mark_unsaved())?;
+        if let Some(sound) = crate::bake::sound::rebake(scene, path, nav)? {
+            log.say(format!("[Audio] {}", sound.summary()));
+        }
         log.finish();
         Ok(report)
     })

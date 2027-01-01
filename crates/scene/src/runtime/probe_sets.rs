@@ -1,6 +1,6 @@
 //! A loaded scene's own bakes: the active scene's are `Scene::probes`,
-//! `Scene::reflection_probes` and `Scene::occlusion`; the others wait on their entries, moved,
-//! never cloned, so a set keeps its revision.
+//! `Scene::reflection_probes`, `Scene::occlusion` and `Scene::sound_paths`; the others wait on
+//! their entries, moved, never cloned, so a set keeps its revision.
 
 use std::borrow::Cow;
 
@@ -18,6 +18,7 @@ pub struct SceneBakes {
     pub light: ProbeVolume,
     pub reflection: ReflectionProbeSet,
     pub pvs: SceneOcclusion,
+    pub sound: crate::sound_paths::SceneSoundPaths,
 }
 
 impl Scene {
@@ -106,7 +107,7 @@ impl Scene {
         Cow::Owned(each.map(|(h, p)| probe(h, p)).collect())
     }
 
-    fn in_load_order<'a, T>(
+    pub(crate) fn in_load_order<'a, T>(
         &'a self,
         own: &'a T,
         of: impl Fn(&'a SceneBakes) -> &'a T,
@@ -138,6 +139,11 @@ impl Scene {
         Some(&entry.parked.as_ref()?.pvs)
     }
 
+    pub fn sound_paths_of(&self, handle: u32) -> Option<&rusty_acoustics::SoundPaths> {
+        let mut sets = self.sound_paths_sets().into_iter();
+        sets.find(|(h, _)| *h == handle)?.1.as_deref()
+    }
+
     pub fn park_bakes(&mut self, handle: u32, probes: SceneBakes) {
         if let Some(entry) = self.loaded.entry(handle) {
             entry.parked = Some(probes);
@@ -149,6 +155,7 @@ impl Scene {
             light: std::mem::take(&mut self.probes),
             reflection: std::mem::take(&mut self.reflection_probes),
             pvs: std::mem::take(&mut self.occlusion),
+            sound: std::mem::take(&mut self.sound_paths),
         };
         if let Some(entry) = self.loaded.entry(old) {
             entry.parked = Some(held);
@@ -158,6 +165,7 @@ impl Scene {
         self.probes = next.light;
         self.reflection_probes = next.reflection;
         self.occlusion = next.pvs;
+        self.sound_paths = next.sound;
     }
 }
 

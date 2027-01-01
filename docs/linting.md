@@ -232,6 +232,17 @@ adds no step: `tools/lint`, in `quick-gates`, is the one gate that reads it.
 - **the whole crate** where that takes under a minute: every crate but `rusty-render`,
   `rusty-dev` and the root package (`gate_modules.NARROWED`, with the times measured).
 
+**A test that reaches a changed type only through Lua** (`gate_lua.py`) names no Rust item:
+`Lighting.ApplySky(SKY)` decodes a `Sky`. So each `struct`, `enum` or `type` whose declaration
+a changed `.rs` moves (a serde type holding it too) is followed to the functions of
+`crates/script/src/api/` that say it, or call one of `crates/edit/src/authoring/` that does,
+to the names those register, and to the tests whose string literals say one
+(`Lighting.ApplySky`). A name built with `format!` runs its whole namespace's callers. A body
+or comment edit moves no declaration and adds nothing. A side that is missing runs more: every
+type of a new file counts as changed, and with no base commit every type of every changed source,
+which the plan says. Not followed: a type only a macro puts in its holder (`catalog!`'s ops), a type more than 30 API
+files reach (`Scene`), and a call that sits in a `.lua` file a test loads.
+
 A folder with no test runs those of the nearest folder over it that has some. A file in
 `rusty-render` that builds a pipeline also runs the test that counts them all, and a file of
 any crate that derives or writes `Serialize` or `Deserialize` runs `scene_roundtrip`, which loads the

@@ -25,5 +25,6 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 
 [dev-dependencies]
+rusty-acoustics = { workspace = true }
 image = { workspace = true }
 rusty-test-support = { workspace = true }
