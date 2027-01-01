@@ -58,8 +58,13 @@ impl GameWorld {
         let mut app = self.resources.application.borrow_mut();
         let limits = app.decal_limits();
         self.world.scene.borrow_mut().decals.set_limits(limits);
-        let c = app.audio_settings().speed_of_sound; // reread by `decal_limits`
-        self.resources.audio.borrow_mut().set_speed_of_sound(c);
+        let sound = app.audio_settings(); // reread by `decal_limits`
+        {
+            let mut audio = self.resources.audio.borrow_mut();
+            audio.set_speed_of_sound(sound.speed_of_sound);
+            audio.reset_propagation(sound.propagation);
+            audio.set_level_propagation(self.world.scene.borrow().sound_propagation);
+        }
         let graphics = self.resources.script_manager.graphics_cell();
         let mut live = graphics.borrow_mut();
         live.quality = app.quality_values();

@@ -4,7 +4,7 @@
 
 use super::Application;
 use crate::project::ProjectFile;
-use crate::settings::audio::AudioSettings;
+use crate::settings::audio::{AudioSettings, Propagation};
 use crate::settings::decals::DecalLimits;
 use crate::settings::origin::OriginSettings;
 
@@ -65,6 +65,12 @@ impl Application {
         }
         self.reread();
         self.audio.speed_of_sound = c;
+        self.save()
+    }
+
+    pub fn set_propagation(&mut self, mode: Propagation) -> Result<(), String> {
+        self.reread();
+        self.audio.propagation = mode;
         self.save()
     }
 }

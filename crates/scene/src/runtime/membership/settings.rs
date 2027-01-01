@@ -17,6 +17,7 @@ pub struct SceneSettings {
     pub sky: crate::SkySettings,
     pub lighting_settings: crate::lighting::LightingSettings,
     pub room_reverb: bool,
+    pub sound_propagation: Option<rusty_core::settings::audio::Propagation>,
 }
 
 impl Scene {
@@ -32,6 +33,7 @@ impl Scene {
             sky: self.sky,
             lighting_settings: self.lighting_settings,
             room_reverb: self.room_reverb,
+            sound_propagation: self.sound_propagation,
         }
     }
 
@@ -47,5 +49,6 @@ impl Scene {
         self.sky = settings.sky;
         self.lighting_settings = settings.lighting_settings;
         self.room_reverb = settings.room_reverb;
+        self.sound_propagation = settings.sound_propagation;
     }
 }

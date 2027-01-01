@@ -2,6 +2,7 @@ mod glide;
 mod heard;
 mod late;
 mod life;
+mod modes;
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -11,7 +12,7 @@ use glam::{Mat4, Quat, Vec3};
 use rusty_acoustics::{Face, Gate, Opening, Point, SoundPaths, Zone};
 use rusty_components::AudioSourceComponent;
 
-use crate::{AudioMaestro, Listener, MixEnv, VoiceMix};
+use crate::{AudioMaestro, Listener, MixEnv, Propagation, VoiceMix};
 
 pub(super) const DT: f32 = 1.0 / 60.0;
 
@@ -97,6 +98,7 @@ impl Level {
         let walls = hit.clone();
         let cast = Rc::clone(&rays);
         let mut maestro = AudioMaestro::default();
+        maestro.set_propagation(Propagation::Paths);
         maestro.set_occluder(Box::new(move |a, b, _, _| hit(a, b)));
         maestro.set_walls(Box::new(move |a, b, _| {
             cast.set(cast.get() + 1);

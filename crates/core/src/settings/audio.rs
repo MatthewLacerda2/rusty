@@ -7,15 +7,32 @@ use crate::project::PROJECT_FILE;
 /// The default speed of sound, in m/s (dry air at 20 °C, Unity's and FMOD's).
 pub const SPEED_OF_SOUND: f32 = 343.0;
 
+crate::named_enum! {
+    /// How sound travels: the game's choice, or a level's, never the player's, as it
+    /// decides what the player can know.
+    #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+    pub enum Propagation {
+        /// Distance, left and right and doppler: no wall does anything.
+        Off = "Off",
+        /// Walls muffle.
+        #[default]
+        Simple = "Simple",
+        /// `Simple`, and sound through openings, where the level has baked paths.
+        Paths = "Paths",
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 pub struct AudioSettings {
     pub speed_of_sound: f32,
+    pub propagation: Propagation,
 }
 
 impl Default for AudioSettings {
     fn default() -> Self {
         Self {
             speed_of_sound: SPEED_OF_SOUND,
+            propagation: Propagation::default(),
         }
     }
 }
@@ -28,8 +45,21 @@ impl AudioSettings {
         };
         let mut ignored = Vec::new();
         for (key, value) in map {
+            if key == "propagation" {
+                match value.as_str().and_then(Propagation::parse) {
+                    Some(mode) => settings.propagation = mode,
+                    None => ignored.push(format!(
+                        "propagation is {value}, not one of {}; using {}",
+                        Propagation::names(),
+                        Propagation::default()
+                    )),
+                }
+                continue;
+            }
             if key != "speed_of_sound" {
-                ignored.push(format!("unknown key '{key}' (one of speed_of_sound)"));
+                ignored.push(format!(
+                    "unknown key '{key}' (one of speed_of_sound, propagation)"
+                ));
                 continue;
             }
             match value.as_f64().map(|c| c as f32) {
@@ -69,6 +99,20 @@ mod tests {
             assert_eq!(ignored.len(), 1, "{bad} is warned about");
         }
         assert_eq!(read(r#"{"sped": 1}"#).1.len(), 1, "a typo is warned about");
+    }
+
+    #[test]
+    fn propagation_reads_by_name_and_a_bad_one_keeps_simple() {
+        let read = |json: &str| AudioSettings::read_json(&serde_json::from_str(json).unwrap());
+        for mode in Propagation::ALL {
+            let (settings, ignored) = read(&format!(r#"{{"propagation": "{mode}"}}"#));
+            assert_eq!((settings.propagation, ignored.len()), (mode, 0));
+        }
+        for bad in [r#""Waves""#, "2", "null"] {
+            let (settings, ignored) = read(&format!(r#"{{"propagation": {bad}}}"#));
+            assert_eq!(settings.propagation, Propagation::Simple, "{bad}");
+            assert_eq!(ignored.len(), 1, "{bad} is warned about");
+        }
     }
 
     #[test]
