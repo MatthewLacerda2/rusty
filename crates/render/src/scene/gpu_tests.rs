@@ -7,7 +7,7 @@ use rusty_components::{MaterialComponent, MeshComponent, RenderMode, ShadowCasti
 use rusty_scene::lighting::lightmap_set::LightmapEntry;
 use rusty_scene::Scene;
 
-fn skinned(scene: &mut Scene, at: Vec3) -> u32 {
+pub(crate) fn skinned(scene: &mut Scene, at: Vec3) -> u32 {
     let (vertices, indices) = generate_sphere(0.4, 8, 12);
     let skin = SkinData {
         inverse_bind: vec![Mat4::IDENTITY],

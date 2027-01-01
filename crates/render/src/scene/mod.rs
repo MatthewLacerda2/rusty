@@ -16,7 +16,7 @@ mod extract;
 #[cfg(test)]
 mod fixture;
 #[cfg(test)]
-mod gpu_tests;
+pub(crate) mod gpu_tests;
 mod handles;
 #[cfg(test)]
 mod idle_tests;

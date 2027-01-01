@@ -5,11 +5,52 @@ use crate::gpu::draw_buffers::{push_palette, JointMatrix};
 use crate::lod::LodSelection;
 use crate::passes::shadows::clips::{dithered_clip, CasterClip};
 use crate::scene::RenderObject;
+use glam::Vec3;
 use rusty_components::ShadowCasting;
 
 fn faded_clip(object: &RenderObject, fade: u8) -> Option<CasterClip> {
     let slot = object.slots.first().filter(|_| fade != 0)?;
     Some(dithered_clip(slot.key.material))
+}
+
+/// What a sweep decides of an object it draws.
+#[derive(Clone, Copy, Default)]
+pub(super) struct Worn {
+    pub fade: u8,
+    pub bone_base: u32,
+    pub small: bool,
+}
+
+/// A candidate for each of its shadow's draws.
+pub(super) fn runs_of<'a>(
+    frame: &'a CasterFrame,
+    (id, object): (u32, &'a RenderObject),
+    bounds: Option<(Vec3, Vec3)>,
+    worn: Worn,
+) -> impl Iterator<Item = Candidate> + 'a {
+    let two_sided = object.cast == ShadowCasting::TwoSided;
+    let runs = object.shadow_runs.iter().cloned();
+    runs.map(move |(indices, (clip, face))| {
+        let clip = clip.or_else(|| faded_clip(object, worn.fade));
+        let mut caster = CasterData::new(object.world, worn.bone_base);
+        caster.lod_fade = worn.fade.into();
+        if let Some(cut) = clip.and_then(|c| c.cutout) {
+            caster = caster.cutout(cut);
+        }
+        Candidate {
+            id,
+            key: CasterKey {
+                facing: caster_facing(object.world, two_sided, face),
+                clip: clip.map(|c| c.clip.by_class(frame.records)),
+                mesh: object.mesh,
+                indices: indices.into(),
+            },
+            caster,
+            bounds,
+            small: worn.small,
+            outside_pvs: two_sided || object.outside_pvs(),
+        }
+    })
 }
 
 impl ShadowRenderer {
@@ -40,28 +81,12 @@ impl ShadowRenderer {
             let palette = mesh.as_ref().map_or(&[][..], |m| m.active_palette());
             let bone_base = (!small).then(|| push_palette(&mut joints, palette));
             let bone_base = bone_base.unwrap_or(0);
-            let two_sided = object.cast == ShadowCasting::TwoSided;
-            for (indices, (clip, face)) in object.shadow_runs.iter().cloned() {
-                let clip = clip.or_else(|| faded_clip(object, fade));
-                let mut caster = CasterData::new(world, bone_base);
-                caster.lod_fade = fade.into();
-                if let Some(cut) = clip.and_then(|c| c.cutout) {
-                    caster = caster.cutout(cut);
-                }
-                casters.push(Candidate {
-                    id,
-                    key: CasterKey {
-                        facing: caster_facing(world, two_sided, face),
-                        clip: clip.map(|c| c.clip.by_class(frame.records)),
-                        mesh: object.mesh,
-                        indices: indices.into(),
-                    },
-                    caster,
-                    bounds,
-                    small,
-                    outside_pvs: two_sided || object.outside_pvs(),
-                });
-            }
+            let worn = Worn {
+                fade,
+                bone_base,
+                small,
+            };
+            casters.extend(runs_of(frame, (id, object), bounds, worn));
         }
         (casters, joints)
     }

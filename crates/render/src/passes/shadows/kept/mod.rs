@@ -204,6 +204,8 @@ mod look;
 #[cfg(test)]
 mod replaced_gpu_tests;
 #[cfg(test)]
+mod turning_gpu_tests;
+#[cfg(test)]
 mod walk_gpu_tests;
 #[cfg(test)]
 mod wood;

@@ -4,7 +4,7 @@ use super::wood::{eye, wood, Pair, Wood};
 use rusty_components::{LodFadeMode, ShadowCasting};
 use rusty_scene::create::create_entity;
 
-type Event = (&'static str, fn(&mut Wood));
+pub(super) type Event = (&'static str, fn(&mut Wood));
 
 fn part(wood: &Wood, tree: usize, name: &str) -> u32 {
     let children = wood.scene.world.children(wood.trees[tree]);
@@ -12,7 +12,7 @@ fn part(wood: &Wood, tree: usize, name: &str) -> u32 {
     children.into_iter().find(named).expect("the tree's part")
 }
 
-const EVENTS: &[Event] = &[
+pub(super) const EVENTS: &[Event] = &[
     ("a group moves", |w| {
         let mut t = w.scene.world.transform_mut(w.trees[3]).unwrap();
         t.position.x += 1.5;
