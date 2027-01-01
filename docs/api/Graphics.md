@@ -1332,7 +1332,8 @@ when all of these hold, read on the CPU from the object and its material, never 
   render texture;
 - where it refracts or absorbs, nothing solid came or went in view, and none moved that could
   show through it (tested by bounds, so a mover close beside it can count; a `"Sphere"`, which
-  bends to anywhere, counts every mover in view);
+  bends to anywhere, counts every mover in view, and one with `ray_traced_refraction` every
+  moving object a ray can hit, out of view too);
 - where it traces SSR (`receive_ssr`, with SSR running), nothing solid in view moved, came or
   went, wherever it is on screen: the reflection may show it. Under `"Mixed"` tracing with
   `trace_dynamic_objects`, a moving object the rays can hit counts out of view too. So a
@@ -1563,6 +1564,7 @@ without one, the middle preset):
 "quality": { "default": "Medium", "presets": [
   { "name": "Low", "ssao": { "low": { "samples": 4, "resolution_divisor": 2 }, … },
     "ssil": { … }, "surface_cache": { "low": { "patch_size": 1.0, "rings": 3, "rays": 4, "resolution_divisor": 3 }, … },
+    "ray_traced_refraction": { "active": true, "steps": 32, "trace_resolution_divisor": 4, "ray_length": 80 },
     "ssr": { … }, "bloom_resolution_divisor": { "low": 4, "medium": 4, "high": 2 },
     "depth_of_field_resolution_divisor": { … }, "motion_blur_samples": { … },
     "volumetric_fog": { "low": { "resolution": 64, "slices": 32 }, … },
@@ -1594,6 +1596,15 @@ are the seeded `Medium` preset's (a key a preset doesn't have is refused when th
 file loads). The editor re-reads the presets from `project.rusty` at each Play and
 before each write, so a hand edit to the file reaches the next Play, and a save
 made from the editor (a build setting, another preset) keeps it.
+
+`ray_traced_refraction` is what every material with that flag runs at ([`Material`](Material.md),
+*Ray-traced refraction*): `active` (off, such a surface steps through the screen and traces
+nothing), `steps` (1 to 256, the steps through the screen, which reach as far whatever their count;
+32, 48 and 64 in the seeded `Low`, `Medium` and `High`), `trace_resolution_divisor` (1 to 4, the
+rays' divisor of the frame's resolution: 4, 2 and 2) and `ray_length` (1 to 500 m, 80 in all
+three; the last fifth fades). A number out of its range is refused, with the range.
+`Graphics.SetQualityPreset("High", { ray_traced_refraction = { trace_resolution_divisor = 1 } })`
+traces a ray for every pixel.
 
 `realtime_reflection_probes` is Unity's *Realtime Reflection Probes* toggle (`active`) with a
 per-frame budget (`faces_per_frame`, the face renders a frame does over every realtime probe,
