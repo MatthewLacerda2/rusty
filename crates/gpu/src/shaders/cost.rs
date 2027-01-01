@@ -21,12 +21,14 @@ pub struct Cost {
     pub inlined: usize,
 }
 
+pub type Source = fn() -> String;
+
 /// Shaders the crate above writes at run time: no file holds them.
 pub struct Assembled {
     /// The modules they import.
     pub register: fn(&mut ShaderRegistry) -> Result<(), String>,
     /// Name and source.
-    pub sources: &'static [(&'static str, fn() -> String)],
+    pub sources: &'static [(&'static str, Source)],
 }
 
 /// Every entry point under `base` and of `assembled`, sorted, and each failed shader with why.

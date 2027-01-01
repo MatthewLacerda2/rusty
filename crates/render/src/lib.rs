@@ -46,11 +46,11 @@ pub use gpu::mesh::MeshId;
 pub use gpu::ops::STAGING_BUDGET;
 pub use gpu::pipelines::cache::PIPELINES_ENV;
 pub use gpu::textures::streaming::StreamCounts;
-pub use gpu::textures::GpuTexture;
 pub use ibl::cubemap_capture::{CubemapCapture, CubemapFace};
 pub use ibl::probe::bake::{project_cubemap, project_light_probe};
 pub use ibl::probe::capture::ProbeCapture;
 pub use rusty_gpu::headless::{gpu_required, ADAPTER_ENV, OFFSCREEN_FORMAT, REQUIRE_GPU_ENV};
+pub use rusty_gpu::textures::GpuTexture;
 pub use setup::SurfaceWindow;
 pub use stats::{
     gpu_memory, return_large_frees, GpuMemory, OpCounts, RenderCounters, StaleOcclusion, Uploads,

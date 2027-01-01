@@ -11,7 +11,7 @@ pub(crate) mod streaming;
 mod uncached;
 
 pub(crate) use freshness::texture_written;
-pub use rusty_gpu::textures::*;
+pub(crate) use rusty_gpu::textures::*;
 
 #[cfg(test)]
 mod compressed_gpu_tests;
