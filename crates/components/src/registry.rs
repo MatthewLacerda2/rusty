@@ -53,6 +53,7 @@ macro_rules! first_class {
             rigidbody: physics::rigidbody::RigidBodyComponent => RigidBody [rigidbody_mut has_rigidbody set_rigidbody take_rigidbody ids_with_rigidbody];
             selectable: ui::selectable::SelectableComponent => Selectable [selectable_mut has_selectable set_selectable take_selectable ids_with_selectable];
             shape: ui::shape::ShapeComponent => Shape [shape_mut has_shape set_shape take_shape ids_with_shape];
+            sound_zone: audio::sound_zone::SoundZoneComponent => SoundZone [sound_zone_mut has_sound_zone set_sound_zone take_sound_zone ids_with_sound_zone];
             text: ui::text::TextComponent => Text [text_mut has_text set_text take_text ids_with_text];
             trail: ribbon::TrailComponent => Trail [trail_mut has_trail set_trail take_trail ids_with_trail];
         }

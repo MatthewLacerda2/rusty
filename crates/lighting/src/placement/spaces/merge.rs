@@ -10,7 +10,34 @@ use rusty_core::collections::Map;
 const LEAST: f32 = 2.0;
 
 /// Gives a part that is no space of its own to a neighbour at least as wide.
-pub(super) fn merge(air: &Air, label: &mut [u32], mut parts: Vec<Part>) {
+pub(super) fn merge(air: &Air, label: &mut [u32], parts: Vec<Part>) {
+    give(air, label, parts, super::part::home);
+}
+
+/// Gives each walled space of fewer cells to the neighbour it opens to most.
+pub(super) fn small(air: &Air, label: &mut [u32], cells: u64) {
+    let mut parts: Vec<Part> = Vec::new();
+    for (c, &l) in label.iter().enumerate().filter(|l| *l.1 != NONE) {
+        if parts.len() <= l as usize {
+            parts.resize_with(l as usize + 1, Part::default);
+        }
+        parts[l as usize].holds(air.clearance(c), air.is_open(c));
+    }
+    give(air, label, parts, |parts, k| {
+        let own = &parts[k as usize];
+        let little = !own.open && own.cells < cells;
+        let most = (own.shares.iter()).max_by_key(|(&n, s)| (s.area, std::cmp::Reverse(n)));
+        most.filter(|_| little).map(|(&n, _)| n)
+    });
+}
+
+/// Joins each part to the one `home` names, the shallowest first.
+fn give(
+    air: &Air,
+    label: &mut [u32],
+    mut parts: Vec<Part>,
+    home: impl Fn(&[Part], u32) -> Option<u32>,
+) {
     measure(air, label, &mut parts);
     let mut to: Vec<u32> = (0..parts.len() as u32).collect();
     let key = |parts: &[Part], k: u32| (parts[k as usize].depth().to_bits(), k);
@@ -19,7 +46,7 @@ pub(super) fn merge(air: &Air, label: &mut [u32], mut parts: Vec<Part>) {
         .map(|k| key(&parts, k))
         .collect();
     while let Some((_, k)) = left.pop_first() {
-        let Some(into) = super::part::home(&parts, k) else {
+        let Some(into) = home(&parts, k) else {
             continue;
         };
         to[k as usize] = into;

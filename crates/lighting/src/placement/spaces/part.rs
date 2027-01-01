@@ -51,6 +51,11 @@ impl Part {
         }
     }
 
+    pub fn holds(&mut self, clearance: u16, open: bool) {
+        self.widest = self.widest.max(clearance);
+        self.open |= open;
+    }
+
     fn cells(&self) -> f32 {
         self.cells as f32
     }
