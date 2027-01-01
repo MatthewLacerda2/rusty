@@ -127,4 +127,4 @@ fn weights(w: [f32; 4]) -> [u16; 4] {
 
 #[cfg(test)]
 #[path = "pack_tests.rs"]
-mod tests;
+pub(super) mod tests;

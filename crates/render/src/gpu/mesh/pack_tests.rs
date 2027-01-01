@@ -21,7 +21,7 @@ fn tangent_of(word: u32) -> Vec4 {
 }
 
 /// Every axis, every corner and a spread between.
-fn directions() -> Vec<Vec3> {
+pub(in crate::gpu::mesh) fn directions() -> Vec<Vec3> {
     let steps = [-1.0f32, -0.37, 0.0, 0.002, 0.61, 1.0];
     let all = steps
         .iter()
@@ -123,4 +123,23 @@ fn the_layouts_strides_cover_their_attributes() {
     };
     assert_eq!(bytes(&POSITION), POSITION_BYTES);
     assert_eq!(bytes(&SURFACE), SURFACE_BYTES);
+}
+
+#[test]
+fn gpu_a_static_vertex_takes_40_bytes_and_a_skinned_one_56() {
+    let Some(mut r) = crate::test_gpu::headless_or_skip(8, 8) else {
+        return;
+    };
+    let (vertices, indices) = super::super::gpu_tests::post();
+    let plain: Vec<Vertex> = (vertices.iter())
+        .map(|v| v.with_skin([0; 4], [1.0, 0.0, 0.0, 0.0]))
+        .collect();
+    let of_indices = 4 * indices.len() as u64;
+    for (name, vertices, each) in [("Plain", plain, 40), ("Rigged", vertices, 56)] {
+        let id = crate::MeshId(name.into());
+        r.update_gpu_mesh(id.clone(), Default::default(), &vertices, &indices);
+        let (mesh, count) = (&r.gpu_meshes[&id], vertices.len() as u64);
+        assert_eq!(mesh.bytes(), each * count + of_indices, "{name}");
+        assert_eq!(mesh.skin_base() != 0, each == 56, "{name}");
+    }
 }
