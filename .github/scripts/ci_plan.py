@@ -14,7 +14,9 @@ no output (this script failed, or was not asked) is the whole suite.
 Writes to `$GITHUB_OUTPUT`: `line`, the plan as `merging/verdict/planned.py` writes it;
 `engine`, `false` when no engine test runs, so no shard builds; `default` and `dev`,
 each suite's nextest filter, empty for the whole suite; `doctests`; and `report`, what
-`ci-gate` prints: the crates run, the ones skipped, and why. Stdlib only.
+`ci-gate` prints: the crates run, the ones skipped, and why. For `lint.yml`'s `changes` job,
+which asks the same way (#3372): `scripts`, `false` when the tooling's own tests are not in
+the plan; `lint`, the line `lint-gate` prints; and `scripts_report`, why. Stdlib only.
 Env: `GH_TOKEN` and `GITHUB_REPOSITORY`, for a pull request.
 """
 
@@ -54,6 +56,7 @@ def diff_paths(base: str, git=subprocess.run) -> list[str] | None:
 
 def whole(why: str) -> dict[str, str]:
     return {"line": f"Plan whole: {' '.join(why.split())}.", "engine": "true", "default": "", "dev": "", "doctests": "true",
+            "scripts": "true", "lint": f"Plan whole: {' '.join(why.split())}.", "scripts_report": f"runs the tooling's tests: {why}",
             "report": f"runs every test: {why}"}
 
 
@@ -77,6 +80,9 @@ def outputs(paths: list[str], p: Plan, names: list[str], r: gate_run.Recipes) ->
                     for suite in ("default", "dev"))
     return {"line": planned.line(paths, bool(filters)), "engine": "true" if filters else "false",
             "default": default, "dev": dev, "doctests": "true" if p.crates else "false",
+            "scripts": "true" if p.scripts else "false", "lint": planned.line(paths, bool(p.scripts)),
+            "scripts_report": f"runs the tooling's tests: {p.scripts}" if p.scripts
+            else "skips the tooling's tests: the diff changes nothing they read (gate_scripts.py)",
             "report": report(p, names)}
 
 

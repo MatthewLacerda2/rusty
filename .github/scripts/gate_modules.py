@@ -39,6 +39,8 @@ from gate_readers import Reader
 #: what it is the look at). Few and quick: the full run of `main` is the full look.
 SMOKE = [
     ("tests/gpu/stills/scene.rs", "gpu::stills::scene", "whole frames of four games' scenes, their work counted"),
+    ("tests/gpu/stills/tick.rs", "gpu::stills::tick", "a still tick's poses, palettes and layouts, counted"),
+    ("tests/gpu/stills/rays.rs", "gpu::stills::rays", "a still scene with the surface cache on, its rays counted"),
     ("tests/gpu/cascaded_shadows_screenshot.rs", "gpu::cascaded_shadows_screenshot", "a lit frame's sun shadows"),
     ("tests/gpu/play_restore.rs", "gpu::play_restore", "Play and Stop leave the frame a new renderer draws"),
     ("crates/render/src/gpu/pipelines/tests/lazy_tests.rs", "gpu::pipelines::lazy_tests", "every pipeline builds"),
@@ -57,6 +59,12 @@ COUNTED = next(row for row in SMOKE if row[1].endswith("::lazy_tests"))[:2]
 #: What says a file defines a stored shape, and the test that reads every kept scene.
 STORES = re.compile(r"\b(?:Des|S)erialize\b")
 STORED = next(row for row in SMOKE if row[1] == "scene_roundtrip")[:2]
+#: What says a file does work a still scene's budget counts, and the budget that counts it: the
+#: first row that fits. Its own folder's tests hold what it draws, never how often (#3370).
+BUDGETS = [(re.compile(said), under, next(row for row in SMOKE if row[1] == f"gpu::stills::{scene}")[:2]) for said, under, scene in (
+    (r"\bcount_tick_work\b", "crates/", "tick"),
+    (r"\bCounted(?:Encoder|Queue)\b", "crates/render/src/postfx/effects/surface_cache/", "rays"),
+    (r"\bCounted(?:Encoder|Queue)\b", "crates/render/src/", "scene"))]
 # The test modules a file declares, inline or in a file of their own.
 TEST_MODULES = re.compile(r"#\[cfg\((?:all\(\s*)?test\b[^\]]*\]\s*(?:#\[[^\]]*\]\s*)*(?:pub(?:\([^)]*\))?\s+)?mod\s+(\w+)\s*([{;])")
 ROOTS = ("lib.rs", "main.rs")
@@ -187,6 +195,10 @@ def select(path: str, names: gate_names.Names) -> Picked:
         out.append(Reader(STORED[0], gate_suite.ROOT_PACKAGE, STORED[1]))
     if crate == "rusty-render" and BUILDS.search(gate_readers.bare(names.sources.get(path, ""))):
         out.append(Reader(COUNTED[0], crate, COUNTED[1]))
+    if not gate_readers.is_test_file(path):
+        source = gate_readers.bare(names.sources.get(path, ""))
+        budget = next((test for said, under, test in BUDGETS if path.startswith(under) and said.search(source)), None)
+        out += [Reader(budget[0], gate_suite.ROOT_PACKAGE, budget[1])] if budget else []
     if not (small or binary or unit(path, names)):
         out += above(path, names)
     return Picked(list(dict.fromkeys(out)), whole=crate if small else None, smoke=why)

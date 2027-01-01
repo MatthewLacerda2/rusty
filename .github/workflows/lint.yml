@@ -56,6 +56,13 @@ jobs:
       pull-requests: read  # paths-filter reads a PR's changed files
     outputs:
       code: ${{ steps.proved.outputs.proved == 'true' && 'false' || steps.filter.outputs.code || 'true' }}
+      proved: ${{ steps.proved.outputs.proved == 'true' && 'true' || 'false' }}
+      # Whether the tooling's own tests run (#3372, `gate_scripts.py`), the line `lint-gate`
+      # prints for `make mergeable`, and why. Apart from `code`: a skill is Markdown they
+      # read. Every fallback is to run them: a plan that failed, or was not asked.
+      scripts: ${{ steps.proved.outputs.proved == 'true' && 'false' || steps.plan.outputs.scripts || 'true' }}
+      plan: "${{ steps.plan.outputs.lint || 'Plan whole: the tooling changed, or no diff to plan from.' }}"
+      report: ${{ steps.plan.outputs.scripts_report || 'runs the tooling tests - it changed, or no diff to plan from' }}
     steps:
       # On `push` paths-filter diffs `github.event.before..HEAD` in a local repo,
       # and the script lives in it: the checkout comes first (ci.yml, #480).
@@ -79,6 +86,22 @@ jobs:
               - '.github/scripts/merging/verdict/**'
               - '.github/workflows/ci.yml'
               - '.github/workflows/lint.yml'
+            # What decides whether the tooling's tests run, and the tooling itself: a
+            # change to it runs them, held here because the step would run the PR's own copy.
+            tooling:
+              - '.github/**'
+      # As ci.yml's `Plan the tests`, whose script this is. No output is to run them.
+      - name: Plan the tooling's tests
+        id: plan
+        if: (github.event_name == 'push' || (github.event_name == 'pull_request' && !github.event.pull_request.draft) || inputs.base != '') && steps.filter.outputs.tooling != 'true'
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUSTUP_TOOLCHAIN: stable
+          PR: ${{ github.event.pull_request.number }}
+          BASE: ${{ github.event.pull_request.base.sha || inputs.base || github.event.before }}
+        run: python3 .github/scripts/ci_plan.py --pr "$PR" --base "$BASE"
       # As in ci.yml: a push or a ready PR that changes code asks, and a broken lookup
       # fails the step, not `changes` (its empty output means a full run).
       - name: Was this tree already proved?
@@ -88,9 +111,11 @@ jobs:
         timeout-minutes: 2
         env:
           GH_TOKEN: ${{ github.token }}
+          PLAN: ${{ steps.plan.outputs.lint }}
         run: >-
           python3 .github/scripts/proved_tree.py --workflow lint.yml
           --event "${{ github.event_name }}" --sha "${{ github.sha }}" --before "${{ github.event.before }}"
+          --plan "$PLAN"
 
   lint:
     needs: changes
@@ -102,6 +127,8 @@ jobs:
       github.event_name == 'push' ||
       github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'pull_request' && github.event.pull_request.draft == false)
+    outputs:
+      scripts: ${{ steps.scripts.outcome }}  # `lint-gate` holds a skip to the plan
     steps:
       # Unguarded: the size gate below runs on Markdown-only PRs too.
       - uses: actions/checkout@v7
@@ -204,19 +231,13 @@ jobs:
       # The merge helpers' tests (#486): `make mergeable` is the merge path's
       # judge, which the ruleset's required checks (#491) cannot replace (they
       # cannot tell a draft's run from a ready one), so a change that breaks its
-      # judgement is a gate failure. Stdlib `unittest`, no build.
-      - name: Merge helper tests (.github/scripts)
-        if: needs.changes.outputs.code != 'false'
-        run: python3 -m unittest discover --start-directory .github/scripts/tests --top-level-directory .github/scripts --verbose
-      # `make launcher`'s files (#1315): what the desktop entry starts, and from
-      # where. Stdlib `unittest`, no build.
-      - name: Launcher tests (tools/launcher)
-        if: needs.changes.outputs.code != 'false'
-        run: python3 -m unittest discover --start-directory tools/launcher/tests --top-level-directory tools/launcher --verbose
-      # The committed breakable models are what `tools/breaker` writes, byte for byte.
-      - name: Breaker tests (tools/breaker)
-        if: needs.changes.outputs.code != 'false'
-        run: python3 -m unittest discover --start-directory tools/breaker/tests --top-level-directory tools/breaker --verbose
+      # judgement is a gate failure. With `make launcher`'s files (#1315) and the
+      # breakable models `tools/breaker` writes. Stdlib `unittest`, no build. Only when
+      # the diff touches what they read (#3372), Markdown too, so not guarded on `code`.
+      - name: Tooling tests (.github/scripts, tools/launcher, tools/breaker)
+        id: scripts
+        if: needs.changes.outputs.scripts != 'false'
+        run: python3 .github/scripts/run_tests.py
 
   # The single required status check for lint.yml (issue #229) — the lint-workflow
   # analog of ci.yml's `ci-gate`. `main`'s ruleset (`.github/rulesets/main.json`,
@@ -233,6 +254,29 @@ jobs:
     timeout-minutes: 5
     runs-on: ubuntu-24.04
     steps:
+      # Named by the plan, as `ci-gate`'s first step is (`merging/verdict/planned.py`): a
+      # run that skipped the tooling's tests answers only for the diff that may skip them.
+      - name: "${{ needs.changes.outputs.plan }}"
+        env:
+          REPORT: ${{ needs.changes.outputs.report }}
+        run: printf '%s\n' "$REPORT"
+      # Skipped is green only when the plan says so, or the tree was proved by another run.
+      - name: The tooling's tests ran when the plan says
+        env:
+          PLAN: ${{ needs.changes.outputs.plan }}
+          PROVED: ${{ needs.changes.outputs.proved }}
+          LINT: ${{ needs.lint.result }}
+          RAN: ${{ needs.lint.outputs.scripts }}
+        run: |
+          case "$PLAN" in
+            'Plan '*' none.') ;;
+            'Plan whole: '*|'Plan '*' some '*)
+              if [ "$LINT" = success ] && [ "$PROVED" != true ] && [ "$RAN" != success ]; then
+                echo "::error::the plan runs the tooling's tests and the step was '$RAN': $PLAN"
+                exit 1
+              fi ;;
+            *) echo "::error::the changes job wrote no plan, so what ran is not known: '$PLAN'"; exit 1 ;;
+          esac
       - name: Gate on the lint job (success or skipped passes)
         env:
           CHANGES: ${{ needs.changes.result }}

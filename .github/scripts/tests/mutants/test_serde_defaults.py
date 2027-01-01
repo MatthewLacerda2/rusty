@@ -7,6 +7,7 @@ this fails when the config and the source disagree: a new default function not
 skipped, or a skip left for one that moved or went.
 """
 
+# reads: .cargo/mutants.toml
 from __future__ import annotations
 
 import re

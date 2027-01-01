@@ -17,6 +17,7 @@ keep those tables honest, and cargo enforces neither:
   in the lock either, yet is a dependency, not a member: `patched` drops it.
 """
 
+# reads: Cargo.lock, Cargo.toml
 from __future__ import annotations
 
 import re

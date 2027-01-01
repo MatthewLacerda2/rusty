@@ -5,6 +5,7 @@ The installers write only under the home they are given, so these run against
 a temporary one, with the desktop's refresh tools stubbed.
 """
 
+# reads: engine/icon/, crates/shell/src/editor/start/mod.rs
 from __future__ import annotations
 
 import importlib.util

@@ -34,12 +34,12 @@ The steps and the traps. `CLAUDE.md` says why merging is serialized; this is how
 
 ## Before marking a pull request ready
 
-    make gates           # what the diff can break; ALL=1: everything
+    make gates STEP=quick-gates; make gates STEP=clippy   # and scripts, if planned; here
+    make ci-wait                                          # the whole plan, on GitHub
 
-All green, fastest-failing first, run
-on the committed tree: each gate that passes stamps the commit it ran on, and the
-ready hook refuses a PR whose head no stamp holds for (`docs/linting.md`, *The ready hook*).
-The plan
+`make ci-wait` runs CI on the pushed head and waits; call it until it says green. The ready
+hook refuses a head no green run, or full set of stamps, proves (`docs/linting.md`, *The
+ready hook*). The plan
 picks tests by module folder and by name, the same for a coder, CI and the queue
 (`docs/linting.md`, *What the gates run*); the full run of `main` at the end of a batch (`make full-run`) is what
 sees its misses. A change it
@@ -329,7 +329,8 @@ What `make mergeable` asks:
 
 It ignores what is not a gate: `main-health`, coverage, mutation and `cargo-test`,
 and jobs outside a gate's `needs:` (a `ci` run counts as settled once `ci-gate`
-concluded). Its tests run in `make scripts`.
+concluded). Its tests run in `make scripts`. A `lint` run that skipped those tests is refused
+for another diff, or one that changes the tooling.
 
 `gh pr checks N` is **not** a substitute: it has no commit column and blends runs.
 By hand, ask about the commit:

@@ -227,8 +227,8 @@ a primitive reproduction can pass while the real case still fails, and each revi
 round spent before the check may be polishing the wrong fix. **So does a pull request
 that changes the GPU's work per frame**: its brief tells the coder to end on a draft
 that says *waiting for the desktop*; the local session runs `make bench-ab` and
-`make test-gpu` on it, posts the rows, then readies it (the hook's escape, naming the
-coder's stamps) or briefs a round. When more than one pull request waits for `make test-gpu`,
+`make test-gpu` on it, posts the rows, then readies it from the branch's checkout (the
+coder's green CI run is what the hook asks) or briefs a round. When more than one pull request waits for `make test-gpu`,
 they share a run: `make test-gpu PRS="<a> <b>" ADAPTER=<gpu> POST=1` (`docs/testing.md`). lavapipe shows the picture is right, never what it
 costs. **Work that runs on the CPU alone is measured in the container, a speed-up
 included**: `main` and the head in turn, three runs each, the table in the PR. It owes a
@@ -373,7 +373,7 @@ ci | conflict | other` (a review sent it back, CI went red, it conflicts, anythi
 else; `make rebriefs` counts them), and that says **add commits on top, merge
 `origin/main` in only if the PR conflicts, never rebase**, so no brief needs to
 authorise a force-push, and the PR turned back to draft. Its session
-readies as a first brief's does, on `make gates` (`cloud-brief.md`). **Then `make coder
+readies as a first brief's does, on a green `make ci-wait` (`cloud-brief.md`). **Then `make coder
 ISSUE=N` again right away**: a new routine whose prompt names the new `Brief`.
 Don't wait for the old session: a readied session ends for good (`cloud-brief.md`),
 so it never races the fresh one. So never put the re-brief, or a pointer to it,

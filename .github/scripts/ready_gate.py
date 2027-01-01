@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The ready gate: a pull request turns ready only with its gates stamped at its head (#2787).
+"""The ready gate: a pull request turns ready only with its gates proved at its head (#2787).
 
 "A ready PR claims it passes" (root `CLAUDE.md`, *Pull requests*) was held by
 nothing: #2723's coder ran `make test` under `timeout 590`, which cut the `dev`
@@ -21,6 +21,15 @@ request's head, and the gates' stamps hold at `HEAD`: `gates` as a whole, or eac
 step `gate_plan.py` plans for the diff against `origin/main` (every gate, `make test`
 by its parts, when the plan falls back; `quick-gates` alone for Markdown no code
 reads).
+
+**A green CI run stands in for the stamps of what it ran** (#3372), which is how a coder
+readies: the long test list runs once, on GitHub (`make ci-wait`). Whether a run is green, of
+this head and of this diff's plan is `make mergeable`'s own judgement
+(`merging/verdict/head.py`), so a draft's empty run, a skipped one and a run of another head
+pass nothing; one on a commit that only clean merges of `main` followed counts (`merged`).
+On a diff of Markdown alone `lint` skips most of `quick-gates`, so there its stamp is still
+asked. **A red run on the head refuses whatever the stamps say**, a runner outage aside, and
+so does a GitHub that does not answer: a review never starts on a change whose tests fail.
 
 **A stamp holds past its commit** when the branch's own commits since cannot break its
 gate (`gate_run.since_steps`: the plan over that smaller diff; what `main` brought is
@@ -57,10 +66,12 @@ import gate_run
 import gate_stamp
 import ghrest
 import ready_shell
+from merging.verdict import changes, github, head as ci
 
 ROOT = gate_plan.ROOT
 ESCAPE = "RUSTY_READY_WITHOUT_GATES"
 WHOLE = "gates"
+MERGES = 5  # how many merges of `main` back a run is looked for
 Asked = Callable[[str], "set[str] | None"]  # a commit → the gates asked since it; `None`, all
 JUDGED = "RUSTY_READY_GATE_DIR_RESOLVED"  # set for the copy a worktree runs: its cwd is final
 
@@ -245,11 +256,13 @@ def suites(needed: list[str]) -> list[list[str]]:
     return [group for group in groups if group]
 
 
-def refusal(head: str, gaps: list[tuple[str, str, str | None]]) -> str:
+def refusal(head: str, gaps: list[tuple[str, str, str | None]], said: list[str] = ()) -> str:
+    """`said`: why no CI run stands in for them."""
     lines = [f"ready-gate: this pull request claims the gates its change can break pass, but at HEAD {head[:10]}:"]
     lines += [f"  {gate}: {why} — run `{command(gate, since)}`" for gate, why, since in gaps]
-    lines.append("Run each on the committed, clean tree (or `make gates`, all of them), then ready again. "
-                 f"No gates to run (the orchestrator's doc PR)? Prefix the command with {ESCAPE}=\"<reason>\".")
+    lines += [f"  CI: {line}" for line in said]
+    lines.append("Run `make ci-wait` until it says green: CI runs them all on the pushed head. Or run each above on the "
+                 f"committed, clean tree. Then ready again. No gates to run (the orchestrator's doc PR)? Prefix the command with {ESCAPE}=\"<reason>\".")
     return "\n".join(lines)
 
 
@@ -264,6 +277,36 @@ def asked_since(sha: str, head: str) -> set[str] | None:
         return set()
     found = gate_run.since_steps(sha, gate_run.current(), head)
     return None if found is None else {name for name, _ in found}
+
+
+def merged(head: str, root: Path = ROOT) -> list[str]:
+    """The commits before `head` that only clean merges of `main` separate from it, newest first."""
+    out: list[str] = []
+    at = head
+    while len(out) < MERGES and len((git("rev-list", "--parents", "-n1", at, cwd=root) or "").split()) == 3:
+        at = git("rev-parse", f"{at}^1", cwd=root)
+        found = gate_run.own_paths(at, head, root)
+        if found is None or found[0]:
+            break
+        out.append(at)
+    return out
+
+
+def ci_says(ready: Ready, head: str) -> ci.Said | None:
+    """What CI says of the pull request's head; `None` when there is no pull request yet."""
+    repo = ready.repo or ghrest.slug()
+    number = ready.number or ci.number_of(repo, ready.branch or git("rev-parse", "--abbrev-ref", "HEAD") or "")
+    return ci.ask(repo, {**github.pull(repo, number), "headRefOid": head}, merged(head)) if number else None
+
+
+def unproved(gaps: list[tuple[str, str, str | None]], said: ci.Said | None, paths: list[str]) -> tuple[list, list[str]]:
+    """The gaps left once CI has spoken, and why it fills none. `paths`: what the diff changes."""
+    if said is None:
+        return gaps, ["no pull request is open to hold a run to: open it as a draft first"]
+    if said.state != ci.GREEN:
+        return gaps, [f"{said.state} on {said.sha[:10]}", *said.lines]
+    left = [gap for gap in gaps if gap[0] == "quick-gates" and changes.markdown_only(paths)]
+    return left, [f"green on {said.sha[:10]}, but on Markdown alone `lint` skips most of `quick-gates`"] if left else []
 
 
 def pr_head(ready: Ready) -> str | None:
@@ -301,7 +344,16 @@ def check(ready: Ready) -> str | None:
     names = [*needed, WHOLE, *(name + gate_stamp.SINCE for name in needed)]
     stamps = {name: gate_stamp.read(name) for name in names}
     gaps = missing(needed, stamps, functools.cache(lambda sha: asked_since(sha, head)))
-    return refusal(head, gaps) if gaps else None
+    try:
+        said = ci_says(ready, head)
+    except (github.Unreachable, SystemExit) as down:
+        return f"ready-gate: GitHub could not say how CI stands on {head[:10]}, so nothing is claimed for it: {down}. Retry."
+    if said and said.state == ci.RED:
+        return "\n".join([f"ready-gate: CI is red on {said.sha[:10]}; fix it, push, and run `make ci-wait` until it is green.",
+                          *(f"  {line}" for line in said.lines)])
+    paths = gate_plan.fuzz_gate.changed_paths() or []
+    left, why = unproved(gaps, said, paths)
+    return refusal(head, left, why) if left else None
 
 
 def toplevel(directory: str) -> str:

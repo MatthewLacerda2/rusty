@@ -25,6 +25,7 @@ the step's `cargo nextest list` checks the same two before any mutant runs: a
 filter nextest refuses would otherwise report every mutant caught.
 """
 
+# reads: .cargo/mutants.toml
 from __future__ import annotations
 
 import re

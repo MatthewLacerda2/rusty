@@ -88,13 +88,13 @@ class Checkout(unittest.TestCase):
 
 
 class Planned(Checkout):
-    def test_words_run_the_quick_gates_only(self):
+    def test_words_run_the_quick_gates_and_the_scripts_own_tests(self):
         for what, new in WORDS.items():
             with self.subTest(what):
                 self.write(SCRIPT, new)
                 p = self.plan(SCRIPT)
                 self.assertIsNone(p.fallback)
-                self.assertEqual([n for n, _ in gate_run.steps(p, RECIPES)], ["quick-gates"])
+                self.assertEqual([n for n, _ in gate_run.steps(p, RECIPES)], ["quick-gates", "scripts"])
                 self.assertIn(SCRIPT, p.let_through)
 
     def test_code_runs_everything(self):
@@ -115,7 +115,7 @@ class Planned(Checkout):
         self.write(RUST, "pub fn tick() {}\n")
         both, alone = self.plan(SCRIPT, RUST), self.plan(RUST)
         self.assertIsNone(both.fallback)
-        self.assertEqual(gate_run.steps(both, RECIPES), gate_run.steps(alone, RECIPES))
+        self.assertEqual([s for s in gate_run.steps(both, RECIPES) if s[0] != "scripts"], gate_run.steps(alone, RECIPES))
 
 
 class OldSide(Checkout):

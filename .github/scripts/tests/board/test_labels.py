@@ -2,6 +2,7 @@
 """The label check: a GitHub description that differs from CLAUDE.md's table is named, and so is
 a table label GitHub lacks. The table is the source. A failed labels read exits 2 with one line."""
 
+# reads: CLAUDE.md
 from __future__ import annotations
 
 import contextlib

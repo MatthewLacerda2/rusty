@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """`make gates`: run the steps `gate_plan.py` plans for this branch's diff.
 
-A step is named for the stamp the ready hook asks of it: `quick-gates`, `clippy`,
+A step is named for the stamp the ready hook asks of it: `quick-gates`, `scripts`, `clippy`,
 `doc`, `test-<part>` (`make test`'s parts), `fuzz-check`, `deny`. So the hook's list
 and this run's are one list (`steps`), and a step run alone leaves its stamp:
 
@@ -138,6 +138,8 @@ def steps(p: Plan, r: Recipes) -> list[tuple[str, list[list[str]]]]:
     if p.fallback:
         return full(r)
     out = [("quick-gates", [[*MAKE, "quick-gates"]])]
+    if p.scripts:
+        out.append(("scripts", [[*MAKE, "scripts"]]))
     if p.clippy:
         out.append(("clippy", [[*MAKE, "clippy"]]))
     if p.lint_clippy:
@@ -179,7 +181,8 @@ def plan_since(paths: list[str], sha: str, merged: str | None) -> Plan:
         return Plan(fallback=packages)
     if merged:
         return gate_plan.plan(paths, gate_plan.members_of(packages), (ROOT / CI).read_text(),
-                              types=gate_plan.gate_lua.changes(paths, merged))
+                              types=gate_plan.gate_lua.changes(paths, merged),
+                              moved=gate_plan.gate_scripts.changes(paths, merged))
     return gate_plan.of(paths, packages, gate_plan.makefile_text_change(paths, sha),
                         printed_only=gate_config.printed_change(paths, sha), against=sha)
 
@@ -202,7 +205,7 @@ def summary(p: Plan, head: str) -> str:
     """The one line for the PR: what ran, what it left to CI, and what CI skips too."""
     if p.fallback:
         return f"Gates on {head}: every gate ({p.fallback}); nothing left to CI that the gates run."
-    ran = ["quick-gates"] + [g for g, on in (("clippy", p.clippy), ("tools/lint clippy", p.lint_clippy),
+    ran = ["quick-gates"] + [g for g, on in ((f"scripts ({p.scripts})", p.scripts), ("clippy", p.clippy), ("tools/lint clippy", p.lint_clippy),
                                               ("doc", p.doc)) if on]
     if p.crates:
         ran.append(f"every test of {', '.join(p.crates)} and the workspace's doctests")
@@ -215,7 +218,7 @@ def summary(p: Plan, head: str) -> str:
     unrun = [g for g, on in (("clippy", p.clippy), ("doc", p.doc), ("deny", p.deny)) if not on]
     left = unrun if p.code else []
     others = "every other engine test" if p.crates or modules else "every engine test"
-    skipped = ([] if p.code else unrun) + [others] + ([] if p.fuzz else ["fuzz-check"])
+    skipped = ([] if p.code else unrun) + [others] + ([] if p.fuzz else ["fuzz-check"]) + ([] if p.scripts else ["scripts"])
     line = f"Gates on {head}: ran {'; '.join(ran)}. Left to CI: {', '.join(left) or 'nothing'}."
     line += f" Skipped by CI too: {', '.join(skipped)}." if skipped else ""
     return line + (f" {p.let_through}." if p.let_through else "")
@@ -231,6 +234,7 @@ def shown(p: Plan, r: Recipes) -> str:
             by.setdefault(p.why[x.file], []).append(f"{x.crate}::{x.module}")
     lines += [f"  {path} runs {', '.join(dict.fromkeys(modules))}" for path, modules in by.items()]
     lines += [f"  the smoke set runs: {p.smoke}"] if p.smoke else []
+    lines += [f"  scripts runs: {p.scripts}"] if p.scripts else []
     return "\n".join(lines + ([f"  {p.let_through}"] if p.let_through else []))
 
 
