@@ -1,17 +1,13 @@
-use std::collections::BTreeMap;
-
 use super::Baked;
 use crate::assemble::assemble;
 use crate::bake::base_source;
 use crate::blocks::{catalog, Stage};
+use crate::custom::tests::runnable;
 use crate::engine_shader_dir;
-use crate::recipe::{BlockSel, PassKind, ShaderRecipe};
+use crate::recipe::{PassKind, ShaderRecipe};
 
 fn baked(ids: &[&str]) -> Baked {
-    let blocks = ids.iter().map(|id| BlockSel {
-        id: (*id).into(),
-        params: BTreeMap::new(),
-    });
+    let blocks = ids.iter().map(|id| runnable(id));
     let recipe = ShaderRecipe {
         pass: PassKind::Surface,
         name: "look".into(),

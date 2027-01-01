@@ -1,6 +1,7 @@
 use super::emit::{chain, Instance};
 use super::uv::moved_in;
 use crate::blocks::Stage;
+use crate::custom;
 use crate::params::ParamLayout;
 
 pub const META_VERTEX: &str = "vs_meta";
@@ -23,7 +24,11 @@ fn toward_eye(in: VertexOutput) -> vec3<f32> {
 /// The blocks fold the colour a surface shows, so its emission is what they make of it unlit,
 /// and its albedo what a white light adds to that.
 pub fn entry_points(instances: &[Instance], layout: &ParamLayout) -> String {
-    let look = chain(instances, "lit", layout, Stage::Color);
+    let look = custom::baked_look(chain(instances, "lit", layout, Stage::Color), layout);
+    let opening = match custom::any(instances) {
+        true => "    custom_start(material().color_tint.a, vec3<f32>(0.0));\n",
+        false => "",
+    };
     let (param, moved) = match moved_in(instances, layout) {
         Some(moved) => ("in_raw", moved),
         None => ("in", String::new()),
@@ -32,7 +37,7 @@ pub fn entry_points(instances: &[Instance], layout: &ParamLayout) -> String {
         "
 // ---- a bake's meta pass ----
 fn authored_look(lit: vec3<f32>, in: VertexOutput) -> vec3<f32> {{
-    return {look};
+{opening}    return {look};
 }}
 
 @vertex

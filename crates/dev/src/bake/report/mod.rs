@@ -14,6 +14,7 @@ pub mod navmesh;
 pub mod occlusion;
 pub mod probes;
 pub mod reflections;
+pub mod sound;
 mod stages;
 
 pub use stages::Stages;
@@ -33,6 +34,7 @@ rusty_core::named_enum! {
         Reflections = "reflections",
         Occlusion = "occlusion",
         Navmesh = "navmesh",
+        SoundPaths = "soundpaths",
     }
 }
 
@@ -145,7 +147,7 @@ pub fn threads() -> usize {
 
 pub fn workers(kind: Kind) -> Value {
     match kind {
-        Kind::Lightmaps | Kind::Probes | Kind::Occlusion => json!(threads()),
+        Kind::Lightmaps | Kind::Probes | Kind::Occlusion | Kind::SoundPaths => json!(threads()),
         Kind::Navmesh => json!(1),
         Kind::Reflections => json!("gpu"),
     }

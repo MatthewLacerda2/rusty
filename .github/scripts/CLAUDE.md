@@ -3,7 +3,7 @@
 This file loads when you work under `.github/scripts/`: the Python behind `make queue`,
 `make queue-status`, `make queue-events`, `make queue-quiet`, `make mergeable`, `make ruleset`, `make blockers`, `make reclaim`, `make checks`, `make conflicts`, `make board`,
 `make coder`, `make coders`, `make shepherd`, `make review-level`, `make rebriefs`, `make coder-cost`, `make mutants-remote`, `make bench-ab`, `make shader-cost`, `make taa-quality` and
-`make test-gpu PR=`, `make gates`, `make fix-proof`, `make full-run`, and the CI helpers
+`make test-gpu PR=`, `make gates`, `make ci-wait`, `make fix-proof`, `make full-run`, and the CI helpers
 beside them. The root `CLAUDE.md` keeps the
 project-wide rules (merging is serialized, gates vs. signals, issues and labels); the
 `ci-merge` and `issue-batch` skills say how to *run* this tooling. This file is what a
@@ -75,13 +75,17 @@ coder *changing* it must know.
   `make test-gpu PR=`: one answer for all. `merging/verdict/planned.py` writes and
   reads the line a run prints it in, and holds that line to the head's diff. `gate_modules.py`
   picks a changed `.rs`'s tests by folder and holds the smoke set and the crates told apart,
-  `gate_names.py` finds who names a file, `gate_shaders.py` who builds a shader,
+  `gate_names.py` finds who names a file, `gate_lua.py` who reaches a changed type through a
+  Lua call, `gate_shaders.py` who builds a shader,
   `gate_readers.py` who reads a page or guards a path (a test's `//! guards:` line), `gate_config.py`
   whether a change to nextest's config moves only what it prints, `gate_manifest.py` which crates
   a `Cargo.toml` edit can break, `gate_code.py` whether an edit to one of the plan's own scripts
   changes its code,
-  `gate_content.py` who plays a test game and who reads a content file of `engine/`, and `gate_suite.py` which root tests
+  `gate_scripts.py` when the tooling's own tests run, `gate_content.py` who plays a test game and who reads a content file of `engine/`, and `gate_suite.py` which root tests
   use a changed one. A new rule about a path goes in `gate_plan.py`; what it cannot place, or a plan that failed, runs everything.
+- **What CI says of a head is asked in one place**, `merging/verdict/head.py` over
+  `decide.checked`: `make ci-wait` (`ci_wait.py`, which dispatches and waits) and the ready hook
+  (`ready_gate.py`) read no run themselves, so neither can disagree with `make mergeable`.
 - **`.github/scripts/deps/` reads what an issue body says about its dependencies**
   for `make blockers` (`blockers.py`, the command line and the audit): `prose.stated`
   decides what to record, and `prose.named`, a token search, how a recorded
@@ -107,8 +111,11 @@ coder *changing* it must know.
   code is not (below).
 
 ## Gates on this code
-- **`make scripts` is a hard gate** (in `make gates` and `lint.yml`): `unittest` over
-  `.github/scripts/tests/` (and `tools/launcher/tests/`). Tests are grouped there by
+- **`make scripts` is a hard gate** (in `make gates` and `lint.yml`, when the diff touches the
+  tooling or what its tests read): `unittest` over `.github/scripts/tests/`, `tools/launcher/tests/`
+  and `tools/breaker/tests/`, a process a core (`run_tests.py`; `python3
+  .github/scripts/run_tests.py <word>` runs the modules whose name holds it). **A test that
+  opens a file outside the tooling says so in its source**, `# reads: <path>`, or the run fails. Tests are grouped there by
   area, each a package (`verdict/`, `queue/`, `train/`, `watch/`, …); a new area gets
   its own folder. A test never reaches GitHub or pushes: it fakes `gh` and `git` the
   way `.github/scripts/tests/watch/fakes.py` and the `fixtures.py` files do.

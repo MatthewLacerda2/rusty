@@ -1,5 +1,6 @@
 use super::assemble::assemble;
 use super::blocks::catalog;
+use super::custom::tests::runnable;
 use super::recipe::{BlockSel, ParamValue, PassKind, ShaderRecipe};
 use super::validate::validate;
 use crate::engine_shader_dir;
@@ -55,7 +56,7 @@ fn every_catalogued_block_twice_composes() {
     for pass in [PassKind::Surface, PassKind::Postfx] {
         for b in catalog(pass) {
             // One recipe per block: the whole catalog twice outgrows the 16 runtime slots.
-            let twice = vec![sel(b.id, &[]), sel(b.id, &[])];
+            let twice = vec![runnable(b.id), runnable(b.id)];
             let wgsl = assemble_real(&recipe(pass, twice)).unwrap();
             validate(engine_shader_dir(), &wgsl)
                 .unwrap_or_else(|e| panic!("{} {} twice: {e}", pass.name(), b.id));

@@ -33,6 +33,9 @@ impl ShadowRenderer {
         }
         let keeps = self.keeps_by_view;
         let redraws = self.stale_layers(frame, lod);
+        for redraw in &redraws {
+            self.copied[redraw.cascade] = false;
+        }
         self.draw_statics(
             encoder,
             (frame, lod),
@@ -78,6 +81,7 @@ impl ShadowRenderer {
             return;
         }
         let all: Vec<Redraw> = (0..self.cascades.len()).map(Redraw::whole).collect();
+        self.copied[..all.len()].fill(false);
         self.draw_statics(encoder, (frame, lod), &all, (false, |s| &s.active_layers));
         self.draw_dynamics(encoder, (frame, lod), false);
     }
@@ -147,26 +151,43 @@ impl ShadowRenderer {
             if batches.is_empty() {
                 continue;
             }
+            self.copied[i] = false;
             let view = &self.active_layers[i];
             let mut pass = depth_pass(encoder, frame, "Shadow Dynamic Pass", view, false);
             self.draw_casters(&mut pass, frame, batches, Sweep::Dynamic, i);
         }
     }
 
-    fn copy_static_layers(&self, encoder: &mut wgpu::CommandEncoder) {
-        let layer = |texture| wgpu::TexelCopyTextureInfo {
+    /// Neighbours go in one copy.
+    fn copy_static_layers(&mut self, encoder: &mut wgpu::CommandEncoder) {
+        let count = self.cascades.len();
+        let mut first = 0;
+        for run in self.copied[..count].chunk_by(|a, b| a == b) {
+            if !run[0] {
+                self.copy_layers(encoder, first, run.len());
+            }
+            first += run.len();
+        }
+        self.copied[..count].fill(true);
+    }
+
+    fn copy_layers(&self, encoder: &mut wgpu::CommandEncoder, first: usize, count: usize) {
+        let layers = |texture| wgpu::TexelCopyTextureInfo {
             texture,
             mip_level: 0,
-            origin: wgpu::Origin3d::ZERO,
+            origin: wgpu::Origin3d {
+                z: first as u32,
+                ..wgpu::Origin3d::ZERO
+            },
             aspect: wgpu::TextureAspect::All,
         };
         encoder.counted_copy_texture_to_texture(
-            layer(&self.static_texture),
-            layer(&self.active_texture),
+            layers(&self.static_texture),
+            layers(&self.active_texture),
             wgpu::Extent3d {
                 width: self.cascade_size,
                 height: self.cascade_size,
-                depth_or_array_layers: self.cascades.len() as u32,
+                depth_or_array_layers: count as u32,
             },
         );
     }

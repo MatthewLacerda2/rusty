@@ -80,6 +80,7 @@ class Start(unittest.TestCase):
         self.assertIn("Agent", ccr["session_context"]["allowed_tools"])
         self.assertIn(".claude/agents/shepherd.md", ccr["events"][0]["data"]["message"]["content"])
         self.assertEqual(ccr["environment_id"], routine.ENVIRONMENT, "not the newest routine's")
+        self.assertIs(body["clear_mcp_connections"], True, "a shepherd would get every connector")
 
     def test_the_routine_runs_on_opus_whatever_model_the_coder_ran_on(self):
         from dispatch import model

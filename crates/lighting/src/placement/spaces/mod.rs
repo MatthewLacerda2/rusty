@@ -9,6 +9,7 @@ mod inside;
 mod lid;
 mod merge;
 mod openings;
+mod outside;
 mod part;
 mod space;
 
@@ -19,6 +20,7 @@ use glam::{IVec3, Vec3};
 use self::air::Air;
 use self::columns::Columns;
 pub use self::openings::Opening;
+pub use self::outside::{Cut, Volume};
 pub use self::space::Space;
 use super::occupancy::{Occupancy, Solid};
 
@@ -39,6 +41,7 @@ const TALL: [f32; 2] = [1.0, 2.5];
 pub struct Spaces {
     pub spaces: Vec<Space>,
     pub openings: Vec<Opening>,
+    faces: Vec<Vec<usize>>,
     air: Air,
     label: Vec<u32>,
 }
@@ -46,19 +49,32 @@ pub struct Spaces {
 impl Spaces {
     /// The cell, in metres, grows until the level fits.
     pub fn find(solids: &[Solid], cell: f32) -> Option<Self> {
-        Self::capped(solids, cell, MOST)
+        Self::cut(solids, &Cut::of(cell))
     }
 
-    fn capped(solids: &[Solid], cell: f32, most: usize) -> Option<Self> {
-        let air = fitting(solids, cell, most)?;
+    pub fn cut(solids: &[Solid], cut: &Cut) -> Option<Self> {
+        Self::capped(solids, cut, MOST)
+    }
+
+    fn capped(solids: &[Solid], cut: &Cut, most: usize) -> Option<Self> {
+        let air = fitting(solids, cut.cell, most)?;
         let (air, mut label) = twice_cut(air);
-        let mut spaces = space::describe(&air, &mut label);
-        let openings = openings::between(&air, &label);
+        let cell = air.columns.frame.cell;
+        if cut.least_space > 0.0 {
+            let cells = (cut.least_space / cell.powi(3)).ceil() as u64;
+            merge::small(&air, &mut label, cells);
+        }
+        let hand = outside::mark(&air, &mut label, cut.by_hand);
+        let mut spaces = space::describe(&air, &mut label, hand);
+        let least = (cut.least_opening * 0.5 / cell).max(1.0) * air::STEPS;
+        let openings = openings::between(&air, &label, least);
+        let (openings, faces) = openings.into_iter().unzip();
         clearance::across(&air, &label);
         space::widest(&air, &label, &mut spaces);
         Some(Self {
             spaces,
             openings,
+            faces,
             air,
             label,
         })

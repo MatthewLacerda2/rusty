@@ -2,7 +2,7 @@ use std::sync::Mutex;
 
 use glam::{Vec2, Vec3, Vec3Swizzles};
 
-use super::air::{Air, CELLS, STEPS};
+use super::air::{Air, CELLS};
 use super::cut::NONE;
 use super::space::middle;
 use rusty_core::collections::Map;
@@ -21,8 +21,9 @@ pub struct Opening {
 /// Directions a width is measured in: the widest is at most 0.2% wider.
 const TURNS: usize = 32;
 
-/// Two doors between the same rooms are two openings.
-pub(super) fn between(air: &Air, label: &[u32]) -> Vec<Opening> {
+/// Each with its cells of the lower space. Two doors between the same rooms are two.
+/// `least`: a clearance, in steps.
+pub(super) fn between(air: &Air, label: &[u32], least: f32) -> Vec<(Opening, Vec<usize>)> {
     let all = Mutex::new(Vec::new());
     let blocks = label.chunks(CELLS).enumerate();
     super::share(blocks.collect(), |(block, own): (usize, &[u32])| {
@@ -49,13 +50,13 @@ pub(super) fn between(air: &Air, label: &[u32]) -> Vec<Opening> {
         let of = [pair[0].0 as usize, pair[0].1 as usize];
         let cells: Vec<usize> = pair.iter().map(|f| f.2 as usize).collect();
         for one in joined(air, &cells) {
-            // The grid cannot tell a narrower one from a corner two spaces share.
-            if one.iter().any(|&c| f32::from(air.clearance(c)) >= STEPS) {
-                out.push(Opening {
+            if one.iter().any(|&c| f32::from(air.clearance(c)) >= least) {
+                let opening = Opening {
                     spaces: of,
                     middle: middle(air, &one),
                     width: width(air, &one),
-                });
+                };
+                out.push((opening, one));
             }
         }
     }

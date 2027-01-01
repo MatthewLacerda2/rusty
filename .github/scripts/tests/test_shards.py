@@ -24,6 +24,11 @@ def workflow(*shards: str, run: str = FOLLOWS, matrix: str | None = None) -> str
             f"      - name: Test\n        run: {run}\n  other:\n    steps:\n      - run: make scripts\n")
 
 
+#: Where the canaries are.
+# reads: crates/render/src/test_gpu.rs, crates/dev/src/bake/denoise/tests.rs
+CANARIES = ("crates/render/src/test_gpu.rs", "crates/dev/src/bake/denoise/tests.rs")
+
+
 class Shards(unittest.TestCase):
     def test_todays_workflows_run_every_shard(self):
         for name in gate_mirror.WORKFLOWS:
@@ -103,7 +108,7 @@ class Canaries(unittest.TestCase):
 
     def test_every_entry_runs_the_canaries_by_their_real_names(self):
         text = (gate_mirror.ROOT / ".github" / "workflows" / "ci.yml").read_text()
-        sources = "\n".join(p.read_text() for p in (gate_mirror.ROOT / "crates").rglob("*.rs"))
+        sources = "\n".join((gate_mirror.ROOT / p).read_text() for p in CANARIES)
         sharded = [(job, body) for job, body in gate_mirror._jobs(text) if "--partition" in body]
         self.assertTrue(sharded, "no job of ci.yml holds a `--partition`: this test would hold nothing")
         for job, body in sharded:
@@ -115,7 +120,8 @@ class Canaries(unittest.TestCase):
                 names = re.findall(r"test\(=([\w:]+)\)", step)
                 self.assertEqual(len(names), 2, step)
                 for name in names:
-                    self.assertRegex(sources, rf"#\[test\]\s*fn {name.rsplit('::', 1)[1]}\(")
+                    self.assertRegex(sources, rf"#\[test\]\s*fn {name.rsplit('::', 1)[1]}\(",
+                                     f"no canary of that name in {', '.join(CANARIES)}: moved, update CANARIES and `# reads:`")
 
 
 if __name__ == "__main__":

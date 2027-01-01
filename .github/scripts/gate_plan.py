@@ -13,7 +13,9 @@ From the files the branch changes against its merge base with `origin/main`
 (committed, edited and new, as `fuzz_gate.changed_paths` reads them):
 
 - **`quick-gates`, always.** Seconds, and the only gates a diff of prose gets.
-- **`quick-gates` alone** for a `Makefile` change that moves text only (comments, the
+- **`scripts`**, the tooling's own tests, when the diff touches the tooling or a file one of
+  them reads (`gate_scripts.py`).
+- **`quick-gates` and `scripts`** for a `Makefile` change that moves text only (comments, the
   help after `##`). Any other `Makefile` change falls back.
 - **Nothing for `.config/nextest.toml`** when only the filter of its printed list
   (`success-output`) or a comment moved (`gate_config.py`); the plan says so.
@@ -48,6 +50,7 @@ From the files the branch changes against its merge base with `origin/main`
   (`gate_content.content`); one nothing names, the smoke set.
 - **Markdown that code reads** (`ci.yml`'s `code` filter), and a file beside a crate's
   sources, runs the tests that read it, found in the sources (`gate_readers.py`).
+- **A test that reaches a changed type only through a Lua call** (`gate_lua.py`) runs too.
 - **A `.rs` a test of the root package guards** (its `//! guards:` line, for a list or
   shape of another crate's) runs that test's module too.
 - **`doc`** when any `.rs` of the workspace changed; **`fuzz-check`** when the
@@ -80,10 +83,12 @@ import fuzz_gate
 import gate_code
 import gate_config
 import gate_content
+import gate_lua
 import gate_manifest
 import gate_modules
 import gate_names
 import gate_readers
+import gate_scripts
 import gate_shaders
 
 ROOT = fuzz_gate.ROOT
@@ -112,7 +117,7 @@ FALLBACK = [
 #: A fixture no test reads: `make library-previews` alone runs it (`test_engine_content.py`
 #: holds that no source names it).
 UNREAD_FIXTURES = "tests/fixtures/project/scenarios/library/**"
-# Paths whose every gate is in `quick-gates`; `tools/lint`'s `.rs` adds its clippy.
+# Paths whose every gate is in `quick-gates` or `scripts`; `tools/lint`'s `.rs` adds its clippy.
 QUICK_ONLY = [".cargo/mutants.toml", ".github/scripts/**", "tools/**", ".claude/**", ".githooks/**", ".gitignore", "rustfmt.toml", "fuzz/**"]
 CLIPPY_ONLY = ["clippy.toml"]
 LINT = "tools/lint/"
@@ -126,6 +131,7 @@ class Plan:
     let_through: str | None = None  # why a path that would run everything does not
     clippy: bool = False
     lint_clippy: bool = False
+    scripts: str | None = None  # why the tooling's own tests run
     doc: bool = False
     fuzz: bool = False
     deny: bool = False
@@ -218,19 +224,21 @@ def makefile_text_change(paths: list[str], against: str | None = None) -> bool:
 def plan(paths: list[str], members: dict[str, str], ci_yml: str, makefile_text: bool = False,
          sources: dict[str, str] | None = None, shaders: dict[str, str] | None = None, root: Path = ROOT,
          content: dict[str, str] | None = None, printed_only: bool = False,
-         manifests: dict[str, set[str]] | None = None, same_code: set[str] | None = None) -> Plan:
+         manifests: dict[str, set[str]] | None = None, same_code: set[str] | None = None,
+         types: dict[str, set[str]] | None = None, moved: set[str] | None = None) -> Plan:
     """Which gates `paths` can break. Needs no git or cargo; `sources`, `shaders` and
     `content` (path → text) are read from the checkout at `root` when not given, and only if the plan needs them.
 
     `makefile_text`: the `Makefile`'s change moves text only (`makefile_text_only`). Then it
-    plans nothing of its own: `quick-gates` already runs `scripts`, the gate mirror that
-    reads the `Makefile`, and no recipe or variable is changed for any other gate to read.
+    plans nothing of its own but `scripts`, whose gate mirror reads the `Makefile`:
+    no recipe or variable is changed for any other gate to read.
 
     `printed_only`: nextest's config moves only what it prints (`gate_config.printed_only`).
     `manifests`: the changed manifests that can be narrowed, and the crates each runs
     (`gate_manifest.changes`). `same_code`: the changed scripts of the plan's own whose code
-    is what it was (`gate_code.changes`)."""
-    out = Plan()
+    is what it was (`gate_code.changes`). `types`: the types whose declaration each changed source
+    changes (`gate_lua.changes`). `moved`: those whose serde defaults moved (`gate_scripts.changes`)."""
+    out = Plan(scripts=gate_scripts.why(paths, gate_scripts.load(root), moved))
     read_md = code_read_markdown(ci_yml)
     crates: set[str] = set()
     found: dict[gate_readers.Reader, None] = {}
@@ -289,6 +297,11 @@ def plan(paths: list[str], members: dict[str, str], ci_yml: str, makefile_text: 
         out.doc |= rust and crate is not None
         if rust:
             add(path, gate_readers.guarding(path, names().sources))
+        if types and path in types:
+            through = gate_lua.tests(path, types[path], names())
+            if through is None:
+                return cannot(path, "a shared test helper reaches it through Lua")
+            add(path, through)
         if path.startswith(gate_content.GENERATOR):
             add(path, gate_content.every_game())
         if glob is not None:
@@ -378,9 +391,14 @@ def of(paths: list[str], packages: list[dict], makefile_text: bool = False, root
     old side of a manifest or a plan script is read at `against` (none: the merge base with
     `origin/main`)."""
     members = members_of(packages, root)
-    return plan(paths, members, (root / CI).read_text(), makefile_text, root=root,
-                printed_only=printed_only, manifests=gate_manifest.changes(paths, members, against, root),
-                same_code=gate_code.changes(paths, against, root))
+    out = plan(paths, members, (root / CI).read_text(), makefile_text, root=root,
+               printed_only=printed_only, manifests=gate_manifest.changes(paths, members, against, root),
+               same_code=gate_code.changes(paths, against, root),
+               types=gate_lua.changes(paths, against, root), moved=gate_scripts.changes(paths, against, root))
+    unread = gate_lua.unread(paths, against, root)
+    if unread:
+        out.let_through = f"{out.let_through}; {unread}" if out.let_through else unread
+    return out
 
 
 def here() -> Plan:

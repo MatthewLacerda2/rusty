@@ -46,20 +46,32 @@ def printed_only(old: str | None, new: str | None) -> bool:
         return False
 
 
+def base_of(against: str | None = None, root: Path = fuzz_gate.ROOT) -> str | None:
+    """The tree of `against` (a commit or a tree; none: the merge base of `origin/main` and
+    `HEAD`), or `None` when the checkout at `root` does not hold it."""
+
+    def git(*args: str) -> str:
+        run = subprocess.run(["git", *args], cwd=root, capture_output=True, text=True)
+        return run.stdout.strip() if run.returncode == 0 else ""
+
+    base = against or git("merge-base", "origin/main", "HEAD")
+    return git("rev-parse", "--verify", f"{base}^{{tree}}") or None if base else None
+
+
 def sides(path: str, against: str | None = None, root: Path = fuzz_gate.ROOT) -> tuple[str | None, str | None]:
-    """`path` as the merge base of `origin/main` and `HEAD` (or commit `against`) holds it, and as
+    """`path` as the merge base of `origin/main` and `HEAD` (or commit or tree `against`) holds it, and as
     the checkout at `root` does; `None` for a side that is not there or cannot be read."""
 
     def git(*args: str) -> str | None:
         run = subprocess.run(["git", *args], cwd=root, capture_output=True)
         return run.stdout.decode(errors="replace") if run.returncode == 0 else None
 
-    base = git("rev-parse", "--verify", f"{against}^{{commit}}") if against else git("merge-base", "origin/main", "HEAD")
+    base = base_of(against, root)
     try:
         new = (root / path).read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError):
         new = None
-    old = git("show", f"{base.strip()}:{path}") if base and base.strip() else None
+    old = git("show", f"{base}:{path}") if base else None
     return old, new
 
 

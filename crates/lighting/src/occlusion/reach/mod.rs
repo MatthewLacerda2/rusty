@@ -27,6 +27,8 @@ pub struct Reach {
     pub source: FloorSource,
     pub play_height: f32,
     standable: Vec<(Vec3, Vec3)>,
+    /// How far past the walkable floor each standable box reaches, level.
+    pub inset: f32,
     points: Vec<Vec3>,
     walkable: f32,
 }
@@ -79,9 +81,15 @@ impl Reach {
             source: FloorSource::Navmesh,
             play_height: height,
             standable,
+            inset: floor.inset.max(0.0),
             points,
             walkable: columns as f32 * floor.cell * floor.cell,
         }
+    }
+
+    /// The air under the play height, a box over each walkable place.
+    pub fn standable_columns(&self) -> &[(Vec3, Vec3)] {
+        &self.standable
     }
 
     pub fn grid(&self, min: Vec3, max: Vec3) -> Option<Cells> {

@@ -13,7 +13,7 @@ import gate_run
 from ..gate_plan.fixtures import CI, MEMBERS, RECIPES, SOURCES
 
 
-def planner(paths: list[str], sha: str, main_moved: bool) -> gate_plan.Plan:
+def planner(paths: list[str], sha: str, merged: str | None) -> gate_plan.Plan:
     return gate_plan.plan(paths, MEMBERS, CI, sources=SOURCES)
 
 

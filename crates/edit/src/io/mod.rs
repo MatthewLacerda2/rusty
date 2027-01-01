@@ -36,6 +36,7 @@ pub fn save_to_file(scene: &Scene, path: &str) -> Result<(), String> {
     scene.record_disk_text(path, json);
     rusty_scene::lighting::io::save_lighting_sidecar(scene, path)?;
     rusty_scene::nav_settings::save_navmesh(scene, path)?;
+    rusty_scene::sound_paths::save(scene, path)?;
     scene.note_saved();
     Ok(())
 }
@@ -145,9 +146,10 @@ pub fn load_rehydrated(
     // Recorded even if the sidecar fails: without it the next Generate Lighting or `touch`
     // makes the follow reload over unsaved edits.
     scene.record_disk_text(path, json);
-    // Forgotten first: the navmesh and sidecar loads below record this scene's bake files.
+    // Forgotten first: the loads below record this scene's bake files.
     scene.forget_bake_files();
     rusty_scene::nav_settings::load_navmesh(scene, path);
+    rusty_scene::sound_paths::load(scene, path);
     rusty_scene::lighting::io::load_lighting_sidecar(scene, path).map_err(LoadError::Sidecar)
 }
 

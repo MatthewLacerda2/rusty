@@ -143,7 +143,17 @@ def judge(
     refused = protocol.refusal(pull)
     if refused:
         return False, refused
+    ok, lines = checked(pull, runs, jobs, files)
+    return ok, lines + protocol.gates(pull) if ok else lines
 
+
+def checked(
+    pull: dict, runs: list[dict], jobs: dict[int, list[dict]], files: list[str]
+) -> tuple[bool, list[str]]:
+    """Whether CI genuinely ran what this diff needs on the head, and passed: [`judge`]'s
+    reading of the runs, asked of a draft too by the ready hook and `make ci-wait` (#3372,
+    `head.py`)."""
+    sha = pull.get("headRefOid", "")
     states = {w: assess(pull, w, runlist.runs_for(runs, sha, w), jobs) for w in runlist.WORKFLOWS}
     for worst in (FAILED, RUNNING, ABSENT, UNBUILT):
         for state, lines in states.values():
@@ -151,13 +161,21 @@ def judge(
                 return False, lines
 
     lines = [line for _, said in states.values() for line in said]
-    ci = [r for r in runlist.live(runlist.by_gates(runlist.runs_for(runs, sha, "ci"), jobs, "ci")) if ran_something(r, jobs, "ci")]
+    ci, lint = ([r for r in runlist.live(runlist.by_gates(runlist.runs_for(runs, sha, w), jobs, w)) if ran_something(r, jobs, w)]
+                for w in ("ci", "lint"))
     unplanned = [planned.refusal(jobs.get(r.get("id"), []), planned.changed(pull)) for r in ci]
     if all(unplanned):
         return False, [
             f"`ci` passed on {sha[:7]}, but {unplanned[0]}.",
             "CI runs only the tests its diff can break (#3007), so a run answers for the diff it planned."
             " Dispatch `ci` on this head with no `base` (`gh workflow run ci.yml --ref <branch>`): it runs every test.",
+            *lines,
+        ]
+    unscripted = [planned.unscripted(jobs.get(r.get("id"), []), planned.changed(pull)) for r in lint]
+    if all(unscripted):
+        return False, [
+            f"`lint` passed on {sha[:7]}, but {unscripted[0]}.",
+            "Dispatch `lint` on this head with no `base` (`gh workflow run lint.yml --ref <branch>`): it runs them.",
             *lines,
         ]
     if changes.needs_drift_run(files):
@@ -176,4 +194,4 @@ def judge(
             ]
     elif changes.markdown_only(files):
         lines.append("Markdown-only: CI's jobs ran with their build steps skipped, by design.")
-    return True, lines + protocol.gates(pull)
+    return True, lines

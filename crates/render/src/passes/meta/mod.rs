@@ -4,6 +4,8 @@
 
 mod cells;
 #[cfg(test)]
+mod custom_gpu_tests;
+#[cfg(test)]
 mod faults_gpu_tests;
 #[cfg(test)]
 mod gpu_tests;

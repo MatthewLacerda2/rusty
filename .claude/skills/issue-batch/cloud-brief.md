@@ -61,7 +61,12 @@ A coder's session ends when its pull request is **ready**. Everything after that
 to the orchestrator and the merge queue. There is no check-in to schedule and
 nothing to wait for.
 
-- Run builds, tests and `make gates` in the **foreground**, with long timeouts,
+- **The long test list runs on GitHub, once.** In your container run `make gates
+  STEP=quick-gates`, `STEP=scripts` when the plan has it, `STEP=clippy`, and the tests of the module folders you changed and
+  those you wrote (`make loop`). Commit, push, and run **`make ci-wait`**: it starts CI on your
+  pushed head and waits. Call it again while it says *NOT finished*; fix what it names red,
+  push, call it again; ready when it says **green**.
+- Run builds, tests and `make ci-wait` in the **foreground**, with long timeouts,
   split across calls as *The container* says.
 - **Never schedule a `send_later` check-in**: it is a fresh session reading state
   the orchestrator already has, and it pushes to branches the queue holds.
@@ -73,21 +78,17 @@ nothing to wait for.
   green. **Never add the `queue` label yourself**: it is the orchestrator's
   go-ahead after reading your diff.
 - **A hook holds the gates' half of that claim** (`ready_gate.py`): readying is
-  refused unless the gates' stamps hold at the PR's head on a clean checkout, and
-  the refusal names each missing gate and its command. **Commit before the gates**:
-  a gate run on uncommitted edits stamps nothing usable. A later commit voids only
-  what it can break, and the command then ends in `ARGS=--since=<sha>` (for the
-  test parts of a suite, all of them); a merge of
-  `main` with no hand edit voids nothing (*Update once, last*). A refusal is never a
-  reason to stand down: run each command it prints, one call apiece, and ready again.
-- For a proof run on a draft, dispatch the workflow on the branch instead of
-  readying: `gh workflow run ci.yml --ref <branch>` (without `gh`, the GitHub MCP
-  `actions_run_trigger` does the same). It runs the gates and nothing else.
-  Readying starts no run. Dispatched on a head that already holds `main`'s
-  tip, a green run is the proof the queue merges that head on; where nothing
-  built the head, the queue dispatches the gates itself
-  (`merging/queue/proof.py`). So update from `main` before the proof run, not
-  after it.
+  refused unless CI is green on the PR's head, for this diff's plan, on a clean checkout.
+  A red run on the head refuses; so does one still going. A commit after the green run asks
+  for a new one, a merge of `main` with no hand edit does not (*Update once, last*). On a diff of Markdown alone
+  the `quick-gates` stamp is what it asks: run that step on the committed tree. A refusal is never a
+  reason to stand down: `make ci-wait` again, or the commands it prints.
+- **GitHub not starting a run is the one reason to run the whole list yourself**: each
+  `make gates STEP=<step>` that passes stamps its commit, and the hook takes a full set of
+  stamps too (a later commit asks `ARGS=--since=<sha>` of what it can break).
+- **Update from `main` before the run, not after it**: a green run on a head that holds
+  `main`'s tip is the proof the queue merges that head on, with no second build
+  (`merging/queue/proof.py`). Readying starts no run.
 - **A run you cite is one you read finished.** Its id, its conclusion, and every
   time or count you quote from it are copied from the completed run (`gh run view
   <id> --json status,conclusion,jobs`, its log), never expected or extrapolated,
@@ -153,29 +154,23 @@ What cloud coders' run logs taught; each one cost a coder real time.
   done at `warm: finished`; `docs/testing.md`, *A cloud session's warm-up*), so
   read and write first. A gate that prints `Blocking waiting for file lock` is
   waiting for that build: wait with it, never kill it.
-- **Every call fits in ten minutes.** `make gates` runs only what your diff can
-  break, but that can still be a long compile and many test parts, so unless its
-  plan has no test step and the build is warm, run it step by step:
-  `make gates ARGS=--plan` prints this branch's steps, and you run each
-  `make gates STEP=<step>` in a call of its own, so every result comes back in the
-  call that ran it. Each passing step stamps itself for the ready hook. A step is
-  `quick-gates` (seconds), `clippy`, `doc`, `test-<part>` (the Makefile's
+- **Every call fits in ten minutes**, `make ci-wait` among them (it gives up at nine and
+  says to call again). `make gates ARGS=--plan` prints this branch's steps, and
+  `make gates STEP=<step>` runs one, in a call of its own, so every result comes back in the
+  call that ran it. Yours are `quick-gates`, `scripts` and `clippy`; CI runs the rest. A step is
+  `quick-gates` (seconds), `scripts` (the tooling's own tests), `clippy`, `doc`, `test-<part>` (the Makefile's
   `TEST_PARTS`: `default<k>`, `dev<k>` and `doc`), `fuzz-check` or `deny`; a
-  plan that cannot place a change lists every one, and runs them as `make quick-gates`,
+  plan that cannot place a change lists every one, and runs them as `make quick-gates`, `make scripts`,
   `make clippy`, `make doc`, `make test PART=<part>`, `make fuzz-check` and
   `make deny` would.
-  On a cold `target/`, warm the test builds in calls of their own first:
-  `cargo nextest run --locked --no-run`, then the same with `--features dev`.
-  A red CI shard `build-test (dev, k/6)` is every sixth `dev` part from `dev<k>`
-  (`dev<k>`, `dev<k+6>`: `make test PART=<part>`). A part that warns it took over 420 s gets a line in the PR.
-  After an edit, one call per step is enough.
+  A test `make ci-wait` names red is run alone with `make loop`, never its whole shard.
 - **Edit and test one crate with `make loop`**, not a bare `cargo nextest run`:
   `make loop CRATE=rusty-render ARGS='--features dev <filter>'` rebuilds after an edit
   several times faster. Before its first call, build the crate once with plain
   `cargo nextest run -p <crate> --no-run` (same features), which the shared cache
   serves (`docs/testing.md`, *The edit loop*). Gates run as below, never through it.
 - **Run each heavy gate once, into a log, then grep it**:
-  `make gates STEP=test-dev1 > target/test-dev1.log 2>&1; echo exit=$?`, then `grep` the log for what
+  `make gates STEP=clippy > target/clippy.log 2>&1; echo exit=$?`, then `grep` the log for what
   failed. Re-running a gate to see a different slice of its output pays the
   whole run again.
 - **Exit 137 means out of memory**, not a failed test: rerun with
@@ -234,15 +229,15 @@ What cloud coders' run logs taught; each one cost a coder real time.
   effect as a no-op: `docs/testing.md`, *Looking at a change*. The editor is
   rendered with `make editor-capture` (`ARGS="--select <entity>"` opens an
   inspector), the same way.
-- `make gates` (foreground, split as *The container* says) before readying, on a
-  first brief and a `Round:` one alike. It runs what your diff against
+- **The same flow on a first brief and a `Round:` one**: the container's steps, a push,
+  `make ci-wait` until green (*Your job ends at "ready"*), ready. The plan runs what your diff against
   `origin/main` can break, or every gate for a change it cannot place (it says
   which): the tests of the module folders you changed and of the files that name what
   they export, not of whole crates (`docs/linting.md`, *What the gates run*). CI and the
   merge queue run the same plan and no more. It reads names, so a change no name shows (a
   default, a value behind a trait) is yours to follow: run the tests you know it reaches
   with `make loop`. **A round's session ends like any other: by
-  marking the pull request ready** once its gates are green (*Ready means
+  marking the pull request ready** once CI is green (*Ready means
   finished*), even though the brief says "add commits on top". A round that ends
   on a draft says why in a `Standing down` comment; `make queue-quiet` says a
   coder that ended on a draft.
@@ -274,10 +269,9 @@ What cloud coders' run logs taught; each one cost a coder real time.
 
 Beyond what changed, why, the effect and the decisions:
 
-- **A `Gates` line:** what ran green, on which head commit, and what didn't run
-  and why (no real GPU, a human check), with the gates' times pasted in: a
-  one-call run's `gates-summary:` line; on a split run, the `gate-time:` line of
-  every gate and test part, from all the calls, joined on one line. After your
+- **A `Gates` line:** what the container ran and what CI ran, each with its time and its head commit, and what
+  didn't run and why (no real GPU, a human check): the `gate-time:` lines of the steps you
+  ran, joined on one line, and the lines `make ci-wait` ends on, with the runs' links. After your
   own update from `main` it is re-run or marked stale; an update the merge queue
   pushes later dates it for you. With it goes the plan's `Gates on <sha>:` line
   (`make gates ARGS=--plan` prints it), under the round's heading on a round: what
@@ -322,7 +316,7 @@ Beyond what changed, why, the effect and the decisions:
   `closes #N` anywhere in a description, even quoted, negated or in backticks. The merge path refuses a keyword not
   alone on its line, so write `Closes #N` on a line of its own.
 - Push often: a dead container takes its uncommitted work with it.
-- Green gates and a branch that holds the latest `main` → mark the PR **ready for
+- A green `make ci-wait` on a branch that holds the latest `main` → mark the PR **ready for
   review**, and end.
 - **Do NOT merge, and do not review your own PR**, nor write its
   `Independent review` or `No review:` comment: that is the orchestrator's, from a

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """`make gates`: run the steps `gate_plan.py` plans for this branch's diff.
 
-A step is named for the stamp the ready hook asks of it: `quick-gates`, `clippy`,
+A step is named for the stamp the ready hook asks of it: `quick-gates`, `scripts`, `clippy`,
 `doc`, `test-<part>` (`make test`'s parts), `fuzz-check`, `deny`. So the hook's list
 and this run's are one list (`steps`), and a step run alone leaves its stamp:
 
@@ -138,6 +138,8 @@ def steps(p: Plan, r: Recipes) -> list[tuple[str, list[list[str]]]]:
     if p.fallback:
         return full(r)
     out = [("quick-gates", [[*MAKE, "quick-gates"]])]
+    if p.scripts:
+        out.append(("scripts", [[*MAKE, "scripts"]]))
     if p.clippy:
         out.append(("clippy", [[*MAKE, "clippy"]]))
     if p.lint_clippy:
@@ -157,26 +159,30 @@ def git(*args: str, cwd: Path = ROOT) -> str | None:
     return run.stdout.strip() if run.returncode == 0 else None
 
 
-def own_paths(sha: str, head: str = "HEAD", root: Path = ROOT) -> tuple[list[str], bool] | None:
-    """The paths the branch's own commits after `sha` change, and whether `head` also holds
-    more of `main` than `sha` does; `None` when git cannot tell the two apart."""
+def own_paths(sha: str, head: str = "HEAD", root: Path = ROOT) -> tuple[list[str], str | None] | None:
+    """The paths the branch's own commits after `sha` change, and, when `head` also holds more
+    of `main` than `sha` does, the tree of `sha` with that `main` merged in (their old side);
+    `None` when git cannot tell the two apart."""
     if git("merge-base", "--is-ancestor", sha, head, cwd=root) is None:
         return None
     main = git("merge-base", head, "origin/main", cwd=root)
     # `sha` with the `main` that `head` holds, merged with no hand edit: what differs from it is the branch's own.
     tree = git("merge-tree", "--write-tree", sha, main, cwd=root) if main else None
     paths = fuzz_gate.diff_paths(tree, head=head, root=root) if tree else None
-    return None if paths is None else (paths, tree != git("rev-parse", f"{sha}^{{tree}}", cwd=root))
+    return None if paths is None else (paths, tree if tree != git("rev-parse", f"{sha}^{{tree}}", cwd=root) else None)
 
 
-def plan_since(paths: list[str], sha: str, main_moved: bool) -> Plan:
+def plan_since(paths: list[str], sha: str, merged: str | None) -> Plan:
     """`paths`' plan, a `Makefile`, manifest or nextest config read against `sha`. With `main`
-    merged since, `sha` is not their old side, so none of them is narrowed."""
+    merged since, `sha` is not their old side, so none of them is narrowed; the changed types
+    are read against `merged` (`own_paths`), which is."""
     packages = gate_plan.metadata()
     if isinstance(packages, str):
         return Plan(fallback=packages)
-    if main_moved:
-        return gate_plan.plan(paths, gate_plan.members_of(packages), (ROOT / CI).read_text())
+    if merged:
+        return gate_plan.plan(paths, gate_plan.members_of(packages), (ROOT / CI).read_text(),
+                              types=gate_plan.gate_lua.changes(paths, merged),
+                              moved=gate_plan.gate_scripts.changes(paths, merged))
     return gate_plan.of(paths, packages, gate_plan.makefile_text_change(paths, sha),
                         printed_only=gate_config.printed_change(paths, sha), against=sha)
 
@@ -188,10 +194,10 @@ def since_steps(sha: str, r: Recipes, head: str = "HEAD", root: Path = ROOT,
     found = own_paths(sha, head, root)
     if found is None:
         return None
-    paths, main_moved = found
+    paths, merged = found
     if not paths:
         return []
-    p = planner(paths, sha, main_moved)
+    p = planner(paths, sha, merged)
     return None if p.fallback else steps(p, r)
 
 
@@ -199,7 +205,7 @@ def summary(p: Plan, head: str) -> str:
     """The one line for the PR: what ran, what it left to CI, and what CI skips too."""
     if p.fallback:
         return f"Gates on {head}: every gate ({p.fallback}); nothing left to CI that the gates run."
-    ran = ["quick-gates"] + [g for g, on in (("clippy", p.clippy), ("tools/lint clippy", p.lint_clippy),
+    ran = ["quick-gates"] + [g for g, on in ((f"scripts ({p.scripts})", p.scripts), ("clippy", p.clippy), ("tools/lint clippy", p.lint_clippy),
                                               ("doc", p.doc)) if on]
     if p.crates:
         ran.append(f"every test of {', '.join(p.crates)} and the workspace's doctests")
@@ -212,7 +218,7 @@ def summary(p: Plan, head: str) -> str:
     unrun = [g for g, on in (("clippy", p.clippy), ("doc", p.doc), ("deny", p.deny)) if not on]
     left = unrun if p.code else []
     others = "every other engine test" if p.crates or modules else "every engine test"
-    skipped = ([] if p.code else unrun) + [others] + ([] if p.fuzz else ["fuzz-check"])
+    skipped = ([] if p.code else unrun) + [others] + ([] if p.fuzz else ["fuzz-check"]) + ([] if p.scripts else ["scripts"])
     line = f"Gates on {head}: ran {'; '.join(ran)}. Left to CI: {', '.join(left) or 'nothing'}."
     line += f" Skipped by CI too: {', '.join(skipped)}." if skipped else ""
     return line + (f" {p.let_through}." if p.let_through else "")
@@ -228,6 +234,7 @@ def shown(p: Plan, r: Recipes) -> str:
             by.setdefault(p.why[x.file], []).append(f"{x.crate}::{x.module}")
     lines += [f"  {path} runs {', '.join(dict.fromkeys(modules))}" for path, modules in by.items()]
     lines += [f"  the smoke set runs: {p.smoke}"] if p.smoke else []
+    lines += [f"  scripts runs: {p.scripts}"] if p.scripts else []
     return "\n".join(lines + ([f"  {p.let_through}"] if p.let_through else []))
 
 

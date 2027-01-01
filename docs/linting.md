@@ -5,20 +5,33 @@ hook runs the fast ones. `tools/lint` writes its result to `.lint/report.txt` so
 agent can read exactly what failed.
 
 ## The commit gate in brief
-`make gates` runs the gates the branch's diff can break, fastest-failing first: run
-it before readying a PR (`make gates ALL=1` runs everything CI blocks on). `make help` lists the verbs and `make check` is the fast edit loop.
+`make gates` runs the gates the branch's diff can break, fastest-failing first
+(`make gates ALL=1` runs everything CI blocks on). **The long test list runs once, on
+GitHub**: before readying, a coder runs `quick-gates`, `scripts` when it is planned, `clippy` and the tests of the
+module folders it changed and those it wrote, pushes, and runs `make ci-wait` until it says
+green. `make help` lists the verbs and `make check` is the fast edit loop.
 
 - **The hooks** (activated once per clone by `make setup`): the commit hook runs
   formatting and the size gate only, so it stays under a second; the push hook runs
   rustfmt on both crates, `tools/lint` included. Neither runs clippy or the tests
   (*Where it runs*, below).
+- **`make ci-wait`** (`.github/scripts/ci_wait.py`) dispatches `ci.yml` and `lint.yml` on the
+  branch's pushed head, with the merge base as `base` so they run its plan, unless something
+  built that head already. It waits nine minutes at most and then says what is still going:
+  that is not green, so call it again. A finished run is green by `make mergeable`'s own
+  judgement, or it names each red job and the failing lines of its log. It needs an open
+  pull request (a draft), and can be called again from a restarted session.
 - **The ready hook** (`.claude/hooks/ready-gate.sh`, a Claude Code `PreToolUse`
-  hook in `.claude/settings.json`): each gate verb that passes stamps
-  `target/gates/<gate>` with the commit it ran on (`.github/scripts/gate_stamp.py`),
-  and a tool call that would ready a pull request is refused unless the checkout is
-  clean, its `HEAD` is the PR's head, and the steps `make gates` plans for the
-  diff (every gate, `make test` by its parts, when it cannot place one) are
-  stamped. A stamp holds while the branch's own commits after it cannot break its
+  hook in `.claude/settings.json`): a tool call that would ready a pull request is refused
+  unless the checkout is clean, its `HEAD` is the PR's head, and the steps `make gates`
+  plans for the diff (every gate, `make test` by its parts, when it cannot place one) are
+  proved there. **A green CI run proves every step it ran** (`merging/verdict/head.py`, the
+  code of `make mergeable`): one that really built, of this diff's plan, on the head or on a
+  commit only clean merges of `main` followed. On a diff of Markdown alone CI skips most of
+  `quick-gates`, so that stamp is still asked. A red run on the head refuses whatever is
+  stamped, a runner outage aside, and so does a GitHub that does not answer. **Without a run,
+  the stamps prove it**: each gate verb that passes stamps `target/gates/<gate>` with the
+  commit it ran on (`.github/scripts/gate_stamp.py`). A stamp holds while the branch's own commits after it cannot break its
   gate; one they can runs again over them alone (`ARGS=--since=<sha>`, stamped
   `<gate>.since`, never enough without the full run at `<sha>`; the `dev` test
   parts only as a whole set since one commit, their shards being numbered after
@@ -192,6 +205,7 @@ The commit hook checks whatever `.rs`, `.py`, `.lua`, `.wgsl` and `.md` files ar
 ```
 make gates     # the gates the diff can break, fastest-failing first; ALL=1 runs everything
 make quick-gates  # the seconds-long gates and self-checks (all but HEAVY_GATES)
+make ci-wait   # the whole plan on GitHub, on the pushed head, waited for
 make check     # the fast edit loop: formatting, size gate, dev-feature clippy
 make help      # every verb, and each gate on its own (make size, make clippy, …)
 ```
@@ -202,15 +216,16 @@ run would not prove *this* branch compiled. **`inventory`** fails when a Makefil
 target documented `## [gate]` is missing from the `GATES` list, or the other way
 round, so the gate list cannot silently lose a gate. `GATES` is `QUICK_GATES` plus
 `HEAVY_GATES` (the Makefile lists them), defined as exactly that and held by
-`make scripts`; a cold run passes a cloud tool call's limit, so cloud coders run
-one step at a time (`make gates STEP=<step>`), the tests in `make test`'s parts
+`make scripts`; a cold run passes a cloud tool call's limit, so there a step runs at a
+time (`make gates STEP=<step>`), and the tests, which a coder leaves to CI, in `make test`'s parts
 (`default<k>`, `dev<k>` and `doc`, as many of each as the Makefile's `DEFAULT_SPLIT`
 and `DEV_SPLIT` say; they nest in CI's shards, held so by `make scripts`).
 
 ## What the gates run
 Nobody runs a test for what already worked and the change does not touch, so
 `make gates` plans from the branch's diff against `origin/main`
-(`.github/scripts/gate_plan.py`, run by `gate_run.py`): `quick-gates` always;
+(`.github/scripts/gate_plan.py`, run by `gate_run.py`): `quick-gates` always; `scripts` when the diff touches the tooling or what
+its tests read;
 `clippy` and `doc` over the workspace when any `.rs` changed; the tests the changed files
 can break, in `make test`'s parts; `fuzz-check` and `deny` when
 their inputs changed. The root `.gitignore`
@@ -231,6 +246,17 @@ adds no step: `tools/lint`, in `quick-gates`, is the one gate that reads it.
   and whole-session tests, listed with a reason each in `gate_modules.SMOKE`;
 - **the whole crate** where that takes under a minute: every crate but `rusty-render`,
   `rusty-dev` and the root package (`gate_modules.NARROWED`, with the times measured).
+
+**A test that reaches a changed type only through Lua** (`gate_lua.py`) names no Rust item:
+`Lighting.ApplySky(SKY)` decodes a `Sky`. So each `struct`, `enum` or `type` whose declaration
+a changed `.rs` moves (a serde type holding it too) is followed to the functions of
+`crates/script/src/api/` that say it, or call one of `crates/edit/src/authoring/` that does,
+to the names those register, and to the tests whose string literals say one
+(`Lighting.ApplySky`). A name built with `format!` runs its whole namespace's callers. A body
+or comment edit moves no declaration and adds nothing. A side that is missing runs more: every
+type of a new file counts as changed, and with no base commit every type of every changed source,
+which the plan says. Not followed: a type only a macro puts in its holder (`catalog!`'s ops), a type more than 30 API
+files reach (`Scene`), and a call that sits in a `.lua` file a test loads.
 
 A folder with no test runs those of the nearest folder over it that has some. A file in
 `rusty-render` that builds a pipeline also runs the test that counts them all, and a file of
@@ -270,13 +296,30 @@ builds) and `doc`. In the root's manifest, a member's own `[profile.<any>.packag
 table added, removed or changed only in `opt-level` or `debug` runs that member's tests, whole,
 with `clippy` and `doc`, and not its dependents': the two keys change how fast it runs and what
 a backtrace shows, not what it computes. What those tables may say, `test_dev_profile.py`
-holds in `quick-gates`. Everything else still runs every gate: the lock, any other change to the
+holds in `scripts`. Everything else still runs every gate: the lock, any other change to the
 root's manifest (`[workspace.dependencies]`, the root's features, the rest of `[profile.*]`: a
 profile's own keys, `"*"`, an outside crate's table, a member's `debug-assertions`), another
 table of a member, a member added or removed, a side that cannot be read, and a change to what
 an outside crate is asked to build (`features`, `default-features`, a `crate/feature`), which
 cargo unifies over crates that do not depend on the one edited. `fuzz-check` still follows
 `ci.yml`'s `fuzz` filter, which names every manifest.
+
+**The tooling's own tests** (`make scripts`: `.github/scripts/tests/`, `tools/launcher`,
+`tools/breaker`) run when the diff can change their answer (`gate_scripts.py`), in `make
+gates` and in `lint.yml` alike: a path under `.github/`, `.githooks/`, `.claude/` or `tools/`,
+the `Makefile`, this page, a file a test says it reads (`# reads: engine/icon/, Cargo.toml`
+in its source: files, or folders by their closing slash), an engine source that a test of
+today's repository names, and a source whose `#[serde(default = "...")]` functions moved,
+which `.cargo/mutants.toml` lists. The list is held: `run_tests.py`, which runs them a process
+a core, watches the files they open and fails on one no rule places, saying what to write.
+The plan's own sweeps over every source are let off (`gate_scripts.SWEEPS`, each with why),
+and what only a sweep would see is the full run's. `lint-gate` prints the plan as its first
+step's name, is green over a skipped step only when that plan skips it, and `make mergeable`
+refuses a skip made for another diff or for one that changes the tooling.
+
+**A source that does work a still scene's budget counts** (`gate_modules.BUDGETS`: it calls
+`count_tick_work`, or records through `CountedEncoder` or `CountedQueue`) runs the
+`tests/gpu/stills/` test that holds the count, beside its folder's.
 
 **The plan's own scripts** (`ci_plan.py`, `gate_*.py`, `fuzz_gate.py`) decide what runs, so a
 change to one's code runs every gate. Their two sides are compared as syntax trees

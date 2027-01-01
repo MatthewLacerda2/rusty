@@ -1,6 +1,7 @@
 //! What a frame of each still scene does today. **These only fall**: raising one takes a
 //! reason on its line, and lowering the work lowers its line in the same change.
-//! Bind groups: motion blur's four, the post chain's. Copies: the sun's cascades, SSR's frame.
+//! Bind groups: motion blur's four, the post chain's. Copies: the cascades
+//! movers cast in, SSR's frame.
 
 use super::budget::Budget;
 
@@ -42,8 +43,8 @@ pub const LAB: Budget = Budget {
     textures_created: 0,
     buffers_grown: 0,
     lists_remade: 0,
-    texture_copies: 2,
-    texels_copied: 4_251_904,
+    texture_copies: 1,
+    texels_copied: 57_600,
     surface_cache_rays: 0,
 };
 
@@ -62,7 +63,7 @@ pub const GROVE: Budget = Budget {
     surface_cache_rays: 0,
 };
 
-/// The surface cache on, its patches at rest.
+/// The surface cache at rest.
 pub const DOORWAY: Budget = Budget {
     render_passes: 37,
     compute_passes: 2,
@@ -72,6 +73,6 @@ pub const DOORWAY: Budget = Budget {
     buffers_grown: 0,
     lists_remade: 1,
     texture_copies: 2,
-    texels_copied: 4_251_904,
+    texels_copied: 2_154_752,
     surface_cache_rays: 6_058,
 };

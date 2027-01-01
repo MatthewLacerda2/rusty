@@ -7,6 +7,7 @@ pub mod bake;
 pub mod baked;
 pub mod blocks;
 pub mod compose;
+pub mod custom;
 pub mod groups;
 pub mod params;
 pub mod post_params;
