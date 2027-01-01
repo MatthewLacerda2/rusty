@@ -13,9 +13,6 @@ Two rules written in several files and held equal by hand until now:
 - **An adapter is required wherever the suite runs on CI.** A job that runs the
   tests without `RUSTY_REQUIRE_GPU=1` skips every GPU test when its driver goes
   missing, and reads green.
-- **A mutation run can't outgrow its runner.** `ulimit -v` caps each process
-  (#674), and nextest runs `--test-threads` test processes at once, so the cap
-  times the threads stays within the runner's memory (#1844).
 """
 
 # reads: .config/nextest.toml, crates/render/src/setup/budget.rs
@@ -38,11 +35,10 @@ NEXTEST_TEXT = (REPO / ".config" / "nextest.toml").read_text()
 NEXTEST = tomllib.loads(NEXTEST_TEXT) if tomllib else {}
 BUDGET = REPO / "crates" / "render" / "src" / "setup" / "budget.rs"
 
-#: A command that runs the engine's tests. `cargo test --doc` renders nothing,
-#: `tools/lint` is its own crate with no renderer, and `cargo mutants --list`
-#: only counts mutants (`mutants-on-request.yml`'s `plan` job).
-SUITE = re.compile(r"cargo (nextest run|llvm-cov|mutants|test)\b")
-NOT_SUITE = re.compile(r"--doc\b|tools/lint/|cargo mutants --list\b")
+#: A command that runs the engine's tests. `cargo test --doc` renders nothing, and
+#: `tools/lint` is its own crate with no renderer.
+SUITE = re.compile(r"cargo (nextest run|test)\b")
+NOT_SUITE = re.compile(r"--doc\b|tools/lint/")
 
 
 def headless_cap(source: str) -> int:
@@ -68,25 +64,6 @@ def unguarded(text: str) -> list[str]:
         return []
     return [name for name, body in jobs(text).items()
             if runs_suite(body) and 'RUSTY_REQUIRE_GPU: "1"' not in body]
-
-
-#: `ubuntu-24.04`'s memory in KiB, what `ulimit -v` takes: 16 GB.
-RUNNER_KIB = 16 * 1024 * 1024
-MUTATE = re.compile(r"cargo mutants (?!--list\b)")
-
-
-def overcommitted(text: str) -> list[str]:
-    """The jobs running mutants whose memory cap times test threads exceeds the
-    runner's, or that leave either unset (nextest's default is the CPU count)."""
-    bad = []
-    for name, body in jobs(text).items():
-        if not MUTATE.search(body):
-            continue
-        cap = re.search(r"ulimit -v (\d+)", body)
-        threads = re.search(r"--test-threads[ =](\d+)", body)
-        if not (cap and threads) or int(cap[1]) * int(threads[1]) > RUNNER_KIB:
-            bad.append(name)
-    return bad
 
 
 NEEDS_TOML = unittest.skipUnless(tomllib, "tomllib needs Python 3.11+")
@@ -142,10 +119,9 @@ class RequireGpu(unittest.TestCase):
                 self.assertEqual(unguarded(path.read_text()), [])
 
     def test_flags_a_suite_job_without_it(self):
-        bare = "on: push\njobs:\n  cov:\n    steps:\n      - run: cargo llvm-cov nextest --no-report\n"
-        self.assertEqual(unguarded(bare), ["cov"])
-        self.assertEqual(unguarded(bare.replace("llvm-cov nextest", "test --locked")), ["cov"])
-        self.assertEqual(unguarded(bare.replace("llvm-cov nextest --no-report", "mutants --no-shuffle")), ["cov"])
+        bare = "on: push\njobs:\n  t:\n    steps:\n      - run: cargo nextest run --locked\n"
+        self.assertEqual(unguarded(bare), ["t"])
+        self.assertEqual(unguarded(bare.replace("nextest run", "test")), ["t"])
 
     def test_passes_a_guarded_job_and_jobs_that_render_nothing(self):
         guarded = ('on: push\njobs:\n  t:\n    env:\n      RUSTY_REQUIRE_GPU: "1"\n'
@@ -153,31 +129,10 @@ class RequireGpu(unittest.TestCase):
         self.assertEqual(unguarded(guarded), [])
         docs = ("on: push\njobs:\n  d:\n    steps:\n      - run: cargo test --doc --locked\n"
                 "      - run: cargo test --manifest-path tools/lint/Cargo.toml\n"
-                "      - run: cargo mutants --list --file 'src/app/**/*.rs' > list.txt\n"
-                "      # cargo mutants, only in a comment\n")
+                "      # cargo nextest run, only in a comment\n")
         self.assertEqual(unguarded(docs), [])
         workflow_env = 'env:\n  RUSTY_REQUIRE_GPU: "1"\n' + guarded.replace("RUSTY_REQUIRE_GPU", "OTHER")
         self.assertEqual(unguarded(workflow_env), [])
-
-
-class MutationMemory(unittest.TestCase):
-    def test_every_mutation_job_fits_its_runner(self):
-        for path in sorted(WORKFLOWS.glob("mutants-*.yml")):
-            with self.subTest(workflow=path.name):
-                self.assertEqual(overcommitted(path.read_text()), [])
-
-    def test_flags_unbounded_threads_or_too_big_a_product(self):
-        job = ("on: push\njobs:\n  m:\n    steps:\n      - run: |\n          ulimit -v 8388608\n"
-               "          cargo mutants --test-tool nextest -- --features dev{}\n")
-        self.assertEqual(overcommitted(job.format("")), ["m"])
-        self.assertEqual(overcommitted(job.format(" --test-threads 4")), ["m"])
-        self.assertEqual(overcommitted(job.format(" --test-threads 2").replace("ulimit -v 8388608\n", "")), ["m"])
-
-    def test_passes_a_bounded_job_and_a_mutant_count(self):
-        job = ("on: push\njobs:\n  m:\n    steps:\n      - run: |\n          ulimit -v 8388608\n"
-               "          cargo mutants --test-tool nextest -- --test-threads 2\n"
-               "  plan:\n    steps:\n      - run: cargo mutants --list --json > p.json\n")
-        self.assertEqual(overcommitted(job), [])
 
 
 if __name__ == "__main__":

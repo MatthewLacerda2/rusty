@@ -128,11 +128,7 @@ Per pull request:
    `agent` issue for a problem someone hits, a comment on the open `Decisions for the
    operator [date]` issue for a question about a decision (`cloud-brief.md`), or dropped.
    The session that carries out an answer says so under the comment and, once every
-   question is answered, closes the issue. If you asked for a
-   mutation run on it (`ci-merge`, *The signals*; a coder never does), read the report when it lands on the merged PR (`ci-merge`, *Triaging a
-   survivor*): each survivor is a question, so a follow-up names only the ones
-   that show behaviour nothing asserts, and leaves the rest; no brief asks for
-   zero survivors.
+   question is answered, closes the issue.
 2. **A hand-back** skips that PR and the watch carries on. A mechanical fix (a
    conflict where both sides are kept, a one-line red) goes to the `Agent`
    tool's `merge-fixer`, its prompt the PR, its branch and the hand-back line;

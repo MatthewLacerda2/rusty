@@ -1,6 +1,6 @@
 ---
 name: ci-merge
-description: Take a finished branch through to merged — the gates, CI, verifying a run happened on the head commit, updating a branch from `main` and its conflicts, and triaging the mutation and coverage signals. Use when a branch is ready, when a pull request has gone red, when a mutation report needs triage, or when merging anything into `main`.
+description: Take a finished branch through to merged — the gates, CI, verifying a run happened on the head commit, and updating a branch from `main` and its conflicts. Use when a branch is ready, when a pull request has gone red, or when merging anything into `main`.
 ---
 
 # Getting a branch merged
@@ -201,8 +201,8 @@ linker killed): the rest are named *not taken*. Run it from a worktree under
 `.claude/worktrees/`, never the tmpfs scratchpad; it refuses a target dir on tmpfs.
 
 **What it leaves to you.** Its local check only refuses a push, never grants a
-merge (`make gates` before readying is the author's job); it never reads the
-mutation or coverage signal; it removes no worktree and deletes no branch. The
+merge (`make gates` before readying is the author's job); it never reads a
+signal; it removes no worktree and deletes no branch. The
 summary lists the merged ones: `make reclaim` removes each worktree (several GB
 of `target/`) and branch, and keeps one something is still using.
 
@@ -327,7 +327,7 @@ What `make mergeable` asks:
 - **A Markdown-only change to a `CODE_DOCS` file** needs `build-test`'s dev test
   step to have really run, and passed in each `dev` shard that ran it.
 
-It ignores what is not a gate: `main-health`, coverage, mutation and `cargo-test`,
+It ignores what is not a gate: `main-health`,
 and jobs outside a gate's `needs:` (a `ci` run counts as settled once `ci-gate`
 concluded). Its tests run in `make scripts`. A `lint` run that skipped those tests is refused
 for another diff, or one that changes the tooling.
@@ -384,8 +384,7 @@ this branch moves>` (never a blanket `cargo update`), then `cargo check --locked
 --all-targets` and `make deny` before pushing. Under `--no-check` such an update
 goes back to a coder, never a quick orchestrator fix.
 
-After an update, re-check any claim **about the base** the branch measured (the Gates line, a
-survivor count, a coverage number, a byte-identical proof): a measurement against an older `main`
+After an update, re-check any claim **about the base** the branch measured (the Gates line, a byte-identical proof): a measurement against an older `main`
 is stale. The queue dates the Gates line on each update it pushes (`updated by the queue to main at
 <main>; local gates not re-run; CI judged <head>`). A performance PR's **measured row**, owed before
 it queues, is `make bench-ab PR=<n> PROJECT=<dir>`'s table (`docs/testing.md`, *A pull request's measured rows*; `BUILD=1` compiles its two trees ahead); CPU-only work's is the container's own table (`issue-batch`, *Where a branch runs*).
@@ -404,77 +403,14 @@ Each backed by a gate that otherwise fails at merge time:
 - **An inspector card routes through `edit::authoring`**: `--parity` fails on a
   direct field write.
 
-A new crate owes the coverage ratchet nothing:
-`.github/scripts/coverage-ignore.py` derives its lists from `crates/` and
-`coverage-baseline.txt`. A new *floor* is one line in the baseline.
-
 There is no format or bake version to bump. The only version stamps are the
 import cache's (a converter's `version`, held by `asset::convert::fingerprint`,
 and `asset::texture_import::ENCODER_VERSION`), bumped when output changes. Replay
 is guarded by the determinism gate instead.
 
-## The signals
+## What CI does not prove
 
-Mutation and coverage are **signals, never gates**: neither fails a build, holds a
-merge or runs on a pull request.
-
-| | on request (nothing runs on a schedule) |
-|---|---|
-| mutation | a merged PR's `Mutation: diff` (or globs) line, dispatched by the queue after the merge; by hand, `make mutants-remote SCOPE=diff` (or globs) on `mutants-on-request.yml`: one runner, up to four for a large plan, each mutant tested by its crate and what depends on it, report and survivors' diffs in the terminal, posted as one comment on the branch's PR (open, or merged). One run per branch: a newer dispatch cancels the older and an unmerged close cancels what is left (`mutants-cancel.yml`); on `main` each run stands alone. A whole module is the same ask with its glob, by hand |
-| coverage | `gh workflow run coverage.yml --ref <branch>` (or `main`): a ratchet table in the run's summary |
-
-**A coder never asks for a mutation run.** The orchestrator or the operator does,
-for a small piece of code where a wrong result costs most (a damage formula, a save
-format): a run over a whole branch stops at its budget with most of it unmeasured. By
-hand is the usual way; a line the orchestrator adds to a PR's description,
-`Mutation: <globs>` or `Mutation: diff`, makes the queue dispatch it after the merge
-(`merging/after/`), so a signal never slows the gating CI:
-
-- **What runs:** `mutants-on-request.yml` on `main` at the squash commit (input
-  `commit`); `diff` is that commit's Rust change against its parent, globs only
-  narrowing it (none changed: nothing planned, green); no Rust, no dispatch; an
-  unreadable line asks for nothing. By hand globs mean whole files, refused red in
-  `plan` past `HEADROOM` × what four runners measure; a `diff` runs at the cap.
-- **The cap:** two at once (`merging/after/slots.CAP`); the rest wait in
-  `merge-queue/mutants.json`, surviving a relaunch, and are dispatched as slots
-  free (also by `make queue PRS=N`).
-- **The report** lands on the merged PR as one comment edited in place (a run
-  with no answer adds why below the earlier report, and stays red). `after:`
-  lines in the queue's log say each dispatch, end and refusal (refused three
-  times: dropped, and said; a network failure keeps its place). `make
-  queue-events` passes the lines that mean a report was lost (`dropped`,
-  `could not …`, `never appeared`).
-
-Keep `make mutants-remote` by hand for a question you are waiting on; a scoped run
-takes 30 minutes or more. Survivors found after a merge go in a comment on the
-issue, and a follow-up PR off `main` when worth fixing.
-
-How to read a clean report:
-
-- **Nothing is measured unless a run was asked for it.** Code no run named is
-  unmeasured, not clean: silence means unmeasured.
-- **A scoped run names what it planned** (how many mutants, any from outside the
-  scope). A `diff` with nothing to mutate says so; it is not a pass.
-- **A run stopped at its budget names what it never reached** and is never called
-  clean: unmeasured; ask again narrower.
-- **Timeouts are unmeasured.** A run where most viable mutants timed out says it is
-  not a result: the tool broke, so read its log, don't trust its counts.
-
-### Triaging a survivor
-
-A survivor is a question, not a defect. Which ones to read, how one is answered
-(killed, held by a test of its class, or left) and why the report is no gate:
-`triaging-a-survivor.md`, beside this file.
-
-### The coverage floors
-
-`coverage-baseline.txt` holds line floors for `app`, `physics`, `navigation`
-and the two halves of the `script` crate, `script/scripting` and `script/api`,
-each floored on its own. It is a **ratchet, not a gate**: `coverage.yml` runs
-on request and flags a drop without failing. Raise a floor as coverage improves;
-lowering one needs an inline `# reason:` (`make scripts` fails otherwise).
-
-The platform layer (`shell`, `render`, `dev`) is unfloored. CI runs on Linux only,
+CI runs on Linux only,
 and its GPU tests run on lavapipe with `RUSTY_REQUIRE_GPU=1`, so a green run means
 they rendered. Lavapipe is a software adapter, so CI proves no real-GPU behaviour:
 that check is `make test-gpu` on the operator's desktop, which the orchestrator runs

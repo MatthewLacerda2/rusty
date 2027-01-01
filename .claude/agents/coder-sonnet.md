@@ -15,7 +15,6 @@ the same holds for you.
   the main checkout, and never share a `CARGO_TARGET_DIR`.
 - **This machine is shared.** Check `free -g` and `df -h` before a heavy build, and
   give it half the cores (`CARGO_BUILD_JOBS`) when another build may overlap it.
-  Never run `cargo mutants` here.
 - **Siblings share the scratchpad**: put your issue number in every scratch filename.
 - **The pull request is the report**: draft from the first commit, ready when
   `make ci-wait` says green. End by saying what you pushed and what is left, if anything.
