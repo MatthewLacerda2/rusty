@@ -44,7 +44,8 @@ local open = ground()
 Harness.Log(string.format("%d trees: rays can hit %d objects with their shapes, %d without", #trees, shaped, bare))
 Harness.Log(string.format("the ground: %.1f bright and %.3f green under them, %.1f and %.3f without",
     under.light, under.green, open.light, open.green))
+-- lavapipe: 16.2 bright and 3.078 green under them, 36.5 and 2.017 without.
 -- Its trunk and its crown, at the finest level alone.
 Harness.Expect(shaped - bare == 2 * #trees, string.format("rays hit each tree's two meshes (%d of %d)", shaped - bare, 2 * #trees))
 Harness.Expect(under.light < 0.9 * open.light, "the wood darkens the ground")
-Harness.Expect(under.green > open.green, "and tints it")
+Harness.Expect(under.green > 1.2 * open.green, "and tints it")
