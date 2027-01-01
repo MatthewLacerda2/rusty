@@ -2,26 +2,27 @@
 
 use std::collections::BTreeMap;
 
-use glam::Vec3;
+use glam::{Mat4, Vec3};
 
-use rusty_asset::convert::glb::{write, Document, Mesh, Node, Primitive};
 use rusty_scene::rehydrate::bounds_of;
 
-use super::measure::{Face, Measured};
+use super::Face;
 
 const SIDES: usize = 6;
 
-pub(super) struct Shape {
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Shape {
     pub corners: Vec<Vec3>,
     /// Counter-clockwise from outside.
     pub triangles: Vec<[u32; 3]>,
 }
 
 impl Shape {
-    /// In the wearer's space.
-    pub(super) fn of(m: &Measured, fill: f32) -> Self {
-        let corners = m.leaves.iter().flat_map(|(f, _)| f.map(|p| p.to_array()));
-        let (lo, hi) = bounds_of(corners).expect("it has leaves");
+    /// `fill` is the crown's share of the leaves' bounds, each way; `place` takes it from their
+    /// space to its own. `None` with no leaves.
+    pub fn of((leaves, wood): (&[Face], &[Face]), place: Mat4, fill: f32) -> Option<Self> {
+        let corners = leaves.iter().flat_map(|(f, _)| f.map(|p| p.to_array()));
+        let (lo, hi) = bounds_of(corners)?;
         let (centre, half) = ((lo + hi) * 0.5, (hi - lo) * 0.5 * fill);
         // A flat crown still has an inside.
         let half = half.max(Vec3::splat(half.max_element() * 0.01));
@@ -29,17 +30,17 @@ impl Shape {
         for corner in &mut shape.corners {
             *corner = centre + *corner * half;
         }
-        if let Some((foot, radius)) = trunk(&m.wood, lo.y) {
+        if let Some((foot, radius)) = trunk(wood, lo.y) {
             shape.prism(foot, radius, centre);
         }
-        let mirrored = m.to_wearer.determinant() < 0.0;
+        let mirrored = place.determinant() < 0.0;
         for corner in &mut shape.corners {
-            *corner = m.to_wearer.transform_point3(*corner);
+            *corner = place.transform_point3(*corner);
         }
         if mirrored {
             shape.triangles.iter_mut().for_each(|t| t.swap(1, 2));
         }
-        shape
+        Some(shape)
     }
 
     /// From its foot up into the crown, whose middle is `top`; no lid.
@@ -55,32 +56,6 @@ impl Shape {
             let [a, b, c, d] = [side * 2, next * 2, next * 2 + 1, side * 2 + 1].map(|i| first + i);
             self.triangles.extend([[a, b, c], [a, c, d]]);
         }
-    }
-
-    pub(super) fn glb(&self, name: &str) -> Vec<u8> {
-        let mut out = Primitive::default();
-        for t in &self.triangles {
-            let [a, b, c] = t.map(|i| self.corners[i as usize]);
-            let normal = (b - a).cross(c - a).normalize_or(Vec3::Y);
-            for corner in [a, b, c] {
-                out.indices.push(out.positions.len() as u32);
-                out.positions.push(corner.to_array());
-                out.normals.push(normal.to_array());
-            }
-        }
-        let node = Node {
-            mesh: Some(0),
-            ..Node::new(name)
-        };
-        write(&Document {
-            nodes: vec![node],
-            roots: vec![0],
-            meshes: vec![Mesh {
-                name: name.into(),
-                primitives: vec![out],
-            }],
-            ..Default::default()
-        })
     }
 }
 

@@ -83,6 +83,7 @@ pub(crate) struct Retained {
     pub ray_support: crate::rays::hardware::Support,
     /// Mesh trees a load's warm-up built, taken by the first tree that places them.
     pub ray_meshes: crate::rays::Prebuilt,
+    pub nursery: ray_meshes::Nursery,
     pub spare_targets: crate::render_texture::Spares,
 }
 

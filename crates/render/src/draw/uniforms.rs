@@ -183,11 +183,25 @@ fn entity_probe_sh(
     let mesh = scene.world.mesh(id).filter(|_| !capture.static_only);
     match mesh {
         Some(m) if m.reads_probes() => probe_sh_at(scene, centre),
-        Some(m) if m.ray_mesh.is_some() => {
-            let (sampled, sh) = probe_sh_at(scene, centre);
-            (sampled * SH_FOR_RAY_MESH, sh)
-        }
+        Some(m) if m.named_ray_mesh().is_some() => sh_for_ray_mesh(scene, centre),
         _ => (0, [[0.0; 4]; 9]),
+    }
+}
+
+fn sh_for_ray_mesh(scene: &Scene, centre: Vec3) -> (u32, [[f32; 4]; 9]) {
+    let (sampled, sh) = probe_sh_at(scene, centre);
+    (sampled * SH_FOR_RAY_MESH, sh)
+}
+
+/// For one whose mesh names no ray mesh and is given one.
+pub(crate) fn light_stand_in(
+    scene: &Scene,
+    centre: Vec3,
+    capture: &crate::ibl::cubemap_capture::CaptureMode,
+    object: &mut ObjectData,
+) {
+    if object.use_sh == 0 && !capture.static_only {
+        (object.use_sh, object.sh) = sh_for_ray_mesh(scene, centre);
     }
 }
 

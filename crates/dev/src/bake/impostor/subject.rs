@@ -79,6 +79,10 @@ impl Subject {
         below.filter(listed).collect()
     }
 
+    pub(in crate::bake) fn holder(&self) -> u32 {
+        self.holder.id
+    }
+
     pub(super) fn frame(&self, edge: u32) -> Frame {
         Frame::around(self.radius, self.bottom, self.top, edge)
     }

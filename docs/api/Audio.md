@@ -537,8 +537,9 @@ air hardly at all.
   range of an [`AudioReverbZone`](AudioReverbZone.md)'s.
 - **Where the listener is:** in the zone of the nearest baked point it sees past the static
   colliders. Inside a wall, or outside every zone, it is in none and the rooms are silent.
-- **At an opening** the two rooms blend, half and half in its middle, over its width and at
-  least 1 m, so walking through a doorway glides.
+- **At an opening** the two rooms blend, half and half where it is crossed, over its width and at
+  least 1 m, so walking through a doorway glides. An opening that turns a corner is followed
+  round it, each side of it over that side's own width.
 - **A zone placed by hand wins:** it keeps its weight, and the room fills only what is left
   of 1. An `Off` zone silences a room.
 - **It is the listener's room, not the sound's:** a shot in a tunnel, heard from outside,

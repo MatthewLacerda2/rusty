@@ -4,10 +4,10 @@
 
 use glam::Vec3;
 
-use crate::{BakedFrom, Echo, Gate, Input, Opening, Point, Settings, SoundPaths, Zone};
+use crate::{BakedFrom, Echo, Face, Gate, Input, Opening, Point, Settings, SoundPaths, Zone};
 
 const MAGIC: &[u8; 4] = b"RSND";
-const VERSION: u32 = 2;
+const VERSION: u32 = 3;
 const NONE: u32 = u32::MAX;
 const OPEN: u32 = 1;
 const BY_HAND: u32 = 2;
@@ -31,9 +31,12 @@ pub fn encode(paths: &SoundPaths) -> Vec<u8> {
     for o in &paths.openings {
         o.zones.iter().for_each(|&z| put(&mut out, z));
         put_f32(&mut out, o.width);
-        [o.min, o.max, o.way]
-            .iter()
-            .for_each(|&v| put_vec(&mut out, v));
+        put(&mut out, o.faces.len() as u32);
+        for f in &o.faces {
+            [f.min, f.max, f.way]
+                .iter()
+                .for_each(|&v| put_vec(&mut out, v));
+        }
         put(&mut out, o.spots.len() as u32);
         o.spots.iter().for_each(|&s| put_vec(&mut out, s));
     }
@@ -93,7 +96,7 @@ pub fn decode(bytes: &[u8]) -> Result<SoundPaths, String> {
         colliders: r.list(12, input)?,
         hand_zones: r.list(12, input)?,
     };
-    let openings = r.list(52, opening)?;
+    let openings = r.list(56, opening)?;
     let zones = r.list(4, |r| {
         let len = r.u32()? as usize;
         let mut block = Reader(r.take(len)?);
@@ -124,18 +127,24 @@ fn input(r: &mut Reader) -> Result<Input, String> {
 fn opening(r: &mut Reader) -> Result<Opening, String> {
     let zones = [r.u32()?, r.u32()?];
     let width = r.size()?;
-    let (min, max, way) = (r.vec()?, r.vec()?, r.vec()?);
-    if !min.cmple(max).all() {
-        return Err("an opening's box inside out".into());
+    let faces = r.list(36, face)?;
+    if faces.is_empty() {
+        return Err("an opening with no face".into());
     }
     Ok(Opening {
         zones,
         width,
-        min,
-        max,
-        way,
+        faces,
         spots: r.list(12, Reader::vec)?,
     })
+}
+
+fn face(r: &mut Reader) -> Result<Face, String> {
+    let (min, max, way) = (r.vec()?, r.vec()?, r.vec()?);
+    if !min.cmple(max).all() {
+        return Err("an opening's box inside out".into());
+    }
+    Ok(Face { min, max, way })
 }
 
 fn zone(r: &mut Reader, openings: &[Opening]) -> Result<Zone, String> {

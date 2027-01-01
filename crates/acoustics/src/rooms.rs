@@ -3,12 +3,14 @@ use std::collections::BinaryHeap;
 
 use glam::Vec3;
 
-use crate::{Opening, Point, SoundPaths};
+use crate::{Face, Opening, Point, SoundPaths};
 
 /// Inside a wall a place sees none of many.
 const LOOKS: usize = 64;
 /// Metres.
 const LEAST_BLEND: f32 = 1.0;
+/// Metres.
+const AS_NEAR: f32 = 1e-3;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Place {
@@ -131,12 +133,49 @@ impl Opening {
         }
     }
 
-    fn past(&self, at: Vec3) -> f32 {
-        (at - (self.min + self.max) * 0.5).dot(self.way)
+    fn far(&self, at: Vec3) -> f32 {
+        let far = self.faces.iter().map(|f| f.far(at));
+        far.fold(f32::INFINITY, f32::min)
     }
 
     fn side(&self, at: Vec3) -> usize {
-        self.zones[usize::from(self.past(at) > 0.0)] as usize
+        let most = self.far(at) + AS_NEAR;
+        let near = self.faces.iter().filter(|f| f.far(at) <= most);
+        let past: f32 = near.map(|f| f.past(at)).sum();
+        self.zones[usize::from(past > 0.0)] as usize
+    }
+
+    fn parts(&self, a: Vec3, b: Vec3, edge: f32) -> bool {
+        self.faces.iter().any(|f| f.parts(a, b, edge))
+    }
+
+    /// Of the zone across, to 1 of this one.
+    fn passes(&self, at: Vec3) -> f32 {
+        let part = |f: &Face| {
+            let wide = match self.faces.len() {
+                1 => self.width,
+                _ => f.across().min(self.width),
+            };
+            let most = wide.max(LEAST_BLEND) * 0.5;
+            0.5 * (1.0 - f.far(at) / most).max(0.0)
+        };
+        let part = self.faces.iter().map(part).fold(0.0, f32::max);
+        part / (1.0 - part)
+    }
+}
+
+impl Face {
+    fn far(&self, at: Vec3) -> f32 {
+        at.distance(at.clamp(self.min, self.max))
+    }
+
+    fn across(&self) -> f32 {
+        let size = self.max - self.min;
+        size.x.max(size.z)
+    }
+
+    fn past(&self, at: Vec3) -> f32 {
+        (at - (self.min + self.max) * 0.5).dot(self.way)
     }
 
     fn parts(&self, a: Vec3, b: Vec3, edge: f32) -> bool {
@@ -147,16 +186,12 @@ impl Opening {
         let at = a + (b - a) * (from / (from - to));
         at.cmpge(self.min - edge).all() && at.cmple(self.max + edge).all()
     }
-
-    /// Of the zone across, to 1 of this one.
-    fn passes(&self, at: Vec3) -> f32 {
-        let far = at.distance(at.clamp(self.min, self.max));
-        let most = self.width.max(LEAST_BLEND) * 0.5;
-        let part = 0.5 * (1.0 - far / most).max(0.0);
-        part / (1.0 - part)
-    }
 }
 
 #[cfg(test)]
 #[path = "rooms_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "rooms_corner_tests.rs"]
+mod corner_tests;

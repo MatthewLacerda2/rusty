@@ -161,13 +161,13 @@ fn ray_meshes(data: &SceneData) -> Vec<Item> {
 fn hit_meshes(data: &SceneData, moving: bool) -> Vec<Item> {
     let mut seen = BTreeSet::new();
     let hit = |e: &&Entity| e.is_static || moving;
-    let shapes: BTreeSet<&String> = (data.entities.iter().filter(hit))
-        .filter_map(|e| e.mesh.as_ref()?.ray_mesh.as_ref())
+    let shapes: BTreeSet<&str> = (data.entities.iter().filter(hit))
+        .filter_map(|e| e.mesh.as_ref()?.named_ray_mesh())
         .collect();
-    let shapes = shapes.into_iter().map(|s| Item::RayShape(s.clone()));
+    let shapes = shapes.into_iter().map(|s| Item::RayShape(s.to_string()));
     let meshes = (data.entities.iter().enumerate())
         .filter_map(|(i, e)| Some((i, e.is_static, e.mesh.as_ref()?)))
-        .filter(|(_, _, m)| m.ray_mesh.is_none())
+        .filter(|(_, _, m)| m.named_ray_mesh().is_none())
         .filter(|(_, is_static, m)| *is_static || (moving && !m.is_skinned()))
         .map(|(i, _, m)| (i, m));
     meshes
