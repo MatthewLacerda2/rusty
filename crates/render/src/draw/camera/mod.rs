@@ -72,6 +72,8 @@ pub(crate) struct StackShared {
     /// Whether this view's base camera runs its surface cache.
     pub surface_cache: bool,
     pub ssr_march: [f32; 4],
+    /// *Ray-traced refraction*'s march (`refraction::march`) and its rays' length.
+    pub refraction: ([u32; 2], f32),
 }
 
 impl<'a> CameraCtx<'a> {
@@ -143,6 +145,7 @@ fn uniform(
 ) -> CameraUniform {
     let [ssil, surface_cache, onward] = lit.map(|on| f32::from(u8::from(on)));
     let jitter = shared.taa.jitter;
+    let [steps, growth] = shared.refraction.0;
     CameraUniform {
         view_proj: view_proj.to_cols_array(),
         camera_pos: cam.position.to_array(),
@@ -154,9 +157,14 @@ fn uniform(
         inv_view_proj: view_proj.inverse().to_cols_array(),
         ssr,
         ssil: [ssil, surface_cache, onward, 0.0],
-        lod: [shared.taa.mip_bias, shared.taa.pattern_shift, 0.0, 0.0],
+        lod: [
+            shared.taa.mip_bias,
+            shared.taa.pattern_shift,
+            shared.refraction.1,
+            0.0,
+        ],
         volumetric: VolumetricPlan::camera_slot(plan),
-        view: [stack.view_mode.shader_id(), 0, 0, 0],
+        view: [stack.view_mode.shader_id(), 0, steps, growth],
     }
 }
 

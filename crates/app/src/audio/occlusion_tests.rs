@@ -4,7 +4,8 @@ use std::rc::Rc;
 use glam::Vec3;
 
 use crate::GameWorld;
-use rusty_components::{AudioSourceComponent, ColliderComponent, ColliderShape};
+use rusty_components::{AudioSourceComponent, CharacterControllerComponent};
+use rusty_components::{ColliderComponent, ColliderShape};
 use rusty_core::input::InputState;
 use rusty_navigation::NavigationGraph;
 use rusty_scene::Scene;
@@ -77,6 +78,25 @@ fn a_wall_occludes_and_removing_it_clears_after_smoothing() {
 }
 
 #[test]
+fn a_character_with_no_collider_muffles_as_a_wall_does() {
+    let (mut world, wall) = walled();
+    {
+        let scene = world.scene();
+        let mut scene = scene.borrow_mut();
+        scene.world.set_collider(wall, None);
+        let body = CharacterControllerComponent {
+            radius: 0.4,
+            height: 1.8,
+            ..Default::default()
+        };
+        scene.world.set_character_controller(wall, Some(body));
+    }
+    assert_eq!(run(&mut world, 30).last(), Some(&1.0));
+    let heard = world.resources.audio.borrow().voice_mix(2).unwrap();
+    assert!(heard.low_pass < 700.0, "its metres count too: {heard:?}");
+}
+
+#[test]
 fn a_parented_source_is_occluded_at_its_world_position() {
     let (mut world, _) = walled_with(true);
     let walled_in = run(&mut world, 3);
@@ -93,4 +113,22 @@ fn the_factor_is_identical_across_two_headless_runs() {
         trace
     };
     assert_eq!(trace(), trace());
+}
+
+#[test]
+fn a_sources_own_collider_and_its_parents_are_looked_past() {
+    for on_parent in [false, true] {
+        let (mut world, wall) = walled();
+        let scene = world.scene();
+        if on_parent {
+            scene.borrow_mut().set_parent(2, Some(wall)).unwrap();
+        } else {
+            let body = rusty_edit::authoring::default_collider();
+            let mut scene = scene.borrow_mut();
+            scene.world.set_collider(2, Some(body));
+            scene.world.set_active(wall, false);
+        }
+        let heard = run(&mut world, 30);
+        assert_eq!(heard.last(), Some(&0.0), "on its parent: {on_parent}");
+    }
 }

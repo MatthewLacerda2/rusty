@@ -9,9 +9,11 @@ use super::resources::Resources;
 use super::stage::Stage;
 use super::world::World;
 use glam::Vec3;
-use rusty_audio::Occluder;
+use rusty_audio::{Occluder, Solid};
+use rusty_components::PhysicsMaterial;
 use rusty_physics::{is_hittable, PhysicsWorld};
-use rusty_scene::{game_camera_from_scene, layer_in_mask, Scene};
+use rusty_scene::sound_paths::blocks_routes;
+use rusty_scene::{game_camera_from_scene, layer_in_mask, physics_material, Scene};
 
 pub(super) fn register(app: &mut App) {
     // `Startup` follows the scripts' `Start`, which may have changed a source's flags.
@@ -50,7 +52,7 @@ fn resolve_reverb(world: &mut World, res: &mut Resources) {
     res.audio.borrow_mut().resolve_reverb(listener, &refs);
 }
 
-/// Rays meet what the bake read, the static colliders.
+/// Rays meet what the bake read.
 fn hear_room(scene: &Scene, res: &Resources, listener: Vec3) {
     let physics = res.physics.borrow();
     let world = physics.as_ref().filter(|_| scene.room_reverb);
@@ -60,7 +62,7 @@ fn hear_room(scene: &Scene, res: &Resources, listener: Vec3) {
     };
     let sets: Vec<_> = sets.into_iter().filter_map(|(_, p)| p.as_ref()).collect();
     let shift = scene.loaded.origin.offset_f32();
-    let solid = |id| is_hittable(scene, id) && scene.world.is_static(id);
+    let solid = |id| blocks_routes(scene, id);
     let sees = |p| world.is_some_and(|w| w.segment_hit(listener, p - shift, solid).is_none());
     (res.audio.borrow_mut()).hear_rooms(listener + shift, &sets, sees);
 }
@@ -91,15 +93,35 @@ pub(super) fn occluder(
 ) -> Occluder {
     Box::new(move |from, to, ignore, mask| {
         let (Ok(scene), Ok(physics)) = (scene.try_borrow(), physics.try_borrow()) else {
-            return None;
+            return Vec::new();
         };
-        let physics = physics.as_ref()?;
+        let Some(physics) = physics.as_ref() else {
+            return Vec::new();
+        };
         let skip = own(&scene, ignore);
-        physics.segment_hit(from, to, |id| {
+        let accept = |id| {
             !skip.contains(&id)
                 && is_hittable(&scene, id)
                 && layer_in_mask(scene.world.layer(id), mask)
-        })
+        };
+        let mut solids = Vec::new();
+        physics.solids_between(from, to, accept, |s| {
+            // A `CharacterController`'s capsule is solid with no `Collider` to ask.
+            let material = (scene.world.collider(s.id))
+                .map_or_else(PhysicsMaterial::default, |c| {
+                    physics_material::effective(&c)
+                });
+            let blocking = material.sound_blocking;
+            if blocking > 0.0 {
+                solids.push(Solid {
+                    enter: s.enter,
+                    exit: s.exit,
+                    slant: s.slant,
+                    blocking,
+                });
+            }
+        });
+        solids
     })
 }
 
@@ -183,3 +205,7 @@ mod audio_doppler_tests;
 #[cfg(test)]
 #[path = "rooms_tests.rs"]
 mod audio_rooms_tests;
+
+#[cfg(test)]
+#[path = "walls_tests.rs"]
+mod audio_walls_tests;

@@ -12,7 +12,7 @@ pub struct Span {
 }
 
 impl Span {
-    const fn count(name: &'static str, most: u32) -> Self {
+    pub(super) const fn count(name: &'static str, most: u32) -> Self {
         Self {
             name,
             least: 1.0,

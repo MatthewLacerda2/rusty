@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use glam::Vec3;
 
 use super::routes::{Muffled, Routes, VoiceRoute, Walls};
-use super::{cast, effect, Occluder, OcclusionSettings, VoiceOcclusion};
+use super::{cast, Muffle, Occluder, OcclusionSettings, VoiceOcclusion};
 use crate::backend::{VoiceId, VoiceMix};
 use crate::maestro::{AudioMaestro, LiveVoice, OneShot};
 use crate::mix::resolve_voice;
@@ -21,7 +21,7 @@ pub fn eligible(source: &AudioSourceComponent) -> bool {
 type Candidate = (VoiceId, Option<u32>, Vec3, bool);
 
 pub(crate) struct Started {
-    pub occluded: f32,
+    pub occluded: Muffle,
     pub route: Option<VoiceRoute>,
     pub mix: VoiceMix,
 }
@@ -31,7 +31,7 @@ fn muffled(
     entity: Option<u32>,
     at: Vec3,
     listener: Vec3,
-    occlusion: f32,
+    occlusion: Muffle,
 ) -> Muffled<'_> {
     let rolloff = distance_rolloff(
         at.distance(listener),
@@ -42,8 +42,8 @@ fn muffled(
         at,
         entity,
         source,
-        through: rolloff * effect(occlusion).0,
-        occlusion,
+        through: rolloff * occlusion.gain(),
+        occlusion: occlusion.blocked,
     }
 }
 
@@ -71,12 +71,12 @@ impl AudioMaestro {
         self.occlusion.settings
     }
 
-    /// Replace the global occlusion settings (strength clamped to `0..1`, at least
-    /// one voice per tick). Live voices pick the change up on their next cast.
+    /// Live voices pick the change up on their next cast.
     pub fn set_occlusion_settings(&mut self, settings: OcclusionSettings) {
         self.occlusion.settings = OcclusionSettings {
             strength: settings.strength.clamp(0.0, 1.0),
             voices_per_tick: settings.voices_per_tick.max(1),
+            loss_per_metre: settings.loss_per_metre.max(0.0),
             ..settings
         };
     }
@@ -87,17 +87,17 @@ impl AudioMaestro {
             .map_or(0.0, |live| self.occlusion.factor(live.voice))
     }
 
-    /// The factor a voice about to start at `at` gets: cast now, so its first
-    /// sample is already muffled. `0` when it is not occluded or occlusion is off.
+    /// The muffle a voice about to start at `at` gets: cast now, so its first
+    /// sample is already muffled. None when it is not occluded or occlusion is off.
     pub(crate) fn cast_voice(
         &self,
         source: &AudioSourceComponent,
         entity: Option<u32>,
         at: Vec3,
-    ) -> f32 {
+    ) -> Muffle {
         let off = self.propagation() == Propagation::Off;
         if off || self.occlusion.settings.strength <= 0.0 || !eligible(source) {
-            return 0.0;
+            return Muffle::default();
         }
         self.cast_at(entity, at)
     }
@@ -110,7 +110,7 @@ impl AudioMaestro {
         at: Vec3,
     ) -> Started {
         let occluded = self.cast_voice(source, entity, at);
-        let applied = occluded * self.occlusion.settings.strength;
+        let applied = occluded.scaled(self.occlusion.settings.strength);
         let ear = self.occlusion.listener;
         let voice = muffled(source, entity, at, ear, applied);
         let paths = self.propagation() == Propagation::Paths;
@@ -154,13 +154,17 @@ impl AudioMaestro {
         self.occlusion.routes.live(self.occlusion.listener, at)
     }
 
-    fn cast_at(&self, entity: Option<u32>, at: Vec3) -> f32 {
+    fn cast_at(&self, entity: Option<u32>, at: Vec3) -> Muffle {
         let Some(occluder) = self.occlusion.occluder.as_ref() else {
-            return 0.0;
+            return Muffle::default();
         };
-        let mask = self.occlusion.settings.layer_mask;
-        cast(self.occlusion.listener, at, |from, to| {
-            occluder(from, to, entity, mask)
+        let OcclusionSettings {
+            layer_mask,
+            loss_per_metre,
+            ..
+        } = self.occlusion.settings;
+        cast(self.occlusion.listener, at, loss_per_metre, |from, to| {
+            occluder(from, to, entity, layer_mask)
         })
     }
 
@@ -182,10 +186,12 @@ impl AudioMaestro {
         let voices = &occlusion.voices;
         let heard = heard(&self.entity_voices, &self.oneshots);
         let muffled = heard.filter_map(|(id, entity, source, at)| {
-            let v = voices.get(&id).filter(|v| v.value.max(v.target) > 0.0)?;
+            let v = voices
+                .get(&id)
+                .filter(|v| v.value.blocked.max(v.target.blocked) > 0.0)?;
             Some((
                 id,
-                muffled(source, entity, at, listener, v.value * strength),
+                muffled(source, entity, at, listener, v.value.scaled(strength)),
             ))
         });
         let muffled = match occlusion.routes.is_idle() {
@@ -206,7 +212,9 @@ impl AudioMaestro {
         }
         let deaf = mode == Propagation::Off;
         if deaf {
-            voices.values_mut().for_each(|v| v.target = 0.0);
+            voices
+                .values_mut()
+                .for_each(|v| v.target = Muffle::default());
         }
         let picks = if off || deaf {
             Vec::new()

@@ -89,6 +89,6 @@ pub use skinned::SkinBounds;
 pub(crate) use small::{SmallLimits, SmallObjectCull};
 
 #[cfg(test)]
-mod gpu_tests;
+pub(crate) mod gpu_tests;
 #[cfg(test)]
 mod tests;

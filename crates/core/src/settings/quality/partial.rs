@@ -3,8 +3,8 @@ use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 
 use super::{
-    seeds, Levels, RealtimeReflectionProbes, ShadowQuality, SsaoQuality, SsilQuality, SsrQuality,
-    SurfaceCacheQuality, TextureStreaming, VolumetricFogQuality,
+    seeds, Levels, RealtimeReflectionProbes, RefractionQuality, ShadowQuality, SsaoQuality,
+    SsilQuality, SsrQuality, SurfaceCacheQuality, TextureStreaming, VolumetricFogQuality,
 };
 
 /// Write `patch` over `base` key by key, `path` naming where for a refusal. A key
@@ -68,6 +68,16 @@ pub(super) fn surface_cache<'de, D: Deserializer<'de>>(
     };
     let base = seeds::medium().surface_cache;
     over_checked(d, base, "surface_cache.", check)
+}
+
+pub(super) fn ray_traced_refraction<'de, D: Deserializer<'de>>(
+    d: D,
+) -> Result<RefractionQuality, D::Error> {
+    let check = |written: &Value| {
+        RefractionQuality::check(written).map_err(|e| format!("ray_traced_refraction.{e}"))
+    };
+    let base = seeds::medium().ray_traced_refraction;
+    over_checked(d, base, "ray_traced_refraction.", check)
 }
 
 pub(super) fn ssr<'de, D: Deserializer<'de>>(d: D) -> Result<Levels<SsrQuality>, D::Error> {

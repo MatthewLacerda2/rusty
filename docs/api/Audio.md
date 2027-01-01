@@ -47,8 +47,8 @@ Dev builds read it back with `Debug.AudioEvents` and the live per-source roster 
 | `Audio.GetSpeakerMode` | `()` | `string` — `"headphones"`, `"headphones_3d"`, `"tv"` or `"home_theater"` (the default) |
 | `Audio.SetSpeakerMode` | `(mode)` | — (one of the names above, case-insensitive; anything else is an error). Persisted; see [Speaker mode](#speaker-mode) |
 | `Audio.GetSpatial` | `(id)` | `(gain, pan, playing, occlusion, route_length, route_share)` — the source's resolved 3D state against the listener (the main view): `gain` linear pre-master (the occlusion muffle and the [route round the wall](#heard-along-a-route) included), `pan` `[-1, 1]` (left→right), `playing` bool, `occlusion` the smoothed [occlusion](#occlusion) factor `[0, 1]` (`0` when not playing), `route_length` the metres of the open route it is heard along and `route_share` that route's part of its gain `[0, 1]`, both `0` with no route |
-| `Audio.SetOcclusionSettings` | `({ strength, layer_mask, voices_per_tick })` | — changes the fields the table names: `strength` `[0, 1]` (default 1; 0 turns occlusion off), `layer_mask` (bit per layer, default all), `voices_per_tick` (≥ 1, default 16). An unknown key is an error |
-| `Audio.GetOcclusionSettings` | `()` | table — `strength`, `layer_mask`, `voices_per_tick` |
+| `Audio.SetOcclusionSettings` | `({ strength, layer_mask, voices_per_tick, loss_per_metre })` | — changes the fields the table names: `strength` `[0, 1]` (default 1; 0 turns occlusion off), `layer_mask` (bit per layer, default all), `voices_per_tick` (≥ 1, default 16), `loss_per_metre` (decibels a metre of solid takes, ≥ 0, default 12; 0 makes thickness unheard). An unknown key is an error |
+| `Audio.GetOcclusionSettings` | `()` | table — `strength`, `layer_mask`, `voices_per_tick`, `loss_per_metre` |
 | `Audio.SetOcclusionEnabled` | `(id, bool)` | — sets the entity's `AudioSource.occlusion_enabled` (default `true`); an entity with no `AudioSource` is an error |
 | `Audio.GetOcclusionEnabled` | `(id)` | `bool` — the source's `occlusion_enabled`, or `nil` with no `AudioSource` |
 | `Audio.BakePaths` *(dev-only)* | `([{ min_opening, min_zone }])` | table — finds the open scene's [sound paths](#sound-paths) and writes them beside it as `<scene>.soundpaths`; `zones`, `openings`, `points`, `links` and `bytes` count them. `min_opening` is the narrowest gap that joins two zones, in metres (default 0.5), `min_zone` the smallest zone kept as one, in cubic metres (default 8); one left out keeps what the scene's last bake had. An unsaved scene, Play, several loaded scenes, an unknown key or a value out of range is an error |
@@ -172,7 +172,8 @@ local mode, who = Audio.GetPropagation()   -- "Off", "Play"
 
 A spatialized source (`spatial_blend > 0`, `occlusion_enabled`) heard through a
 wall is **muffled**: quieter and low-passed, so a shot behind concrete sounds
-unlike one in line of sight (Steam Audio's occlusion, cut down).
+unlike one in line of sight, and a thin wall unlike a bunker (Steam Audio's occlusion and
+transmission, cut down).
 
 - **Casts.** Three rays go through the physics world from the listener (the main
   view) to the source: one to the source and one to each side of it, level, across
@@ -187,25 +188,37 @@ unlike one in line of sight (Steam Audio's occlusion, cut down).
   Triggers pass sound, the collider the listener stands in is looked past, and so
   are the source's own entity and its parents. Only colliders on a layer in the
   `layer_mask` occlude: clear the bits of characters and props sound should pass.
-- **Effect.** At factor `1` (× `strength`) the voice plays at 0.35 gain (about
-  −9 dB) through a 12 dB/octave low-pass at 800 Hz; the cutoff moves in octaves
-  between 22 kHz (open, the filter bypassed) and that. `Audio.GetSpatial`'s `gain`
-  includes the muffle.
+- **Material and thickness.** A blocked ray loses 9.12 dB times the
+  [`sound_blocking`](Physics.md) of the most blocking collider on it, once, and 12 dB
+  (`loss_per_metre`) times `sound_blocking` for each metre of solid it crosses. A collider at
+  `0` is not there for sound: it does not count as blocking, and closes no
+  [sound path](#sound-paths). A `CharacterController` with no `Collider` blocks as `1`. Thickness is the wall's own,
+  whatever the angle it is crossed at; colliders that touch or overlap count as one wall, the
+  metres they share once, at the higher value. A mesh with no back (a plane) has no
+  thickness, and neither has one the ray starts inside.
+- **Effect.** A ray's loss is its gain and a 12 dB/octave low-pass: 0.35 and 800 Hz at
+  9.12 dB, in between 22 kHz (open, the filter bypassed) before it, an octave lower for each
+  9 dB after it, 200 Hz at the lowest. The voice plays at the mean of its three rays' gains,
+  through the mean of their cutoffs in octaves, so one clear ray still carries a sound past a
+  bunker's doorway. `strength` scales both. `Audio.GetSpatial`'s `gain` includes the muffle;
+  its `occlusion` is the factor alone, the same behind glass and behind a bunker.
 - **Cadence.** A voice is cast the moment it starts, so a shot behind a wall is
   muffled from its first sample. After that, each `LateUpdate` re-casts up to
   `voices_per_tick` voices, round-robin, so the cost stays bounded.
-- **Smoothing.** The factor moves to each new cast linearly over 0.25 s of unscaled
-  time, so a source never pops as you step around a corner.
+- **Smoothing.** The factor, the gain and the cutoff move to each new cast together, a whole
+  change in 0.25 s of unscaled time, so a source never pops as you step around a corner or as
+  a door of another material closes.
 
 All of it is resolved in the sim (deterministic, same on the headless harness as in
 the editor); the device only applies the result. **Stop** resets the settings.
-Material transmission is not modelled. Under [`Paths`](#propagation-off-simple-or-paths), in a
+Under [`Paths`](#propagation-off-simple-or-paths), in a
 scene with baked [sound paths](#sound-paths), the voice is also heard
 [round the wall](#heard-along-a-route).
 
 ```lua with=radio:AudioSource
 Audio.SetOcclusionSettings({ layer_mask = ~(1 << 8) })  -- all but layer 8 (characters)
 Audio.SetOcclusionEnabled(radio, false)   -- this one carries through walls
+Audio.SetOcclusionSettings({ loss_per_metre = 20 })    -- thick walls muffle more
 ```
 
 ### Sound paths
@@ -230,7 +243,7 @@ Debug.DrawSoundPaths(60)          -- look at them, for a minute of play
 ```
 
 - **What closes a way:** the colliders of **static** entities, on the layers
-  [occlusion](#occlusion) looks at by default (all), triggers left out. A mesh without a
+  [occlusion](#occlusion) looks at by default (all), triggers and a `sound_blocking` of `0` left out. A mesh without a
   collider closes nothing, and neither does anything that moves: a door that is not static
   leaves its doorway open, and an [`AudioPortal`](AudioPortal.md) shuts it.
 - **Which air counts:** a zone is kept when the navmesh lets someone stand in it, under the

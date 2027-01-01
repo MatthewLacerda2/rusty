@@ -78,6 +78,11 @@ impl RenderObject {
         self.resident && self.active && self.cast.casts()
     }
 
+    pub(crate) fn bends_rays(&self) -> bool {
+        let mut slots = self.slots.iter();
+        slots.any(|s| s.transparent && s.key.traits.traces_refraction)
+    }
+
     /// Drawn away from where the PVS bake sampled it.
     pub(crate) fn outside_pvs(&self) -> bool {
         self.lean != 0.0

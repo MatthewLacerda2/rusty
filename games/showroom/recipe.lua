@@ -51,7 +51,7 @@ Material.DefineAsset("tinted_glass", { render_mode = "Transparent", alpha = 0.25
 local GLASS_WIDTH = 0.08 -- m
 Material.DefineAsset("drinking_glass", { render_mode = "Transparent", alpha = 0.02,
     base_color = { 1, 1, 1 }, roughness = 0.0, ior = 1.5, refraction_model = "Sphere",
-    thickness = GLASS_WIDTH })
+    thickness = GLASS_WIDTH, ray_traced_refraction = true })
 Material.DefineAsset("sign", { base_color = { 0.1, 0.02, 0.01 }, roughness = 0.5,
     emissive = { 6.0, 1.2, 0.3 } })
 Material.DefineAsset("ball", { base_color = { 0.85, 0.85, 0.85 }, roughness = 0.4 })

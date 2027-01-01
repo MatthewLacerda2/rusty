@@ -32,28 +32,7 @@ fn an_asset_is_created_named_and_retuned_from_lua() {
     ))
     .unwrap();
     let inline = m.eval(&format!("return Physics.GetPhysicsMaterial({id})"));
-    assert_eq!(inline.unwrap(), "0.75, 0, Average, Average, 0.25");
-}
-
-#[test]
-fn absorption_outlives_a_call_that_leaves_it_out() {
-    let (m, _scene, id) = manager_with_collider();
-    let felt = asset("felt.physmat");
-    let set = |rest: &str| {
-        m.eval(&format!(
-            "Physics.SetPhysicsMaterial({id}, 0.5, 0{rest}) \
-             return (select(5, Physics.GetPhysicsMaterial({id})))"
-        ))
-        .unwrap()
-    };
-    assert_eq!(set(", nil, nil, 0.75"), "0.75");
-    assert_eq!(set(""), "0.75", "left out");
-    m.eval(&format!(
-        "Physics.CreateMaterialAsset('{felt}', {{sound_absorption = 0.5}})\n\
-         Physics.SetMaterial({id}, '{felt}')"
-    ))
-    .unwrap();
-    assert_eq!(set(""), "0.5", "the asset's, as it was in force");
+    assert_eq!(inline.unwrap(), "0.75, 0, Average, Average, 0.25, 1");
 }
 
 #[test]

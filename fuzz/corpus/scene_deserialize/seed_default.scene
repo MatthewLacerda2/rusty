@@ -51,7 +51,8 @@
           "bounciness": 0.0,
           "friction_combine": "Average",
           "bounce_combine": "Average",
-          "sound_absorption": 0.25
+          "sound_absorption": 0.25,
+          "sound_blocking": 1.0
         }
       },
       "rigidbody": null,
@@ -149,7 +150,8 @@
           "bounciness": 0.0,
           "friction_combine": "Average",
           "bounce_combine": "Average",
-          "sound_absorption": 0.25
+          "sound_absorption": 0.25,
+          "sound_blocking": 1.0
         }
       },
       "rigidbody": {
@@ -269,7 +271,8 @@
           "bounciness": 0.0,
           "friction_combine": "Average",
           "bounce_combine": "Average",
-          "sound_absorption": 0.25
+          "sound_absorption": 0.25,
+          "sound_blocking": 1.0
         }
       },
       "rigidbody": null,
@@ -361,7 +364,8 @@
           "bounciness": 0.0,
           "friction_combine": "Average",
           "bounce_combine": "Average",
-          "sound_absorption": 0.25
+          "sound_absorption": 0.25,
+          "sound_blocking": 1.0
         }
       },
       "rigidbody": null,
@@ -555,7 +559,8 @@
           "bounciness": 0.0,
           "friction_combine": "Average",
           "bounce_combine": "Average",
-          "sound_absorption": 0.25
+          "sound_absorption": 0.25,
+          "sound_blocking": 1.0
         }
       },
       "rigidbody": {
@@ -789,6 +794,7 @@
       "preserve_specular": true,
       "receive_shadows": true,
       "refraction_model": "None",
+      "ray_traced_refraction": false,
       "sorting_priority": 0,
       "ior": 1.5,
       "specular": 1.0,
