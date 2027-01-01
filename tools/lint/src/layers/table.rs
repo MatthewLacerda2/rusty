@@ -132,6 +132,11 @@ pub const LAYERS: &[Layer] = &[
     platform("logging", &["core", "script"]).uses(&["env_logger"]),
     platform("preview", &["asset", "components", "core", "edit", "scene"]),
     platform(
+        "gpu",
+        &["asset", "components", "core", "scene", "shadergen"],
+    )
+    .uses(&["bytemuck", "image", "naga", "naga_oil", "pollster", "wgpu"]),
+    platform(
         "render",
         &[
             "asset",
@@ -139,6 +144,7 @@ pub const LAYERS: &[Layer] = &[
             "core",
             "ecs",
             "font",
+            "gpu",
             "lighting",
             "physics",
             "scene",

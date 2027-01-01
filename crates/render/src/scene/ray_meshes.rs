@@ -1,6 +1,8 @@
 //! The shapes rays hit in place of a mesh (`MeshComponent::ray_mesh`), never uploaded as a
 //! mesh, so no pass can draw one.
 
+mod plants;
+
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -13,6 +15,10 @@ use rusty_components::mesh::MeshRevision;
 use rusty_core::fs::written::Stale;
 use rusty_scene::mesh_library::{Geometry, MeshLibrary};
 use rusty_scene::serialize::asset_ref_file;
+
+pub(crate) use plants::Nursery;
+pub(super) use plants::Plant;
+use plants::Plants;
 
 const KIND: &str = "RayMesh|";
 
@@ -60,7 +66,7 @@ pub(crate) struct Shape {
 }
 
 impl Shape {
-    fn of(revision: MeshRevision, geometry: &Geometry) -> Option<Self> {
+    pub(super) fn of(revision: MeshRevision, geometry: &Geometry) -> Option<Self> {
         has_geometry(&geometry.0, &geometry.1).then(|| Self {
             revision,
             geometry: geometry.clone(),
@@ -90,10 +96,12 @@ impl Shape {
 #[derive(Default)]
 pub(crate) struct RayMeshes {
     kept: BTreeMap<MeshHandle, Kept>,
+    pub(super) plants: Plants,
 }
 
 impl RayMeshes {
     pub(super) fn count(&mut self, old: Option<&RenderObject>, new: Option<&RenderObject>) {
+        self.plants.count(old, new);
         let named = |o: Option<&RenderObject>| o.and_then(|o| Some(o.ray_mesh?.mesh));
         let (old, new) = (named(old), named(new));
         if let Some(mesh) = new {
@@ -135,23 +143,28 @@ impl RayMeshes {
         changed
     }
 
-    /// The object's, once loaded.
     pub(crate) fn of(&self, object: &RenderObject) -> Option<RayMesh> {
-        object.ray_mesh.filter(|r| self.shape(r.mesh).is_some())
+        let named = object.ray_mesh.filter(|r| self.shape(r.mesh).is_some());
+        named.or_else(|| self.plants.of(object))
     }
 
     pub(crate) fn shape(&self, mesh: MeshHandle) -> Option<&Shape> {
-        self.kept.get(&mesh)?.shape.as_ref()
+        match self.kept.get(&mesh) {
+            Some(kept) => kept.shape.as_ref(),
+            None => self.plants.shape(mesh),
+        }
     }
 
     fn forget(&mut self, stale: &Stale, handles: &MeshHandles) {
         self.reread(handles, |file, _| stale.matches(file));
+        self.plants.forget(stale);
     }
 
     fn retry(&mut self, handles: &MeshHandles) {
         self.reread(handles, |file, existed| {
             !existed && Path::new(file).exists()
         });
+        self.plants.retry();
     }
 
     fn reread(&mut self, handles: &MeshHandles, due: impl Fn(&str, bool) -> bool) {

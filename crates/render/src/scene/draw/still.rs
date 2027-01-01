@@ -10,6 +10,7 @@ use super::Bounds;
 use crate::draw::batch::sort::TransparentOrder;
 use crate::draw::batch::DrawItem;
 use crate::draw::solid_key::shows_behind;
+use crate::draw::uniforms::REFRACTION_SPHERE;
 use crate::gpu::pipelines::surface::STANDARD;
 use crate::lod::STILL;
 use crate::motion::still::{overlap, Sphere};
@@ -168,7 +169,8 @@ impl Renderer {
         });
     }
 
-    /// How far aside a refracted ray leaves the slab: never past its thickness.
+    /// How far aside a refracted ray leaves the surface: a slab's never past its thickness, a
+    /// sphere's anywhere.
     fn bend(&self, object: &RenderObject) -> f32 {
         let records = self.retained.records.table();
         let slots = object.slots.iter().filter(|s| s.key.traits.uses_opaque);
@@ -179,6 +181,7 @@ impl Renderer {
             let surface = records.get(slot.key.record).surface;
             match surface.refraction_model {
                 0 => 0.0,
+                REFRACTION_SPHERE => f32::INFINITY,
                 _ => surface.thickness,
             }
         });

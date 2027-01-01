@@ -241,10 +241,10 @@ DEFAULT_SUITE := -E 'not group(gpu*) | test(=gpu::pipelines::lazy_tests::gpu_war
 
 # The parts of `make test`, each a run that fits one cloud tool call on a warm build
 # (cloud-brief.md, *The container*): `default<k>` (the default suite in `DEFAULT_SPLIT`
-# parts), `dev<k>` (the `dev` suite in `DEV_SPLIT`), both by nextest's `--partition
-# count:k/n`, and `doc` (both doctest runs). Each split is a multiple of ci.yml's shard
-# count for that suite (`make scripts`), so CI's shard `j` of `m` is the parts `k` with
-# `k` = `j` (mod `m`). PART=<part> (or several, space-separated) runs only those; plain
+# parts, by nextest's `--partition count:k/n`), `dev<k>` (the `dev` suite in
+# `DEV_SPLIT`, dealt by time by `shard_run.py`), and `doc` (both doctest runs). Each
+# split is a multiple of ci.yml's shard count for that suite (`make scripts`), so CI's
+# shard `j` of `m` is the parts `k` with `k` = `j` (mod `m`). PART=<part> (or several, space-separated) runs only those; plain
 # `make test`, so `make gates ALL=1`, runs them all. A part that took longer than
 # gate_stamp.py's `PART_LIMIT` says so.
 DEFAULT_SPLIT := 2
@@ -265,7 +265,7 @@ test: ## [gate] Engine tests (nextest) and doctests, both feature sets (the GPU 
 		echo "test: cargo-nextest is not installed — cargo install --locked cargo-nextest"; exit 1; }
 	@failed=; $(STAMP_RESET); $(STAMP) begin $(addprefix test-,$(or $(PART),$(TEST_PARTS))); \
 	for k in $$(seq $(DEFAULT_SPLIT)); do if $(call test_part,default$$k); then echo "== make test: nextest (default, $$k/$(DEFAULT_SPLIT))"; $(TEST) $(DEFAULT_SUITE) --partition count:$$k/$(DEFAULT_SPLIT) || failed="$$failed, default$$k"; $(STAMP) lap test-default$$k; fi; done; \
-	for k in $$(seq $(DEV_SPLIT)); do if $(call test_part,dev$$k); then echo "== make test: nextest (dev, $$k/$(DEV_SPLIT))"; $(TEST) --features dev --partition count:$$k/$(DEV_SPLIT) || failed="$$failed, dev$$k"; $(STAMP) lap test-dev$$k; fi; done; \
+	for k in $$(seq $(DEV_SPLIT)); do if $(call test_part,dev$$k); then echo "== make test: nextest (dev, $$k/$(DEV_SPLIT))"; python3 .github/scripts/shard_run.py --partition count:$$k/$(DEV_SPLIT) $(TEST) --features dev || failed="$$failed, dev$$k"; $(STAMP) lap test-dev$$k; fi; done; \
 	if $(call test_part,doc); then echo "== make test: doctests (default)"; cargo test --doc --locked || failed="$$failed, doc (default)"; fi; \
 	if $(call test_part,doc); then echo "== make test: doctests (dev)"; cargo test --doc --locked --features dev || failed="$$failed, doc (dev)"; $(STAMP) lap test-doc; fi; \
 	$(STAMP) end-test "$$failed" $(or $(PART),$(TEST_PARTS)); \

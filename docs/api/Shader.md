@@ -363,12 +363,15 @@ Material.SetAssetShaderParam("haze", "custom.bend", 0.05)
   edge. It is the opaque copy a refracting material reads ([`Material`](Material.md#transparent-surfaces)),
   so other translucents are not in it, and a visible `Transparent` material whose shader
   calls it has the copy made. **It is black on an opaque or cutout material** (the bake cannot
-  know which material will wear the shader, so this is no error) and in a light bake. It takes one of the 16
-  runtime param slots.
+  know which material will wear the shader, so this is no error), in a light bake, and to the grains a
+  `dissolve` with `dust` sheds, which take the colour the function gives them over black. It takes one
+  of the 16 runtime param slots.
 - **An unlit surface runs it too** (the mesh of an entity with a `Light`), and no other block:
   `c.rgb` is then the base colour.
 - **In a light bake** it runs as the other blocks do, seen head-on at time 0: once over the
-  surface's glow and once over its glow and albedo, so the surface casts what the function draws.
+  surface's glow and once over its glow and albedo, and the surface casts the colour returned. The
+  opacity returned scales it only where `preserve_specular` is on; off, the whole colour is cast,
+  however faint the surface draws.
 - **Refused at the bake**, writing no file, each naming the block and the line of *your* code:
   WGSL that does not compile, no `custom` of that shape, bindings, entry points or `override`s of
   its own, a `#` directive, and any character that is not ASCII outside a comment. So is code past what compilers take

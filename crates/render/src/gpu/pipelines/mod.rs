@@ -1,27 +1,22 @@
-pub(crate) mod cache;
 mod depth_postpass;
-mod lazy;
 mod prepass;
 pub(crate) mod priming;
 mod specs;
 pub(crate) mod ssil;
 pub(crate) mod surface;
 pub(crate) mod transparent;
-pub(crate) mod winding;
 
 pub(crate) use depth_postpass::DepthPostpassPipelines;
-use lazy::lazy_pipeline;
-pub(crate) use lazy::{lazy_compute, LazyCompute, LazyPipeline};
+pub(crate) use rusty_gpu::pipelines::*;
 pub(crate) use ssil::{SsilPipelines, Targets};
 pub(crate) use transparent::{TransparentBlend, TransparentPipelines};
-pub(crate) use winding::{FacedPipeline, Facing};
 
 use crate::gpu::groups::Groups;
 use prepass::prepass_set;
 pub(crate) use prepass::PrepassPipelines;
 use specs::{
-    forward_spec, line_spec, primed_spec, primed_velocity_spec, ssr_surface_spec, transparent_spec,
-    velocity_spec, vertex_line_spec, PipelineSpec,
+    forward_spec, lazy_pipeline, line_spec, primed_spec, primed_velocity_spec, ssr_surface_spec,
+    transparent_spec, velocity_spec, vertex_line_spec, PipelineSpec,
 };
 
 pub(crate) use specs::velocity_target;
@@ -219,6 +214,10 @@ fn create_pipeline_layouts(
 #[cfg(test)]
 #[path = "tests/scrolled_cut_tests.rs"]
 mod scrolled_cut_tests;
+
+#[cfg(test)]
+#[path = "tests/keeper_tests.rs"]
+mod keeper_tests;
 
 #[cfg(test)]
 #[path = "tests/lazy_tests.rs"]

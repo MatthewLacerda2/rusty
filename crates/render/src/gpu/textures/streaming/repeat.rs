@@ -4,7 +4,7 @@ use super::Worn;
 use crate::draw::batch::BatchKey;
 use crate::draw::map_slots::Map;
 use crate::gpu::pipelines::surface::STANDARD;
-use crate::gpu::textures::sampler::TRILINEAR_ANISOTROPY;
+use crate::gpu::textures::TRILINEAR_ANISOTROPY;
 use crate::gpu::uniforms::MappingUniform;
 use crate::{MaterialData, Renderer};
 use rusty_components::UvMapping;

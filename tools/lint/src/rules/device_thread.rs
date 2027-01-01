@@ -5,14 +5,14 @@ use crate::modules::module_path;
 
 pub const RULE: &str = "device-thread";
 
-const REACHED: &str = "src/render/";
-const OWNER: &str = "src/render/gpu/device_thread.rs";
+const REACHED: [&str; 2] = ["src/gpu/", "src/render/"];
+const OWNER: &str = "src/gpu/device_thread.rs";
 /// A scoped thread is joined by its scope, so it passes.
 const SPAWNS: [&str; 2] = ["thread::Builder", "thread::spawn"];
 
 pub fn check(path: &str, source: &str, test: &[bool]) -> Vec<Finding> {
     let at = module_path(path);
-    if !at.starts_with(REACHED) || at == OWNER {
+    if !REACHED.iter().any(|r| at.starts_with(r)) || at == OWNER {
         return Vec::new();
     }
     let lines = bare_lines(source);

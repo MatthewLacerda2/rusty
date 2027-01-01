@@ -6,7 +6,7 @@ use crate::modules::module_path;
 pub const RULE: &str = "depth-direction";
 
 /// The two homes that say which way a view's depth runs; everything else names them.
-const HOMES: [&str; 2] = ["src/scene/camera/depth.rs", "src/render/gpu/mod.rs"];
+const HOMES: [&str; 2] = ["src/scene/camera/depth.rs", "src/gpu/depth.rs"];
 
 const COMPARE: &str = "`crate::gpu::depth::NEARER` (or `NEARER_OR_EQUAL`)";
 const PROJECTION: &str = "`rusty_scene::camera::depth::perspective` (or `orthographic`)";

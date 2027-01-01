@@ -48,6 +48,19 @@ fn refraction_reads_the_copy_under_alpha_and_premultiply_only() {
         0.005,
         "HDRP's 5 mm"
     );
+    let sphere = MaterialAsset {
+        refraction_model: RefractionModel::Sphere,
+        ..planar.clone()
+    };
+    let u = surface_uniform(true, Some(&sphere));
+    assert_eq!((u.refraction_model, u.thickness), (3, 0.7));
+    for (written, drawn) in [(f32::NAN, 0.0), (-1.0, 0.0), (f32::INFINITY, 10.0)] {
+        let odd = MaterialAsset {
+            thickness: written,
+            ..sphere.clone()
+        };
+        assert_eq!(surface_uniform(true, Some(&odd)).thickness, drawn);
+    }
     let additive = MaterialAsset {
         blend_mode: BlendMode::Additive,
         ..planar

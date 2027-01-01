@@ -2,15 +2,11 @@
 
 use glam::{Mat4, Vec3};
 
-use rusty_components::mesh::{clip_runs, material_runs, Vertex};
-use rusty_components::{MaterialAsset, RenderMode};
-use rusty_lighting::lightmap::{Clip, MapEncoding};
+use rusty_components::mesh::{clip_runs, material_runs};
+use rusty_components::RenderMode;
+use rusty_lighting::plant::{faces_of, tint, Face, Tint};
 
 use crate::bake::impostor::subject::Subject;
-use crate::bake::lightmap::MAP_READS;
-
-/// A triangle's corners in the object's space, and its area.
-pub(super) type Face = ([Vec3; 3], f32);
 
 pub(super) struct Measured {
     pub leaves: Vec<Face>,
@@ -38,9 +34,13 @@ impl Measured {
                 let material = scene.material_entry_at(copy, slot).map(|(_, m)| m.clone());
                 let material = material.unwrap_or_default();
                 let corners = &mesh.indices[run.start as usize..run.end as usize];
-                let (faces, vertex) =
-                    faces_of(&mesh.vertices, corners, place, material.vertex_colors);
-                let sum = tint(&material) * vertex;
+                let (faces, [white, painted]) = faces_of(&mesh.vertices, corners, place);
+                let vertex = match material.vertex_colors {
+                    true => painted,
+                    false => white,
+                };
+                let map = Tint::of(&material).and_then(|t| t.mean());
+                let sum = tint(&material, map) * vertex;
                 let leafy = material.render_mode == RenderMode::Cutout;
                 if !leafy && !wearer.is_some_and(|(_, _, wooden)| wooden) {
                     wearer = Some((source, place, true));
@@ -70,39 +70,4 @@ impl Measured {
             false => Err("its meshes have no size".into()),
         }
     }
-}
-
-/// And, summed by area, the vertex colours where `painted`, else white.
-fn faces_of(vertices: &[Vertex], corners: &[u32], place: Mat4, painted: bool) -> (Vec<Face>, Vec3) {
-    let mut colour = Vec3::ZERO;
-    let faces = corners.chunks_exact(3).map(|t| {
-        let corner = |i: usize| &vertices[t[i] as usize];
-        let [a, b, c] = [0, 1, 2].map(|i| place.transform_point3(corner(i).position.into()));
-        let area = (b - a).cross(c - a).length() * 0.5;
-        let mean = [0, 1, 2].map(|i| {
-            let [r, g, b, _] = if painted {
-                corner(i).color
-            } else {
-                Vertex::WHITE
-            };
-            Vec3::from([r, g, b].map(f32::from)) / 255.0
-        });
-        colour += mean.iter().sum::<Vec3>() / 3.0 * area;
-        ([a, b, c], area)
-    });
-    (faces.collect(), colour)
-}
-
-/// Its base colour, over the texels a `Cutout` leaves.
-fn tint(material: &MaterialAsset) -> Vec3 {
-    let base = Vec3::from(material.base_color);
-    let Some(map) = &material.base_color_map else {
-        return base;
-    };
-    let cutoff = material.alpha_cutoff;
-    let alpha = (material.render_mode == RenderMode::Cutout).then(|| (MAP_READS.alpha)(map));
-    let clip = alpha.flatten().map(|map| Clip { map, cutoff });
-    let kept = clip.and_then(|clip| (MAP_READS.kept)(map, MapEncoding::Colour, &clip));
-    let mean = kept.or_else(|| (MAP_READS.average)(map, MapEncoding::Colour));
-    base * mean.unwrap_or(Vec3::ONE)
 }
