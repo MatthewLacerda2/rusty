@@ -129,6 +129,12 @@ impl Pair {
         Some(Self { kept, each })
     }
 
+    /// The other reads every caster from its object in every sweep.
+    pub(super) fn beside_a_walk(mut self) -> Self {
+        self.each.0.shadow_renderer.index_casters = false;
+        self
+    }
+
     /// The sun's maps where the trees are kept.
     pub(super) fn sun(&self) -> Vec<Vec<u8>> {
         layers(&self.kept.0)
