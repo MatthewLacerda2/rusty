@@ -1214,7 +1214,7 @@ machine's speed changes, so work redone though its inputs did not change fails C
 
 - **The scenes** are test games (*Test games*), built by their recipes, their saved scene
   drawn with no sim tick. One is the lab from its doorway room, whose camera runs the
-  surface cache. Each one's line is in `budgets.rs`, held **both ways**: a count
+  surface cache, held once its patches rest (480 frames). Each one's line is in `budgets.rs`, held **both ways**: a count
   over it fails, and so does one under it, so a budget lowered by a change is lowered in
   that change. Raising one takes a reason on its line. A failure names the count, the
   scene and the call sites that did the frame's work (`render::test_gpu::sites_of`).

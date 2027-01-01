@@ -494,7 +494,7 @@ which takes only a slot no other holds and gives way to
 any the camera asks for. A patch of the first ring the camera sees traces four rays a frame over its
 hemisphere, any other two (a look for a wall is two short ones more), and one of the two farthest rings no camera sees only every fourth frame, so far
 light off screen changes more slowly. **A patch whose light has settled rests**: some 256 frames after it was made or its light last changed it traces those
-new rays one frame in four, in turns with its neighbours, and a **still scene traces a third to two fifths fewer rays** (28% to 43% in the tests' scenes). It
+new rays one frame in four, in turns with its neighbours, and a **still scene traces about two fifths fewer rays** (27% to 44% fewer in the tests' scenes). It
 still looks for walls and traces an earlier ray again each frame (below), which wakes it in the same frame if that brings
 something else or lands where the light is changing; a small glow lit, moved or put out near it does too, a far brighter light met for the first time, and coming into view. So its rays are
 back within a few frames of a lamp going out, a door opening or a wall moving, where that changes its light, and the rest stay at rest. A patch no light reaches never rests. Each keeps two means of what they bring: a recent one, a tenth of it new each frame, and a settled one over about four
@@ -511,8 +511,8 @@ eases over a second or more instead. A small lamp switched off in a **well-lit**
 the rest of the light hardly moves. The few rays of the first frames show as **soft blotches after a
 large change**, which smooth out over the next seconds. A source that lights up, or a dim one that
 goes out beside a brighter, eases in or out over the settled mean's seconds instead where few of a
-patch's rays meet it. Seen from a dim place at rest, a light let in from elsewhere (a shutter opened on the sun) is met
-later, as fewer rays look for it: half of it shows in about 45 frames, not 30, and it has caught up by 60.
+patch's rays meet it. Light that reaches a place at rest shows as soon as it would anywhere, but the last
+three hundredths or so of its bounces then fill in up to four times slower.
 
 At half resolution (the level's) each pixel then gathers the patches around it, which is blurred and brought up to
 full size, each surface keeping its own light up to the edge where it meets another; one too thin to
