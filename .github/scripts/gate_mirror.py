@@ -18,8 +18,8 @@ A gate that runs locally but not in CI is a false green on every pull request, s
   unrun before CI (#1179, PR #1177).
 
 - a suite CI splits across a matrix runs whole (`shard_gaps`, #2264):
-  `normalise` drops `--partition <value>` ([`NEUTRAL_WITH_VALUE`]) and the
-  `shard_run.py` that deals it ([`SHARD_RUNNER`]) so a shard's command matches its gate, and in exchange every split lists each shard of
+  `normalise` drops `--partition <value>` ([`NEUTRAL_WITH_VALUE`]) so a shard's
+  command matches its gate, and in exchange every split lists each shard of
   `1..n` once, and every `--partition` reads `count:${{ matrix.shard }}` in a
   job whose one-line `- { …, shard: k/n }` entries it read complete. A split
   whose matrix it cannot read is flagged, never passed.
@@ -58,7 +58,8 @@ NEUTRAL = {
 #: that every shard of each split is an entry, so together they run it whole.
 NEUTRAL_WITH_VALUE = ("--partition",)
 #: What runs a split dealt by time: `shard_run.py --partition count:k/n <command>` runs
-#: `<command>`'s tests, all of them across the `n`.
+#: `<command>`'s tests, all of them across the `n`. Part of the command compared, so a
+#: gate and CI deal a suite the same way.
 SHARD_RUNNER = ["python3", ".github/scripts/shard_run.py"]
 
 
@@ -200,8 +201,6 @@ def normalise(command: str) -> tuple[tuple[str, ...], tuple[str, ...]]:
         tokens = shlex.split(command)
     except ValueError:  # a shell line shlex can't split (a heredoc, a quote across lines)
         tokens = command.split()
-    if tokens[: len(SHARD_RUNNER)] == SHARD_RUNNER:
-        tokens = tokens[len(SHARD_RUNNER):]
     before, after = (tokens, []) if "--" not in tokens else (
         tokens[: tokens.index("--")], tokens[tokens.index("--") + 1 :])
     for flag in NEUTRAL_WITH_VALUE:

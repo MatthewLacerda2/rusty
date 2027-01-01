@@ -29,16 +29,15 @@ def is_gpu(test: Test, integration: set[str]) -> bool:
 
 
 def _greedy(tests: list[Test], n: int, times: dict[Test, float], gpu: set[Test]) -> list[list[Test]]:
-    """Longest first, each to the shard with the least: the GPU tests by GPU seconds,
-    then the rest by all seconds."""
+    """The GPU tests first, then the rest, each longest first to the shard with the
+    fewest seconds; so the GPU pass balances GPU seconds alone."""
     weight = {t: times.get(t, UNTIMED_GPU if t in gpu else UNTIMED) for t in tests}
     shards: list[list[Test]] = [[] for _ in range(n)]
-    on_gpu, total = [0.0] * n, [0.0] * n
+    total = [0.0] * n
     for test in sorted(tests, key=lambda t: (t not in gpu, -weight[t], t)):
-        k = min(range(n), key=lambda i: (on_gpu[i] if test in gpu else 0.0, total[i], i))
+        k = min(range(n), key=lambda i: (total[i], i))
         shards[k].append(test)
         total[k] += weight[test]
-        on_gpu[k] += weight[test] if test in gpu else 0.0
     return shards
 
 

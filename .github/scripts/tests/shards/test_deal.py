@@ -46,6 +46,12 @@ class Deal(unittest.TestCase):
         gpu = [sum(TIMES.get(t, 0.0) for t in s if t in GPU) for s in dealt(6)]
         self.assertLess(max(gpu), 1.2 * sum(gpu) / 6)
 
+    def test_a_long_cpu_test_takes_no_shards_gpu_share(self):
+        long = ("rusty-a", "long")
+        gpu = {t: 10.0 for t in GPU}
+        shards = dealt(6, tests=[*GPU, long], times={**gpu, long: 100.0})
+        self.assertEqual([sum(t in gpu for t in s) for s in shards], [2] * 6)
+
     def test_ci_shard_j_is_the_local_parts_k_equal_j_mod_six(self):
         six, twelve = dealt(6), dealt(12)
         for j in range(6):
