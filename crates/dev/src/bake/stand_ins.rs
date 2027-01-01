@@ -6,12 +6,12 @@ use std::path::{Path, PathBuf};
 
 use rusty_lighting::lightmap::{BakeProgress, UnreadScene};
 use rusty_lighting::stand_in::{atlas, geometry, StandInSettings};
+use rusty_lighting::texture_reads::MAP_READS;
 use rusty_render::Renderer;
 use rusty_scene::streaming::stand_in::{stand_in_path, SUFFIX};
 use rusty_scene::streaming::{StandIn, WorldManifest};
 use rusty_scene::Scene;
 
-use super::lightmap::MAP_READS;
 use super::paint::painted_keeping;
 
 const STAGED: &str = ".new";

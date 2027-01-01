@@ -199,7 +199,10 @@ impl Renderer {
         if self.retained.scene(id)?.rays.held {
             return Some(());
         }
-        let mut tree = std::mem::take(&mut self.retained.scene_mut(id)?.rays);
+        let nursery = self.retained.nursery.clone();
+        let rs = self.retained.scene_mut(id)?;
+        rs.want_plants(scene, &nursery);
+        let mut tree = std::mem::take(&mut rs.rays);
         self.place_statics(&mut tree, id, scene);
         self.retained.scene_mut(id)?.rays = tree;
         Some(())
