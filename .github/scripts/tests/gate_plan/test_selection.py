@@ -10,6 +10,7 @@ import gate_run
 from .fixtures import RECIPES, plan, steps
 
 QUICK = [("quick-gates", [["make", "--no-print-directory", "quick-gates"]])]
+TOOLING = [*QUICK, ("scripts", [["make", "--no-print-directory", "scripts"]])]
 GATES = gate_run.full(RECIPES)
 
 
@@ -28,12 +29,12 @@ class Selection(unittest.TestCase):
         self.assertIn("the crate's root", plan("src/lib.rs").smoke)
 
     def test_a_docs_only_diff_runs_quick_gates_alone(self):
-        p = plan("docs/testing.md", "crates/render/src/CLAUDE.md", "README.md")
+        p = plan("docs/ui.md", "crates/render/src/CLAUDE.md", "README.md")
         self.assertEqual(gate_run.steps(p, RECIPES), QUICK)
         self.assertFalse(p.code)
 
-    def test_tooling_outside_rust_runs_quick_gates_alone(self):
-        self.assertEqual(steps(".github/scripts/coder.py", ".claude/skills/x/SKILL.md"), QUICK)
+    def test_tooling_outside_rust_runs_quick_gates_and_its_own_tests(self):
+        self.assertEqual(steps(".github/scripts/coder.py", ".claude/skills/x/SKILL.md"), TOOLING)
         p = plan(".cargo/mutants.toml")
         self.assertEqual((p.fallback, p.crates, p.clippy), (None, [], False))
 
@@ -49,8 +50,8 @@ class Selection(unittest.TestCase):
         self.assertTrue(p.lint_clippy)
         self.assertEqual((p.clippy, p.crates, p.doc), (False, [], False))
         names = [name for name, _ in steps("tools/lint/src/main.rs")]
-        self.assertEqual(names, ["quick-gates", "clippy"])
-        self.assertEqual(steps("tools/lint/src/main.rs")[1][1], [RECIPES.lint_clippy])
+        self.assertEqual(names, ["quick-gates", "scripts", "clippy"])
+        self.assertEqual(steps("tools/lint/src/main.rs")[2][1], [RECIPES.lint_clippy])
 
     def test_a_workspace_change_beside_tools_lint_runs_make_clippy_once(self):
         names = [name for name, _ in steps("tools/lint/src/main.rs", "crates/time/src/clock.rs")]

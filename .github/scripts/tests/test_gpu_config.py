@@ -18,6 +18,7 @@ Two rules written in several files and held equal by hand until now:
   times the threads stays within the runner's memory (#1844).
 """
 
+# reads: .config/nextest.toml, crates/render/src/setup/budget.rs
 from __future__ import annotations
 
 import re

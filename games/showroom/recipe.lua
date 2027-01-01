@@ -134,6 +134,40 @@ Scene.AddComponent(sign, "AudioSource")
 Component.Set(sign, "AudioSource", { clip = hum, loop = true, play_on_start = true,
     volume = 0.2 })
 
+Shader.Bake({ pass = "surface", name = "energy_ball", blocks = { { id = "custom",
+    params = { glow = { 0.25, 0.6, 1.6 }, bend = 0.08 }, code = [[
+fn hash(p: vec3<f32>) -> f32 {
+    return fract(sin(dot(p, vec3<f32>(12.9898, 78.233, 37.719))) * 43758.5453);
+}
+
+fn noise(p: vec3<f32>) -> f32 {
+    let i = floor(p);
+    let u = smoothstep(vec3<f32>(0.0), vec3<f32>(1.0), fract(p));
+    let e = vec2<f32>(0.0, 1.0);
+    let low = mix(mix(hash(i), hash(i + e.yxx), u.x), mix(hash(i + e.xyx), hash(i + e.yyx), u.x), u.y);
+    let high = mix(mix(hash(i + e.xxy), hash(i + e.yxy), u.x), mix(hash(i + e.xyy), hash(i + e.yyy), u.x), u.y);
+    return mix(low, high, u.z);
+}
+
+fn custom(c: vec4<f32>, in: VertexOutput, glow: vec3<f32>, bend: f32) -> vec4<f32> {
+    let n = normalize(in.world_normal);
+    let facing = saturate(dot(n, toward_eye(in)));
+    let side = (camera.view_proj * vec4<f32>(n, 0.0)).xy * vec2<f32>(1.0, -1.0);
+    let behind = scene_behind(-side * bend * facing);
+    let drift = vec3<f32>(0.0, camera.time * 0.7, camera.time * 0.3);
+    let warp = noise(n * 3.0 - drift);
+    let arcs = pow(1.0 - abs(2.0 * noise(n * 4.0 + drift + warp) - 1.0), 20.0);
+    let rim = pow(1.0 - facing, 3.0);
+    return vec4<f32>(behind * 0.6 + glow * (1.5 * arcs + 2.0 * rim), 1.0);
+}
+]] } } })
+Material.DefineAsset("energy_ball", { render_mode = "Transparent", shader = "energy_ball" })
+local energy = Scene.CreateEntity("EnergyBall", "Sphere")
+Transform.SetPosition(energy, -1.5, 1.7, 1.6)
+Transform.SetLocalScale(energy, 0.8, 0.8, 0.8)
+Material.Set(energy, "energy_ball")
+Component.Set(energy, "Mesh", { cast_shadows = "Off" })
+
 local ball = Scene.CreateEntity("Ball", "Sphere")
 Transform.SetPosition(ball, -W + 1.0, 0.3, BALL_Z)
 Transform.SetLocalScale(ball, 0.6, 0.6, 0.6)

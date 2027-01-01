@@ -21,6 +21,11 @@ its last squash's. The tests themselves are too many to name here. `proved_tree.
 asks that before a run's tree stands in for a build: the tree is the same, but the
 run tested only what its own diff could break. The last `.` closes the line: one cut
 short parses as no plan.
+
+**`lint` prints one too**, under `lint-gate`, for the one step its plan skips: the
+tooling's own tests (#3372, `gate_scripts.py`). There `none` says they did not run, and
+every other line that they did. [`unscripted`] refuses a `none` made for another diff, or
+for one that changes the tooling.
 """
 
 from __future__ import annotations
@@ -31,7 +36,7 @@ from dataclasses import dataclass
 
 from merging.verdict.runlist import base
 
-GATE = "ci-gate"
+GATE, LINT_GATE = "ci-gate", "lint-gate"
 WHOLE, SOME, NONE = "whole", "some", "none"
 # A longer list is written as `*`, "more than a step's name should hold": the plan then
 # answers for its own diff alone.
@@ -42,6 +47,9 @@ LINE = re.compile(r"Plan (?:(?P<whole>whole): .+|(?P<digest>[0-9a-f]{16}) (?:non
                   rf"paths=(?P<paths>(?:[0-9a-f]{{{EACH}}})+|\*)))\.")
 #: Where a path can only be one some crate's tests answer for.
 BUILT = ("crates/", "engine/", "games/", "src/", "tests/")
+
+#: The tooling itself, by prefix: a change to it always runs the tooling's own tests.
+TOOLING = (".github/", ".githooks/", ".claude/", "Makefile", "tools/", "docs/linting.md")
 
 
 @dataclass(frozen=True)
@@ -76,9 +84,9 @@ def parse(text: str) -> Record | None:
     return Record(SOME, found["digest"], frozenset(each))
 
 
-def printed(jobs: list[dict]) -> Record | None:
-    """The plan a run's `ci-gate` printed, or `None`."""
-    steps = [s for j in jobs if base(j.get("name", "")) == GATE for s in j.get("steps") or []]
+def printed(jobs: list[dict], gate: str = GATE) -> Record | None:
+    """The plan a run's gate printed, or `None`."""
+    steps = [s for j in jobs if base(j.get("name", "")) == gate for s in j.get("steps") or []]
     return next((r for r in (parse(s.get("name", "")) for s in steps) if r), None)
 
 
@@ -95,6 +103,14 @@ def covers(ran: Record | None, needed: Record) -> bool:
     if ran.kind == NONE or MANY in ran.paths | needed.paths:
         return False
     return needed.paths <= ran.paths
+
+
+def answers(workflow: str, jobs: list[dict], needed: Record) -> bool:
+    """Whether a run of `workflow` with these `jobs` tested what `needed` asks for."""
+    if workflow == "ci.yml":
+        return covers(printed(jobs), needed)
+    ran = printed(jobs, LINT_GATE)
+    return needed.kind == NONE or ran is not None and ran.kind != NONE
 
 
 def changed(pull: dict) -> list[str]:
@@ -120,3 +136,16 @@ def refusal(jobs: list[dict], paths: list[str]) -> str | None:
     if ran.kind == NONE and built:
         return f"its plan ran no test, though {built} changed"
     return None
+
+
+def unscripted(jobs: list[dict], paths: list[str]) -> str | None:
+    """Why a `lint` run that skipped the tooling's tests does not answer for a diff of
+    `paths`, or `None`. A run that printed no plan is of a workflow that always ran them:
+    today's `lint-gate` is red without one."""
+    ran = printed(jobs, LINT_GATE)
+    if ran is None or ran.kind != NONE:
+        return None
+    if ran.digest != digest(paths):
+        return f"it skipped the tooling's tests for another diff ({ran.digest}, and this one's is {digest(paths)})"
+    tooling = next((p for p in sorted(paths) if p.startswith(TOOLING)), None)
+    return f"it skipped the tooling's tests, though {tooling} changed" if tooling else None

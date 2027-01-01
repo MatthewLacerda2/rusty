@@ -62,7 +62,7 @@ class Fallback(unittest.TestCase):
     def test_a_full_run_is_every_gate_one_step_per_heavy_gate_and_part(self):
         names = [name for name, _ in gate_run.full(RECIPES)]
         parts = [f"test-{p}" for p in ("default1", "default2", *(f"dev{k}" for k in range(1, 13)), "doc")]
-        self.assertEqual(names, ["quick-gates", "clippy", "doc", *parts, "fuzz-check", "deny"])
+        self.assertEqual(names, ["quick-gates", "scripts", "clippy", "doc", *parts, "fuzz-check", "deny"])
         commands = dict(gate_run.full(RECIPES))
         self.assertEqual(commands["test-dev1"][0][-2:], ["test", "PART=dev1"])
         self.assertEqual(commands["fuzz-check"][0][-1], "FUZZ_CHECK=--if-changed")
@@ -93,15 +93,15 @@ class Stamps(unittest.TestCase):
 
 class Summary(unittest.TestCase):
     def test_it_names_what_ran_and_what_ci_still_runs(self):
-        line = gate_run.summary(plan("crates/time/src/clock.rs"), "abc1234")
+        line = gate_run.summary(plan("crates/time/src/pause.rs"), "abc1234")
         self.assertTrue(line.startswith("Gates on abc1234: ran quick-gates; clippy; doc; every test of rusty-time"))
         self.assertIn("Left to CI: deny.", line)
-        self.assertIn("Skipped by CI too: every other engine test, fuzz-check.", line)
+        self.assertIn("Skipped by CI too: every other engine test, fuzz-check, scripts.", line)
 
     def test_a_diff_ci_does_not_build_leaves_nothing_to_it(self):
-        line = gate_run.summary(plan("docs/testing.md"), "abc")
+        line = gate_run.summary(plan("docs/ui.md"), "abc")
         self.assertIn("Left to CI: nothing.", line)
-        self.assertIn("Skipped by CI too: clippy, doc, deny, every engine test, fuzz-check.", line)
+        self.assertIn("Skipped by CI too: clippy, doc, deny, every engine test, fuzz-check, scripts.", line)
 
     def test_a_fuzz_change_runs_fuzz_check_and_says_nothing_of_skipping_it(self):
         line = gate_run.summary(plan("crates/core/src/lib.rs"), "abc")

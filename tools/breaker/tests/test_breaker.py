@@ -1,3 +1,4 @@
+# reads: games/topple/assets/models/
 import contextlib
 import importlib
 import io

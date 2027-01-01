@@ -91,6 +91,15 @@ def resolved(text: str) -> tuple[tuple[str, ...], ...]:
                                for full in (path, *([bound[path[0]] + path[1:]] if path[0] in bound else []))))
 
 
+@lru_cache(maxsize=None)
+def rooted(text: str) -> dict[str, tuple[tuple[str, ...], ...]]:
+    """[`resolved`]'s paths by their first name: a source's hundreds start at a few crates."""
+    out: dict[str, list[tuple[str, ...]]] = {}
+    for path in resolved(text):
+        out.setdefault(path[0], []).append(path)
+    return {first: tuple(paths) for first, paths in out.items()}
+
+
 class Names:
     """The names of one set of sources; what every file defines is counted once."""
 
@@ -134,7 +143,8 @@ class Names:
         return {f for f, text in self.sources.items()
                 if (library in text or gate_suite.ROOT_PACKAGE in text)
                 and self.members[gate_readers.member_of(f, self.members)] != crate
-                and any(reaches(names, text) for names in resolved(text))}
+                and any(reaches(names, text) for first in (library, gate_suite.ROOT_PACKAGE)
+                        for names in rooted(text).get(first, ()))}
 
     def namers(self, path: str) -> tuple[set[str], list[str]]:
         """The files that name `path`, and the names (or module) too widely used to follow."""

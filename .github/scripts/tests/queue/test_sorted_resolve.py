@@ -5,6 +5,7 @@ Pure: [`resolve.resolved`] over `diff3` texts as git writes them. The take and
 the watch drive the same function over real merges (`test_sorted_take`, `watch.test_sorted_pretake`).
 """
 
+# reads: crates/app/src/registry.rs
 from __future__ import annotations
 
 import unittest
