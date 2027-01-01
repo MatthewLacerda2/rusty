@@ -66,7 +66,7 @@ class Games(unittest.TestCase):
                 self.assertNotIn(" - ", gate_run.picked(p))
                 self.assertIn("gpu::test_games", {r.module for r in p.readers})
         self.assertIn(self.left_out(gate_content.EVERY_GAME), gate_run.picked(gate_plan.Plan(crates=["rusty"])))
-        self.assertNotIn("test_games", gate_run.picked(today("crates/render/src/ibl/realtime/refresh.rs")))
+        self.assertNotIn("test_games", gate_run.picked(today("crates/render/src/ibl/realtime/mod.rs")))
 
     @staticmethod
     def left_out(*kept: str) -> str:

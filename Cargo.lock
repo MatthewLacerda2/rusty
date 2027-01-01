@@ -2960,6 +2960,7 @@ dependencies = [
  "rusty-editor",
  "rusty-font",
  "rusty-gpu",
+ "rusty-ibl",
  "rusty-lighting",
  "rusty-logging",
  "rusty-navigation",
@@ -3110,6 +3111,7 @@ dependencies = [
  "rusty-components",
  "rusty-core",
  "rusty-edit",
+ "rusty-ibl",
  "rusty-lighting",
  "rusty-logging",
  "rusty-navigation",
@@ -3216,6 +3218,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "rusty-ibl"
+version = "0.1.0"
+dependencies = [
+ "block_compression",
+ "bytemuck",
+ "glam 0.33.12",
+ "ktx2",
+ "log",
+ "pollster",
+ "rusty-asset",
+ "rusty-components",
+ "rusty-core",
+ "rusty-gpu",
+ "rusty-scene",
+ "rusty-shadergen",
+ "rusty-test-support",
+ "wgpu",
+]
+
+[[package]]
 name = "rusty-lighting"
 version = "0.1.0"
 dependencies = [
@@ -3296,11 +3318,9 @@ name = "rusty-render"
 version = "0.1.0"
 dependencies = [
  "ash",
- "block_compression",
  "bytemuck",
  "glam 0.33.12",
  "image",
- "ktx2",
  "libc",
  "log",
  "naga",
@@ -3313,6 +3333,7 @@ dependencies = [
  "rusty-core",
  "rusty-ecs",
  "rusty-gpu",
+ "rusty-ibl",
  "rusty-lighting",
  "rusty-physics",
  "rusty-scene",

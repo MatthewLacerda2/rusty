@@ -1,6 +1,6 @@
 use glam::Vec3;
 
-use super::super::gpu_tests::{bakes, half};
+use super::gpu_tests::{bakes, half};
 use crate::readback::{read_mip_bytes, read_texture_bytes};
 use crate::{RenderView, Renderer, OFFSCREEN_FORMAT};
 use rusty_scene::Scene;
@@ -45,11 +45,10 @@ impl Rig {
     fn seen(&mut self, mip: u32) -> [Vec3; 2] {
         let drawn = self.sky();
         let r = &self.r;
-        let cube = r.sky_fade.cube.as_ref().filter(|_| r.sky_fade.drawn);
-        let own = r.sky_reflection.panorama.as_ref();
-        let cube = cube.unwrap_or_else(|| &own.expect("a panorama").cube);
-        let size = super::super::SKY_FACE >> mip;
-        let level = (&cube.texture, mip, 5);
+        let own = || r.sky_reflection.view(r.skybox_texture.as_deref());
+        let cube = r.sky_fade.view().unwrap_or_else(own);
+        let size = super::SKY_FACE >> mip;
+        let level = (cube.texture(), mip, 5);
         let face = read_mip_bytes(&r.device, &r.queue, level, (size, size), 8);
         [drawn, centre(&face, size)]
     }
@@ -152,7 +151,7 @@ fn gpu_a_fade_bakes_each_sky_once_and_leaves_only_the_new_one_resident() {
     rig.scene.tick_sky_fade(0.25);
     assert_eq!(rig.bakes(), 0, "its cube is handed over");
     assert!(!rig.r.gpu_textures.contains_key(a.as_str()), "the old goes");
-    assert!(rig.r.sky_fade.layers.is_empty() && rig.r.sky_fade.cube.is_none());
+    assert!(rig.r.sky_fade.is_empty());
     assert_eq!(rig.bakes(), 0);
 }
 

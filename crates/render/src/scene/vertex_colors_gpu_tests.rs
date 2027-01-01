@@ -3,8 +3,9 @@
 use glam::Vec3;
 
 use crate::ibl::cubemap_capture::CaptureSky;
+use crate::ibl::faces::CubemapFace;
 use crate::test_gpu::{headless_or_skip, paint, show_paint};
-use crate::{CubemapFace, Renderer};
+use crate::Renderer;
 use rusty_scene::create::{create_entity, Primitive};
 use rusty_scene::Scene;
 

@@ -102,6 +102,7 @@ impl Renderer {
         let ray_tree_bytes = self.ray_tree_bytes();
         let ray_tree_objects = self.ray_traced_objects();
         let ray_tree_hardware = self.ray_trees_in_hardware();
+        let realtime = self.realtime_probe_bytes();
         let c = &mut self.frame_counters;
         c.shadow_draws = self.shadow_renderer.drawn.len() as u32;
         let culls = self.shadow_renderer.culls;
@@ -121,7 +122,7 @@ impl Renderer {
         c.draw_calls += c.ui_draws;
         c.texture_bytes = texture_bytes;
         c.lightmap_bytes = self.lightmaps.gpu_bytes();
-        c.reflection_bytes = self.reflection_probes.gpu_bytes() + self.realtime_probes.gpu_bytes();
+        c.reflection_bytes = self.reflection_probes.gpu_bytes() + realtime;
         c.realtime_probe_faces = self.realtime_probes.stats.faces;
         c.realtime_probe_tiles_baked = self.realtime_probes.stats.tiles_baked;
         c.realtime_probes_waiting = self.realtime_probes.stats.waiting;

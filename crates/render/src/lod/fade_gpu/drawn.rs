@@ -62,7 +62,7 @@ fn gpu_a_capture_shows_one_level() {
     let mut scene = swap.scene;
     fade_from(&mut scene, swap.group, (DEEP, 90.0), 0.5);
     let cube = r.capture_static_cubemap(&scene, Vec3::ZERO, 32);
-    let seen = cube.faces[crate::CubemapFace::NegZ as usize].iter();
+    let seen = cube.faces[crate::ibl::faces::CubemapFace::NegZ as usize].iter();
     let (mut red, mut green) = (0, 0);
     for texel in seen {
         red += u32::from(texel.x > 0.5);

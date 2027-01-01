@@ -4,12 +4,15 @@ use crate::draw::camera::buffer::CameraBuffer;
 use crate::draw::{ball_pipeline, NavMeshGizmo};
 use crate::gpu::global_group::GlobalGroup;
 use crate::gpu::lightmaps::Lightmaps;
+use crate::gpu::mesh::POSITIONS;
+use crate::gpu::pipelines::velocity_target;
 use crate::gpu::shaders::ShaderRegistry;
 use crate::gpu::{bind_layouts, ops::Writes, pipelines};
 use crate::ibl::reflection_probes::ProbeArray;
 use crate::ibl::sky_cube::SkyReflection;
 use crate::passes::outline::OutlinePasses;
 use crate::passes::transparent::OpaqueCopyPass;
+use crate::postfx::effects::ssr::surface;
 use crate::postfx::effects::volumetric_fog::SharedVolume;
 use crate::postfx::{effects::Passes, grade::GradeBake, HDR_FORMAT};
 use crate::setup::shadow_system::{create_shadow_system, ShadowSystem};
@@ -228,11 +231,20 @@ fn create_forward_passes(
 ) -> ForwardPasses {
     // Skybox binds a single-texture `GpuTexture.bind_group` at its group(1), so it
     // keeps the single `texture_layout`; the forward pipelines use `material_layout`.
+    let untouched = surface::target_state(wgpu::ColorWrites::empty());
+    let sky_pass = skybox::SkyPass {
+        colour: HDR_FORMAT,
+        vertices: POSITIONS,
+        targets: [
+            velocity_target(wgpu::ColorWrites::ALL),
+            untouched.clone(),
+            untouched,
+        ],
+    };
     let skybox_renderer = skybox::SkyboxRenderer::new(
         device,
-        &textures.texture_layout,
-        camera_lighting_layout,
-        HDR_FORMAT,
+        [camera_lighting_layout, &textures.texture_layout],
+        &sky_pass,
         registry,
     );
 

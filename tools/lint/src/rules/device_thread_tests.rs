@@ -16,7 +16,9 @@ fn a_thread_started_by_hand_in_the_renderer_is_flagged() {
     assert!(found.iter().all(|f| f.rule == RULE));
     assert!(found[0].message.contains("DeviceThread"));
     assert_eq!(check("crates/gpu/src/a.rs", SPAWNS).len(), 3);
-    assert_eq!(check("crates/uidraw/src/a.rs", SPAWNS).len(), 3);
+    for crate_ in ["ibl", "uidraw"] {
+        assert_eq!(check(&format!("crates/{crate_}/src/a.rs"), SPAWNS).len(), 3);
+    }
 }
 
 #[test]

@@ -1,29 +1,13 @@
-use std::path::{Path, PathBuf};
-
-use glam::Vec3;
+use std::path::Path;
 
 use crate::ibl::cubemap_capture::CaptureLens;
-use crate::ibl::ktx2_encode::encode_cubemap;
-use crate::ibl::probe::bake::project_light_probe;
-use crate::ibl::probe::capture::ProbeCapture;
-use crate::ibl::reflection_prefilter::gpu::ProbePrefilter;
-use crate::ibl::reflection_prefilter::PrefilteredCubemap;
-use crate::{CubemapCapture, Renderer};
+use crate::Renderer;
+use rusty_ibl::capture::CubemapCapture;
+use rusty_ibl::ktx2_encode::encode_cubemap;
+use rusty_ibl::reflection_bake::{cube_file, stored_irradiance, BakedCube};
+use rusty_ibl::reflection_prefilter::{roughness_to_mip, PrefilteredCubemap};
 use rusty_scene::lighting::reflection_probe::clamp_resolution;
-use rusty_scene::lighting::sh::Sh9;
-use rusty_scene::{AmbientRadiance, ReflectionProbe, Scene};
-
-pub struct BakedCube {
-    pub bytes: Vec<u8>,
-    pub irradiance: Sh9,
-}
-
-pub const CUBE_PREFIX: &str = "reflection_probe_";
-
-/// The one name both the run-to-end bake and the editor's stepped bake write.
-pub fn cube_file(dir: &Path, i: usize) -> PathBuf {
-    dir.join(format!("{CUBE_PREFIX}{i}.ktx2"))
-}
+use rusty_scene::{ReflectionProbe, Scene};
 
 impl Renderer {
     pub fn bake_reflection(
@@ -47,10 +31,7 @@ impl Renderer {
         log::debug!(
             "[ReflectionBake] {} mips, roughest at mip {:.1}",
             prefiltered.level_count(),
-            crate::ibl::reflection_prefilter::roughness_to_mip(
-                1.0,
-                prefiltered.level_count() as u32
-            )
+            roughness_to_mip(1.0, prefiltered.level_count() as u32)
         );
         BakedCube {
             bytes: encode_cubemap(&prefiltered),
@@ -59,10 +40,8 @@ impl Renderer {
     }
 
     pub(crate) fn prefilter_gpu(&self, capture: &CubemapCapture) -> PrefilteredCubemap {
-        let filter = self
-            .probe_prefilter
-            .get_or_init(|| ProbePrefilter::new(&self.device));
-        filter.run((&self.device, (&self.queue, &self.staging)), capture)
+        let gpu = ibl_gpu!(self);
+        gpu.prefilter().run((gpu.device, gpu.writes), capture)
     }
 
     /// A test hook: the bake tests call it; the dev bake calls `bake_reflections_observed`.
@@ -107,21 +86,6 @@ impl Renderer {
         set.set_irradiance(i, Some(baked.irradiance));
         Ok(())
     }
-}
-
-/// The capture's irradiance SH, with open (sky) texels taking the ambient as the lightmap and a
-/// light probe see them, so the forward pass's ratio of the cube to the lightmap is like for like.
-pub fn stored_irradiance(
-    mut cube: CubemapCapture,
-    open: [Vec<bool>; 6],
-    ambient: AmbientRadiance,
-) -> Sh9 {
-    for (face, open) in cube.faces.iter_mut().zip(&open) {
-        for (texel, _) in face.iter_mut().zip(open).filter(|(_, &o)| o) {
-            *texel = Vec3::ZERO;
-        }
-    }
-    project_light_probe(&ProbeCapture { cube, open }, ambient)
 }
 
 #[cfg(test)]

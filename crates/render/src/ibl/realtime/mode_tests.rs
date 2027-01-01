@@ -3,7 +3,8 @@
 use glam::Vec3;
 
 use super::room_tests::{lit_room, read_slot, RES};
-use crate::{CubemapFace, RenderView, Renderer, OFFSCREEN_FORMAT};
+use crate::ibl::faces::CubemapFace;
+use crate::{RenderView, Renderer, OFFSCREEN_FORMAT};
 use rusty_scene::{Camera, ProbeMode, RefreshMode, Scene, TimeSlicing};
 
 /// A frame with room for a whole `NoTimeSlicing` update.

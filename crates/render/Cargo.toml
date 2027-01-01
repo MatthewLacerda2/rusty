@@ -18,6 +18,7 @@ rusty-components = { workspace = true }
 rusty-core = { workspace = true }
 rusty-ecs = { workspace = true }
 rusty-gpu = { workspace = true }
+rusty-ibl = { workspace = true }
 # The lightmap bake's own ray tree reads a `BakeScene` (`rays::bake`).
 rusty-lighting = { workspace = true }
 rusty-physics = { workspace = true }
@@ -26,7 +27,6 @@ rusty-shadergen = { workspace = true }
 rusty-ui = { workspace = true }
 rusty-uidraw = { workspace = true }
 ash = { workspace = true }
-block_compression = { workspace = true, features = ["wgpu"] }
 bytemuck = { workspace = true }
 glam = { workspace = true }
 image = { workspace = true }
@@ -41,8 +41,6 @@ rusty-test-support = { workspace = true }
 rusty-snyder = { workspace = true }
 # A skipped test's `_exit` (`test_gpu::slow`).
 libc = { workspace = true }
-# An outside reader of the cubes the engine writes; live code reads through `rusty_asset::ktx2`.
-ktx2 = { workspace = true }
 proptest = { workspace = true }
 # The ray tree's tests check its hits against parry's ray cast.
 rapier3d = { workspace = true }

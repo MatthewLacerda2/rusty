@@ -5,8 +5,8 @@ use std::path::{Path, PathBuf};
 use super::progress::{stage_progress, BakeLog};
 use super::report::{self, probes::Timeline};
 use super::steps::Stage;
+use rusty_ibl::reflection_bake::CUBE_PREFIX;
 use rusty_lighting::placement::FitScene;
-use rusty_render::ibl::reflection_bake::CUBE_PREFIX;
 use rusty_render::Renderer;
 use rusty_scene::Scene;
 

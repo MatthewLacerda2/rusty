@@ -106,7 +106,7 @@ fn gpu_a_probe_with_room_for_one_cube_updates_over_it() {
     let mut scene = mirror(&mut r);
     // A fallback and the probe the eye is in are kept past any budget; 1 MiB then holds the
     // realtime probe's one 64-texel cube beside them, not two.
-    let cube = crate::ibl::reflection_probes::gpu_tests::cube_file("one_slot.ktx2", 64, 1);
+    let cube = crate::ibl::fixture::cube_file("one_slot.ktx2", 64, 1);
     let set = &mut scene.reflection_probes;
     for fallback in [true, false] {
         let i = set.add(Vec3::ZERO, Vec3::splat(0.1));
@@ -120,7 +120,7 @@ fn gpu_a_probe_with_room_for_one_cube_updates_over_it() {
     frame(&mut r, &scene);
     assert!(scene.reflection_probes.renders.is_finished(id));
     let [shown, _] = r.realtime_probes.keys(0);
-    assert!(!r.realtime_probes.live(0).expect("realtime").paired);
+    assert!(!r.realtime_probes.is_paired(0));
     assert!(
         r.realtime_probes.ready(&shown),
         "written over the one it has"

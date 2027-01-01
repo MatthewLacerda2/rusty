@@ -22,6 +22,7 @@ rusty-logging = { workspace = true }
 rusty-navigation = { workspace = true }
 rusty-physics = { workspace = true }
 rusty-preview = { workspace = true }
+rusty-ibl = { workspace = true }
 rusty-render = { workspace = true }
 rusty-edit = { workspace = true }
 rusty-scene = { workspace = true }
