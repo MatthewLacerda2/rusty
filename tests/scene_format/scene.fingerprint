@@ -242,6 +242,7 @@ scene.entities[].collider.material.bounce_combine: enum Average|Minimum|Multiply
 scene.entities[].collider.material.bounciness: f32
 scene.entities[].collider.material.friction: f32
 scene.entities[].collider.material.friction_combine: enum Average|Minimum|Multiply|Maximum
+scene.entities[].collider.material.sound_absorption: f32
 scene.entities[].collider.material_asset: option
 scene.entities[].collider.material_asset: string
 scene.entities[].collider.shape: enum Box|Sphere|Cylinder|Capsule|Mesh
@@ -1268,6 +1269,7 @@ scene.reflection_probes.probes[].rotation[]: f32
 scene.reflection_probes.probes[].shadows: bool
 scene.reflection_probes.probes[].shape: enum Box|Sphere
 scene.reflection_probes.probes[].time_slicing: enum AllFacesAtOnce|IndividualFaces|NoTimeSlicing
+scene.room_reverb: bool
 scene.selected_entity_id: option
 scene.selected_entity_id: u32
 scene.sky.cloud_coverage: f32
