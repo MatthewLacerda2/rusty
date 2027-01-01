@@ -120,10 +120,11 @@ fn a_static_prop_with_a_collider_of_its_own_is_heard_along_its_route() {
         let mut body = radio;
         if on_parent {
             body = scene.add_entity("Body".to_string());
-            scene.world.transform_mut(body).unwrap().position = Vec3::new(15.0, 1.0, 5.0);
             scene.world.transform_mut(radio).unwrap().position = Vec3::ZERO;
             scene.set_parent(radio, Some(body)).unwrap();
         }
+        // Off the room's own point, so every ray to it meets its collider.
+        scene.world.transform_mut(body).unwrap().position = Vec3::new(17.0, 1.0, 7.0);
         scene.world.set_static(body, true);
         scene.world.set_collider(body, Some(collider.clone()));
         assert_eq!(routed(scene), 1, "on its parent: {on_parent}");
