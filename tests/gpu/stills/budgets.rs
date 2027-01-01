@@ -63,7 +63,7 @@ pub const GROVE: Budget = Budget {
     surface_cache_rays: 0,
 };
 
-/// The surface cache at rest.
+/// Between lavapipe's 6,058 and RTX 2060's 5,639.
 pub const DOORWAY: Budget = Budget {
     render_passes: 37,
     compute_passes: 2,
@@ -74,5 +74,5 @@ pub const DOORWAY: Budget = Budget {
     lists_remade: 1,
     texture_copies: 2,
     texels_copied: 2_154_752,
-    surface_cache_rays: 6_058,
+    surface_cache_rays: 5_850,
 };
