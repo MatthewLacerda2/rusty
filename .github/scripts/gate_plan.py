@@ -118,7 +118,7 @@ FALLBACK = [
 #: holds that no source names it).
 UNREAD_FIXTURES = "tests/fixtures/project/scenarios/library/**"
 # Paths whose every gate is in `quick-gates` or `scripts`; `tools/lint`'s `.rs` adds its clippy.
-QUICK_ONLY = [".cargo/mutants.toml", ".github/scripts/**", "tools/**", ".claude/**", ".githooks/**", ".gitignore", "rustfmt.toml", "fuzz/**"]
+QUICK_ONLY = [".github/scripts/**", "tools/**", ".claude/**", ".githooks/**", ".gitignore", "rustfmt.toml", "fuzz/**"]
 CLIPPY_ONLY = ["clippy.toml"]
 LINT = "tools/lint/"
 
@@ -225,7 +225,7 @@ def plan(paths: list[str], members: dict[str, str], ci_yml: str, makefile_text: 
          sources: dict[str, str] | None = None, shaders: dict[str, str] | None = None, root: Path = ROOT,
          content: dict[str, str] | None = None, printed_only: bool = False,
          manifests: dict[str, set[str]] | None = None, same_code: set[str] | None = None,
-         types: dict[str, set[str]] | None = None, moved: set[str] | None = None) -> Plan:
+         types: dict[str, set[str]] | None = None) -> Plan:
     """Which gates `paths` can break. Needs no git or cargo; `sources`, `shaders` and
     `content` (path → text) are read from the checkout at `root` when not given, and only if the plan needs them.
 
@@ -237,8 +237,8 @@ def plan(paths: list[str], members: dict[str, str], ci_yml: str, makefile_text: 
     `manifests`: the changed manifests that can be narrowed, and the crates each runs
     (`gate_manifest.changes`). `same_code`: the changed scripts of the plan's own whose code
     is what it was (`gate_code.changes`). `types`: the types whose declaration each changed source
-    changes (`gate_lua.changes`). `moved`: those whose serde defaults moved (`gate_scripts.changes`)."""
-    out = Plan(scripts=gate_scripts.why(paths, gate_scripts.load(root), moved))
+    changes (`gate_lua.changes`)."""
+    out = Plan(scripts=gate_scripts.why(paths, gate_scripts.load(root)))
     read_md = code_read_markdown(ci_yml)
     crates: set[str] = set()
     found: dict[gate_readers.Reader, None] = {}
@@ -394,7 +394,7 @@ def of(paths: list[str], packages: list[dict], makefile_text: bool = False, root
     out = plan(paths, members, (root / CI).read_text(), makefile_text, root=root,
                printed_only=printed_only, manifests=gate_manifest.changes(paths, members, against, root),
                same_code=gate_code.changes(paths, against, root),
-               types=gate_lua.changes(paths, against, root), moved=gate_scripts.changes(paths, against, root))
+               types=gate_lua.changes(paths, against, root))
     unread = gate_lua.unread(paths, against, root)
     if unread:
         out.let_through = f"{out.let_through}; {unread}" if out.let_through else unread

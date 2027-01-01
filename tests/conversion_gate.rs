@@ -1,5 +1,5 @@
 //! The conversion gate is per thread in this binary too. The library is
-//! linked here without `cfg(test)`, and `cargo test` (cargo-mutants' runner) runs
+//! linked here without `cfg(test)`, and `cargo test` runs
 //! every test below in one process: a world playing in one test must not refuse
 //! another test's import.
 

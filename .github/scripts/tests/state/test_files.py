@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """#2215: the queue's state files are written whole and read tolerantly.
 
-Each of the three writers under `.git/merge-queue/` goes through
+Each of the two writers under `.git/merge-queue/` goes through
 `merging.state.write`, and a file cut short (a power cut mid-write, before
 #2215 possible for `handed-back.json`) is read as absent by its own reader,
 never as a crash.
@@ -15,7 +15,6 @@ import unittest
 from pathlib import Path
 
 from merging import state
-from merging.after import slots
 from merging.watch import handbacks, kept
 
 HEADS, OPENED = {7: (False, "abc", True)}, {7: "2026-11-15T05:00:00+00:00"}
@@ -26,7 +25,6 @@ class Truncated(unittest.TestCase):
         writers = {
             "handed-back.json": (lambda p: handbacks.remember(p, {7: "abc"}), handbacks.recall, {}),
             kept.BOARD_MEMORY: (lambda p: kept.remember(p, HEADS, OPENED), kept.recall, None),
-            "mutants.json": (lambda p: slots.save(p, {**slots.empty(), "unread": [{"pr": 7}]}), slots.load, slots.empty()),
         }
         for name, (write, read, absent) in writers.items():
             with tempfile.TemporaryDirectory() as tmp:

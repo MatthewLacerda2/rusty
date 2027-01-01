@@ -7,10 +7,7 @@ on:
   # (`merging/queue/proof.py`), and for a train its `merge-train/*` dispatch.
   pull_request:
     types: [opened, reopened, synchronize]
-  # Gates only (#750). Mutation and coverage are signals and have their own
-  # workflows, off pull requests and off every merge, run only on request:
-  # `coverage.yml`, and `mutants-on-request.yml`, which mutates exactly what
-  # someone names (`make mutants-remote SCOPE=...`). A signal that ran here held
+  # Gates only (#750): a signal gets its own workflow, run on request. One that ran here held
   # runners the merge queue was waiting on, for a report that could not change
   # whether anything merged.
   push:
@@ -282,8 +279,8 @@ jobs:
     timeout-minutes: 30
     # The one Ubuntu image: every Ubuntu job in `.github/workflows/`, and every
     # cache key that names an image, names this one (`test_runner_image.py` in
-    # `.github/scripts/tests/`), so the mutation,
-    # coverage and health runs test on the lavapipe the gate proves. A move is
+    # `.github/scripts/tests/`), so the
+    # health run tests on the lavapipe the gate proves. A move is
     # one PR changing every one of them, which that check lists. Read #2385 before
     # moving it: a shadowed spot's shaft (`volumetric_fog::gpu::shaft`) went
     # missing twice on the newest-Ubuntu label's Mesa 26 lavapipe and never on

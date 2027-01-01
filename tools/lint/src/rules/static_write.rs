@@ -114,11 +114,11 @@ pub fn check_file(
         .filter(|&i| writes(&chained(bare, i), is_process))
         .filter_map(|i| {
             let message = if test.get(i).copied().unwrap_or(false) {
-                "a test writes a process-wide `static`: in the one-process run (`make \
-                 test-one-process`) every test of the binary shares it"
+                "a test writes a process-wide `static`: under plain `cargo test` \
+                 every test of the binary shares it"
             } else if module || in_test_hook(bare, &raw, i) {
                 "a test hook writes a process-wide `static`: every test that arms it \
-                 shares it in the one-process run (`make test-one-process`)"
+                 shares it under plain `cargo test`"
             } else {
                 return None;
             };

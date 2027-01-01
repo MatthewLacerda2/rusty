@@ -60,10 +60,6 @@ def run(fx, opts) -> tuple[list[tuple[int, str, str]], str, int]:
     watch ([`ending.relaunch`]) with the pull request untaken.
     `stop_requested()` says whether [`ending.STOP_FILE`] asked it to stop (and
     removes the file); it is asked at the top of each pass, so only between takes.
-    `mutants`, when given ([`after.world.Mutations`], #1934), hears of each merge
-    (`merged(number)`) and is pumped on each pass and each poll of a take's CI
-    wait (`pump()`), so a scoped mutation run is dispatched after the merge and
-    a finished one's slot frees while the watch waits.
     `was_merged(number)`, when given, asks GitHub whether a pull request gone
     between two watches merged (`True`, `False`, `None` when it did not answer;
     [`kept.Board.report`], #2215).
@@ -85,7 +81,6 @@ def run(fx, opts) -> tuple[list[tuple[int, str, str]], str, int]:
     told_board = kept.Board(fx.memory.with_name(kept.BOARD_MEMORY), not getattr(opts, "dry_run", False),
                             lambda line: fx.say(line))
     was_merged = getattr(fx, "was_merged", lambda number: None)
-    after = getattr(fx, "mutants", None)  # the mutation runs merged pull requests asked for (#1934)
 
     def save() -> None:
         sides = ((handbacks.RUNS_MEMORY, marks), (handbacks.CLAIMS_MEMORY, claims), (handbacks.ISSUES_MEMORY, issues),
@@ -108,8 +103,6 @@ def run(fx, opts) -> tuple[list[tuple[int, str, str]], str, int]:
             fx.say(said)
 
     def tick() -> None:
-        if after:
-            after.pump()
         pulls = fx.pulls()
         if pulls is not None:
             report(pulls)
@@ -123,8 +116,6 @@ def run(fx, opts) -> tuple[list[tuple[int, str, str]], str, int]:
         if state == fx.merged:
             forget(number)
             landed.add(number)
-            if after:
-                after.merged(number)
         elif state in fx.ends:
             done.add(number)
         elif state == outcomes.REQUEUED:
@@ -180,8 +171,6 @@ def run(fx, opts) -> tuple[list[tuple[int, str, str]], str, int]:
             fx.sleep(opts.poll)
             continue
         failed = 0
-        if after:
-            after.pump()
         memory = handbacks.forget_closed(memory, pulls)
         for number in handbacks.rerun_heads(pulls, memory, marks, fx.attempts):
             forget(number)

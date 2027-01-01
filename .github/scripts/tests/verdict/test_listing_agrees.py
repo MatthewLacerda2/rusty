@@ -68,7 +68,7 @@ class ListingAgrees(unittest.TestCase):
 
     def test_a_run_settled_by_its_gate_still_lets_its_signals_run(self):
         going = run("ci", status="in_progress", conclusion=None)
-        jobs = [*built("ci"), {"name": "mutants-pr", "status": "in_progress", "conclusion": None}]
+        jobs = [*built("ci"), {"name": "signal", "status": "in_progress", "conclusion": None}]
         self.assertEqual(decide.assess(READY, "ci", [going], {1: jobs})[0], decide.PASSED)
 
     def test_a_run_settled_by_its_gate_waits_on_a_gated_job_still_listed(self):

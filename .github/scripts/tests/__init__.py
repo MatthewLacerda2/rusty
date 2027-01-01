@@ -1,4 +1,4 @@
-"""The merge and mutation helpers' tests, one subfolder per script or package.
+"""The tooling's tests, one subfolder per script or package.
 
 `make scripts` runs them with `.github/scripts` as the top-level directory, so
 `merging` and this package import by name. A script with a hyphen in its name
