@@ -232,6 +232,8 @@ adds no step: `tools/lint`, in `quick-gates`, is the one gate that reads it.
 **A crate is not the unit; the module folder is** (`gate_modules.py`). A changed `.rs` runs:
 - **its folder's tests**: `ibl/realtime/refresh.rs` runs `ibl::realtime::`. A folder's other
   subfolders are units of their own;
+- **the tests its module left behind**: where a crate above names it again as its own
+  (`pub use rusty_uidraw::*` in `rusty-render`'s `ui/`), that folder's (`gate_modules.tied`);
 - **the tests of the files that name what it exports**, in any crate, one step out
   (`gate_names.py`): an item only it defines, a path through its module, a Lua function it
   registers called from a test's script, the binary it is. A name several files define is
