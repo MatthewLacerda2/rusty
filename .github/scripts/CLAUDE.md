@@ -75,7 +75,8 @@ coder *changing* it must know.
   `make test-gpu PR=`: one answer for all. `merging/verdict/planned.py` writes and
   reads the line a run prints it in, and holds that line to the head's diff. `gate_modules.py`
   picks a changed `.rs`'s tests by folder and holds the smoke set and the crates told apart,
-  `gate_names.py` finds who names a file, `gate_shaders.py` who builds a shader,
+  `gate_names.py` finds who names a file, `gate_lua.py` who reaches a changed type through a
+  Lua call, `gate_shaders.py` who builds a shader,
   `gate_readers.py` who reads a page or guards a path (a test's `//! guards:` line), `gate_config.py`
   whether a change to nextest's config moves only what it prints, `gate_manifest.py` which crates
   a `Cargo.toml` edit can break, `gate_code.py` whether an edit to one of the plan's own scripts
