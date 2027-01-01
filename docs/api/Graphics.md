@@ -1479,7 +1479,8 @@ Inspector's **Shadows** section edits the same fields; #1434) and are saved with
 scene, so an indoor level can spend its cascades on 40 m and an outdoor one on 150 m;
 without an active volume on the main camera the defaults above apply. The cascades
 follow the screen, and render-texture cameras sample the same maps. Each cascade costs one more depth pass for
-the moving casters (static casters are re-drawn only when a cascade moves, #355).
+the moving casters it holds (static casters are re-drawn only when a cascade moves, #355); one
+that holds none is not redrawn while it stands still.
 
 **Fog** (#437) is a **scene setting**, not a volume knob: it is saved with the
 scene, edited in the Inspector's **Scene Settings → Fog** section (the same fields),

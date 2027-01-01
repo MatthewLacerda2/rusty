@@ -2,7 +2,8 @@
 -- built in it, and plays a few seconds.
 
 local names = { "Floor", "Mirror", "WindowPane", "TintedPane", "Glass", "Sign",
-    "Pedestal", "Ball", "Sun", "Camera", "Placard", "Labels" }
+    "Pedestal", "Ball", "Sun", "Camera", "Placard", "Labels",
+    "EnergyBall" }
 for _, name in ipairs(names) do
     Harness.Expect(Scene.FindEntityByName(name) ~= nil, "the showroom has " .. name)
 end

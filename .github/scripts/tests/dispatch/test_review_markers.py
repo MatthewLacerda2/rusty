@@ -1,5 +1,12 @@
 """#1966: a module's `stored-format` marker makes `make review-level` list the path."""
 
+# reads: crates/scene/src/lighting/occlusion/mod.rs, crates/navigation/src/bake/saved/mod.rs
+# reads: crates/scene/src/serialize.rs, crates/scene/src/io/mod.rs, crates/edit/src/prefab/mod.rs
+# reads: crates/edit/src/serialize.rs, crates/edit/src/io/mod.rs, crates/core/src/storage.rs
+# reads: crates/asset/src/sidecar/mod.rs, crates/asset/src/convert/mod.rs
+# reads: crates/asset/src/import_cache/mod.rs, crates/asset/src/animation_graph/mod.rs
+# reads: crates/shadergen/src/lib.rs, crates/dev/src/demo/mod.rs, crates/scene/src/lighting/io.rs
+# reads: crates/scene/src/lighting/occlusion/gather.rs
 from __future__ import annotations
 
 import contextlib

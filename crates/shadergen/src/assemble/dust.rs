@@ -3,6 +3,7 @@
 
 use super::emit::{args, cuts, Instance};
 use super::uv::moved_in;
+use crate::custom;
 use crate::params::{ParamLayout, DISSOLVES};
 
 pub const DUST_FRAGMENT: &str = "fs_dust";
@@ -31,9 +32,12 @@ pub fn kept(instances: &[Instance], color: String) -> (String, String) {
     if dissolving(instances).is_none() {
         return (String::new(), color);
     }
-    let lines = format!(
-        "let authored = {color};\n        cut_color = transparent::straight(authored, base_color.a, env_brdf);\n        "
-    );
+    let kept = "cut_color = transparent::straight(authored, base_color.a, env_brdf);";
+    let kept = match custom::any(instances) {
+        true => custom::opacity(kept),
+        false => kept.to_owned(),
+    };
+    let lines = format!("let authored = {color};\n        {kept}\n        ");
     (lines, "authored".to_owned())
 }
 

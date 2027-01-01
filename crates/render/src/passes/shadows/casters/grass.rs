@@ -17,6 +17,7 @@ impl ShadowRenderer {
             return;
         }
         self.upload_grass(frame);
+        self.copied[0] = false;
         let mut pass = depth_pass(
             encoder,
             frame,

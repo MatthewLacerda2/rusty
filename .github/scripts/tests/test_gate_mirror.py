@@ -92,7 +92,8 @@ class Today(unittest.TestCase):
     def test_every_test_the_default_suite_names_exists(self):
         """nextest passes a `test(=…)` that matches nothing, so a rename would drop it silently."""
         suite = re.search(r"^DEFAULT_SUITE := (.*)$", (gate_mirror.ROOT / "Makefile").read_text(), re.M)[1]
-        source = "".join(p.read_text() for p in (gate_mirror.ROOT / "crates").glob("*/src/**/*.rs"))
+        # reads: crates/render/src/gpu/pipelines/tests/lazy_tests.rs
+        source = (gate_mirror.ROOT / "crates/render/src/gpu/pipelines/tests/lazy_tests.rs").read_text()
         for name in re.findall(r"test\(=([\w:]+)\)", suite):
             self.assertIn(f"fn {name.rsplit('::', 1)[-1]}()", source, f"DEFAULT_SUITE (Makefile, ci.yml) names {name}")
 

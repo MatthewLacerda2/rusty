@@ -3,8 +3,10 @@ use std::sync::{Mutex, OnceLock};
 
 use super::bake::{assembled, bake_recipe};
 use super::compose::sources;
+use super::custom;
 use super::engine_shader_dir;
 use super::recipe::ShaderRecipe;
+use super::validate::validate_recipe;
 use rusty_core::collections::{Map, Set};
 use rusty_core::hash::content;
 
@@ -159,6 +161,10 @@ pub(super) fn plan(wgsl: &Path, engine_shaders: &str) -> Result<Plan, String> {
     let want = fingerprint(&module, &params, engine_hash(engine_shaders)?);
     if recorded(&have) == Some(want) {
         return Ok(Plan::Current);
+    }
+    // A player draws a stale plan as it stands, with no bake to refuse what the code may not do.
+    if recipe.blocks.iter().any(|b| b.id == custom::ID) {
+        validate_recipe(engine_shaders, &recipe, &module)?;
     }
     Ok(Plan::Stale(recipe, stamp(&module, want), params))
 }

@@ -66,6 +66,8 @@ pub struct ShadowRenderer {
     /// scene keeps the viewport and the Inspector preview from sampling each other's bakes.
     static_cache: [Option<(StaticsKey, Mat4, bool)>; MAX_CASCADES],
     pub(crate) sun_statics: bool,
+    /// Per cascade, whether its active layer holds its static one. A write to either clears it.
+    copied: [bool; MAX_CASCADES],
 
     global_bind_group: wgpu::BindGroup,
     global_layout: wgpu::BindGroupLayout,
@@ -125,6 +127,7 @@ impl ShadowRenderer {
             cascades: Vec::new(),
             static_cache: [None; MAX_CASCADES],
             sun_statics: true,
+            copied: [false; MAX_CASCADES],
             global_bind_group,
             global_layout,
             entity_layout,

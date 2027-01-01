@@ -196,9 +196,13 @@ impl KeptCasters {
 }
 
 #[cfg(test)]
+mod copies_gpu_tests;
+#[cfg(test)]
 mod events_gpu_tests;
 #[cfg(test)]
 mod look;
+#[cfg(test)]
+mod replaced_gpu_tests;
 #[cfg(test)]
 mod walk_gpu_tests;
 #[cfg(test)]

@@ -65,5 +65,7 @@ impl Renderer {
 }
 
 #[cfg(test)]
+mod custom_gpu_tests;
+#[cfg(test)]
 #[path = "opaque_copy_gpu_tests.rs"]
 mod opaque_copy_gpu_tests;

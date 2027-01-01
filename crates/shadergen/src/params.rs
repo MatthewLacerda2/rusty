@@ -3,9 +3,15 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+mod slot;
+
 use super::blocks::{find, Block};
+use super::custom;
 use super::recipe::{BlockSel, ParamValue, PassKind};
 use super::{engine_shader_dir, DEFAULT_OUT_DIR};
+pub(crate) use slot::field;
+pub use slot::ParamSlot;
+use slot::BEHIND;
 
 /// One `vec4` per slot. The three WGSL declarations below spell 16 literally: change
 /// them together.
@@ -35,17 +41,6 @@ pub const UI_UNIFORM_DECL: &str = "struct UiShade {\n    origin_x: vec4<f32>,\n 
 
 pub const POSTFX_UNIFORM_DECL: &str = "struct ShaderParams {\n    v: array<vec4<f32>, 16>,\n};\n@group(1) @binding(0) var<uniform> shader_params: ShaderParams;\n";
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct ParamSlot {
-    pub block: String,
-    pub index: usize,
-    pub param: String,
-    pub slot: usize,
-    pub arity: usize,
-    pub default: Vec<f32>,
-}
-
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ParamLayout {
@@ -57,31 +52,55 @@ impl ParamLayout {
         pass: PassKind,
         instances: &[(&'static Block, &BlockSel)],
     ) -> Result<Self, String> {
-        let mut params = Vec::new();
+        let mut params: Vec<ParamSlot> = Vec::new();
+        let mut push = |slot: ParamSlot| {
+            if params.len() == PARAM_SLOTS {
+                let pass = pass.name();
+                return Err(format!(
+                    "more than {PARAM_SLOTS} runtime params in one {pass} shader \
+                     (one that reads `scene_behind` keeps a slot for it)"
+                ));
+            }
+            let slot = ParamSlot {
+                slot: params.len(),
+                ..slot
+            };
+            params.push(slot);
+            Ok(())
+        };
         for (index, (block, sel)) in instances.iter().enumerate() {
-            for p in block.params.iter().filter(|p| p.runtime) {
-                if params.len() == PARAM_SLOTS {
-                    return Err(format!(
-                        "more than {PARAM_SLOTS} runtime params in one {} shader",
-                        pass.name()
-                    ));
+            if block.id == custom::ID {
+                for (param, value) in sel.block_params() {
+                    let default = match value {
+                        ParamValue::Vector(v) => v.clone(),
+                        ParamValue::Scalar(s) => vec![*s],
+                        ParamValue::Name(_) => continue,
+                    };
+                    push(ParamSlot::new(block.id, index, param, default))?;
                 }
+            }
+            for p in block.params.iter().filter(|p| p.runtime) {
                 let default = match sel.params.get(p.name) {
                     Some(ParamValue::Vector(v)) => v.clone(),
                     Some(ParamValue::Scalar(s)) => vec![*s; p.arity],
                     Some(ParamValue::Name(_)) | None => p.defaults(),
                 };
-                params.push(ParamSlot {
-                    block: block.id.to_owned(),
-                    index,
-                    param: p.name.to_owned(),
-                    slot: params.len(),
-                    arity: p.arity,
-                    default,
-                });
+                push(ParamSlot::new(block.id, index, p.name, default))?;
             }
         }
+        if custom::shows_behind(instances) {
+            push(ParamSlot::new(BEHIND.0, 0, BEHIND.1, vec![0.0]))?;
+        }
         Ok(Self { params })
+    }
+
+    /// Set on what reads the opaque copy.
+    pub fn behind(&self) -> Option<&ParamSlot> {
+        self.params.iter().find(|s| s.is_engines())
+    }
+
+    fn settable(&self) -> impl Iterator<Item = &ParamSlot> {
+        self.params.iter().filter(|s| !s.is_engines())
     }
 
     pub fn slot_of(&self, index: usize, param: &str) -> Option<&ParamSlot> {
@@ -99,7 +118,7 @@ impl ParamLayout {
     }
 
     pub fn names(&self) -> Vec<String> {
-        self.params.iter().map(|s| self.name(s)).collect()
+        self.settable().map(|s| self.name(s)).collect()
     }
 
     fn instances_of(&self, block: &str) -> Vec<usize> {
@@ -130,8 +149,7 @@ impl ParamLayout {
                 self.names().join(", ")
             ));
         }
-        self.params
-            .iter()
+        self.settable()
             .find(|s| s.block == block && s.param == param && index.is_none_or(|i| s.index == i))
             .ok_or_else(|| self.unknown(name))
     }
@@ -161,6 +179,18 @@ impl ParamLayout {
             if let Some(s) = self.resolve(name).ok().filter(|s| v.len() == s.arity) {
                 out[s.slot][..s.arity].copy_from_slice(v);
             }
+        }
+        out
+    }
+
+    pub fn pack_drawn(
+        &self,
+        values: &BTreeMap<String, Vec<f32>>,
+        transparent: bool,
+    ) -> PackedParams {
+        let mut out = self.pack(values);
+        if let Some(flag) = self.behind() {
+            out[flag.slot][0] = f32::from(u8::from(transparent));
         }
         out
     }
