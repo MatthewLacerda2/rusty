@@ -131,7 +131,9 @@ fn gpu_a_vertex_stage_reads_back_the_normals_and_tangents_packed() {
         let (d, [x, y, z, red]) = (Vec3::from(v.normal), *n);
         // The formats' steps, with room for the normalize.
         assert!(Vec3::new(x, y, z).distance(d) < 2e-4, "{d} came back {n:?}");
-        assert!(Vec3::new(t[0], t[1], t[2]).distance(d) < 3e-3, "{d}: {t:?}");
+        let axis = d.abs().max_element() == 1.0;
+        let off = Vec3::new(t[0], t[1], t[2]).distance(d);
+        assert!(off < if axis { 1e-5 } else { 3e-3 }, "{d}: {t:?}");
         assert_eq!(t[3], v.tangent[3], "{d}'s handedness");
         assert!((red - 0.2).abs() < 1e-3, "a colour beside them: {red}");
     }
