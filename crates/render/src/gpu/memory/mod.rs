@@ -82,7 +82,8 @@ impl Renderer {
         let [sun, lamps] = self.shadow_renderer.map_bytes();
         let reflections = self.reflection_probes.gpu_bytes();
         let budget = u64::from(texture_budget_mb) << 20;
-        let meshes = c.mesh_bytes + self.hiz.clusters.pool.bytes();
+        let meshes =
+            c.mesh_bytes + self.hiz.clusters.pool.bytes() + self.draw_buffers.skins_spare();
         let part = |name, held| MemoryPart {
             name,
             held,

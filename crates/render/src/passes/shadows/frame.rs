@@ -63,10 +63,9 @@ impl Renderer {
             skins: self.draw_buffers.skins(),
         };
         if self.casts_shadows() {
-            let sun = &mut self.shadow_renderer;
             match capture {
-                true => sun.render_capture_cascades(encoder, &frame, lod),
-                false => sun.render_cascades(encoder, &frame, lod),
+                true => (self.shadow_renderer).render_capture_cascades(encoder, &frame, lod),
+                false => (self.shadow_renderer).render_cascades(encoder, &frame, lod),
             }
         }
         let bake = self.shadow_renderer.render_atlas(encoder, &frame, lod);

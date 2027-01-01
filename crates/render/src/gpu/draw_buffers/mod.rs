@@ -186,6 +186,10 @@ impl DrawBuffers {
         self.skins.buffer()
     }
 
+    pub(crate) fn skins_spare(&self) -> u64 {
+        self.skins.spare()
+    }
+
     pub(super) fn lease_skin(
         &mut self,
         gpu: (&wgpu::Device, &wgpu::Queue),

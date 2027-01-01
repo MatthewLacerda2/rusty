@@ -55,6 +55,12 @@ impl SkinPool {
         self.rows.buffer()
     }
 
+    /// Bytes no mesh leases.
+    pub(crate) fn spare(&self) -> u64 {
+        let ledger = self.ledger.lock().unwrap_or_else(PoisonError::into_inner);
+        self.rows.buffer().size() - ROW_BYTES * u64::from(ledger.used() - 1)
+    }
+
     /// The lease, and whether the buffer was replaced. `None` past the device's limit.
     pub(crate) fn lease(
         &mut self,
