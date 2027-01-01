@@ -43,6 +43,15 @@ fn a_perceiver_gone_or_switched_off_hears_nothing() {
 }
 
 #[test]
+fn one_that_left_before_its_turn_is_heard_from_where_it_is() {
+    let mut level = Level::new(1);
+    let bot = level.bot(5.0, 2.0, Paths, 10.0);
+    level.noise(5.0, 8.0, None);
+    level.scene.world.transform_mut(bot).unwrap().position.z = 20.0;
+    assert!(level.tick().is_empty());
+}
+
+#[test]
 fn its_makers_own_hierarchy_does_not_hear_it() {
     let mut level = Level::new(2);
     let bot = level.bot(15.0, 5.0, Paths, 60.0);

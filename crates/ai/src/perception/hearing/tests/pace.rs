@@ -56,6 +56,39 @@ fn a_tick_stops_at_its_rays_and_the_rest_are_heard_in_the_order_made() {
 }
 
 #[test]
+fn a_tick_stops_at_its_searching_and_goes_on_from_there() {
+    let mut level = Level::new(2);
+    let mut paths = (*rooms(2)).clone();
+    let zone = &mut paths.zones[0];
+    zone.points.extend((0..1000).map(|k| Point {
+        at: Vec3::new(
+            1.0 + (k % 40) as f32 * 0.2,
+            1.0,
+            1.0 + (k / 40) as f32 * 0.3,
+        ),
+        gate: None,
+    }));
+    let n = zone.points.len() as u32;
+    let pairs = (0..n).flat_map(|a| (a + 1..n).map(move |b| (a, b)));
+    zone.links = pairs.filter_map(|(a, b)| zone.link(a, b)).collect();
+    level.scene.sound_paths = Some(Arc::new(paths));
+    level.follow();
+    level.bot(15.0, 5.0, Paths, 60.0);
+    for k in 0..12 {
+        level.noise(3.0 + k as f32 * 0.1, 8.0, None);
+    }
+    let mut heard = Vec::new();
+    for _ in 0..8 {
+        heard.push(level.tick().len());
+        assert!(level.rays.take() < RAYS, "the searching stops it");
+    }
+    assert!(
+        heard[0] < 12 && heard.iter().sum::<usize>() == 12,
+        "{heard:?}"
+    );
+}
+
+#[test]
 fn a_flood_of_noises_is_bounded_and_told_once() {
     rusty_test_support::logs::init();
     rusty_test_support::logs::take();

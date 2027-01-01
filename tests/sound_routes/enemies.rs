@@ -133,6 +133,9 @@ fn stop_and_a_single_load_drop_the_noises_that_wait() {
         s.eval(&format!("LATE = {late}")).unwrap();
         step(&mut s, 1);
         assert_eq!(waits(&s), left, "{late}");
+        let before = state_digest(s.world());
+        s.eval(SHOOT).unwrap();
+        assert_ne!(state_digest(s.world()), before, "one more waits");
         s.command("Editor.ExitPlay()").unwrap();
         assert!(!waits(&s));
     }
