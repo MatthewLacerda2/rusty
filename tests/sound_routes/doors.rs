@@ -77,6 +77,8 @@ fn two_runs_hear_the_same_to_the_bit() {
     let level = || rooms(0.0, "Radio") + CAMERA + DOOR;
     let mut one = play(&level(), "one");
     let first = trace(&mut one);
+    let routed = first.iter().filter(|t| f32::from_bits(t[3]) > 0.0);
+    assert!(routed.count() > 15, "heard along a route for a while");
     assert_eq!(first, trace(&mut play(&level(), "two")));
     one.command("Editor.ExitPlay()").unwrap();
     one.command("Editor.EnterPlay()").unwrap();

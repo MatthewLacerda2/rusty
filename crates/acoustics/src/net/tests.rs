@@ -1,6 +1,7 @@
 mod doors;
 mod joins;
 mod routes;
+mod search;
 
 use std::sync::Arc;
 

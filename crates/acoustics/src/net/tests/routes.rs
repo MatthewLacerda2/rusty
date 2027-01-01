@@ -72,68 +72,22 @@ fn a_place_in_a_wall_or_outside_every_zone_sees_nothing() {
     assert!(net.seen_from(held, 8, &solid).is_empty());
 }
 
-/// The search by the plain method, every link looked at.
-fn plain(net: &Net, level: &SoundPaths, seen: &[Node], from: Vec3, to: Vec3) -> f32 {
-    let mut best: Vec<(Vec3, f32)> = Vec::new();
-    let starts = seen.iter().filter_map(|&n| net.at(n));
-    best.extend(starts.map(|at| (at, at.distance(from))));
-    for _ in 0..level.points() {
-        for zone in &level.zones {
-            for link in &zone.links {
-                let [a, b] = link.points.map(|p| zone.points[p as usize].at);
-                for (a, b) in [(a, b), (b, a)] {
-                    let Some(&(_, length)) = best.iter().find(|p| p.0 == a) else {
-                        continue;
-                    };
-                    let length = length + link.length;
-                    match best.iter_mut().find(|p| p.0 == b) {
-                        Some(p) => p.1 = p.1.min(length),
-                        None => best.push((b, length)),
-                    }
-                }
-            }
-        }
-    }
-    best.iter()
-        .find(|p| p.0 == to)
-        .map_or(f32::INFINITY, |p| p.1)
-}
-
 #[test]
-fn every_point_is_reached_by_as_short_a_way_as_the_plain_search_finds() {
-    let mut level = (*rooms(0.0, &[&[1.0, 5.0, 9.0], &[3.0, 8.0], &[2.0, 6.0]])).clone();
-    // Links left out at random, so most ways have corners.
-    let mut k = 7_u32;
-    for zone in &mut level.zones {
-        zone.links.retain(|_| {
-            k = k.wrapping_mul(1_103_515_245).wrapping_add(12_345);
-            k >> 16 & 3 != 0
-        });
-    }
-    let level = Arc::new(level);
+fn the_points_either_place_sees_past_are_dropped() {
+    let level = rooms(0.0, &[&[2.0]]);
     let net = net(&[&level]);
-    let from = Vec3::new(1.0, 1.0, 1.0);
-    let seen = net.seen_from(from, 2, &walled(DOORS));
-    let mut search = Search::default();
-    search.begin(&net, from, &seen, 1000.0);
-    // In parts, as a tick does it.
-    let parts = (0..1000).position(|_| search.go_on(&net, 5));
-    assert!(parts.unwrap() > 3, "{parts:?}");
-    let mut reached = 0;
-    let all = (0..net.pieces[0].at.len()).map(|at| Node {
-        stamp: 1,
-        at: at as u32,
-    });
-    for node in all {
-        let to = net.at(node).unwrap();
-        let found = search.way_to(node).and_then(|n| Route::new(&net, n));
-        let length = found.map_or(f32::INFINITY, |r| r.between(from, to).length);
-        let plain = plain(&net, &level, &seen, from, to);
-        assert!(
-            length == plain || (length - plain).abs() < 1e-3,
-            "{to}: {length} {plain}"
-        );
-        reached += usize::from(length.is_finite());
-    }
-    assert!(reached > 6, "{reached}");
+    let clear = |_: Vec3, _: Vec3| true;
+    let amid = |x: f32| net.seen_from(Vec3::new(x, 1.0, 5.0), 1, &clear)[0];
+    let gate = net.seen_from(Vec3::new(10.0, 1.0, 2.0), 1, &clear)[0];
+    let way = [amid(5.0), gate, amid(15.0)];
+    let cut = |start: &[Node], end: &[Node]| {
+        let mut nodes = way.to_vec();
+        cut_start(&mut nodes, |n| start.contains(&n));
+        cut_end(&mut nodes, |n| end.contains(&n));
+        nodes
+    };
+    assert_eq!(cut(&[gate], &[gate]), [gate]);
+    assert_eq!(cut(&[gate], &[]), way[1..]);
+    assert_eq!(cut(&[], &[gate]), way[..2]);
+    assert_eq!(cut(&way, &way), [way[2]], "one is always left");
 }

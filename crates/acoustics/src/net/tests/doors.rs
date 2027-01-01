@@ -108,8 +108,19 @@ fn a_door_over_no_opening_is_told_once() {
 #[test]
 fn a_scene_that_comes_while_a_door_is_shut_has_its_links_shut_too() {
     let mut net = Net::default();
-    door(&mut net, 1, false, at(2.0));
-    let level = rooms(0.0, &[&[2.0, 8.0]]);
+    let across = |net: &mut Net, open| {
+        let amid = || Mat4::from_translation(Vec3::new(15.0, 1.0, 5.0));
+        net.set_door(1, open, Vec3::ZERO, Vec3::new(0.4, 3.0, 12.0), amid);
+    };
+    across(&mut net, false);
+    let level = rooms(0.0, &[&[2.0], &[2.0]]);
     net.follow(&[&level]);
-    assert_eq!(through(&net), Some(8.0));
+    let to = Vec3::new(27.0, 1.0, 2.5);
+    let clear = walled(&[(10.0, 2.0), (20.0, 2.0)]);
+    assert!(
+        way(&net, FROM, to, &clear).is_none(),
+        "amid the middle room"
+    );
+    across(&mut net, true);
+    assert!(way(&net, FROM, to, &clear).is_some());
 }
