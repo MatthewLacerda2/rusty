@@ -38,6 +38,22 @@ impl Cooked {
         }
     }
 
+    fn fits(&self, sub: &SubMesh, count: usize) -> bool {
+        let parsed = sub.vertices.len();
+        let sources_fit = (self.source.iter().flatten()).all(|&s| (s as usize) < parsed);
+        sources_fit
+            && self.positions.len() == count
+            && self.tangents.len() == count
+            && self.lightmap_uvs.len() == count
+            && self.indices.len() == sub.indices.len()
+            && self.indices.iter().all(|&i| (i as usize) < count)
+            && (self.clusters.iter().flat_map(|c| &c.list)).all(|c| {
+                c.indices.start <= c.indices.end && c.indices.end as usize <= self.indices.len()
+            })
+            && (self.lods.iter())
+                .all(|l| l.fits(self.indices.len(), count, sub.ranges.len().max(1)))
+    }
+
     pub fn apply(self, sub: &mut SubMesh) -> Result<(), String> {
         if self.id != sub.id {
             return Err(format!(
@@ -50,19 +66,7 @@ impl Cooked {
         }
         let parsed = sub.vertices.len();
         let count = self.source.as_ref().map_or(parsed, Vec::len);
-        let sources_fit = (self.source.iter().flatten()).all(|&s| (s as usize) < parsed);
-        let fits = sources_fit
-            && self.positions.len() == count
-            && self.tangents.len() == count
-            && self.lightmap_uvs.len() == count
-            && self.indices.len() == sub.indices.len()
-            && self.indices.iter().all(|&i| (i as usize) < count)
-            && (self.clusters.iter().flat_map(|c| &c.list)).all(|c| {
-                c.indices.start <= c.indices.end && c.indices.end as usize <= self.indices.len()
-            })
-            && (self.lods.iter())
-                .all(|l| l.fits(self.indices.len(), count, sub.ranges.len().max(1)));
-        if !fits {
+        if !self.fits(sub, count) {
             return Err(format!(
                 "{:?}'s cooked values do not fit its parse",
                 self.id

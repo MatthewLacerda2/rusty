@@ -5,6 +5,7 @@ use std::fmt::Write;
 use std::path::PathBuf;
 
 use crate::lightmap_uv::LightmapUvSettings;
+use crate::mesh_lods::{MeshLod, MeshLods};
 
 /// Quads along the big grid's edge: 64² × 2 triangles, past `clusters::MIN_TRIANGLES`.
 const GRID: usize = 64;
@@ -107,4 +108,16 @@ fn write_object(
         );
     }
     *base += corners.len();
+}
+
+pub fn lods() -> MeshLods {
+    let level = MeshLod {
+        indices: vec![0, 1, 2, 0, 2, 3],
+        runs: vec![0..3, 3..3, 3..6],
+        error: 1.0e-30,
+    };
+    MeshLods {
+        full: vec![1, 3, 0],
+        levels: vec![level],
+    }
 }

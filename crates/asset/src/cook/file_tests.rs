@@ -6,7 +6,6 @@ use std::sync::Arc;
 use super::file::{encode, parse, STALE};
 use super::sub::Cooked;
 use crate::clusters::{Cluster, Clusters, NO_CONE};
-use crate::mesh_lods::{MeshLod, MeshLods};
 
 fn subs() -> Vec<Cooked> {
     let cluster = Cluster {
@@ -33,14 +32,7 @@ fn subs() -> Vec<Cooked> {
         clusters: Some(Arc::new(Clusters {
             list: vec![cluster],
         })),
-        lods: Some(Arc::new(MeshLods {
-            full: vec![1, 3, 0],
-            levels: vec![MeshLod {
-                indices: vec![0, 1, 2, 0, 2, 3],
-                runs: vec![0..3, 3..3, 3..6],
-                error: 1.0e-30,
-            }],
-        })),
+        lods: Some(Arc::new(super::fixture::lods())),
     };
     let plain = Cooked {
         id: "Plain".into(),

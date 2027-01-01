@@ -99,33 +99,36 @@ pub fn register_reimport(lua: &Lua, scene: ApiCell<Scene>) -> Reg {
         "SetModelImportSettings",
         lua.create_function(move |lua, (path, t): (String, Table)| {
             let scene = &*scene.get(lua)?;
-            known_keys(
-                &t,
-                "Assets.SetModelImportSettings",
-                &["scaleFactor", "colliders", "generateMeshLods"],
-            )?;
-            let mut stored = sidecar::load(Path::new(&path)).map_err(runtime)?;
-            let scale = t.get::<Option<f32>>("scaleFactor")?.unwrap_or(stored.scale);
-            let lods = t.get::<Option<bool>>("generateMeshLods")?;
-            let lods = lods.unwrap_or(stored.generate_mesh_lods);
-            // Every key is read and checked before the sidecar is written, so a bad call
-            // writes nothing.
-            if let Some(given) = t.get::<Option<Table>>("colliders")? {
-                if colliders::merge(&mut stored.colliders, &given)? {
-                    sidecar::save(Path::new(&path), &stored).map_err(runtime)?;
-                }
-            }
             let mut scene = scene.borrow_mut();
-            let verbs = mlua::Error::RuntimeError;
-            let relaid =
-                rusty_edit::asset_instance::set_generate_mesh_lods(&mut scene, &path, lods)
-                    .map_err(verbs)?;
-            rusty_edit::asset_instance::set_model_scale_factor(&mut scene, &path, scale)
-                .map(|rescaled| rescaled.max(relaid))
-                .map_err(verbs)
+            set_model_import(&mut scene, &path, &t)
         }),
     )?;
     humanoid::register_set(lua, &table, scene)
+}
+
+fn set_model_import(scene: &mut Scene, path: &str, t: &Table) -> mlua::Result<usize> {
+    known_keys(
+        t,
+        "Assets.SetModelImportSettings",
+        &["scaleFactor", "colliders", "generateMeshLods"],
+    )?;
+    let mut stored = sidecar::load(Path::new(path)).map_err(runtime)?;
+    let scale = t.get::<Option<f32>>("scaleFactor")?.unwrap_or(stored.scale);
+    let lods = t.get::<Option<bool>>("generateMeshLods")?;
+    let lods = lods.unwrap_or(stored.generate_mesh_lods);
+    // Every key is read and checked before the sidecar is written, so a bad call
+    // writes nothing.
+    if let Some(given) = t.get::<Option<Table>>("colliders")? {
+        if colliders::merge(&mut stored.colliders, &given)? {
+            sidecar::save(Path::new(path), &stored).map_err(runtime)?;
+        }
+    }
+    let verbs = mlua::Error::RuntimeError;
+    let relaid =
+        rusty_edit::asset_instance::set_generate_mesh_lods(scene, path, lods).map_err(verbs)?;
+    rusty_edit::asset_instance::set_model_scale_factor(scene, path, scale)
+        .map(|rescaled| rescaled.max(relaid))
+        .map_err(verbs)
 }
 
 fn lightmap_uv_table(lua: &Lua, s: &LightmapUvSettings) -> mlua::Result<Table> {
