@@ -2,7 +2,7 @@
 
 This file loads when you work under `.github/scripts/`: the Python behind `make queue`,
 `make queue-status`, `make queue-events`, `make queue-quiet`, `make mergeable`, `make ruleset`, `make blockers`, `make reclaim`, `make checks`, `make conflicts`, `make board`,
-`make coder`, `make coders`, `make shepherd`, `make review-level`, `make rebriefs`, `make coder-cost`, `make mutants-remote`, `make bench-ab`, `make shader-cost`, `make taa-quality` and
+`make coder`, `make coders`, `make shepherd`, `make review-level`, `make rebriefs`, `make coder-cost`, `make bench-ab`, `make shader-cost`, `make taa-quality` and
 `make test-gpu PR=`, `make gates`, `make ci-wait`, `make fix-proof`, `make full-run`, and the CI helpers
 beside them. The root `CLAUDE.md` keeps the
 project-wide rules (merging is serialized, gates vs. signals, issues and labels); the
@@ -21,9 +21,7 @@ coder *changing* it must know.
   before the push), and its `conflict/` resolves a conflict inside a `sorted` list and
   records every conflict met; `merging/train/` is the merge train (forming a group,
   its chain of squash commits, its `merge-train/*` branch, its wait, landing it and
-  checking `main`'s tree); `merging/after/` is what follows a merge (the scoped
-  mutation run a PR's `Mutation:` line asked for, dispatched on `main`, at most
-  `after.slots.CAP` at once, the waiting ones kept in `merge-queue/mutants.json`);
+  checking `main`'s tree);
   `merging/watch/` is `--watch`'s loop (order, aging, hand-backs, the lock, how it
   ends, and the trains across passes, `watch/trains.py`). `merging/view/` is the
   orchestrator's read of it (`make queue-status`'s liveness from the supervisor's

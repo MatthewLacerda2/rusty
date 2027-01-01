@@ -29,7 +29,7 @@ name: Install cargo tools (cached)
 description: Install pinned cargo tools, restoring them from the Actions cache when it has them.
 inputs:
   tool:
-    description: Comma-separated tool names, each one listed in PINNED (e.g. `cargo-mutants,cargo-nextest`).
+    description: Comma-separated tool names, each one listed in PINNED (e.g. `cargo-nextest`).
     required: true
 runs:
   using: composite
@@ -43,7 +43,6 @@ runs:
         set -euo pipefail
         # PINNED: one line per tool, `name version`.
         PINNED="cargo-llvm-cov 0.9.1
-        cargo-mutants 27.1.0
         cargo-nextest 0.9.151"
         specs=() names=()
         IFS=',' read -ra wanted <<< "$TOOLS"

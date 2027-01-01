@@ -140,7 +140,7 @@ green. `make help` lists the verbs and `make check` is the fast edit loop.
 | Rust API reference | rustdoc | **hard gate**: `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps` (both feature sets) — no broken intra-doc links, no public docs linking private items; name a private item as plain `code`, not a link |
 | Rust files are compiled | `tools/lint -- --rules` (`orphan-module`) | **hard gate**: every scanned `.rs` file is a crate root (a target's `src_path` in `cargo metadata` of the root, `fuzz/` and `tools/lint/` workspaces, so a `path =` target counts), is reached from one by `mod` as rustc resolves it (`name.rs` or `name/mod.rs`, under `a/` for a declaring `a.rs`, inline `mod a { mod b; }`, `#[path]`, a `mod` under `#[cfg]` included), or is named by `include!` / `include_str!`; rustc, clippy and rustfmt are silent about a file no `mod` names, and its tests stop running; a file built another way says why on its first line with `// lint: allow(orphan-module) <why>` |
 | Self-naming headers | `tools/lint -- --rules` (`self-path`) | **hard gate**: a source file's first `//!` line (a shader's first `//` line) that opens with a path under `src/`, `crates/`, `tests/`, `tools/`, `fuzz/`, `engine/` or `.github/` (a bare word too, when it names a directory of scanned files) names the file itself; a `mod.rs` may name its directory (`crates/edit/src/prefab/`). No header, or one opening with prose, is fine (#1654) |
-| Shared process | `make test-one-process` (`cargo test --features dev --tests`) | **signal**, never a gate: the `dev` suite with every test of a binary in one process, so a test leaking process-wide state (a moved working directory, a `static` left set), which nextest's process per test hides, is named; `test-static-write` (below) catches the commonest leak, a test writing a `static`, before the merge (it broke the mutation baseline four times while cargo-mutants ran `cargo test`, #1844). On GitHub on request, both feature sets: `gh workflow run cargo-test.yml --ref <branch>`, filed by `main-health` when red on `main` (#1338) |
+| Shared process | `make test-one-process` (`cargo test --features dev --tests`) | **signal**, never a gate: the `dev` suite with every test of a binary in one process, so a test leaking process-wide state (a moved working directory, a `static` left set), which nextest's process per test hides, is named; `test-static-write` (below) catches the commonest leak, a test writing a `static`, before the merge (#1844). On GitHub on request, both feature sets: `gh workflow run cargo-test.yml --ref <branch>`, filed by `main-health` when red on `main` (#1338) |
 | Shipped platforms only | `tools/lint -- --rules` (`platform-cfg`) | **hard gate**: the only platform a `cfg(…)` / `cfg!(…)` / `cfg_attr(…)` in a scanned `.rs` file, or a member manifest's `[target.…]` table, may name is Linux (`target_os = "linux"`, bare or under `not` / `all` / `any`) — rusty ships for Linux, so an arm for another platform is deleted and Linux-only code stays marked |
 | Sim determinism | clippy `disallowed_methods`/`disallowed_types` + `tools/lint -- --determinism` | **hard gate**: clock reads, OS/unseeded RNG and `std`'s randomly seeded hash maps are banned crate-wide in `clippy.toml`; only a platform row's `mod.rs` may opt out, and the ban list must stay whole (#757, #764) |
 | Sim panic-freedom | clippy `unwrap_used` + `tools/lint -- --rules` (`unwrap-deny`) | **hard gate**: every sim row of the layer table carries `#![deny(clippy::unwrap_used)]` at its `mod.rs`, and no sim file lifts it; bare `.unwrap()` banned in production (test code exempt via `allow-unwrap-in-tests`, which `--determinism` keeps set); no `allow`/`expect` of `unwrap_used` anywhere (`ESCAPE`, #961) (#195, #962) |
@@ -308,9 +308,8 @@ cargo unifies over crates that do not depend on the one edited. `fuzz-check` sti
 `tools/breaker`) run when the diff can change their answer (`gate_scripts.py`), in `make
 gates` and in `lint.yml` alike: a path under `.github/`, `.githooks/`, `.claude/` or `tools/`,
 the `Makefile`, this page, a file a test says it reads (`# reads: engine/icon/, Cargo.toml`
-in its source: files, or folders by their closing slash), an engine source that a test of
-today's repository names, and a source whose `#[serde(default = "...")]` functions moved,
-which `.cargo/mutants.toml` lists. The list is held: `run_tests.py`, which runs them a process
+in its source: files, or folders by their closing slash), and an engine source that a test of
+today's repository names. The list is held: `run_tests.py`, which runs them a process
 a core, watches the files they open and fails on one no rule places, saying what to write.
 The plan's own sweeps over every source are let off (`gate_scripts.SWEEPS`, each with why),
 and what only a sweep would see is the full run's. `lint-gate` prints the plan as its first
@@ -1329,8 +1328,7 @@ must-flag case in `rules/wiring.rs`: no new flag, gate, CI step or baseline.
   (`survivors.rs`, `survivor_tests.rs`, `mutants.rs`) fails on its first line: rename
   it for its tests' subject. Only the file name is checked: whether a test's own
   name and doc comment speak of behaviour rather than of a mutant or a line number
-  is a judgement the independent review holds, since no pattern tells the two apart
-  (`ci-merge`, *Triaging a survivor*).
+  is a judgement the independent review holds, since no pattern tells the two apart.
 - **`ui-coverage`** — the test games are where a UI part is seen working, so every
   UI component and widget script the engine ships is used by at least one of them.
   The components are the `first_class!` registry's rows whose type lives under `ui::`

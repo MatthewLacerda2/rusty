@@ -5,11 +5,10 @@
 into `<dir>/<artifact-name>/`, except when the pattern matches exactly one
 artifact: that one is unpacked flat into `<dir>/` itself. A step that reads
 `<dir>/<name>-*/` then finds nothing, and the lone artifact reads as absent.
-It bit twice, both times a lone mutation shard reported as lost. So a
+It bit twice, both times a lone shard reported as lost. So a
 `pattern:` download fails here unless it sets `merge-multiple: true` with a `#`
 reason on that line (one directory for every match, on purpose); otherwise
-download each artifact by `name:`, one step each, as `mutants-on-request.yml`'s
-`report` job does with its shards.
+download each artifact by `name:`, one step each.
 """
 
 from __future__ import annotations

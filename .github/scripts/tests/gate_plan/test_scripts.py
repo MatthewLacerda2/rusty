@@ -17,8 +17,8 @@ TESTS = {"t/test_a.py": "# reads: engine/icon/, Cargo.toml\nX = 1\n",
 
 
 class Placed(unittest.TestCase):
-    def why(self, *paths: str, moved: set[str] | None = None) -> str | None:
-        return gate_scripts.why(list(paths), TESTS, moved)
+    def why(self, *paths: str) -> str | None:
+        return gate_scripts.why(list(paths), TESTS)
 
     def test_the_tooling_runs_them(self):
         for path in (".github/scripts/coder.py", ".githooks/pre-push", "Makefile", "tools/lint/src/main.rs", "docs/linting.md",
@@ -36,24 +36,6 @@ class Placed(unittest.TestCase):
 
     def test_an_engine_diff_runs_none(self):
         self.assertIsNone(self.why("crates/a/src/y.rs", "docs/api/Camera.md", "README.md"))
-        self.assertIn("moves a serde default", self.why("crates/a/src/y.rs", moved={"crates/a/src/y.rs"}))
-
-
-class Defaults(unittest.TestCase):
-    LISTED = "  '^crates/c/src/a\\.rs:\\d+:\\d+: replace (half|one) -> ',\n"
-    OLD = '#[serde(default = "half")]\nx: f32,\nfn half() -> f32 { 0.5 }\nfn one() -> f32 { 1.0 }\n'
-
-    def moved(self, new: str | None, path: str = "crates/c/src/a.rs") -> bool:
-        return gate_scripts.defaults_moved(path, self.OLD, new, self.LISTED)
-
-    def test_a_value_or_a_body_moves_none(self):
-        self.assertFalse(self.moved(self.OLD.replace("0.5", "0.7") + "fn other() {}\n"))
-
-    def test_an_attribute_or_a_listed_function_that_came_or_went_does(self):
-        self.assertTrue(self.moved(self.OLD + '#[serde(skip, default = "two")]\ny: f32,\n'))
-        self.assertTrue(self.moved(self.OLD.replace("fn one()", "fn uno()")))
-        self.assertFalse(self.moved(self.OLD.replace("fn one()", "fn uno()"), "crates/c/src/b.rs"))
-        self.assertTrue(self.moved(None))
 
 
 class Today(unittest.TestCase):

@@ -2,7 +2,7 @@
 
 It reaches past the gating workflows (`test_workflow_hygiene.py` keeps their
 other rules) since #2385: a shadowed spot's
-fog shaft went missing twice in mutation Baselines on `ubuntu-latest` (Mesa 26's
+fog shaft went missing twice in a signal's runs on `ubuntu-latest` (Mesa 26's
 lavapipe) and never in `ci.yml`, on `ubuntu-24.04` (Mesa 25), so a signal that
 audits the tests ran them on a driver the gate never proves. Every workflow's
 jobs run on the image `ci.yml`'s `build-test` names (rusty ships for Linux
@@ -89,7 +89,7 @@ class OnePinnedImage(unittest.TestCase):
                 self.assertTrue(fault.startswith("other.yml:4: job `m`"), fault)
 
     def test_a_cache_key_naming_another_image_is_flagged(self):
-        for key, faults in (("mutants-ubuntu-24.04", 0), ("mutants-ubuntu-26.04", 1), ("mutants # ubuntu-latest", 0)):
+        for key, faults in (("cache-ubuntu-24.04", 0), ("cache-ubuntu-26.04", 1), ("cache # ubuntu-latest", 0)):
             with self.subTest(key=key):
                 cached = workflow(("m", "ubuntu-24.04")).replace("    steps: []\n", f"    with:\n      shared-key: {key}\n")
                 found = image_faults({**flows(), "other.yml": cached})

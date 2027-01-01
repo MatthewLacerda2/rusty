@@ -74,7 +74,7 @@ manifest, the row, then the compiler names every path left to fix.
   method the moved tests call turns `#[doc(hidden)] pub`), and an inherent method
   the new crate wrote on a base type becomes its free function (E0116).
 - **Paths kept outside the code follow**: `include_str!`'s relative paths (one
-  folder shallower or deeper), `.cargo/mutants.toml`'s globs, a `stored-format`
+  folder shallower or deeper), a `stored-format`
   marker whose directory no longer covers a moved file (the moved file takes its
   own), `layers`' pinned sim set, and prose naming the old module path.
 
@@ -97,9 +97,7 @@ manifest, the row, then the compiler names every path left to fix.
   What a hook arms lives per thread (a `thread_local!`) or on the value, since
   every test of a binary shares one process under `cargo test`; a process-wide
   `static` only for a one-way switch every caller sets the same, allowed inline
-  (`test-static-write`). A
-  whole file that is test fixture (`ecs::changes::ops`) goes in `.cargo/mutants.toml`'s
-  `exclude_globs`, so mutation never asks a test of it.
+  (`test-static-write`).
   Never a `test-support` feature: a dev-dependency feature the normal build lacks
   rebuilds the crate and everything above it for `cargo test` (`make feature-split`).
 - **Shared test helpers** live in `rusty-test-support` (`crates/test-support/`),
@@ -183,12 +181,10 @@ manifest, the row, then the compiler names every path left to fix.
 read a crate's file at its **module path**, `src/<m>/…` (`lib.rs` read as
 `mod.rs`): the one spelling the rules' scopes, the layer table's sim and platform
 sets, the determinism gate, `make review-level`'s table, the `stored-format`
-markers, coverage isolation and a `SCOPE=diff` mutation run share. Write a scope
+markers and coverage isolation share. Write a scope
 there as a module path; a finding still names the real `crates/<m>/src/…` path.
-**A path glob does not** go through it: `make mutants-remote
-SCOPE='crates/<m>/src/**'` and a string path in code name the file
-where it lies; `mutants-scope.py` refuses any one glob that matches nothing. Keep
-the two mirrors in step.
+**A string path in code does not** go through it: it names the file where it lies.
+Keep the two mirrors in step.
 
 ## What a PR adding or splitting a crate shows
 - The `cargo check` matrix and `make gates` green on its head.

@@ -7,7 +7,7 @@ cost PR #1972 a CI round. The composite action pins the version and restores
 the tool from the Actions cache, so a direct call is flagged here. A job that
 checks out a ref other than its own (`ref:`) may land on a tree from before the
 action existed, so it must restore `.github/actions` from `$GITHUB_SHA` before
-it calls one (#1973's review: a queued mutation request at an older commit).
+it calls one (#1973's review: a run asked for at an older commit).
 
 An exception goes on the `uses:` line itself: `# install-tool: <reason>`.
 """

@@ -22,8 +22,7 @@ from pathlib import Path
 
 from merging.queue import update
 from merging.verdict import changes
-from tests.mutants.test_on_request_only import code, triggers
-from tests.workflows import WORKFLOW_DIR, jobs, read, repo_workflows
+from tests.workflows import WORKFLOW_DIR, code, jobs, read, repo_workflows, triggers
 
 SCRIPTS = Path(__file__).resolve().parents[1]
 GATING = ("ci.yml", "lint.yml")
@@ -136,7 +135,7 @@ class DocsThatAreCode(unittest.TestCase):
 
 
 def scheduled(text: str) -> bool:
-    """Whether a workflow has a `schedule:` trigger, read as `test_on_request_only.py` reads it."""
+    """Whether a workflow has a `schedule:` trigger, in block, list or flow form."""
     return re.search(r"""(^|[\s\[{,'"])schedule\b""", triggers(code(text))) is not None
 
 
@@ -153,6 +152,8 @@ class NoSchedule(unittest.TestCase):
     def test_a_schedule_is_flagged_and_a_dispatch_passes(self):
         self.assertTrue(scheduled("on:\n  schedule:\n    - cron: '7 3 * * *'\n"))
         self.assertTrue(scheduled("on: [push, schedule]\n"))
+        self.assertTrue(scheduled("on: {schedule: [{cron: '0 4 * * 6'}]}\n"))
+        self.assertTrue(scheduled("on: {push: {branches: ['a #1']}, schedule: [{cron: '0 4 * * 6'}]}\n"))
         self.assertFalse(scheduled("on:\n  # was a schedule: dispatched now\n  workflow_dispatch:\n"))
 
 

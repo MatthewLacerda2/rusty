@@ -57,7 +57,7 @@ a new session with its own prompt. It may name more to read.
 ## Your job ends at "ready"
 
 A coder's session ends when its pull request is **ready**. Everything after that
-(waiting on CI, updating the branch, merging, reading a mutation report) belongs
+(waiting on CI, updating the branch, merging) belongs
 to the orchestrator and the merge queue. There is no check-in to schedule and
 nothing to wait for.
 
@@ -95,9 +95,6 @@ nothing to wait for.
   and the PR is readied only after. A figure nobody can trace is worse than no
   figure. If the run is still going when you would end, say so in the
   description and leave the PR a draft naming the run.
-- **Never ask for a mutation run**: no `Mutation:` line in the PR description, no
-  dispatch of `mutants-on-request.yml`. The orchestrator or the operator asks,
-  for code they name; your tests are what holds your change.
 - **Every test you add, or whose assertions you change, is seen to fail.**
   Before readying, break what it guards (stub the function, revert the fix,
   flip the mask or constant it holds), run it, see it fail for that reason, and
@@ -252,13 +249,6 @@ What cloud coders' run logs taught; each one cost a coder real time.
   (`docs/testing.md`, *Which adapters a GPU tolerance holds on*).
 - Never fall back to `cargo test`: CI runs nextest, and its per-test process
   isolation and the `gpu` test group are what the gate measures.
-- Don't run `cargo mutants` locally.
-- **A survivor is a question, not a defect** (`ci-merge`, *Triaging a survivor*):
-  test the ones that show behaviour nothing asserts, through the callers'
-  interface, named for the behaviour and beside its other tests, never for a
-  mutant or a line; leave the rest (a constant or default, a message's wording,
-  bench and fixture code, speed-only code, an equivalent mutant), with no record
-  owed. No survivor count is a goal.
 - **A refactor that claims no behaviour change proves it by comparison**:
   capture the output before (a scene dump, a bake, a capture, a test's printed
   values), and show it identical after, in the PR.

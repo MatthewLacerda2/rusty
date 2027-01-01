@@ -47,7 +47,7 @@ STAMP_SUMMARY := $(if $(filter gates,$(MAKECMDGOALS)),:,$(STAMP) summary)
 
 .DEFAULT_GOAL := help
 .NOTPARALLEL:
-.PHONY: help setup compile-cache check loop gates quick-gates stamp-begin $(addprefix lap-,$(SELF_CHECKS) $(QUICK_GATES)) pre-commit resolved $(SELF_CHECKS) $(GATES) mergeable ruleset queue queue-daemon queue-stop queue-status queue-events queue-quiet blockers checks conflicts reclaim coder coders shepherd orchestrator review-level rebriefs model-report coder-cost mutants-remote test-gpu test-explore test-one-process dead-pub editor-capture library-previews game game-test export import launcher bench bench-scenes ray-scene level-change bench-ab shader-cost taa-quality bless-converters fuzz-lock
+.PHONY: help setup compile-cache check loop gates quick-gates stamp-begin $(addprefix lap-,$(SELF_CHECKS) $(QUICK_GATES)) pre-commit resolved $(SELF_CHECKS) $(GATES) mergeable ruleset queue queue-daemon queue-stop queue-status queue-events queue-quiet blockers checks conflicts reclaim coder coders shepherd orchestrator review-level rebriefs model-report coder-cost test-gpu test-explore test-one-process dead-pub editor-capture library-previews game game-test export import launcher bench bench-scenes ray-scene level-change bench-ab shader-cost taa-quality bless-converters fuzz-lock
 
 help: ## List the verbs
 	@grep -E '^[a-z-]+:.*## ' $(firstword $(MAKEFILE_LIST)) | \
@@ -356,7 +356,7 @@ deny: ## [gate] Advisories, bans, sources, licenses (cargo-deny)
 # and a gate, because `mergeable` is the merge path's judge: the ruleset's required checks
 # (#491) cannot tell a draft's run from a ready one. Not a quick gate: `make gates` runs it
 # when the diff touches the tooling or a file one of them reads (`gate_scripts.py`, #3372).
-scripts: ## [gate] Tests of the merge and mutation helpers in .github/scripts, tools/launcher and tools/breaker
+scripts: ## [gate] Tests of the tooling in .github/scripts, tools/launcher and tools/breaker
 	@$(STAMP) begin scripts
 	python3 .github/scripts/run_tests.py
 	@$(STAMP) end scripts
@@ -526,23 +526,9 @@ coder-cost: ## What coder sessions cost: sandbox, reading, gates and the rest, f
 
 # ---- signals (#750)---------------------------------------------------------
 
-# Mutation testing on GitHub's runners, over exactly what SCOPE names: `diff`
-# (this branch against origin/main) or path globs. Dispatches
-# mutants-on-request.yml on the pushed branch, waits, and prints the report and
-# the survivors' diffs. A signal, never a gate: survivors exit 0, and only "no
-# report" (a red, cancelled or missing run) exits 1. No PR runs mutation any
-# more, so ask for this before readying a branch that adds mechanism.
-mutants-remote: ## Mutation on GitHub's runners, scoped. make mutants-remote SCOPE=diff or SCOPE='crates/physics/src/**'
-	@test -n "$(SCOPE)" || { \
-		echo "mutants-remote: what should be mutated? SCOPE=diff, or path globs" >&2; \
-		echo "                e.g. make mutants-remote SCOPE='crates/navigation/src/**'" >&2; \
-		exit 1; }
-	@python3 .github/scripts/mutants-remote.py '$(SCOPE)'
-
 # The `dev` suite under plain `cargo test`, every test of a binary in one process
 # (#1338): nextest's process per test hides a test that leaks process-wide state (the
-# working directory, a `static` left set); while cargo-mutants ran `cargo test`, such a
-# leak broke the mutation baseline of every branch after it (#1042, #1069, #1337, #1844).
+# working directory, a `static` left set) (#1042, #1069, #1337, #1844).
 # A signal, never a gate: cargo-test.yml runs it on GitHub on request, and this verb
 # runs it here. It runs on the gates' proptest seed
 # (PROPTEST_RNG_SEED, above; the full run explores). `--quiet`, since its ~1,800 pass lines are

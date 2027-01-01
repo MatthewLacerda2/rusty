@@ -465,11 +465,10 @@ runner — but the gate is nextest. A signal checks the promise when asked: `car
 runs plain `cargo test`, both feature sets (`gh workflow run cargo-test.yml --ref main`),
 and `main-health` files a red run on `main` (#981). It is what catches a test that **leaks
 process-wide state** (a moved working directory, a `static` left set): nextest's
-process per test hides one, but `cargo test`, which the mutation runs use too, puts a
-binary's tests in one process, so before the signal existed such a leak broke the
-mutation baseline of every branch until a mutation run failed (#1042, #1069, #1337).
+process per test hides one, but `cargo test` puts a binary's tests in one process
+(#1042, #1069, #1337).
 It is a signal, not a PR gate, because it would add about two minutes to every PR's
-CI for a leak that only breaks the informational mutation runs (#1338).
+CI for a leak the gate's own runner never meets (#1338).
 To check a branch before it merges: `make test-one-process` runs the `dev` suite that
 way locally (quiet, every binary, the failing tests named at the end), and
 `gh workflow run cargo-test.yml --ref <branch>` runs the whole signal on GitHub.
@@ -687,7 +686,7 @@ when the two differ, `test_gate_mirror.py`). The adapter canary still runs in th
 default entry (step *Canaries*), so a runner that lost lavapipe fails there too.
 
 **CI requires an adapter.** Every workflow job that runs the suite (nextest,
-`cargo test` other than `--doc`, `llvm-cov`, `mutants`) sets `RUSTY_REQUIRE_GPU=1`, and
+`cargo test` other than `--doc`, `llvm-cov`) sets `RUSTY_REQUIRE_GPU=1`, and
 `make scripts` fails a job that does not (#978). The variable turns one
 canary test (`render::test_gpu::tests::gpu_adapter_present_when_required`) from a skip into
 a failure when no adapter is found — so a runner image that loses its driver goes red
@@ -731,14 +730,14 @@ run on an image that ref (or `main`, whose cache every ref reads) has already se
 
 **Runner image.** Every job runs on a pinned image, never `-latest` (#930): lavapipe
 comes from the image's apt archive, so a moving image changes the driver under the GPU
-tests with nothing in any diff. Every Ubuntu job (the gates, and the mutation, coverage
+tests with nothing in any diff. Every Ubuntu job (the gates, and the coverage
 and `main`-health runs) names the image `ci.yml`'s `build-test` names, the one it is
 defined by, so a signal tests on the driver the gate proves; a cache key that names an
 image names that one too, so no `target/` built on another image's glibc restores. A
 `runs-on` the check cannot read fails rather than passes (`make scripts`,
 `.github/scripts/tests/test_runner_image.py`). The
 `build-test` log prints the Mesa version it rendered with and the runner's CPU (step
-*Driver version*), as the mutation Baseline's *Runner CPU* step does.
+*Driver version*).
 Moving to a new image is a PR of its own (the check lists every line to change), and reads #2385 first: a shadowed
 spot's fog shaft went missing twice on Mesa 26's lavapipe and never on Mesa 25, its
 cause not named. `ubuntu-26.04` is otherwise proven (#868): the apt list resolves
@@ -2484,7 +2483,7 @@ Targets are deliberately differentiated:
 
 - **A per-module floor on the core sim modules** (`app`, `physics`, `navigation`;
   a deliberate subset of the layer table's sim rows) — pure logic, no GPU, the part that must be right and where
-  mutation/property testing is aimed — **and on `script`**, the Lua runtime and its
+  property testing is aimed — **and on `script`**, the Lua runtime and its
   `api` surface (#350), which every game script drives: the doc drift gate proves a binding *exists*, only a
   behavioral test proves it *works* (`tests/<namespace>_api.rs`, one file per
   namespace). The floors live in `coverage-baseline.txt` at the repo root (one
@@ -2503,7 +2502,7 @@ run means the instrument broke, and `main-health` files it on `main`. To measure
 Why only then: the ratchet moves slowly, and a batch merging ~40 pull requests a day
 paid for ~40 tables nobody read in between. The per-PR diff-cover comment went
 with the per-PR job; the honest question "did my new code get tested?" is
-answered locally, below, or by a scoped mutation run, which asks it harder.
+answered locally, below.
 
 It measures under nextest (`cargo llvm-cov nextest`, #484), so the `gpu`
 group caps them like `build-test`. Checked when it was adopted: on the default
@@ -2513,125 +2512,6 @@ feature set it produced the same totals as `cargo llvm-cov` to the line
 Run it locally: `cargo llvm-cov nextest --summary-only` (add `--features dev` for the
 dev-only surface); for the lines a branch changed, `cargo llvm-cov report --cobertura
 --output-path cov.xml` then `diff-cover cov.xml --compare-branch origin/main`.
-
-## Mutation testing
-[`cargo-mutants`](https://github.com/sourcefrog/cargo-mutants) audits whether the
-suite actually *catches* bugs — the headline guardrail against green-but-vacuous
-agent-written tests. It mutates exactly the code someone names, usually what a
-branch just wrote, and reports the **surviving** mutants (a change no test failed
-on). It is **non-blocking** — mutation never gates a merge — and it runs on **no
-pull request** (#750) and **on no schedule** (#2369): a run exists only because
-someone asked for it, so code nobody asked about is unmeasured, not clean. Auditing
-a whole module is the same ask with its glob (`make mutants-remote
-SCOPE='crates/physics/src/**'`), made by hand. One way in:
-
-| Run | Trigger | Scope | Where it lands |
-|---|---|---|---|
-| **On request** (`mutants-on-request.yml`) | a `Mutation: diff` (or globs) line the orchestrator adds to a PR, never its coder, which the merge queue dispatches on `main` after the merge, two at a time (#1934); `make mutants-remote SCOPE=...`; or a dispatch with a `scope` input | `diff` (the branch against `origin/main`, or with `commit` the merged squash commit against its parent) or path globs (separated by spaces or commas; with `commit`, as from a merged PR's line, globs keep that commit's diff to the files they name and never widen it, and globs matching no changed file plan nothing and say so, green; by hand, without `commit`, they mutate the named files whole; a brace such as `crates/{core,physics}/src/**` is expanded, since git's glob dialect has none), turned by `.github/scripts/mutants-scope.py` into one `--in-diff` per cargo workspace the scope reaches: the engine's, and each directory whose `Cargo.toml` opens its own `[workspace]` (`tools/lint`, run inside it with its own `cargo test`; a cargo-fuzz crate such as `fuzz/` is named as having nothing to run), in one report (#2201); one runner, or up to four for a plan too large for one (`mutants-request.py shards`, #2283), each with a 2 h 45 budget, merged into one report; a `diff` past what four measure runs at the cap and names what it never reached, while a whole-file ask planning more than 1.5 times that is refused in the `plan` job, red, before any shard starts, with each file's mutant count largest first (`mutants-request.py refuse`); one run per branch, a newer dispatch cancelling the older and an unmerged close of the PR cancelling what is left, while a merged PR's run finishes (`mutants-cancel.yml`, #1530) | printed in the terminal by `make mutants-remote`; the run summary and a `mutants-report` artifact (`report.md`, `survivors.diff`); `report.md` also as one comment on the branch's open PR, or its merged one (the `pr` input for the queue's runs), edited in place by later runs (#912), except that a run with no answer adds its line below the earlier report rather than replacing it (#2201) |
-
-Why this shape: mutation is a signal, and a per-PR job held runners the merge
-queue was waiting on for a report that could not change whether anything merged.
-The orchestrator or the operator asks, for a small piece of code where a wrong result
-costs most, and acts on the answer; a coder never asks. A scheduled sweep
-of the whole sim held hundreds of runner-hours a week on the runners the gating CI
-needs, never finished, and no survivor follow-up ever came from its report, so it
-was retired (`test_on_request_only.py`, in `make scripts`, fails on any workflow
-that runs `cargo mutants` on a schedule). An on-request run goes red only when it
-has no honest answer (a path with nothing to mutate, a baseline that does not build,
-a part whose cargo-mutants broke, reported beside the parts that finished), and then
-still says why on the pull request and in `make mutants-remote`'s output, so an
-unanswered ask is visible where it was made (#2201); survivors are a result. A run
-stopped at its budget says how many planned mutants it never reached and is never
-called clean, however its measured mutants fared; a mutant that timed out is
-unmeasured too: the report never calls a run with a timeout clean, and says a run
-where most viable mutants timed out is not a result.
-
-**What a survivor means.** A survivor is a question, not a defect: is there
-behaviour here that nothing asserts? Where there is (a branch, a boundary, a sign, a
-formula, a state transition), a test asserts that behaviour through the callers'
-interface, named for it and beside its other tests, never for the mutant or a line,
-and one test holding a whole class beats a pin per instance. Where a test could only
-restate the code (a constant or default, a message's wording, bench and fixture
-code, code whose only effect is speed, an equivalent mutant), the survivor is left,
-with no record owed. A kind that keeps coming back is excluded at the source in
-`.cargo/mutants.toml`, with its reason: fixture files in `exclude_globs`, and the
-`#[serde(default = "…")]` functions in `exclude_re` lines generated by
-`.github/scripts/mutants_serde_defaults.py` (their value is a design choice, and
-`components::registry::default_drift` holds that a dropped key loads `Default`).
-No survivor count is a goal. The triage itself: `ci-merge`, *Triaging a survivor*.
-
-**The mutation jobs run under nextest** (`cargo mutants --test-tool nextest`, #1844),
-the gate's runner, with `--fail-fast` so a caught mutant stops at its first failing
-test instead of running the whole suite (the profile's `fail-fast = false` is for the
-gate's summary). They once stayed on `cargo test` (#484), and the baseline broke four
-times on a test the gate passed, each a test leaning on a process of its own (#1042,
-#1069, #1337) or, the last, two GPU tests each holding a renderer and waiting for a
-second (#1844): a runner unlike the gate's finds the next such difference in every
-branch's mutation run. Plain `cargo test` stays the `cargo-test.yml` signal,
-where a runner difference is the finding. The mutation jobs render: they install
-lavapipe and set `RUSTY_REQUIRE_GPU=1` (#785), and the nextest `gpu` group bounds them.
-Doctests are left out: nextest doesn't run them (`make test` does), so a mutant only a
-doctest would catch survives. The runs pass `--test-threads 2`: the jobs' `ulimit -v`
-cap (#674) is per process, so it times the test processes running at once stays within
-the runner's memory (`test_gpu_config.py` holds the product). The same `ulimit` turns
-core dumps off (`-c 0`, #2230): a mutant that allocates without bound aborts at the
-cap, and on GitHub's runners an abort writes a core as large as the cap while the
-process keeps its memory, which outlasts the test timeout and, a few mutants in a row,
-the runner; with dumps off it aborts in seconds and reads as caught
-(`test_limits.py` holds every capped `ulimit` to `-c 0`).
-
-**An on-request mutant is tested by what can see it, its own crate first** (#2283).
-Each mutant once ran the whole workspace's suite in nextest's order, the root
-package's integration binary first and then every crate alphabetically, so a mutant in
-`rusty-shell` waited 13 minutes for `rusty-shell`'s own tests and a run measured a fifth
-of its plan before its budget. `mutants-on-request.yml` now runs one cargo-mutants
-invocation per mutated package `P`: tested by nextest's `-E 'rdeps(=P)'` (P and every
-package depending on it, dev-dependencies included), with a tool config raising
-`package(=P)`'s priority so its tests run first. Before P is mutated, `cargo nextest
-list` with that filter and config must succeed and select a test: cargo-mutants counts
-any failing nextest run as a caught mutant, so a filter nextest refuses would report
-every mutant caught. A package that fails the check is reported as unmeasured. A plan
-too large for one runner (a standalone part's mutants counted in) is dealt round-robin
-over up to four shards (`mutants-request.py`), whose outcomes the `report` job merges
-into one report. A shard or package whose run broke is named there, its mutants counted
-as never reached and the run red, beside what the rest measured.
-
-**A torn-down job still answers.** A job whose runner died, or that was killed at its
-`timeout-minutes`, runs no step of its own, so `mutants-on-request.yml`'s `report` job,
-which `needs:` the others and runs unless the run was cancelled, answers for it: for
-the `plan` job, or a shard that uploaded nothing, it reads the step the job died in and
-GitHub's annotation from the jobs API (`mutants-torn-down.py`). A lost plan's line is
-posted below any earlier report on the pull request; a lost shard is named in its
-part's section beside what the other shards measured, its mutants counted as never
-reached, and the run is red. What a lost job measured died with its runner.
-
-**The jobs run their own baseline** (`--baseline skip`, #2164). cargo-mutants builds
-and tests its baseline with `--package` set to the mutated packages only, whatever
-`test_workspace` says, while a mutant tests the whole workspace (or, on request, the part of it that depends on the mutated crate): a member crate's
-baseline timed only that crate's tests, so every mutant overran its timeout and a
-member with no `dev` feature failed the baseline outright. So each job's `Baseline`
-step runs what a mutant runs (the workspace build, then its tests, timed), and the
-mutants' test timeout is 3× that time (at least 60 s). `--features dev` goes to
-cargo-mutants itself, not after `--`, where it reached only the test phase, which then
-recompiled the workspace inside the timeout. `--in-place` mutates the job's checkout,
-so the mutants reuse the build the baseline made. `.github/scripts/tests/mutants/test_baseline.py`
-(`make scripts`) holds both workflows' baseline commands to their mutants' arguments
-(the CLI's and `.cargo/mutants.toml`'s), the mutants' `--timeout` to the `Baseline`
-step's output, and the baseline to the mutants' `ulimit -v`.
-
-Prefer `make mutants-remote` (every mutant rebuilds the crate, which is hours of
-contention on a machine building sibling worktrees). Locally, the same question: time
-the workspace's tests once (built first, so the time is the tests', not the build), then
-pass three times that as the timeout:
-```
-git diff origin/main > branch.diff
-cargo nextest run --no-run --workspace --features=dev   # build first, untimed
-cargo nextest run --workspace --features=dev --fail-fast --test-threads 2   # the baseline: note its time
-cargo mutants --workspace --test-tool nextest --baseline skip --timeout <3x secs> --features dev \
-  --in-diff branch.diff -- --fail-fast --test-threads 2   # what the branch changed
-```
-(`--file '<glob>'` in place of `--in-diff` mutates named files; the jobs' `--in-place`
-is left out here, so your worktree is never mutated.)
 
 ## Fuzzing (local-first)
 Two parsers eat untrusted input, so each gets a

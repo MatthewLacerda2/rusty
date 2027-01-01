@@ -51,6 +51,6 @@ conflict, handed back as any refused merge is.
    push, never grant a merge. `make gates` is the author's job before
    readying; CI is the clean-runner claim, and the only
    thing a merge consults is [`verdict.decide.judge`].
-3. **It never reads the mutation or coverage signal.** Signals never hold a
+3. **It never reads the coverage signal.** Signals never hold a
    merge.
 """

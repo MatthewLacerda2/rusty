@@ -355,8 +355,8 @@ mlua = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 
-# Dev builds (#487); `cargo test` inherits this profile, and so do CI, coverage and
-# mutants. rusty's own crate stays at opt-level 0 so an edit rebuilds in seconds, and
+# Dev builds (#487); `cargo test` inherits this profile, and so do CI and
+# coverage. rusty's own crate stays at opt-level 0 so an edit rebuilds in seconds, and
 # keeps only line tables so a backtrace still names file:line. Dependencies (rapier,
 # wgpu/naga, image, the vendored Lua VM) are optimised and carry no debuginfo: tests
 # and debug runs execute them at near-release speed, and `target/` loses the debuginfo
