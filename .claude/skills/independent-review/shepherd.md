@@ -107,8 +107,8 @@ Anything less is dropped.
 ## 5. Reread (a round came back)
 
 Ask only whether the new commits fix the last record's blockers, and whether they made a
-new problem; an improvement left undone is never a second no. Read the record and `git log --no-merges <verdict
-sha>..<head>`. **When the round changed code**, dispatch a fresh `reviewer`
+new problem; an improvement left undone is never a second no. Read the record and `git log --remerge-diff
+<verdict sha>..<head> --not origin/main` (a merge shows what was changed in it by hand). **When the round changed code**, dispatch a fresh `reviewer`
 (`SKILL.md`, *Dispatch*: the `Agent` tool, the `subagent_type` `make review-level` printed, no `model`)
 with the template's *Reread* prompt, scoped to that range, and check its findings as
 in step 3.4. The whole pull request was read once; a reread that reads it all again

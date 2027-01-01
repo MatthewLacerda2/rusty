@@ -24,8 +24,8 @@ request's review loop stands (`dispatch/stage.py`):
   (`standing.line`), so the machine line is never typed by hand. **A verdict
   is given only on the head that was read** (the #2650 review): when the pull
   request's head is no longer SHA and commits of its own followed it (not
-  merges of `main` alone, `standing.merges_only`, nor a compare GitHub did not
-  show), it refuses, prints nothing, and says to review the new head; a push
+  merges of `main` alone, `standing.merges_only`, nor a history that could not
+  be read), it refuses, prints nothing, and says to review the new head; a push
   between the read and the post would otherwise get `Verdict: queue` unread.
   It refuses too (exit 1, nothing printed) when the loop stands at a stop,
   unless `--dry-run`, which prints it all the same and says the stage on
@@ -112,7 +112,7 @@ def parse(argv: list[str]) -> tuple[int, dict] | None:
     return int(rest[0].lstrip("#")), opts
 
 
-def read(gh, repository: str, number: int):
+def read(gh, repository: str, number: int, plain=None):
     """The pull request (in the merge path's fields), its comments, where its loop stands,
     and `current(since)`: whether only merges followed `since` to its head (`None` unread)."""
     rest = gh(f"repos/{repository}/pulls/{number}")
@@ -121,7 +121,7 @@ def read(gh, repository: str, number: int):
     if not isinstance(rest, dict) or files is None or comments is None:
         return None
     pull = ghrest.pull(rest, files)
-    reader = verdicts.Reader(repository, gh, say=say)
+    reader = verdicts.Reader(repository, gh, say=say, plain=plain)
     verdict, current = standing.said(comments), None
     if verdict:
         current = reader.current(verdict[1], pull["headRefOid"])
@@ -176,7 +176,7 @@ def compose(pull: dict, found: stage.Stage, opts: dict, current, comments: list[
     dry, reviewed, head = "--dry-run" in opts, opts["--reviewed"], pull["headRefOid"]
     if not current(reviewed):
         say(f"refused: #{pull['number']}'s head is {head[:7]} now, and commits of its own followed {reviewed[:7]},"
-            " the head you reviewed (or GitHub did not show what followed it): nothing posted;"
+            " the head you reviewed (or what followed it could not be read): nothing posted;"
             f" review {head[:7]}, then post its record")
         return 1
     if found.what == stage.STOP and not dry:
@@ -233,14 +233,14 @@ def start(number: int, pull: dict, found: stage.Stage, call, gh, repository: str
 
 
 def main(argv: list[str], gh=gh_json, call=remote.call, now: datetime | None = None,
-         env: dict | None = None, send=gh_send) -> int:
+         env: dict | None = None, send=gh_send, plain=None) -> int:
     parsed = parse(argv)
     if parsed is None:
         say(USAGE)
         return 1
     number, opts = parsed
     repository = ghrest.slug()
-    got = read(gh, repository, number)
+    got = read(gh, repository, number, plain)
     if got is None:
         say(f"could not read #{number} or its comments from GitHub")
         return 2
