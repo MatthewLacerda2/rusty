@@ -61,7 +61,9 @@ fn gpu_a_traced_glass_leaves_mixeds_reflection_as_it_was_whatever_either_divisor
     for divisor in [1, 2, 4] {
         r.quality.ray_traced_refraction.trace_resolution_divisor = divisor;
         let (traced, counts) = drawn(&mut r, &beside(true, |_| {}));
-        assert_eq!(counts, [2 * at(2), at(divisor)], "each at its own");
+        assert_eq!(counts[0], 2 * at(2), "its own size");
+        let ball = 1..at(divisor) / 4;
+        assert!(ball.contains(&counts[1]), "{divisor}: {counts:?}");
         let (pixels, (right, _)) = moved(&plain, &traced);
         assert!(pixels > 0, "the ball changed");
         assert!(right < W as usize / 3, "past the ball: {pixels} to {right}");

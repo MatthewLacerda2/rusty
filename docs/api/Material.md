@@ -253,7 +253,8 @@ front.
 
 The rays' resolution, the march's steps and the rays' length are the quality preset's
 (`ray_traced_refraction`, [`Graphics`](Graphics.md), *Quality presets*), whose `active = false`
-leaves the march alone. With no such surface in view nothing is traced or drawn for it and no target
+leaves the march alone. Only the screen rectangle that holds
+the surfaces in view is drawn and traced, so a small one costs little. With no such surface in view nothing is traced or drawn for it and no target
 is held; the ray tree is kept for when one comes back. Its texels are `Debug.Stats()`
 `refraction_ray_texels`, its GPU time `gpu_passes` `refraction_rays` (the march's is in
 `transparent`).

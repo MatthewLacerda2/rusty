@@ -7,10 +7,10 @@ pub fn headless_pair_or_skip(width: u32, height: u32) -> Option<(Renderer, Headl
 }
 
 pub fn headless_pair() -> HeadlessPair {
-    HeadlessPair(crate::setup::budget::acquire_headless_pair())
+    HeadlessPair(rusty_gpu::headless::budget::acquire_headless_pair())
 }
 
-pub struct HeadlessPair(crate::setup::budget::Pair);
+pub struct HeadlessPair(rusty_gpu::headless::budget::Pair);
 
 impl HeadlessPair {
     pub fn renderer(&self, width: u32, height: u32) -> Renderer {

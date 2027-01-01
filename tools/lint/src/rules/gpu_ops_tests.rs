@@ -18,6 +18,7 @@ fn a_raw_call_in_a_render_module_is_flagged_naming_its_helper() {
     assert!(found[0].message.contains("counted_render_pass"));
     let all = "q.submit(x);\nq.write_buffer(b, 0, d);\nd.create_bind_group(&g);\nd.create_texture(&t);\ne.begin_compute_pass(&c);\n";
     assert_eq!(check_file("crates/render/src/lib.rs", all).len(), 5);
+    assert_eq!(check_file("crates/gpu/src/fullscreen.rs", all).len(), 5);
     let texture = check_file(
         "crates/render/src/gpu/lightmaps/upload.rs",
         "q.write_texture(to, d, l, s);\n",
@@ -41,7 +42,7 @@ fn a_pipeline_made_past_the_engines_cache_is_flagged() {
     assert_eq!(found.len(), 2, "{found:?}");
     let said = &found[0].message;
     assert!(said.contains("cached_render_pipeline") && said.contains("pipelines::cache"));
-    assert!(check_file("crates/render/src/gpu/pipelines/cache/mod.rs", raw).is_empty());
+    assert!(check_file("crates/gpu/src/pipelines/cache/mod.rs", raw).is_empty());
     let cached = "d.cached_render_pipeline(&p);\nd.cached_compute_pipeline(&p);\n";
     assert!(check_file("crates/render/src/passes/a.rs", cached).is_empty());
 }
@@ -57,7 +58,7 @@ fn a_path_form_call_is_flagged_too() {
 
 #[test]
 fn the_helpers_tests_comments_and_other_crates_pass() {
-    assert!(check_file("crates/render/src/gpu/ops.rs", PASS).is_empty());
+    assert!(check_file("crates/gpu/src/ops.rs", PASS).is_empty());
     assert!(check_file("crates/render/src/passes/a_tests.rs", PASS).is_empty());
     let gated = format!("#[cfg(test)]\nfn t() {{\n{PASS}}}\nfn g() {{}}\n");
     assert!(check_file("crates/render/src/passes/a.rs", &gated).is_empty());

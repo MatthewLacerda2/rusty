@@ -5,8 +5,8 @@ use crate::draw::materials::material_group;
 use crate::gpu::bind_layouts;
 use crate::gpu::material_cache::MATERIAL_MAPS;
 use crate::gpu::shaders::ShaderRegistry;
-use crate::gpu::textures::MipGenerator;
-use crate::{GpuTexture, Renderer};
+use crate::gpu::textures::{self, MipGenerator};
+use crate::GpuTexture;
 
 pub(crate) struct Textures {
     pub texture_layout: wgpu::BindGroupLayout,
@@ -27,11 +27,11 @@ pub(crate) fn create_textures(
     let material_layout = bind_layouts::create_material_layout(device);
     let mip_generator = MipGenerator::new(device, registry);
     let gpu = (device, writes, &mip_generator);
-    let default_texture = Rc::new(Renderer::create_default_checkerboard_texture(
+    let default_texture = Rc::new(textures::create_default_checkerboard_texture(
         gpu,
         &texture_layout,
     ));
-    let white_texture = Rc::new(Renderer::create_white_texture(
+    let white_texture = Rc::new(textures::create_white_texture(
         (device, writes),
         &texture_layout,
     ));

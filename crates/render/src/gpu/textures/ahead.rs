@@ -4,8 +4,7 @@ use std::sync::mpsc::{channel, Receiver, TryRecvError};
 
 use image::DynamicImage;
 
-use super::load::described;
-use super::{blank, decode, deep, texture_written, write_rows};
+use super::{blank, decode, deep, described, finish_image, texture_written, write_rows};
 use super::{Decoded, MipSettings, TextureKind, DATA_FORMAT};
 use crate::Renderer;
 use rusty_asset::texture_import::{is_linear, Texels};
@@ -166,8 +165,13 @@ impl Renderer {
             true => deep::DEEP_FORMAT,
             false => DATA_FORMAT,
         };
-        let import = &pixels.from.import;
-        let made = self.finish_image(load.map.as_str(), (texture, data_format), import, KIND);
+        let path = load.map.as_str();
+        let made = finish_image(
+            self.uploader(),
+            &self.texture_layout,
+            (path, (texture, data_format)),
+            (&pixels.from.import, KIND),
+        );
         self.install(&load.map, KIND, described(made, KIND, &pixels.from).into());
         Some(true)
     }

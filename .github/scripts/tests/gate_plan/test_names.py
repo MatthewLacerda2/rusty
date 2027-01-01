@@ -93,6 +93,38 @@ class Across(unittest.TestCase):
             self.assertIn("from other crates", today(path).smoke)
 
 
+class Aliased(unittest.TestCase):
+    """A module a second crate names again as its own (`pub use rusty_a::live::wake`)."""
+
+    SOURCE = "pub fn take() {}"
+
+    def found(self, again: str, user: str, at: str = "crates/b/src/kit/mod.rs") -> bool:
+        other = {"crates/b/src/other.rs": "pub fn take() {}", at: again}
+        return "crates/b/src/user.rs" in gate_names.Names(
+            MEMBERS, {CHANGED: self.SOURCE, "crates/b/src/user.rs": user, **other}).namers(CHANGED)[0]
+
+    def test_a_path_through_the_second_name_is_a_use(self):
+        for again, user in (("pub(crate) use rusty_a::live::wake;", "fn f() { crate::kit::wake::take(); }"),
+                            ("pub use rusty_a::{x, live::{wake, y}};", "use crate::kit::wake::take;"),
+                            ("pub(crate) use rusty_a::live::*;", "use crate::kit::wake;"),
+                            ("pub(crate) use rusty_a::live;", "use crate::kit::live::wake::take;"),
+                            ("pub use rusty_a::live::wake as up;", "use crate::kit::up::take;")):
+            with self.subTest(again=again):
+                self.assertTrue(self.found(again, user))
+
+    def test_another_path_or_a_private_use_is_not(self):
+        for again, user in (("use rusty_a::live::wake;", "use crate::kit::wake::take;"),
+                            ("pub use rusty_a::live::wake;", "use crate::other::take;"),
+                            ("pub use rusty_a::live::sleep;", "use crate::kit::wake::take;")):
+            with self.subTest(again=again):
+                self.assertFalse(self.found(again, user))
+
+    def test_todays_gpu_base_runs_the_renderers_tests_that_go_through_it(self):
+        plan = today("crates/gpu/src/kept.rs")
+        self.assertIn("rusty-gpu", plan.crates)
+        self.assertIn("ui::effects::tests", plan.modules["rusty-render"])  # `crate::gpu::kept::Kept`
+
+
 class Reached(unittest.TestCase):
     def test_a_script_calling_a_function_the_api_registers_is_a_user(self):
         api, user = "crates/script/src/api/graphics/shadows.rs", "tests/graphics.rs"

@@ -113,7 +113,8 @@ fn gpu_an_overlay_cameras_glass_traces_no_ray() {
         scene.world.camera_mut(world).unwrap().culling_mask = mask;
         shown.draw(&mut r, &scene, &camera());
         // The glass is drawn twice under the second, and traced from once.
-        let once = u64::from((SIDE / 2).pow(2));
-        assert_eq!(shown.texels, once * u64::from(traces), "{mask:#x}");
+        let all = u64::from((SIDE / 2).pow(2));
+        let some = (all / 16..all / 3).contains(&shown.texels);
+        assert!(some == traces && (traces || shown.texels == 0), "{mask:#x}");
     }
 }

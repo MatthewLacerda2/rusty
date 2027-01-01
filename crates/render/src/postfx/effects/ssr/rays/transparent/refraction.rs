@@ -1,6 +1,7 @@
 //! *Ray-traced refraction*: the ray that leaves the nearest glass (`postfx/refraction_rays.wgsl`).
 //! It reads no SSR target, so it runs with SSR off.
 
+use super::covered::covered;
 use super::targets::Lane;
 use super::{RayPass, Traced, TransparentRays};
 use crate::draw::batch::DrawBatch;
@@ -11,8 +12,10 @@ use crate::gpu::layout_entries::{sampler_entry, texture_entry, uniform_entry};
 use crate::gpu::ops::CountedDevice as _;
 use crate::gpu::shaders::ShaderRegistry;
 use crate::rays::hardware;
+use crate::scene::RenderObject;
 use crate::timing::GpuPass;
 use crate::{Frustum, RenderView, Renderer};
+use glam::Vec3;
 use rusty_core::settings::quality::{RefractionQuality, MAX_RESOLUTION_DIVISOR};
 use rusty_scene::{Camera, Scene};
 
@@ -94,6 +97,16 @@ pub(crate) struct Glass {
     pub in_view: bool,
 }
 
+fn may_see(o: &RenderObject, camera: &Camera, frustum: &Frustum) -> bool {
+    let drawn = o.shown && rusty_scene::layer_in_mask(o.layer, camera.culling_mask);
+    drawn && reach(o).is_none_or(|(min, max)| frustum.intersects_aabb(min, max))
+}
+
+/// Its shader may move a vertex anywhere.
+fn reach(o: &RenderObject) -> Option<(Vec3, Vec3)> {
+    o.bounds.filter(|_| !o.moving)
+}
+
 impl Renderer {
     pub(crate) fn traced_glass(&self, scene: &Scene, camera: &Camera, aspect: f32) -> Glass {
         let Some(rs) = self.retained.scene(scene.id()) else {
@@ -104,12 +117,7 @@ impl Renderer {
             return Glass::default();
         }
         let frustum = Frustum::from_view_proj(camera.build_view_projection(aspect));
-        let in_view = bending.any(|o| {
-            let drawn = o.shown && rusty_scene::layer_in_mask(o.layer, camera.culling_mask);
-            drawn
-                && o.bounds
-                    .is_none_or(|(min, max)| frustum.intersects_aabb(min, max))
-        });
+        let in_view = bending.any(|o| may_see(o, camera, &frustum));
         Glass {
             held: true,
             in_view,
@@ -118,15 +126,19 @@ impl Renderer {
 
     pub(super) fn bent_ray_inputs(
         &mut self,
-        translucents: &[DrawBatch],
+        ctx: &CameraCtx,
         divisor: Option<u32>,
     ) -> Option<Traced> {
         let divisor = divisor?;
+        let translucents = ctx.solids.draws.transparent.as_slice();
         let bends = |b: &&DrawBatch| b.key.traits.traces_refraction;
         let batches: Vec<DrawBatch> = translucents.iter().filter(bends).cloned().collect();
         if batches.is_empty() {
             return None;
         }
+        let rs = self.retained.scene(ctx.scene.id())?;
+        let seen = rs.bending().filter(|o| may_see(o, ctx.cam, &ctx.frustum));
+        let covers = Some(covered(ctx.view_proj, seen.map(reach))?);
         let (tree, shade) = self.ray_groups(true)?;
         let view = |v| wgpu::BindingResource::TextureView(v);
         let inputs = self.device.counted_bind_group(&wgpu::BindGroupDescriptor {
@@ -139,6 +151,7 @@ impl Renderer {
             ],
         });
         Some(Traced {
+            covers,
             divisor,
             inputs,
             shade,

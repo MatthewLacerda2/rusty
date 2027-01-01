@@ -1,3 +1,4 @@
+use super::covered::{texels, Rect};
 use crate::gpu::bind_entry as entry;
 use crate::gpu::ops::CountedDevice as _;
 use crate::gpu::DEPTH_FORMAT;
@@ -10,17 +11,27 @@ const LAYERS: u32 = 3;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Lane {
     size: (u32, u32),
+    /// All that is drawn or traced of it.
+    rect: Rect,
     first: u32,
 }
 
 impl Lane {
     pub(super) fn texels(self) -> u64 {
-        u64::from(self.size.0) * u64::from(self.size.1)
+        let [_, _, w, h] = self.rect;
+        u64::from(w) * u64::from(h)
+    }
+
+    pub(super) fn within(self, covers: Option<[glam::Vec2; 2]>) -> Self {
+        let rect = covers.map_or(self.rect, |covers| texels(covers, self.size));
+        Self { rect, ..self }
     }
 
     pub(super) fn set_viewport(self, pass: &mut wgpu::RenderPass) {
         let (w, h) = self.size;
         pass.set_viewport(0.0, 0.0, w as f32, h as f32, 0.0, 1.0);
+        let [x, y, w, h] = self.rect;
+        pass.set_scissor_rect(x, y, w, h);
     }
 }
 
@@ -43,7 +54,8 @@ impl Shape {
             let first = shape.layers;
             shape.layers += LAYERS;
             shape.size = (shape.size.0.max(size.0), shape.size.1.max(size.1));
-            Some(Lane { size, first })
+            let rect = [0, 0, size.0, size.1];
+            Some(Lane { size, rect, first })
         });
         (shape, lanes)
     }

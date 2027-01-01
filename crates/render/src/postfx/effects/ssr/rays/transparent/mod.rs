@@ -1,7 +1,8 @@
 //! *Mixed* for the translucents, as HDRP's transparent depth prepass: the nearest one's
-//! surface at the rays' size and rays from it, bound as `t_ssr_rays`. *Ray-traced refraction*
-//! ([`refraction`]) goes the same way, with SSR or without, beside it in the same texture.
+//! surface at the rays' size and rays from it, bound as `t_ssr_rays`. [`refraction`] goes the same
+//! way, with SSR or without, beside it in the same texture.
 
+mod covered;
 pub(crate) mod refraction;
 mod targets;
 
@@ -110,6 +111,7 @@ pub(crate) fn tracing<'a>(
 }
 
 struct Traced {
+    covers: Option<[glam::Vec2; 2]>,
     divisor: u32,
     inputs: wgpu::BindGroup,
     shade: wgpu::BindGroup,
@@ -139,7 +141,7 @@ impl Renderer {
     ) -> Drawn {
         let translucents = ctx.solids.draws.transparent.as_slice();
         let reflected = self.transparent_ray_inputs(view, translucents, asked.reflected);
-        let bent = self.bent_ray_inputs(translucents, asked.bent);
+        let bent = self.bent_ray_inputs(ctx, asked.bent);
         if bent.is_none() {
             view.post_fx.remove_transparent_rays(|g| &mut g.bent);
         }
@@ -167,6 +169,7 @@ impl Renderer {
         }
         if let (Some(traced), Some(lane)) = (&bent, lanes[1]) {
             let reflected = reflected.as_ref().map_or(0, |t| t.divisor);
+            let lane = lane.within(traced.covers);
             self.trace_bent(ctx, view, (&t, lane), (traced, reflected));
             drawn.bent = lane.texels();
         }
@@ -230,6 +233,7 @@ impl Renderer {
         }
         let (tree, shade) = self.ray_groups(movers)?;
         Some(Traced {
+            covers: None,
             divisor: divisor as u32,
             inputs,
             shade,
