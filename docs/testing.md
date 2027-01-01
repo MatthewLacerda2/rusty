@@ -1107,40 +1107,18 @@ side (#2070).
 **Each game has a budget of CPU time, counted in yardsticks** for `game --test` at its
 defaults (`BUDGET` in `tests/gpu/test_games/mod.rs`). The test reaps the `game` child
 itself and reads its user + system time, so a busy machine slows a game's clock but
-not its count. Bare CPU seconds still move with load (a shared SMT core, all-core
-clocks, a contended cache), so the test divides them by a **yardstick**: the median
-CPU time of the engine's own work, 240 ticks of the default scene in a fresh headless
-harness (`tests/yardstick.rs`), which a test thread samples in slices
-for as long as the game runs, meeting the same load in the same window. The first tick,
-which bakes the scene's navmesh, is left out: timed, a faster bake would shrink the unit
-and put an unchanged game over its budget, and a slower one would hide a game's growth. A game's CPU
-is mostly its sim's tick, so a slice of the same code meets load as the game does,
-where a synthetic loop met it far harder. The sampler sleeps 1.5 s between slices of
-about 0.2 s (plus the harness build and that first tick, untimed), so it costs under a fifth
-of one core beside the game. **The yardstick cancels about four fifths of a machine's load, not
-all**: on an 8-core SMT desktop `runner` read 1.15× its yardsticks beside a full-parallel
-cold `cargo build`, where its CPU time rose 1.92×. The bar of 1,000 is one for every game,
-about twice the heaviest, `grove` (`BUDGET`'s comment has its count): a CI runner has read
-1.6× what a container does, so a game needs that room to pass wherever it lands.
-**A game past 75% of its budget passes and warns**, in its test's log and in CI's job summary
-(`warning: <game> used … yardsticks, …% of its budget`, `rusty_test_support::near_budget`):
-make it cheaper in the change that brought it there, before another machine fails an
-unrelated pull request.
-A game over budget fails by name with its CPU time and its yardsticks, so the game
-whose defaults grew is the one made cheaper. Wall time is only a hang guard: a game
-still running after `HANG` (450 s) is killed and fails as hung. CPU time counts every
-thread, so a game that renders on lavapipe can use more CPU than wall time. Longer
-runs go behind a `--param`.
-
-**Re-measuring the budget:** every test game's test prints its line in each log, passing
-too (`<game>: game --test used … s of CPU … N yardsticks of … s (… slices …)`), so
-`cargo nextest run --locked --features dev -E 'test(/test_games::/)'` locally, or any
-CI log, gives each game's count. The bar is placed by the heaviest game: about twice its
-highest container count, so that count times the 1.6 a CI runner has read still lands under
-the bar. The warning sits lower, at 75%, because the same code reads that much higher on a
-slower machine: the heaviest game can warn there with nothing changed, which is the cue to
-make it cheaper. It catches a game that grows past it, not every growth: a game at 400 in a
-container can grow by four fifths before it warns there.
+not its count. It divides that by a **yardstick**: the median CPU time of 240 ticks of the
+default scene in a fresh headless harness (`tests/yardstick.rs`), sampled in slices beside
+the game so both meet one load. The first tick, which bakes the navmesh, is left out, so a
+faster bake does not shrink the unit.
+**The budget is a signal.** The yardstick times the sim, so one unchanged game reads over
+twice as much on one runner as on another. A game over its budget passes and warns, in its
+test's log and in CI's job summary (`rusty_test_support::over_budget`); one whose work grew
+is made cheaper. It fails only as a runaway, past `RUNAWAY` (3) times the budget. Wall time
+is a hang guard: a game still running after `HANG` (450 s) is killed and fails as hung. CPU
+time counts every thread, so a game that renders on lavapipe can use more CPU than wall
+time. Longer runs go behind a `--param`. Each test prints its count, passing too:
+`cargo nextest run --locked --features dev -E 'test(/test_games::/)'`, or any CI log.
 
 **Adding a game** is adding its folder and its line in the sorted `games!` list of
 `tests/gpu/test_games/mod.rs`; a folder with no line fails that file's check, naming it:
