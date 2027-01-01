@@ -120,6 +120,22 @@ fn opening(index: usize, baked: bool) -> String {
 
 const WRAPPER: usize = 4;
 
+fn behind(flag: usize) -> String {
+    format!(
+        "fn custom_behind(offset: vec2<f32>) -> vec3<f32> {{
+    if (shader_params.v[{flag}].x == 0.0) {{
+        return vec3<f32>(0.0);
+    }}
+    let at = custom_pixel / vec2<f32>(textureDimensions(t_opaque)) + offset;
+    return textureSampleLevel(t_opaque, s_opaque, saturate(at), 0.0).rgb;
+}}
+fn custom_no_behind(offset: vec2<f32>) -> vec3<f32> {{
+    return vec3<f32>(0.0);
+}}
+"
+    )
+}
+
 /// A bake binds no opaque copy, so a block that reads it is written twice.
 pub fn emit(out: &mut String, instances: &[Instance], layout: &ParamLayout, base: &str) {
     if !any(instances) {
@@ -130,21 +146,7 @@ pub fn emit(out: &mut String, instances: &[Instance], layout: &ParamLayout, base
     let words = imports.flat_map(|line| line.split(|c: char| !c.is_alphanumeric() && c != '_'));
     let imported: BTreeSet<&str> = words.collect();
     if let Some(flag) = layout.behind() {
-        let _ = write!(
-            out,
-            "fn custom_behind(offset: vec2<f32>) -> vec3<f32> {{
-    if (shader_params.v[{}].x == 0.0) {{
-        return vec3<f32>(0.0);
-    }}
-    let at = custom_pixel / vec2<f32>(textureDimensions(t_opaque)) + offset;
-    return textureSampleLevel(t_opaque, s_opaque, saturate(at), 0.0).rgb;
-}}
-fn custom_no_behind(offset: vec2<f32>) -> vec3<f32> {{
-    return vec3<f32>(0.0);
-}}
-",
-            flag.slot
-        );
+        out.push_str(&behind(flag.slot));
     }
     for (index, source) in sources(instances) {
         // `Baked::animated` looks for it as the engine writes it.

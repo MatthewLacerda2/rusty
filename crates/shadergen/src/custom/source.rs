@@ -175,7 +175,7 @@ impl Source {
         let list = self.inside(at + 2, ('(', ')'));
         let returned = self.text_of(list.end + 1..list.end + 8);
         let returns = |t: &&str| returned.starts_with(&format!("->{t}{{"));
-        if !types(4).iter().any(|t| returns(&t)) {
+        if !types(4).iter().any(returns) {
             return wrong(format!("`{ENTRY}` returns no `vec4<f32>`"));
         }
         let taken = self.params_in(list);

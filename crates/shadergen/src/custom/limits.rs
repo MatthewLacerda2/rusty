@@ -53,17 +53,14 @@ pub fn shape(text: &str, tokens: &[Token]) -> Result<(), Fault> {
         if matches!(t.kind, Kind::Sign(';' | ',' | '{' | '}')) {
             run = 0;
         }
-        for (over, what) in [
-            (open.len() > NESTED, "brackets nested deeper than"),
-            (run > RUN, "an expression longer in tokens than"),
-            (declared > DECLARED, "more declarations than"),
-            (else_ifs > ELSE_IFS, "more `else if`s than"),
-        ]
-        .into_iter()
-        .zip([NESTED, RUN, DECLARED, ELSE_IFS])
-        .filter_map(|((over, what), most)| over.then_some((most, what)))
-        {
-            return Err(fault(t.line, format!("{what} {over}")));
+        let over = [
+            (open.len(), NESTED, "brackets nested deeper than"),
+            (run, RUN, "an expression longer in tokens than"),
+            (declared, DECLARED, "more declarations than"),
+            (else_ifs, ELSE_IFS, "more `else if`s than"),
+        ];
+        if let Some((_, most, what)) = over.into_iter().find(|(is, most, _)| is > most) {
+            return Err(fault(t.line, format!("{what} {most}")));
         }
     }
     match (open.is_empty(), tokens.last()) {

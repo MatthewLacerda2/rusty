@@ -270,12 +270,14 @@ pub(crate) fn try_compose(
     source: &str,
     file_path: &str,
     defines: &[&str],
-) -> Result<Module, ComposerError> {
+) -> Result<Module, Box<ComposerError>> {
     let on = |name: &&str| ((*name).to_owned(), ShaderDefValue::Bool(true));
-    composer.make_naga_module(NagaModuleDescriptor {
-        source,
-        file_path,
-        shader_defs: defines.iter().map(on).collect(),
-        ..Default::default()
-    })
+    composer
+        .make_naga_module(NagaModuleDescriptor {
+            source,
+            file_path,
+            shader_defs: defines.iter().map(on).collect(),
+            ..Default::default()
+        })
+        .map_err(Box::new)
 }

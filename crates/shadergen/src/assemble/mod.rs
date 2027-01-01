@@ -63,16 +63,13 @@ fn resolve(recipe: &ShaderRecipe) -> Result<Vec<Instance<'_>>, String> {
         .collect()
 }
 
-fn assemble_surface(
+/// What sits above the base: the blocks' bindings, params and helpers.
+fn additions(
     recipe: &ShaderRecipe,
     resolved: &[Instance],
     layout: &ParamLayout,
     base: &str,
-) -> Result<String, String> {
-    if !base.contains(SURFACE_RETURN) {
-        return Err("surface base shader is missing the expected final-return splice point".into());
-    }
-
+) -> String {
     let mut additions = String::new();
     let _ = writeln!(
         additions,
@@ -93,7 +90,20 @@ fn assemble_surface(
     emit_params(&mut additions, resolved, layout);
     emit_helpers(&mut additions, resolved);
     custom::emit(&mut additions, resolved, layout, base);
+    additions
+}
 
+fn assemble_surface(
+    recipe: &ShaderRecipe,
+    resolved: &[Instance],
+    layout: &ParamLayout,
+    base: &str,
+) -> Result<String, String> {
+    if !base.contains(SURFACE_RETURN) {
+        return Err("surface base shader is missing the expected final-return splice point".into());
+    }
+
+    let additions = additions(recipe, resolved, layout, base);
     let folded = chain(resolved, "lighting_color", layout, Stage::Color);
     let mut new_return = String::from(FACED_IN);
     for fold in reflection_folds(resolved, layout) {
