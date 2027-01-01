@@ -75,31 +75,45 @@ def commit(sha: str, *parents: str) -> dict:
     return {"sha": sha, "parents": [{"sha": p} for p in parents]}
 
 
+def unasked(sha: str) -> bool:
+    raise AssertionError(f"git asked about {sha}")
+
+
 class MergesOnly(unittest.TestCase):
     """`main...head`'s commits: those on the branch, not on `main` (`m*`)."""
 
     def test_the_verdicts_own_head(self):
-        self.assertTrue(standing.merges_only([], 0, "aaaaaaa", "aaaaaaa" + "0" * 33))
+        self.assertTrue(standing.merges_only([], 0, "aaaaaaa", "aaaaaaa" + "0" * 33, unasked))
 
     def test_merges_of_main_after_it(self):
         commits = [commit("a1", "a0"), commit("v", "a1"), commit("x1", "v", "m1"), commit("x2", "x1", "m2")]
-        self.assertTrue(standing.merges_only(commits, 4, "v", "x2"))
+        self.assertTrue(standing.merges_only(commits, 4, "v", "x2", lambda sha: True))
 
     def test_a_commit_of_its_own_after_it(self):
         commits = [commit("v", "a0"), commit("x1", "v", "m1"), commit("fix", "x1")]
-        self.assertFalse(standing.merges_only(commits, 3, "v", "fix"))
+        self.assertIs(standing.merges_only(commits, 3, "v", "fix", unasked), False)
+
+    def test_a_merge_that_carries_a_change_and_one_git_cannot_answer_for(self):
+        commits = [commit("v", "a0"), commit("x1", "v", "m1"), commit("x2", "x1", "m2")]
+        for said, expected in (({"x1": True, "x2": None}, None), ({"x1": False, "x2": None}, False),
+                               ({"x1": None, "x2": False}, False), ({"x1": False, "x2": True}, False)):
+            with self.subTest(said):
+                self.assertIs(standing.merges_only(commits, 3, "v", "x2", said.get), expected)
+
+    def test_a_merge_of_three_parents(self):
+        self.assertIs(standing.merges_only([commit("v", "a0"), commit("x1", "v", "m1", "m2")], 2, "v", "x1", unasked), False)
 
     def test_a_merge_of_another_branch(self):
         commits = [commit("v", "a0"), commit("o", "m1"), commit("x1", "v", "o")]
-        self.assertFalse(standing.merges_only(commits, 3, "v", "x1"))
+        self.assertIs(standing.merges_only(commits, 3, "v", "x1", unasked), False)
 
     def test_a_head_the_branch_no_longer_holds(self):
         commits = [commit("w", "a0"), commit("x1", "w", "m1")]
-        self.assertFalse(standing.merges_only(commits, 2, "v", "x1"))
+        self.assertIs(standing.merges_only(commits, 2, "v", "x1", unasked), False)
 
     def test_a_list_github_cut_short(self):
         commits = [commit("v", "a0"), commit("x1", "v", "m1")]
-        self.assertFalse(standing.merges_only(commits, 300, "v", "x1"))
+        self.assertIs(standing.merges_only(commits, 300, "v", "x1", unasked), False)
 
     def test_a_queue_on_an_unreviewed_head_reads_round(self):
         comments = [record("Verdict: queue on abc1234")]
