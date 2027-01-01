@@ -133,6 +133,7 @@ class Taking(unittest.TestCase):
         with mock.patch.object(update, "on_tip", side_effect=[False, True]), \
             mock.patch.object(update, "main_moved_by_docs", return_value=False), \
             mock.patch.object(pulls, "look", return_value=moved), \
+            mock.patch("ghrest.slug", return_value="o/r"), \
             mock.patch.object(subprocess, "run", return_value=completed(0)) as called, \
             mock.patch.object(time, "sleep"), mock.patch("builtins.print"):
             fresh, _ = dependabot.bot_head(524, SHA, ".", opts)
