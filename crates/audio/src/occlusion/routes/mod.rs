@@ -13,8 +13,8 @@ use ear::Ear;
 pub use heard::{Around, BEND_LOSS, BEND_OCTAVES};
 pub(crate) use voice::VoiceRoute;
 
-/// Whether what never moves is between two places.
-pub type Walls = Box<dyn Fn(Vec3, Vec3) -> bool>;
+/// Whether anything static but an entity's own is between.
+pub type Walls = Box<dyn Fn(Vec3, Vec3, Option<u32>) -> bool>;
 
 /// Metres the listener or a voice moves before what it sees is looked for again.
 const STEP: f32 = 1.0;
@@ -37,6 +37,7 @@ pub struct Routes {
 /// In the World's places.
 pub(crate) struct Muffled<'a> {
     pub at: Vec3,
+    pub entity: Option<u32>,
     pub source: &'a AudioSourceComponent,
     /// Gain through the wall, distance included.
     pub through: f32,
@@ -172,7 +173,7 @@ impl Routes {
     fn join(&mut self) {
         let offset = self.offset;
         if let Some(walls) = &self.walls {
-            let clear = |a: Vec3, b: Vec3| !walls(a - offset, b - offset);
+            let clear = |a: Vec3, b: Vec3| !walls(a - offset, b - offset, None);
             self.net.join(&clear, JOIN_RAYS);
         }
     }

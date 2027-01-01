@@ -1,5 +1,6 @@
 mod glide;
 mod heard;
+mod late;
 mod life;
 
 use std::cell::Cell;
@@ -91,7 +92,7 @@ impl Level {
         let cast = Rc::clone(&rays);
         let mut maestro = AudioMaestro::default();
         maestro.set_occluder(Box::new(move |a, b, _, _| hit(a, b)));
-        maestro.set_walls(Box::new(move |a, b| {
+        maestro.set_walls(Box::new(move |a, b, _| {
             cast.set(cast.get() + 1);
             walls(a, b).is_some()
         }));

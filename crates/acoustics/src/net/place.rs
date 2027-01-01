@@ -1,11 +1,20 @@
 use glam::Vec3;
 
 use super::{Clear, Net, Node};
+use crate::SURFACE_CLEARANCE;
 
 /// Rays spent on a place, the nearest points first.
 const TRIES: usize = 32;
 /// Metres a place may be past a zone's box and still be in it.
 const SLACK: f32 = 0.5;
+
+/// Whether `place` is seen from a point at `at`, which is in the open: a ray from inside a wall
+/// would leave it unseen.
+pub fn sees(at: Vec3, place: Vec3, clear: Clear) -> bool {
+    let way = place - at;
+    let length = way.length();
+    length <= SURFACE_CLEARANCE || clear(at, place - way * (SURFACE_CLEARANCE / length))
+}
 
 impl Net {
     /// Up to `most` of the nearest points with no wall before `place`, among those of the zones
@@ -34,8 +43,7 @@ impl Net {
         near.sort_unstable_by(order);
         near.dedup_by_key(|n| n.1);
         let tried = near.into_iter().take(TRIES);
-        // From the point, which is in the open: a ray from inside a wall would leave it unseen.
-        let seen = tried.filter(|&(_, _, at)| clear(at, place));
+        let seen = tried.filter(|&(_, _, at)| sees(at, place, clear));
         seen.map(|n| n.1).take(most).collect()
     }
 }

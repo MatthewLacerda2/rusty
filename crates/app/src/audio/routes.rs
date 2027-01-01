@@ -14,11 +14,13 @@ pub(crate) fn walls(
     scene: Rc<RefCell<Scene>>,
     physics: Rc<RefCell<Option<PhysicsWorld>>>,
 ) -> Walls {
-    Box::new(move |from, to| {
+    Box::new(move |from, to, ignore| {
         let (Ok(scene), Ok(physics)) = (scene.try_borrow(), physics.try_borrow()) else {
             return false;
         };
-        let hit = |p: &PhysicsWorld| p.segment_hit(from, to, |id| blocks_routes(&scene, id));
+        let skip = super::own(&scene, ignore);
+        let blocks = |id| !skip.contains(&id) && blocks_routes(&scene, id);
+        let hit = |p: &PhysicsWorld| p.segment_hit(from, to, blocks);
         physics.as_ref().and_then(hit).is_some()
     })
 }
@@ -34,27 +36,31 @@ pub(super) fn before_start(world: &World, res: &Resources) {
 pub(super) fn follow(world: &World, res: &Resources) {
     let scene = world.scene.borrow();
     let sets = scene.sound_paths_sets();
-    let loaded: Vec<_> = (sets.iter())
+    let mut loaded: Vec<_> = (sets.iter())
         .filter_map(|(handle, paths)| Some((*handle, paths.as_ref()?)))
         .collect();
     let mut audio = res.audio.borrow_mut();
     let routes = audio.routes_mut();
-    if loaded.is_empty() && routes.is_empty() {
-        return;
-    }
     routes.set_offset(scene.loaded.origin.offset_f32());
     let net = routes.net_mut();
+    // A ray would go through the walls of a scene physics has not taken in yet.
+    let behind = (res.physics.borrow().as_ref()).is_some_and(PhysicsWorld::casts_miss_joined);
+    loaded.retain(|l| !behind || net.has(l.1));
     net.follow(&loaded.iter().map(|l| l.1).collect::<Vec<_>>());
     let world = &scene.world;
     let mut doors = world.ids_with_audio_portal();
-    doors.retain(|&id| world.is_active_in_hierarchy(id));
     doors.sort_unstable();
     net.keep_doors(|id| doors.binary_search(&id).is_ok());
     for &id in &doors {
         if let Some(door) = world.audio_portal(id) {
             let placed = || scene.authored_placement(id);
-            net.set_door(id, door.open, door.center, door.size, placed);
+            // An inactive one shuts nothing, and keeps the place it was first taken at.
+            let open = door.open || !world.is_active_in_hierarchy(id);
+            net.set_door(id, open, door.center, door.size, placed);
         }
+    }
+    if behind {
+        return;
     }
     for id in net.idle_doors() {
         if loaded.iter().any(|l| scene.member_of_handle(id, l.0)) {

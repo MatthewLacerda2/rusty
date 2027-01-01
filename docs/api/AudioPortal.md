@@ -9,8 +9,8 @@ static, or the bake takes it for a wall. Placing a portal asks for no new bake.
 The box is `Center` ± `Size / 2` **local to the entity**: it turns and scales with the
 `Transform`. A fresh one is open, 1.2 × 2.2 × 0.4 m, raised 1 m. Make it fill the doorway and
 reach through the wall. It may ride on the door's own entity: the box is **taken where it
-stands** when Play starts, or on the first tick the entity is there, and does not follow the
-leaf as it swings. `SetCenter` and `SetSize` move it from that place.
+stands** when Play starts, or on the first tick the entity is there, active or not, and does
+not follow the leaf as it swings. `SetCenter` and `SetSize` move it from that place.
 
 The game says when it is shut: nothing reads the leaf's angle. The change is heard over 0.25 s.
 A portal whose entity is inactive or gone shuts nothing; of two in one doorway, either shuts it.

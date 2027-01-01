@@ -25,7 +25,13 @@ pub(crate) struct Started {
     pub mix: VoiceMix,
 }
 
-fn muffled(source: &AudioSourceComponent, at: Vec3, listener: Vec3, occlusion: f32) -> Muffled<'_> {
+fn muffled(
+    source: &AudioSourceComponent,
+    entity: Option<u32>,
+    at: Vec3,
+    listener: Vec3,
+    occlusion: f32,
+) -> Muffled<'_> {
     let rolloff = distance_rolloff(
         at.distance(listener),
         source.initial_distance,
@@ -33,18 +39,26 @@ fn muffled(source: &AudioSourceComponent, at: Vec3, listener: Vec3, occlusion: f
     );
     Muffled {
         at,
+        entity,
         source,
         through: rolloff * effect(occlusion).0,
         occlusion,
     }
 }
 
+type Heard<'a> = (VoiceId, Option<u32>, &'a AudioSourceComponent, Vec3);
+
 fn heard<'a>(
     entities: &'a Map<u32, LiveVoice>,
     shots: &'a BTreeMap<VoiceId, OneShot>,
-) -> impl Iterator<Item = (VoiceId, &'a AudioSourceComponent, Vec3)> {
-    let entities = (entities.values()).map(|live| (live.voice, &live.source, live.position));
-    entities.chain(shots.iter().map(|(&id, s)| (id, &s.source, s.position)))
+) -> impl Iterator<Item = Heard<'a>> {
+    let entities =
+        (entities.iter()).map(|(&id, live)| (live.voice, Some(id), &live.source, live.position));
+    entities.chain(
+        shots
+            .iter()
+            .map(|(&id, s)| (id, None, &s.source, s.position)),
+    )
 }
 
 impl AudioMaestro {
@@ -96,7 +110,7 @@ impl AudioMaestro {
         let occluded = self.cast_voice(source, entity, at);
         let applied = occluded * self.occlusion.settings.strength;
         let ear = self.occlusion.listener;
-        let voice = muffled(source, at, ear, applied);
+        let voice = muffled(source, entity, at, ear, applied);
         let routes = &mut self.occlusion.routes;
         let route = routes.start(ear, &voice);
         let listener = self.env.listener.position;
@@ -188,9 +202,12 @@ impl AudioMaestro {
         let strength = occlusion.settings.strength;
         let voices = &occlusion.voices;
         let heard = heard(&self.entity_voices, &self.oneshots);
-        let muffled = heard.filter_map(|(id, source, at)| {
+        let muffled = heard.filter_map(|(id, entity, source, at)| {
             let v = voices.get(&id).filter(|v| v.value.max(v.target) > 0.0)?;
-            Some((id, muffled(source, at, listener, v.value * strength)))
+            Some((
+                id,
+                muffled(source, entity, at, listener, v.value * strength),
+            ))
         });
         let muffled = match occlusion.routes.is_idle() {
             true => BTreeMap::new(),

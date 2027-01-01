@@ -9,6 +9,8 @@ use crate::occlusion::FADE_SECONDS;
 
 /// Points a voice's routes may end at.
 const ENDS: usize = 4;
+/// Points looked for when a shut door hides some of those.
+const PAST_DOOR: usize = 32;
 /// How much louder another route must be to take over, so two as good never take turns.
 const LOUDER: f32 = 1.1;
 
@@ -21,6 +23,8 @@ pub(crate) struct VoiceRoute {
     loads: u64,
     seen: Vec<Node>,
     sees: Sees,
+    /// Looked for `PAST_DOOR` of them.
+    wide: bool,
     chosen: Option<Stamp>,
     route: Option<Route>,
     was: Option<Heard>,
@@ -39,6 +43,11 @@ impl VoiceRoute {
 
     fn is_near(&self, at: Vec3) -> bool {
         self.at.is_some_and(|was| was.distance(at) < STEP)
+    }
+
+    fn look(&mut self, seen: Vec<Node>, wide: bool) {
+        self.sees = Sees::already(&seen);
+        (self.seen, self.wide) = (seen, wide);
     }
 
     pub fn land(&mut self) {
@@ -89,23 +98,27 @@ impl Routes {
         let (from, to) = (listener + self.offset, voice.at + self.offset);
         if !v.is_near(to) || v.loads != self.net.loads() {
             (v.at, v.loads) = (Some(to), self.net.loads());
-            v.seen = self.seen_from(to, ENDS);
-            v.sees = Sees::already(&v.seen);
+            v.look(self.seen_from(to, ENDS, voice.entity), false);
+        }
+        if !v.wide && v.seen.iter().any(|&end| self.is_shut(to, end)) {
+            v.look(self.seen_from(to, PAST_DOOR, voice.entity), true);
         }
         v.chosen = Some(self.stamp());
         let heard = |r: &Route| Heard::by(r, from, to, voice.source);
         let kept = v.route.as_ref().filter(|r| r.is_open(&self.net));
         let kept = kept.map(|r| r.nodes().to_vec());
-        let kept = kept.filter(|n| self.ear_sees(n[0]) && self.voice_sees(v, n[n.len() - 1]));
-        let kept = kept.and_then(|n| self.tightened(v, n));
+        let kept = kept
+            .filter(|n| self.ear_sees(n[0]) && self.voice_sees(v, n[n.len() - 1], voice.entity));
+        let kept = kept.and_then(|n| self.tightened(v, n, voice.entity));
         let mut best = kept.map(|r| (heard(&r).gain * LOUDER, r));
         let mut ends = v.seen.clone();
-        ends.retain(|&end| self.voice_sees(v, end));
+        ends.retain(|&end| self.voice_sees(v, end, voice.entity));
+        ends.truncate(ENDS);
         for &end in &ends {
             let way = self.ear.search().way_to(end);
             // By way of another of them, it is that one's.
             let way = way.filter(|w| !w[..w.len() - 1].iter().any(|n| ends.contains(n)));
-            let route = way.and_then(|w| self.tightened(v, w));
+            let route = way.and_then(|w| self.tightened(v, w, voice.entity));
             let Some(route) = route.filter(|r| r.is_open(&self.net)) else {
                 continue;
             };
@@ -121,17 +134,22 @@ impl Routes {
         }
     }
 
-    fn tightened(&mut self, v: &mut VoiceRoute, mut nodes: Vec<Node>) -> Option<Route> {
+    fn tightened(
+        &mut self,
+        v: &mut VoiceRoute,
+        mut nodes: Vec<Node>,
+        of: Option<u32>,
+    ) -> Option<Route> {
         cut_start(&mut nodes, |n| self.ear_sees(n));
-        cut_end(&mut nodes, |n| self.voice_sees(v, n));
+        cut_end(&mut nodes, |n| self.voice_sees(v, n, of));
         Route::new(&self.net, nodes)
     }
 
-    fn voice_sees(&self, v: &mut VoiceRoute, node: Node) -> bool {
+    fn voice_sees(&self, v: &mut VoiceRoute, node: Node, of: Option<u32>) -> bool {
         let Some(at) = v.at else {
             return false;
         };
-        v.sees.look(node, || self.is_clear(at, node)) && !self.is_shut(at, node)
+        v.sees.look(node, || self.is_clear(at, node, of)) && !self.is_shut(at, node)
     }
 
     /// Moves the cutoff's lead towards the louder of wall and route.

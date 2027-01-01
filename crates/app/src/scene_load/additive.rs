@@ -22,6 +22,9 @@ pub(super) fn activate(
         join_additive(&mut world.scene.borrow_mut(), base, prepared)
     });
     world.scene.borrow_mut().join_shifted(&joined.roots);
+    if let Some(physics) = res.physics.borrow_mut().as_mut() {
+        physics.note_joined();
+    }
     let mut console = res.console.borrow_mut();
     if joined.disagrees {
         console.warn(format!(

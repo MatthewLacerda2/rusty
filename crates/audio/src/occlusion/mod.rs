@@ -8,6 +8,7 @@ use glam::Vec3;
 use super::backend::VoiceId;
 use super::mixer::settings::LOW_PASS_OFF;
 use routes::{Around, Muffled};
+pub use rusty_acoustics::SURFACE_CLEARANCE;
 use rusty_components::AudioSourceComponent;
 
 /// Metres to what first blocks `from → to`, past entity `ignore`, its ancestors and
@@ -22,8 +23,6 @@ pub const OCCLUDED_CUTOFF: f32 = 800.0;
 pub const FADE_SECONDS: f32 = 0.25;
 /// Metres to each side ray's target.
 pub const SOURCE_SPREAD: f32 = 0.5;
-/// Metres rays stop short: an impact lies on the face it struck.
-pub const SURFACE_CLEARANCE: f32 = 0.03;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct OcclusionSettings {
@@ -138,6 +137,7 @@ impl Occlusion {
         let route = self.routes.route(id)?;
         let voice = Muffled {
             at,
+            entity: None,
             source,
             through: 0.0,
             occlusion: self.applied(id),

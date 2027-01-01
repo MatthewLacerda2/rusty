@@ -73,3 +73,19 @@ fn every_point_is_reached_by_as_short_a_way_as_the_plain_search_finds() {
     let reached: usize = (1..40).map(as_short).sum();
     assert!(reached > 150, "{reached}");
 }
+
+#[test]
+fn a_search_cut_short_by_a_scene_that_came_never_holds() {
+    let (here, next) = (rooms(0.0, &[&[2.0], &[8.0]]), rooms(60.0, &[]));
+    let mut net = net(&[&here]);
+    let from = Vec3::new(1.0, 1.0, 1.0);
+    let seen = net.seen_from(from, 1, &walled(DOORS));
+    let mut search = Search::default();
+    search.begin(&net, from, &seen, 1000.0);
+    assert!(!search.go_on(&net, 1));
+    net.follow(&[&here, &next]);
+    assert!(search.is_cut(&net) && search.go_on(&net, 1));
+    assert!(!search.holds(&net), "it never saw the far rooms");
+    search.begin(&net, from, &seen, 1000.0);
+    assert!(search.go_on(&net, usize::MAX) && search.holds(&net));
+}

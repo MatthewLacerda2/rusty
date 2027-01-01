@@ -113,7 +113,8 @@ impl Net {
 
     /// The doors no link crosses, each told once, when the scenes are joined.
     pub fn idle_doors(&mut self) -> Vec<u32> {
-        if !self.queue.is_done() || self.doors.values().all(|d| d.judged) {
+        if self.pieces.is_empty() || !self.queue.is_done() || self.doors.values().all(|d| d.judged)
+        {
             return Vec::new();
         }
         let over = |d: &Door| !d.crossed.is_empty() || self.joined().any(|(a, b)| d.crosses(a, b));

@@ -250,9 +250,12 @@ voice in clear sight, and every voice of a scene with no paths, sounds as it doe
   cutoff that of the louder. So a thin wall beside you is heard from the wall, and a far door
   from the door. Doppler and the reverb send are unchanged.
 - **No jumps:** a new route, a lost one and a door take 0.25 s to be heard. A voice is right
-  from its first sample.
+  from its first sample, but for one that starts before physics holds the walls about it: one a
+  script plays in a `Start` as Play begins, and a `play_on_start` source of a scene loaded
+  `"Additive"`, on the tick it joins. Those take the 0.25 s too.
 - **No route** for a listener or a voice inside a wall, above the baked air or outside every
-  zone: the wall's muffle alone.
+  zone: the wall's muffle alone. A source's own collider, and its parents', hides nothing, as
+  for [occlusion](#occlusion), and a sound on a wall's face is heard on that side of it.
 - **Static objects only.** A crate or a character muffles what it stands before and never
   closes a route. A static wall removed in play opens none until the next bake.
 - **Cost:** one search serves every voice. It is made again when the listener has moved a
@@ -260,9 +263,9 @@ voice in clear sight, and every voice of a scene with no paths, sounds as it doe
   large level it is made over several ticks, the last one serving until it is done, and at most
   three voices a tick choose their route again, so a route can change some ticks late.
 - **Several loaded scenes:** where the zones of two touch, rays join them, eight a tick from
-  when the second one loads, so a route across the border can take a moment to be found. Two
-  zones are joined only where a point of one sees a point of the other. There is no route
-  through a scene that is not loaded.
+  the tick after the second one loads, once physics holds its walls, so a route across the
+  border can take a moment to be found. Two zones are joined only where a point of one sees a
+  point of the other. There is no route through a scene that is not loaded.
 
 `Audio.GetSpatial` gives the route's length and share, and `Debug.DrawSoundPaths()` draws the
 live routes in yellow.

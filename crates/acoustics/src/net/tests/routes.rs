@@ -68,7 +68,7 @@ fn a_place_in_a_wall_or_outside_every_zone_sees_nothing() {
     assert!(net.seen_from(inside - Vec3::Z * 30.0, 8, &clear).is_empty());
     // A ray that starts in a solid looks past it, as the physics' does.
     let held = Vec3::new(3.0, 1.0, 3.0);
-    let solid = |from: Vec3, to: Vec3| !(to == held && from != held);
+    let solid = |from: Vec3, to: Vec3| !(to.distance(held) < 0.2 && from != held);
     assert!(net.seen_from(held, 8, &solid).is_empty());
 }
 
@@ -90,4 +90,17 @@ fn the_points_either_place_sees_past_are_dropped() {
     assert_eq!(cut(&[gate], &[]), way[1..]);
     assert_eq!(cut(&[], &[gate]), way[..2]);
     assert_eq!(cut(&way, &way), [way[2]], "one is always left");
+}
+
+#[test]
+fn a_sound_lying_on_a_face_is_seen_from_its_side_however_it_rounds() {
+    let level = rooms(0.0, &[]);
+    let net = net(&[&level]);
+    let floor = |a: Vec3, b: Vec3| a.y > 0.0 && b.y > 0.0;
+    for y in [-1.0e-4, 0.0, 1.0e-4] {
+        let seen = net.seen_from(Vec3::new(3.0, y, 4.0), 4, &floor);
+        assert_eq!(seen.len(), 1, "{y}");
+    }
+    let under = net.seen_from(Vec3::new(3.0, -0.3, 4.0), 4, &floor);
+    assert!(under.is_empty(), "inside the floor");
 }

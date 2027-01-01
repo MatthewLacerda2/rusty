@@ -42,7 +42,7 @@ fn paths() -> SoundPaths {
     }
 }
 
-fn scene(door_open: bool) -> (Scene, u32) {
+pub(super) fn scene(door_open: bool) -> (Scene, u32) {
     let mut scene = Scene::new();
     let wall = scene.add_entity("Wall".to_string());
     scene.world.set_static(wall, true);
@@ -79,7 +79,7 @@ fn scene(door_open: bool) -> (Scene, u32) {
     (scene, door)
 }
 
-fn playing(scene: Scene) -> GameWorld {
+pub(super) fn playing(scene: Scene) -> GameWorld {
     let scene = std::rc::Rc::new(std::cell::RefCell::new(scene));
     let nav = rusty_navigation::NavigationGraph::new(-1.0, 1.0, -1.0, 1.0, 1.0);
     let nav = std::rc::Rc::new(std::cell::RefCell::new(nav));
@@ -88,7 +88,7 @@ fn playing(scene: Scene) -> GameWorld {
     world
 }
 
-fn routes(world: &GameWorld) -> usize {
+pub(super) fn routes(world: &GameWorld) -> usize {
     world.resources.audio.borrow().live_routes().len()
 }
 
@@ -101,15 +101,42 @@ fn a_source_that_plays_on_start_has_its_route_from_the_first_tick() {
     assert!(mix.gain > 0.35 + 0.1, "the wall's and the route's: {mix:?}");
 }
 
-#[test]
-fn a_portal_shuts_the_route_until_its_entity_is_inactive() {
-    let (scene, door) = scene(false);
+/// How many routes are heard after the first tick.
+fn routed(scene: Scene) -> usize {
     let mut world = playing(scene);
-    for (active, routed) in [(true, 0), (false, 1), (true, 0)] {
-        world.scene().borrow_mut().world.set_active(door, active);
-        for _ in 0..3 {
-            world.tick(1.0 / 60.0);
+    world.tick(1.0 / 60.0);
+    routes(&world)
+}
+
+#[test]
+fn a_static_prop_with_a_collider_of_its_own_is_heard_along_its_route() {
+    let collider = ColliderComponent {
+        shape: ColliderShape::Box { size: Vec3::ONE },
+        ..rusty_edit::authoring::default_collider()
+    };
+    for on_parent in [false, true] {
+        let (mut scene, _) = scene(true);
+        let radio = scene.find_entity_by_name("Radio").unwrap();
+        let mut body = radio;
+        if on_parent {
+            body = scene.add_entity("Body".to_string());
+            scene.world.transform_mut(body).unwrap().position = Vec3::new(15.0, 1.0, 5.0);
+            scene.world.transform_mut(radio).unwrap().position = Vec3::ZERO;
+            scene.set_parent(radio, Some(body)).unwrap();
         }
-        assert_eq!(routes(&world), routed, "portal active: {active}");
+        scene.world.set_static(body, true);
+        scene.world.set_collider(body, Some(collider.clone()));
+        assert_eq!(routed(scene), 1, "on its parent: {on_parent}");
+    }
+}
+
+#[test]
+fn a_sound_on_a_static_face_is_heard_along_its_route() {
+    for off in [-1.0e-4, 0.0, 1.0e-4] {
+        let (mut scene, _) = scene(true);
+        let radio = scene.find_entity_by_name("Radio").unwrap();
+        let face = Vec3::new(10.2 + off, 1.0, 6.0);
+        scene.world.transform_mut(radio).unwrap().position = face;
+        assert_eq!(routed(scene), 1, "{off} off the wall's far face");
     }
 }

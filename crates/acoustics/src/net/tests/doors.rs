@@ -124,3 +124,12 @@ fn a_scene_that_comes_while_a_door_is_shut_has_its_links_shut_too() {
     across(&mut net, true);
     assert!(way(&net, FROM, to, &clear).is_some());
 }
+
+#[test]
+fn a_door_is_judged_only_once_there_are_paths() {
+    let mut net = Net::default();
+    door(&mut net, 1, true, Vec3::new(5.0, 1.0, 9.5));
+    assert!(net.idle_doors().is_empty(), "nothing to be over yet");
+    net.follow(&[&rooms(0.0, &[&[5.0]])]);
+    assert_eq!(net.idle_doors(), [1]);
+}

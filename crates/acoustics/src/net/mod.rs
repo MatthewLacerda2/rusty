@@ -19,6 +19,7 @@ use joins::{Join, Queue};
 use piece::Piece;
 
 pub use doors::DoorBox;
+pub use place::sees;
 pub use route::{cut_end, cut_start, Route, Travelled};
 pub use search::Search;
 
@@ -59,6 +60,10 @@ impl Net {
         self.loads
     }
 
+    pub fn has(&self, paths: &Arc<SoundPaths>) -> bool {
+        self.pieces.iter().any(|p| Arc::ptr_eq(&p.paths, paths))
+    }
+
     /// Takes the scenes now loaded: one already here is left alone.
     pub fn follow(&mut self, loaded: &[&Arc<SoundPaths>]) {
         let gone: Vec<u32> = (self.pieces.iter())
@@ -69,7 +74,7 @@ impl Net {
             self.drop_pieces(&gone);
         }
         for &paths in loaded {
-            if !self.pieces.iter().any(|p| Arc::ptr_eq(&p.paths, paths)) {
+            if !self.has(paths) {
                 self.add(Arc::clone(paths));
             }
         }

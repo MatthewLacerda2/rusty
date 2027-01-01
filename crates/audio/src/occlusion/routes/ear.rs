@@ -1,5 +1,5 @@
 use glam::Vec3;
-use rusty_acoustics::net::{Node, Search};
+use rusty_acoustics::net::{self, Node, Search};
 
 use super::{Routes, Sees, STEP};
 
@@ -45,7 +45,8 @@ impl Routes {
     pub(super) fn listen(&mut self, listener: Vec3, reach: f32) {
         let here = listener + self.offset;
         self.look(here);
-        if self.ear.making.is_none() {
+        if self.ear.making.is_none() || self.ear.next.is_cut(&self.net) {
+            self.ear.making = None;
             self.begin(here, reach);
         }
         self.go_on(WORK);
@@ -57,6 +58,7 @@ impl Routes {
         self.look(here);
         let ear = &self.ear;
         let near = ear.searches > 0 && ear.from.distance(here) < BEHIND;
+        let near = near && !ear.search.began_nowhere();
         if !near || ear.search.reach() < reach || !ear.search.holds(&self.net) {
             self.begin(here, reach);
             self.go_on(usize::MAX);
@@ -66,7 +68,7 @@ impl Routes {
     fn look(&mut self, here: Vec3) {
         let stays = self.ear.at.is_some_and(|at| at.distance(here) < STEP);
         if !stays || self.ear.loads != self.net.loads() {
-            let seen = self.seen_from(here, STARTS);
+            let seen = self.seen_from(here, STARTS, None);
             let ear = &mut self.ear;
             (ear.at, ear.loads, ear.moved) = (Some(here), self.net.loads(), true);
             ear.sees = Sees::already(&seen);
@@ -106,22 +108,25 @@ impl Routes {
             return false;
         };
         let mut sees = std::mem::take(&mut self.ear.sees);
-        let clear = sees.look(node, || self.is_clear(from, node));
+        let clear = sees.look(node, || self.is_clear(from, node, None));
         self.ear.sees = sees;
         clear && !self.is_shut(from, node)
     }
 
-    pub(super) fn seen_from(&self, place: Vec3, most: usize) -> Vec<Node> {
+    pub(super) fn seen_from(&self, place: Vec3, most: usize, of: Option<u32>) -> Vec<Node> {
         let Some(walls) = &self.walls else {
             return Vec::new();
         };
-        let clear = |a: Vec3, b: Vec3| !walls(a - self.offset, b - self.offset);
+        let clear = |a: Vec3, b: Vec3| !walls(a - self.offset, b - self.offset, of);
         self.net.seen_from(place, most, &clear)
     }
 
-    pub(super) fn is_clear(&self, place: Vec3, node: Node) -> bool {
+    pub(super) fn is_clear(&self, place: Vec3, node: Node, of: Option<u32>) -> bool {
         let at = self.net.at(node).zip(self.walls.as_ref());
-        at.is_some_and(|(at, walls)| !walls(at - self.offset, place - self.offset))
+        at.is_some_and(|(at, walls)| {
+            let clear = |a: Vec3, b: Vec3| !walls(a - self.offset, b - self.offset, of);
+            net::sees(at, place, &clear)
+        })
     }
 
     pub(super) fn is_shut(&self, place: Vec3, node: Node) -> bool {

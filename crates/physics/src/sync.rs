@@ -11,6 +11,7 @@ use rusty_scene::Scene;
 
 impl PhysicsWorld {
     pub(super) fn sync_to_rapier(&mut self, scene: &mut Scene) -> Owners {
+        self.tracked.behind = false;
         let stepped = std::mem::take(&mut self.tracked.stepped);
         let (named, reshaped) = match self.read_changes(scene) {
             None => {

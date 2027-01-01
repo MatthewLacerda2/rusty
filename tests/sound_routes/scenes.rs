@@ -106,3 +106,23 @@ fn a_world_shifted_far_hears_the_same() {
     }
     assert!(shifted[3] > 0.5);
 }
+
+#[test]
+fn a_piece_that_joins_is_never_heard_through_its_own_outer_wall() {
+    let s = Session::new("").unwrap();
+    s.eval(&rooms(11.0, "Inside")).unwrap();
+    let building = save(&s, "building");
+    // The street has no wall on the building's side: that one is in the building's scene.
+    let street = rooms(0.0, "Radio").replace("box(10.25, 1.5, 3, 0.5, 3, 7)", "");
+    let mut s = play(&(street + CAMERA), "street");
+    s.eval("Transform.SetPosition(Scene.FindEntityByName('Camera'), 9, 1.5, 3)")
+        .unwrap();
+    step(&mut s, 1);
+    s.command(&format!("Scene.Load('{building}', 'Additive')"))
+        .unwrap();
+    for _ in 0..40 {
+        step(&mut s, 1);
+        let [gain, _, metres, share] = heard(&s, "Inside");
+        assert_eq!((metres, share), (0.0, 0.0), "gain {gain}");
+    }
+}

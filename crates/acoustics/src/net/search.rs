@@ -22,6 +22,7 @@ pub struct Search {
     lands: Vec<Land>,
     heap: Heap,
     loads: u64,
+    cut: bool,
 }
 
 #[derive(Default)]
@@ -81,6 +82,7 @@ impl Search {
     /// Whether nothing it went through has changed since.
     pub fn holds(&self, net: &Net) -> bool {
         self.heap.is_empty()
+            && !self.cut
             && self.lands.iter().all(|land| {
                 let mut reached = (0..land.zones.len()).filter(|&z| land.zones[z]).peekable();
                 reached.peek().is_none()
@@ -90,10 +92,18 @@ impl Search {
             })
     }
 
+    pub fn began_nowhere(&self) -> bool {
+        !self.lands.iter().any(|land| land.zones.contains(&true))
+    }
+
+    pub fn is_cut(&self, net: &Net) -> bool {
+        self.loads != net.loads
+    }
+
     /// From `place`, which sees `seen`; `go_on` then does it.
     pub fn begin(&mut self, net: &Net, place: Vec3, seen: &[Node], reach: f32) {
         (self.clock, self.loads) = (net.clock, net.loads);
-        self.reach = reach;
+        (self.reach, self.cut) = (reach, false);
         self.lands.resize_with(net.pieces.len(), Land::default);
         for (land, piece) in self.lands.iter_mut().zip(&net.pieces) {
             land.clear(piece);
@@ -107,10 +117,11 @@ impl Search {
     }
 
     /// Does about `work`, a link looked along being 1; whether it is done. A scene that came or
-    /// went since it began ends it early.
+    /// went since ends it early, never to hold.
     pub fn go_on(&mut self, net: &Net, mut work: usize) -> bool {
-        if self.loads != net.loads {
+        if !self.heap.is_empty() && self.is_cut(net) {
             self.heap.clear();
+            self.cut = true;
         }
         while let Some(Reverse(open)) = self.heap.pop() {
             let stands = open.length <= self.lands[open.slot].length[open.at as usize];

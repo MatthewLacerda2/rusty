@@ -79,7 +79,7 @@ pub(super) fn way(
 ) -> Option<Route> {
     let sees = |place: Vec3, n: Node| {
         let at = net.at(n);
-        at.is_some_and(|at| clear(at, place) && !net.is_shut_between(at, place))
+        at.is_some_and(|at| super::sees(at, place, clear) && !net.is_shut_between(at, place))
     };
     let seen = |place: Vec3, most| {
         let mut seen = net.seen_from(place, most, clear);
