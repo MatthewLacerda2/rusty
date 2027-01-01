@@ -9,7 +9,7 @@ from unittest import mock
 
 import ci_wait
 from tests.ready_gate.test_ci import PATHS, evidence, planned_ci
-from tests.verdict.fixtures import READY, SHA, built, drafted, gates_running, job
+from tests.verdict.fixtures import READY, SHA, built, gates_running, job
 
 PULL = {**READY, "isDraft": True, "files": [{"path": p} for p in PATHS]}
 GREEN = evidence(planned_ci(), built("lint"))
@@ -17,8 +17,9 @@ LIVE = evidence(gates_running(), built("lint"), status="in_progress", conclusion
 
 
 def drafts() -> tuple[list[dict], dict]:
-    runs, jobs = evidence(drafted("ci"), drafted("lint"), status="in_progress", conclusion=None)
-    return [{**r, "event": "pull_request"} for r in runs], jobs
+    """A draft's own runs, still going: they will build nothing."""
+    runs, jobs = evidence([job("changes", None)], [job("changes", None)])
+    return [{**r, "event": "pull_request", "status": "in_progress", "conclusion": None} for r in runs], jobs
 
 
 class Wait(unittest.TestCase):

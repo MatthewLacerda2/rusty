@@ -86,9 +86,13 @@ class Dealt(unittest.TestCase):
         self.assertIsNone(run_tests.repo_path(run_tests.ROOT / "target/x"))
         self.assertIsNone(run_tests.repo_path("/tmp/x"))
 
-    def test_a_suite_with_no_test_is_red(self):
-        with mock.patch.object(run_tests, "modules", return_value=[]):
-            self.assertFalse(run_tests.report(run_tests.run([]), TESTS)[1])
+    def test_a_suite_with_no_test_is_red_beside_green_ones(self):
+        empty = gate_scripts.SUITES[1]
+        with mock.patch.object(run_tests, "modules", lambda suite: [] if suite == empty else ["tests.test_a"]), \
+                mock.patch.object(run_tests, "drive", lambda suite, todo, results: results.append(ran())):
+            said, green = run_tests.report(run_tests.run([]), TESTS)
+        self.assertFalse(green)
+        self.assertIn(f"{empty}: no test found", "\n".join(said))
 
 
 if __name__ == "__main__":
