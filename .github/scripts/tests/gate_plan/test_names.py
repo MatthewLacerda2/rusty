@@ -162,7 +162,7 @@ class Left(unittest.TestCase):
                 self.assertIn("ui", today(path).modules["rusty-render"])
 
     def test_todays_rays_run_the_tests_they_left_in_the_renderer(self):
-        for path in ("crates/rays/src/hardware/worn.rs", "crates/rays/src/moving.rs", "crates/rays/src/gpu/place.rs", "engine/shaders/rt/probe.wgsl"):
+        for path in ("crates/rays/src/hardware/worn.rs", "crates/rays/src/tree/moving.rs", "crates/rays/src/gpu/place.rs", "engine/shaders/rt/probe.wgsl"):
             with self.subTest(path=path):
                 self.assertTrue([m for m in today(path).modules["rusty-render"] if m.startswith("rays")])
 
