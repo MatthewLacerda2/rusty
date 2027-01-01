@@ -585,7 +585,7 @@ Each `<entity>` (also what `Debug.SnapshotEntity(id)` returns):
                  "shape": { "kind": "Box", "size": [x,y,z] },   // or Capsule: radius, height, axis
                  "material": { "friction": 0.5, "bounciness": 0.0,   // what the solver uses:
                                "friction_combine": "Average", "bounce_combine": "Average",
-                               "sound_absorption": 0.25 },
+                               "sound_absorption": 0.25, "sound_blocking": 1.0 },
                  "material_asset": null },  // or "assets/materials/wood.physmat" (#1878),
                                             // whose values `material` then shows
   "rigidbody": { "active": true, "is_kinematic": false, "mass": .., "velocity": [x,y,z],

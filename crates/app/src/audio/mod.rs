@@ -9,9 +9,9 @@ use super::resources::Resources;
 use super::stage::Stage;
 use super::world::World;
 use glam::Vec3;
-use rusty_audio::Occluder;
+use rusty_audio::{Occluder, Solid};
 use rusty_physics::{is_hittable, PhysicsWorld};
-use rusty_scene::{game_camera_from_scene, layer_in_mask, Scene};
+use rusty_scene::{game_camera_from_scene, layer_in_mask, physics_material, Scene};
 
 pub(super) fn register(app: &mut App) {
     // `Startup` follows the scripts' `Start`, which may have changed a source's flags.
@@ -91,15 +91,31 @@ pub(super) fn occluder(
 ) -> Occluder {
     Box::new(move |from, to, ignore, mask| {
         let (Ok(scene), Ok(physics)) = (scene.try_borrow(), physics.try_borrow()) else {
-            return None;
+            return Vec::new();
         };
-        let physics = physics.as_ref()?;
+        let Some(physics) = physics.as_ref() else {
+            return Vec::new();
+        };
         let skip = own(&scene, ignore);
-        physics.segment_hit(from, to, |id| {
+        let accept = |id| {
             !skip.contains(&id)
                 && is_hittable(&scene, id)
                 && layer_in_mask(scene.world.layer(id), mask)
-        })
+        };
+        let mut solids = Vec::new();
+        physics.solids_between(from, to, accept, |s| {
+            let collider = scene.world.collider(s.id);
+            let blocking = collider.map_or(0.0, |c| physics_material::effective(&c).sound_blocking);
+            if blocking > 0.0 {
+                solids.push(Solid {
+                    enter: s.enter,
+                    exit: s.exit,
+                    slant: s.slant,
+                    blocking,
+                });
+            }
+        });
+        solids
     })
 }
 
@@ -183,3 +199,7 @@ mod audio_doppler_tests;
 #[cfg(test)]
 #[path = "rooms_tests.rs"]
 mod audio_rooms_tests;
+
+#[cfg(test)]
+#[path = "walls_tests.rs"]
+mod audio_walls_tests;

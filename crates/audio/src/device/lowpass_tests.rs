@@ -3,7 +3,7 @@ use std::f32::consts::TAU;
 use crate::backend::{AudioBackend, PlayParams, VoiceId, VoiceMix};
 use crate::device::backend::backend_tests::{flat, rig};
 use crate::device::capture::RATE;
-use crate::occlusion::effect;
+use crate::occlusion::{Muffle, WALL_LOSS};
 
 /// `frames` of a `hz` sine at amplitude 0.5.
 fn sine(hz: f32, frames: usize) -> Vec<f32> {
@@ -11,13 +11,13 @@ fn sine(hz: f32, frames: usize) -> Vec<f32> {
     (0..frames).map(|i| 0.5 * (w * i as f32).sin()).collect()
 }
 
-fn peak(hz: f32, factor: f32) -> (f32, Vec<(f32, f32)>) {
+fn peak(hz: f32, loss: f32) -> (f32, Vec<(f32, f32)>) {
     let tone = sine(hz, RATE as usize);
     let mut b = rig(&tone);
-    let (gain, low_pass) = effect(factor);
+    let muffle = Muffle::by(loss);
     let mix = VoiceMix {
-        gain,
-        low_pass,
+        gain: muffle.gain(),
+        low_pass: muffle.cutoff(),
         ..VoiceMix::FLAT
     };
     let params = PlayParams {
@@ -40,9 +40,9 @@ fn an_unoccluded_voice_is_bit_identical_to_its_clip() {
 }
 
 #[test]
-fn full_occlusion_muffles_the_highs_and_keeps_the_lows() {
-    let (high, _) = peak(8_000.0, 1.0);
-    let (low, _) = peak(100.0, 1.0);
+fn a_wall_muffles_the_highs_and_keeps_the_lows() {
+    let (high, _) = peak(8_000.0, WALL_LOSS);
+    let (low, _) = peak(100.0, WALL_LOSS);
     assert!(high < 0.01, "8 kHz through the wall: {high}");
     assert!(
         low > 0.5 * 0.35 * 0.9,

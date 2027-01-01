@@ -16,14 +16,18 @@ pub fn to_json(material: &PhysicsMaterial) -> String {
 }
 
 pub(super) fn sanitized(m: PhysicsMaterial) -> Result<PhysicsMaterial, String> {
-    let numbers = [m.friction, m.bounciness, m.sound_absorption];
+    let sound = [m.sound_absorption, m.sound_blocking];
+    let numbers = [[m.friction, m.bounciness], sound].concat();
     if !numbers.iter().all(|v| v.is_finite()) {
-        return Err("friction, bounciness and sound_absorption must be finite".into());
+        return Err(
+            "friction, bounciness, sound_absorption and sound_blocking must be finite".into(),
+        );
     }
     Ok(PhysicsMaterial {
         friction_combine: m.friction_combine,
         bounce_combine: m.bounce_combine,
         sound_absorption: m.sound_absorption.clamp(0.0, 1.0),
+        sound_blocking: m.sound_blocking.clamp(0.0, 1.0),
         ..PhysicsMaterial::new(m.friction, m.bounciness)
     })
 }

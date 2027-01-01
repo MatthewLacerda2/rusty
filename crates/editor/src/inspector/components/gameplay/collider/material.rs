@@ -179,6 +179,15 @@ fn draw_values(ui: &mut egui::Ui, mut m: PhysicsMaterial) -> Option<PhysicsMater
             ui.add(value.speed(0.01).ranged(0.0..=1.0)).changed()
         })
         .inner;
+    changed |= ui
+        .horizontal(|ui| {
+            ui.label("Sound Blocking:").on_hover_text(
+                "Of a sound behind it that it holds back: concrete 1, wood 0.5, glass 0.25",
+            );
+            let value = egui::DragValue::new(&mut m.sound_blocking);
+            ui.add(value.speed(0.01).ranged(0.0..=1.0)).changed()
+        })
+        .inner;
     changed |= combine_combo(ui, "Friction Combine", &mut m.friction_combine);
     changed |= combine_combo(ui, "Bounce Combine", &mut m.bounce_combine);
     changed.then_some(m)

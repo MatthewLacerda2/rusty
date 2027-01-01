@@ -8,7 +8,12 @@ use rusty_audio::{AudioMaestro, OcclusionSettings};
 use rusty_edit::authoring::audio::source as audio_ops;
 use rusty_scene::Scene;
 
-const KEYS: [&str; 3] = ["strength", "layer_mask", "voices_per_tick"];
+const KEYS: [&str; 4] = [
+    "strength",
+    "layer_mask",
+    "voices_per_tick",
+    "loss_per_metre",
+];
 
 fn patched(mut settings: OcclusionSettings, patch: &Table) -> mlua::Result<OcclusionSettings> {
     for pair in patch.clone().pairs::<String, Value>() {
@@ -28,6 +33,10 @@ fn patched(mut settings: OcclusionSettings, patch: &Table) -> mlua::Result<Occlu
                 v => settings.layer_mask = number(v)? as u32,
             },
             "voices_per_tick" => settings.voices_per_tick = number(value)? as u32,
+            "loss_per_metre" => match number(value)? as f32 {
+                v if v.is_finite() => settings.loss_per_metre = v,
+                _ => return Err(err(format!("occlusion '{key}' must be finite"))),
+            },
             _ => {
                 let valid = KEYS.join(", ");
                 return Err(err(format!("unknown occlusion setting '{key}' ({valid})")));
@@ -62,6 +71,7 @@ pub(super) fn register_occlusion(
             t.set("strength", s.strength)?;
             t.set("layer_mask", s.layer_mask)?;
             t.set("voices_per_tick", s.voices_per_tick)?;
+            t.set("loss_per_metre", s.loss_per_metre)?;
             Ok(t)
         }),
     )?;
