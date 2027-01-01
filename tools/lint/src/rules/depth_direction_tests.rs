@@ -27,7 +27,7 @@ fn a_hand_spelled_compare_clear_or_projection_is_flagged() {
 #[test]
 fn the_helpers_colour_clears_tests_and_comments_pass() {
     let src = "let c = wgpu::CompareFunction::Less;\nlet l = wgpu::LoadOp::Clear(0.0);\n";
-    assert!(check_file("crates/render/src/gpu/mod.rs", src).is_empty());
+    assert!(check_file("crates/gpu/src/depth.rs", src).is_empty());
     assert!(check_file(
         "crates/scene/src/camera/depth.rs",
         "directx::perspective(f, a, z, n)\n"

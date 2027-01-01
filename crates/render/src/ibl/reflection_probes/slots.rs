@@ -1,8 +1,6 @@
 use std::collections::HashMap;
 
-/// Cubes shaded per frame, the length of `refl_probes` in `engine/shaders/common.wgsl`: change
-/// both together. Fewer on a GPU whose arrays hold less (`cap`).
-pub(crate) const MAX_REFLECTION_PROBES: usize = 256;
+pub(crate) use rusty_gpu::uniforms::MAX_REFLECTION_PROBES;
 
 /// In cubes: slots holding cubes that just left range, so pacing the budget's edge copies
 /// nothing. The budget counts them.

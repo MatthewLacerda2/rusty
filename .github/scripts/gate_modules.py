@@ -55,6 +55,7 @@ NARROWED = ("rusty", "rusty-dev", "rusty-render")
 #: What says a file builds a pipeline, and the test that counts them all: a pass added to one
 #: folder turned it red twice (#1847, #2228), and it names no pass.
 BUILDS = re.compile(r"\bcreate_\w*pipeline\w*\b|\bLazyPipeline\b")
+BUILDERS = ("rusty-gpu", "rusty-render")
 COUNTED = next(row for row in SMOKE if row[1].endswith("::lazy_tests"))[:2]
 #: What says a file defines a stored shape, and the test that reads every kept scene.
 STORES = re.compile(r"\b(?:Des|S)erialize\b")
@@ -64,6 +65,7 @@ STORED = next(row for row in SMOKE if row[1] == "scene_roundtrip")[:2]
 BUDGETS = [(re.compile(said), under, next(row for row in SMOKE if row[1] == f"gpu::stills::{scene}")[:2]) for said, under, scene in (
     (r"\bcount_tick_work\b", "crates/", "tick"),
     (r"\bCounted(?:Encoder|Queue)\b", "crates/render/src/postfx/effects/surface_cache/", "rays"),
+    (r"\bCounted(?:Encoder|Queue)\b", "crates/gpu/src/", "scene"),
     (r"\bCounted(?:Encoder|Queue)\b", "crates/render/src/", "scene"))]
 # The test modules a file declares, inline or in a file of their own.
 TEST_MODULES = re.compile(r"#\[cfg\((?:all\(\s*)?test\b[^\]]*\]\s*(?:#\[[^\]]*\]\s*)*(?:pub(?:\([^)]*\))?\s+)?mod\s+(\w+)\s*([{;])")
@@ -193,8 +195,8 @@ def select(path: str, names: gate_names.Names) -> Picked:
     # Beside the smoke set, never in its place: neither test looks at what the change does.
     if not gate_readers.is_test_file(path) and STORES.search(gate_readers.bare(names.sources.get(path, ""))):
         out.append(Reader(STORED[0], gate_suite.ROOT_PACKAGE, STORED[1]))
-    if crate == "rusty-render" and BUILDS.search(gate_readers.bare(names.sources.get(path, ""))):
-        out.append(Reader(COUNTED[0], crate, COUNTED[1]))
+    if crate in BUILDERS and BUILDS.search(gate_readers.bare(names.sources.get(path, ""))):
+        out.append(Reader(COUNTED[0], "rusty-render", COUNTED[1]))
     if not gate_readers.is_test_file(path):
         source = gate_readers.bare(names.sources.get(path, ""))
         budget = next((test for said, under, test in BUDGETS if path.startswith(under) and said.search(source)), None)

@@ -2,16 +2,16 @@
 //! `video_memory`. Each part keeps its own count as it allocates and frees; this only adds up.
 
 pub(crate) mod card;
-mod targets;
 mod watch;
 
 use std::time::Instant;
 
 use crate::Renderer;
 use rusty_core::frame_stats::{MemoryPart, VideoMemory};
+use rusty_gpu::targets;
+pub use rusty_gpu::targets::TargetTexture;
+pub(crate) use rusty_gpu::targets::TargetView;
 use rusty_scene::Scene;
-pub use targets::TargetTexture;
-pub(crate) use targets::TargetView;
 pub(crate) use watch::MemoryWatch;
 #[cfg(test)]
 pub(crate) use watch::Reader;

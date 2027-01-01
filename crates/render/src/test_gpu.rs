@@ -48,59 +48,8 @@ pub(crate) fn hdr_map() -> String {
     path.to_string_lossy().into_owned()
 }
 
-/// Runs `source`'s `main` (`@workgroup_size(1)`) on a 64×2 grid; returns binding 0's 256 `vec4`s.
 #[cfg(test)]
-pub(crate) fn run_probe(
-    device: &wgpu::Device,
-    queue: &wgpu::Queue,
-    source: wgpu::ShaderSource,
-) -> Vec<[f32; 4]> {
-    let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-        label: None,
-        source,
-    });
-    let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-        label: None,
-        layout: None,
-        module: &module,
-        entry_point: Some("main"),
-        compilation_options: Default::default(),
-        cache: None,
-    });
-    let size = 256 * 16;
-    let buffer = |usage| {
-        device.create_buffer(&wgpu::BufferDescriptor {
-            label: None,
-            size,
-            usage,
-            mapped_at_creation: false,
-        })
-    };
-    let storage = buffer(wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC);
-    let staging = buffer(wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST);
-    let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-        label: None,
-        layout: &pipeline.get_bind_group_layout(0),
-        entries: &[wgpu::BindGroupEntry {
-            binding: 0,
-            resource: storage.as_entire_binding(),
-        }],
-    });
-    let mut encoder = device.create_command_encoder(&Default::default());
-    {
-        let mut pass = encoder.begin_compute_pass(&Default::default());
-        pass.set_pipeline(&pipeline);
-        pass.set_bind_group(0, &group, &[]);
-        pass.dispatch_workgroups(64, 2, 1);
-    }
-    encoder.copy_buffer_to_buffer(&storage, 0, &staging, 0, size);
-    queue.submit([encoder.finish()]);
-    let slice = staging.slice(..);
-    slice.map_async(wgpu::MapMode::Read, |_| {});
-    let _ = device.poll(wgpu::PollType::wait_indefinitely());
-    let mapped = slice.get_mapped_range().expect("mapped");
-    bytemuck::cast_slice(&mapped).to_vec()
-}
+pub(crate) use rusty_gpu::test_gpu::run_probe;
 
 #[cfg(test)]
 mod tests {
@@ -115,7 +64,7 @@ mod tests {
                 info.name, info.backend
             );
         }
-        if let Some(name) = crate::setup::headless::wanted_adapter() {
+        if let Some(name) = rusty_gpu::headless::wanted_adapter() {
             let env = crate::ADAPTER_ENV;
             assert!(
                 renderer.is_some(),

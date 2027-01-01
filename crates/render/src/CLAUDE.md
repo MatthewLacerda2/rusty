@@ -8,7 +8,7 @@ a `.wgsl` there too.** The root `CLAUDE.md` keeps the project-wide rules;
 ## Where render sits
 - **Platform layer, downstream of the sim.** Render depends on the sim crates its row in
   `tools/lint/src/layers/table.rs` lists; no sim crate depends on `rusty-render`,
-  `wgpu` or `egui`, not even in its tests (`make layers`). What the sim needs from shaders (validating a
+  `rusty-gpu`, `wgpu` or `egui`, not even in its tests (`make layers`). What the sim needs from shaders (validating a
   bake, say) lives in a sim module render reads, as `shadergen` does, never in a call up into render.
 - The module root opts out of the clock ban because GPU timing is wall-clock;
   the opt-out stays at the root, never in a file below it.
@@ -152,7 +152,7 @@ a `.wgsl` there too.** The root `CLAUDE.md` keeps the project-wide rules;
 - wgpu, naga and naga_oil upgrade as a unit (`Cargo.toml`).
 
 ## Reuse `render::gpu` before building a layout or pipeline by hand
-- `render::gpu::layout_entries`: one uniform, texture, sampler, depth or storage entry.
+What takes only a device, a queue and its settings lives in **`rusty-gpu`** (`crates/gpu/`), named again here beside the solid path's own; its tests take a `rusty_gpu::test_gpu::device_or_skip`. `layout_entries` has one uniform, texture, sampler, depth or storage entry.
 - `render::gpu::groups`: the solid path's bind-group indices (`rusty_shadergen::groups`,
   by how often each changes, the per-draw group last). A solid-path pipeline layout is
   built through `Groups::layout`, and its `set_bind_group` names `groups::DRAW` and the
@@ -273,7 +273,7 @@ table. Tests: copy `gpu_tests.rs`'s on `gpu_fixture::wall`; `added_mode_tests.rs
 - **The name says it renders**: in-crate tests are named `gpu_*`, integration tests
   live under `tests/gpu/`. nextest's `gpu` group selects them by name (a `gpu::`
   path only in the integration binary: this crate's `gpu` module is no GPU mark), and a test that
-  builds a renderer without such a name panics in debug (`render::setup::gpu_rule`).
+  builds a renderer without such a name panics in debug (`gpu::headless::gpu_rule`).
 - A test reaches a GPU only through `render::test_gpu::headless_or_skip`
   (`make rules`, `test-gpu-entry`); with no adapter it skips. A test that keeps two
   renderers alive at once takes both budget slots together with
@@ -297,4 +297,4 @@ table. Tests: copy `gpu_tests.rs`'s on `gpu_fixture::wall`; `added_mode_tests.rs
 - **A pixel change is looked at, before and after** (`docs/testing.md` § *Looking at a change*):
   open both renders and say what they show in the pull request's `Looked at` line; no PNG goes to
   GitHub. A refactor that claims no pixel change proves it by comparison.
-- No pixel goldens of the editor: fonts and anti-aliasing differ across adapters.
+- No pixel goldens of the editor: fonts differ across adapters.

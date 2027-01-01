@@ -1,6 +1,7 @@
 //! A texture re-made with its top levels left out, copied on the GPU from the one it replaces.
 
 use crate::gpu::ops::{CountedDevice as _, CountedEncoder as _, CountedQueue as _};
+use crate::gpu::textures::finalize_texture;
 use crate::{GpuTexture, Renderer};
 use rusty_asset::texture_import::variance::VarianceTable;
 
@@ -48,7 +49,7 @@ impl Renderer {
         }
         let sampler = (tex.sampler.clone(), tex.filter);
         let data = format.remove_srgb_suffix();
-        let mut made = Self::finalize_texture(
+        let mut made = finalize_texture(
             &self.device,
             &self.texture_layout,
             (new, data),

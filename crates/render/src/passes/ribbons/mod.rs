@@ -9,7 +9,7 @@ use crate::gpu::pipelines::LazyPipeline;
 use crate::gpu::shaders::ShaderRegistry;
 use crate::gpu::uniforms::FogUniform;
 use crate::passes::blended::{overdraw_pipeline, BlendPipelines, Globals};
-use crate::{GpuTexture, Renderer};
+use crate::GpuTexture;
 use rusty_components::ParticleBlend;
 use strip::RibbonVertex;
 
@@ -67,7 +67,7 @@ impl RibbonRenderer {
             ),
             globals_buffer: globals.buffer,
             globals_bind_group: globals.bind_group,
-            white: Renderer::create_white_texture((device, writes), texture_layout),
+            white: crate::gpu::textures::create_white_texture((device, writes), texture_layout),
             vertices: GrowBuffer::new(device, "Ribbon Vertices", wgpu::BufferUsages::VERTEX),
             indices: GrowBuffer::new(device, "Ribbon Indices", wgpu::BufferUsages::INDEX),
             lists: collect::Ribbons::default(),

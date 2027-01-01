@@ -80,7 +80,7 @@ impl Renderer {
             min_filter: wgpu::FilterMode::Linear,
             ..Default::default()
         });
-        let front = Self::finalize_texture(
+        let front = crate::gpu::textures::finalize_texture(
             &self.device,
             &self.texture_layout,
             (texture, OFFSCREEN_FORMAT),

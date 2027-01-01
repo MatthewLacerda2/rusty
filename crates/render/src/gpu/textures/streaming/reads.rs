@@ -169,7 +169,7 @@ impl crate::Renderer {
             return self.give_up(&map, "it could not be read");
         };
         let bytes = decoded.texel_bytes();
-        let read = self.upload_texture(&map, mips.kind, decoded);
+        let read = self.upload_texture(&map, mips.kind, &decoded);
         let levels = read.texture.mip_level_count();
         let current = &self.gpu_textures[&map];
         if levels > mips.full || read.texture.format() != current.texture.format() {

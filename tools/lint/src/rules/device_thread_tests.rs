@@ -15,12 +15,13 @@ fn a_thread_started_by_hand_in_the_renderer_is_flagged() {
     assert_eq!(lines, [2, 3, 4], "{found:?}");
     assert!(found.iter().all(|f| f.rule == RULE));
     assert!(found[0].message.contains("DeviceThread"));
+    assert_eq!(check("crates/gpu/src/a.rs", SPAWNS).len(), 3);
 }
 
 #[test]
 fn the_owner_other_crates_tests_scopes_and_comments_pass() {
     for path in [
-        "crates/render/src/gpu/device_thread.rs",
+        "crates/gpu/src/device_thread.rs",
         "crates/render/src/passes/a_tests.rs",
         "crates/asset/src/a.rs",
     ] {
