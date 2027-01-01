@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use crate::create::Primitive;
 use crate::Scene;
 use rusty_asset::mesh_data::Shared;
-use rusty_components::mesh::{MeshData, MeshRevision, Vertex, SCENE_KIND};
+use rusty_components::mesh::{MeshData, MeshRevision, Vertex, NO_RAY_MESH, SCENE_KIND};
 use rusty_components::{ColliderComponent, Entity, GrassRendererComponent, MeshComponent};
 
 pub type Geometry = (Shared<Vertex>, Shared<u32>);
@@ -81,6 +81,11 @@ pub fn check_name(name: &str) -> Result<(), String> {
     if Primitive::parse(name).is_some() {
         return Err(format!("{name:?} is a primitive's name; pick another"));
     }
+    if name == NO_RAY_MESH {
+        return Err(format!(
+            "{name:?} names no mesh (`Mesh.SetRayMesh`); pick another"
+        ));
+    }
     if name.contains("::") {
         return Err(format!(
             "{name:?} holds '::', a model reference's separator"
@@ -107,7 +112,7 @@ pub fn grown_mesh_name(grass: &GrassRendererComponent) -> Option<&str> {
 }
 
 pub fn ray_mesh_name(mesh: &MeshComponent) -> Option<&str> {
-    library_name(mesh.ray_mesh.as_deref())
+    library_name(mesh.named_ray_mesh())
 }
 
 fn library_name(spec: Option<&str>) -> Option<&str> {

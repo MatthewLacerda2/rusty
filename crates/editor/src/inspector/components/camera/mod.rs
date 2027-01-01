@@ -1,3 +1,4 @@
+use crate::widgets::edit_rgb;
 use crate::widgets::DragRange;
 use egui_phosphor::regular as icon;
 
@@ -222,7 +223,7 @@ fn draw_background_color(
     let mut rgb = color;
     ui.horizontal(|ui| {
         ui.label("Background:");
-        if ui.color_edit_button_rgb(&mut rgb).changed() {
+        if edit_rgb(ui, &mut rgb) {
             if let Some(mut c) = world.camera_mut(id) {
                 camera_ops::set_background_color(&mut c, rgb);
             }

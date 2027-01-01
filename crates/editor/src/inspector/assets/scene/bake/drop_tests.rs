@@ -59,13 +59,13 @@ fn gpu_a_probe_removed_midway_drops_the_bake_and_says_what_was_applied() {
     let (mut editor, mut scene, _) = probing("removed");
     let mut console = ConsoleLogs::new();
     poll_once(&mut editor, &mut scene, &mut console);
-    assert!(scene.lighting_bake_running, "a script's bake waits");
+    assert!(scene.lighting_queue.running, "a script's bake waits");
     scene.reflection_probes.remove(0);
     editor.follow_edits(&mut scene);
     editor.is_dirty = false;
     poll_once(&mut editor, &mut scene, &mut console);
     assert!(editor.dev.lightmap_bake.is_none());
-    assert!(!scene.lighting_bake_running);
+    assert!(!scene.lighting_queue.running);
     let line = last_warning(&console);
     assert!(line.contains("the probes changed"), "{line}");
     assert!(line.contains("lightmaps were applied"), "{line}");

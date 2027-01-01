@@ -2,6 +2,7 @@
 //! ghost count, the tint and the flare's chromatic aberration.
 
 use super::{knob, knob_row, toggle, Section};
+use crate::widgets::edit_rgb;
 use rusty_components::rendering::post_processing::LensFlare;
 use rusty_edit::authoring::rendering::post_processing::lens_flare;
 use rusty_scene::PostProcessingComponent;
@@ -72,7 +73,7 @@ fn tint(
     let changed = ui
         .horizontal(|ui| {
             ui.label("    Tint:");
-            ui.color_edit_button_rgb(&mut tint).changed()
+            edit_rgb(ui, &mut tint)
         })
         .inner;
     if changed {

@@ -16,7 +16,7 @@ mod extract;
 #[cfg(test)]
 mod fixture;
 #[cfg(test)]
-mod gpu_tests;
+pub(crate) mod gpu_tests;
 mod handles;
 #[cfg(test)]
 mod idle_tests;
@@ -83,6 +83,7 @@ pub(crate) struct Retained {
     pub ray_support: crate::rays::hardware::Support,
     /// Mesh trees a load's warm-up built, taken by the first tree that places them.
     pub ray_meshes: crate::rays::Prebuilt,
+    pub nursery: ray_meshes::Nursery,
     pub spare_targets: crate::render_texture::Spares,
 }
 

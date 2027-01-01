@@ -61,6 +61,7 @@ class Recipes:
     lint_clippy: list[str]  # the clippy recipe's `tools/lint` line
     hint: str  # the `test` recipe's missing-nextest line
     shards: dict[str, str]  # each partitioned part's `--partition` value in the `test` recipe
+    dealt: set[str]  # the parts the recipe runs through `gate_mirror.SHARD_RUNNER`
     heavy: list[str]  # `HEAVY_GATES`, in order
     parts: list[str]  # `TEST_PARTS`, in order
 
@@ -70,13 +71,16 @@ def recipes(makefile: str, ci_yml: str) -> Recipes:
     seed = re.search(r"^  PROPTEST_RNG_SEED: .* '(\d+)' ", ci_yml, re.M)[1]
     lint = next(c for c in gate_mirror.makefile_gates(makefile)["clippy"] if LINT + "Cargo.toml" in c)
     hint = re.search(r'echo "(test: cargo-nextest is not installed[^"]*)"', makefile)[1]
-    shards = {}
+    shards, dealt = {}, set()
     for c in (c.split() for c in gate_mirror.makefile_gates(makefile)["test"] if "--partition" in c):
         value = c[c.index("--partition") + 1]
         k = value.removeprefix("count:").split("/")[0]
-        shards[("dev" if "--features" in c else "default") + k] = value
+        part = ("dev" if "--features" in c else "default") + k
+        shards[part] = value
+        if c[: len(gate_mirror.SHARD_RUNNER)] == gate_mirror.SHARD_RUNNER:
+            dealt.add(part)
     listed = dict(re.findall(r"^([A-Z_]+) := (.*)$", makefile, flags=re.M))
-    return Recipes(suite[suite.index("-E") + 1], seed, shlex.split(lint), hint, shards,
+    return Recipes(suite[suite.index("-E") + 1], seed, shlex.split(lint), hint, shards, dealt,
                    listed["HEAVY_GATES"].split(), gate_mirror.test_parts(makefile))
 
 
@@ -113,7 +117,11 @@ def test_steps(p: Plan, r: Recipes) -> list[tuple[str, list[list[str]]]]:
         dev = part.startswith("dev")
         features = ["--features", "dev"] if dev else []
         chosen = tests if dev else f"({r.suite}) & ({tests})"
-        out.append((f"test-{part}", [[*NEXTEST, *features, "--partition", shard, "-E", chosen]]))
+        if part in r.dealt:
+            command = [*gate_mirror.SHARD_RUNNER, "--partition", shard, *NEXTEST, *features, "-E", chosen]
+        else:
+            command = [*NEXTEST, *features, "--partition", shard, "-E", chosen]
+        out.append((f"test-{part}", [command]))
     if p.crates:
         out.append(("test-doc", [DOCTEST, [*DOCTEST, "--features", "dev"]]))
     return out
@@ -295,7 +303,7 @@ def main(argv: list[str]) -> int:
         if not todo:
             print(f"gates: this diff plans no `{only}` step; nothing to run.")
             return 0
-    if any(c[:2] == ["cargo", "nextest"] for _, cmds in todo for c in cmds) and shutil.which("cargo-nextest") is None:
+    if any("nextest" in c for _, cmds in todo for c in cmds) and shutil.which("cargo-nextest") is None:
         print(r.hint)
         return 1
     whole = only is None and since is None  # a narrowed run never touches the `gates` stamp

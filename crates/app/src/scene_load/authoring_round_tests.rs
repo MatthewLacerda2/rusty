@@ -90,7 +90,7 @@ fn an_additive_load_or_a_new_scene_is_refused_while_a_bake_runs() {
     let [base, a, _] = scenes("authoring_busy");
     let (mut gw, _) = world_at(&base);
     gw.init_edit_runtime().unwrap();
-    gw.scene().borrow_mut().lighting_bake_running = true;
+    gw.scene().borrow_mut().lighting_queue.running = true;
     let fails = |code: String| gw.script_manager().eval(&code).unwrap_err();
     let load = fails(format!("Scene.Load('{a}', 'Additive')"));
     assert!(load.contains("a bake is running"), "{load}");

@@ -77,7 +77,9 @@ Dev builds read it back with `Debug.AudioEvents` and the live per-source roster 
 | `Audio.GetSnapshot` | `()` | `(name, progress)` — the snapshot last transitioned to and how far along the blend is (`0..1`), or `nil` before any |
 | `Audio.AddDuck` | `(trigger, target, volume [, attack [, release]])` | — while `trigger` (or a group under it) has a live voice, `target`'s gain ramps to `volume` (linear, `[0, 1]`) over `attack` seconds (default 0.1), and back to 1 over `release` seconds (default 0.5) once it is silent; unknown groups are an error |
 | `Audio.ClearDucks` | `()` | — drops every duck rule; ducked groups recover at once |
-| `Audio.GetReverbState` | `()` | table — the listener's blended [reverb zones](#reverb-zones) as of the last `LateUpdate`: `decay_time`, `pre_delay`, `damping`, `wet` (what the reverb bus runs at), `weight` (the zones' summed weight at the listener, capped at 1; `0` in no zone) and `zones` (how many reach the listener) |
+| `Audio.GetReverbState` | `()` | table — the listener's blended [reverb zones](#reverb-zones) as of the last `LateUpdate`: `decay_time`, `pre_delay`, `damping`, `wet` (what the reverb bus runs at), `weight` (the zones' summed weight at the listener, capped at 1; `0` in no zone), `zones` (how many reach the listener) and `room` (the part the [baked rooms](#rooms-that-ring-by-themselves) fill, `0..1`) |
+| `Audio.GetRoomReverb` | `()` | `bool` — whether the scene's [baked rooms](#rooms-that-ring-by-themselves) ring (default `true`) |
+| `Audio.SetRoomReverb` | `(on)` | — turns them off or on for the scene, saved with it; in Play, until Stop |
 
 A voice's volume is its per-source `volume` multiplied by the master volume (and by
 its distance rolloff — see below). The play events are also visible in the `Debug.Snapshot` per-entity `audio` block (the
@@ -173,8 +175,9 @@ Audio.SetOcclusionEnabled(radio, false)   -- this one carries through walls
 
 ### Sound paths
 
-**No sound is changed by them yet**: they are the map a sound's way round a wall will be
-found on, through the doorway and not through the wall.
+They give each room its [reverb](#rooms-that-ring-by-themselves), with nothing placed by
+hand. **No sound goes round a wall by them yet**: they are the map its way will be found on,
+through the doorway and not through the wall.
 
 `Audio.BakePaths()` splits the level's open air into **zones** (a room, a corridor, a
 stretch of street) at the places where it narrows. An **opening** joins two zones: a door,
@@ -212,9 +215,10 @@ Debug.DrawSoundPaths(60)          -- look at them, for a minute of play
   streamed world is baked by itself (open the piece, then bake): `Editor.SplitScene` gives
   its pieces none. A file that cannot be read is refused with a console line, and the next
   save removes it.
-- **Out of date:** the file records which colliders, `SoundZone`s and navmesh settings it
-  was found from. When Play starts, or a `Scene.Load` in Play lands, on a scene that has
-  changed since, one console line names what moved, came or went; the old paths stay in
+- **Out of date:** the file records which colliders (and their `sound_absorption`),
+  `SoundZone`s and navmesh settings it was found from. When Play starts, or a `Scene.Load` in
+  Play lands, on a scene that has changed since, one console line names what moved, came,
+  went or got another `sound_absorption`; the old paths stay in
   use. A resized collider reads as one removed and one added. `Lighting.Generate()` and the
   editor's button bake them again, for a scene that has them and has changed.
 - **A level with no static collider** has no zone, and any old file is removed; a sealed
@@ -227,7 +231,7 @@ Debug.DrawSoundPaths(60)          -- look at them, for a minute of play
 returns: the fields every bake report has ([`Lighting`](Lighting.md), *Bake reports*), the
 settings, `zones`, `openings`, `points`, `links`, `sealedZones` (no opening leads to them),
 `navmesh` (whether one said where to stand), `cellSize` in metres, and `mostPoints`, the 20
-zones with the most points, each with its box, volume and counts.
+zones with the most points, each with its box, volume, counts, `decayTime` and `wet`.
 
 ### Time scale and pause
 
@@ -498,23 +502,56 @@ world mix while the listener (the main view) is inside it. The listener's
   A lone zone fades to dry at its edge; two zones the listener is fully inside
   average rather than double. An `Off` zone inside a `Hall` halves the hall's level.
 
-Outside every zone the reverb bus is **silent**: a group's reverb send only colours
-the mix where a zone says the space rings (outdoors, use no zone or an `Outdoor`
-one). The blend runs on the zones' world positions in entity-id order, so it is a
+What the placed zones leave of a weight of 1 is filled by the
+[baked room](#rooms-that-ring-by-themselves) the listener is in. With neither, the reverb
+bus is **silent**: a group's reverb send only colours the mix where a zone or a room says
+the space rings. The blend runs on the zones' world positions in entity-id order, so it is a
 pure function of the scene and the camera: `Audio.GetReverbState` reads back the
 same values on the headless harness (no device) and in a replay. Inactive entities'
 zones do not count. **Stop** dries the reverb.
 
 On the device the reverb bus is a pre-delay into kira's reverb (Freeverb), fully wet:
 `decay_time` sets the comb feedback, `damping` its damping, `wet` the bus's level,
-and a 50 ms ramp smooths a jump (a teleport) into a glide. Geometry-derived
-acoustics and convolution reverb are out of scope, as is a per-source send beyond
-the groups'.
+and a 50 ms ramp smooths a jump (a teleport) into a glide. Convolution reverb is out of
+scope, as is a per-source send beyond the groups'.
 
 ```lua
 Audio.SetGroupReverbSend("SFX", 0.6)   -- gunshots ring in tunnels too
 local r = Audio.GetReverbState()
 print(r.decay_time, r.wet, r.zones)    -- e.g. 2.8  0.55  1 inside "B Tunnels"
+```
+
+#### Rooms that ring by themselves
+
+In a scene with [sound paths](#sound-paths), every room, corridor and street has a reverb of
+its own, worked out by `Audio.BakePaths()` from its size, its openness and what it is made
+of, with no `AudioReverbZone` placed. A hall rings, a concrete tunnel rings longer, and open
+air hardly at all.
+
+- **How it is found:** rays bounce inside each zone off the static colliders. They give `L`,
+  the mean metres between two hits, and `a`, the mean part of a sound a hit takes: the
+  collider's **`sound_absorption`** ([`Physics`](Physics.md); 0.25 unless
+  set), or 1 where the ray leaves by an opening or to the sky. Such a ray adds no length, as
+  nothing of it comes back. Then `decay_time = 0.0403 * L / a` (Sabine's formula),
+  `pre_delay = L / 343`, `damping = 2 * a` and `wet = 0.55 * (1 - a)`, each held in the
+  range of an [`AudioReverbZone`](AudioReverbZone.md)'s.
+- **Where the listener is:** in the zone of the nearest baked point it sees past the static
+  colliders. Inside a wall, or outside every zone, it is in none and the rooms are silent.
+- **At an opening** the two rooms blend, half and half where it is crossed, over its width and at
+  least 1 m, so walking through a doorway glides. An opening that turns a corner is followed
+  round it, each side of it over that side's own width.
+- **A zone placed by hand wins:** it keeps its weight, and the room fills only what is left
+  of 1. An `Off` zone silences a room.
+- **It is the listener's room, not the sound's:** a shot in a tunnel, heard from outside,
+  stays dry.
+- **`Audio.SetRoomReverb(false)`**, or *Room Reverb* in the Scene Settings, turns it off for
+  the scene. With several scenes loaded, the active one's setting holds for all.
+- `Debug.DrawSoundPaths()` writes each zone's decay in seconds in it, and its `wet` below.
+
+```lua no-run
+Physics.SetPhysicsMaterial(tunnel_wall, 0.5, 0, nil, nil, 0.05)   -- bare concrete
+Navigation.Bake()
+Audio.BakePaths()
 ```
 
 ### Capturing the mix

@@ -24,7 +24,7 @@ fn started(tag: &str) -> (EditorUi, Scene, String, ConsoleLogs) {
     start_occlusion(&mut editor, &mut scene, &mut console, &nav);
     let active = editor.dev.lightmap_bake.as_ref().expect("started");
     assert!(matches!(active.step, Step::OcclusionOnly { .. }));
-    assert!(scene.lighting_bake_running, "a script's bake waits");
+    assert!(scene.lighting_queue.running, "a script's bake waits");
     (editor, scene, path, console)
 }
 
@@ -49,7 +49,7 @@ fn the_button_bakes_the_pvs_alone_and_writes_it() {
     let scene_text = std::fs::read(&path).unwrap();
     run(&mut editor, &mut scene, &mut console);
     editor.follow_edits(&mut scene);
-    assert!(!scene.lighting_bake_running && !editor.is_dirty);
+    assert!(!scene.lighting_queue.running && !editor.is_dirty);
     assert!(scene.occlusion.is_some() && occlusion_path(&path).is_file());
     assert_eq!(std::fs::read(&path).unwrap(), scene_text, "scene untouched");
     let said = (console.messages.iter()).any(|(m, _)| m.starts_with("Baked occlusion"));

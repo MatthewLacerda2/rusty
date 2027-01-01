@@ -132,7 +132,7 @@ fn bake_lightmaps_applies_every_named_argument_and_clamps() {
 #[test]
 fn every_bake_verb_is_refused_while_the_editors_runs() {
     let s = session();
-    s.world().scene().borrow_mut().lighting_bake_running = true;
+    s.world().scene().borrow_mut().lighting_queue.running = true;
     for verb in [
         "Probe.Bake()",
         "Reflection.Bake()",

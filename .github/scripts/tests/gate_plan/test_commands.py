@@ -7,6 +7,7 @@ import subprocess
 import unittest
 from unittest import mock
 
+import gate_mirror
 import gate_plan
 import gate_run
 
@@ -38,7 +39,9 @@ class Commands(unittest.TestCase):
         picked = "package(=rusty-physics) | package(=rusty-time)"
         self.assertEqual(parts["test-default2"][0][-4:],
                          ["--partition", "count:2/2", "-E", f"({RECIPES.suite}) & ({picked})"])
-        self.assertEqual(parts["test-dev2"][0][-6:], ["--features", "dev", "--partition", "count:2/12", "-E", picked])
+        self.assertEqual(parts["test-dev2"][0],
+                         [*gate_mirror.SHARD_RUNNER, "--partition", "count:2/12", *gate_run.NEXTEST,
+                          "--features", "dev", "-E", picked])
         doc, doc_dev = parts["test-doc"]
         self.assertEqual(doc, ["cargo", "test", "--doc", "--locked"])
         self.assertEqual(doc_dev, [*doc, "--features", "dev"])
@@ -54,7 +57,7 @@ class Commands(unittest.TestCase):
 
     def test_plan_prints_one_command_that_stamps_each_step(self):
         printed = gate_run.shown(plan("crates/time/src/clock.rs"), RECIPES)
-        self.assertIn("make gates STEP=test-dev1  # cargo nextest run", printed)
+        self.assertIn("make gates STEP=test-dev1  # python3 .github/scripts/shard_run.py", printed)
         self.assertIn("make gates STEP=clippy  # make --no-print-directory clippy", printed)
 
 

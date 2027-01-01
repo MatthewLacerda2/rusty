@@ -31,7 +31,7 @@ a `.wgsl` there too.** The root `CLAUDE.md` keeps the project-wide rules;
   `RenderScene::statics_key`, is refolded only when a static object was re-derived. A new
   input a shadow reads is kept or read per frame the same way, and `shadows::statics_key` (the
   tests' from-scratch digest) folds it too; one a `Casts::ByView` static's shadow reads
-  (`passes::shadows::kept`) touches it or joins `Seen`, and `EVENTS`. Sweeps and camera culls
+  (`passes::shadows::kept`) touches it or joins `Seen`, and `EVENTS`. A static sweep keeps what it read of each static (`casters::statics`) until the index drops it: its `Candidate` holds only what the object says, and what a camera or a frame decides is asked at each sweep. Sweeps and camera culls
   gather through a BVH of the statics (`scene/casters/`, `tree_equals_walk`), rebuilt with that key.
 - **A static opaque object's draws are kept as a row** (`scene/statics/`), gathered with no
   `DrawItem`, nearest depth bucket first by a counting sort (`NearestFirst`). A path changing a static without re-deriving it touches it there and
@@ -120,7 +120,7 @@ a `.wgsl` there too.** The root `CLAUDE.md` keeps the project-wide rules;
   Only what an opaque material draws of a still, static object, shown or a stand-in, is in it (`rays::traced`,
   `top::Placed::of`); a new way to leave one out goes there (`rays::lit_records` reads it, and `rays::hit`, moving ones too), and a path changing a static
   object without re-deriving it touches the tree. A mesh's `ray_mesh` (`scene/ray_meshes.rs`) is hit
-  in its place, with no `GpuMesh` and a colour for a record. With ray queries `rt::trace` asks the GPU's
+  in its place, with no `GpuMesh` and a colour for a record; a plant that names none gets a shape made on a worker (`scene/ray_meshes/plants/`). With ray queries `rt::trace` asks the GPU's
   structures (`rays/hardware/`, `rt::query`), which hold only the faces the materials draw, one a mesh for each way it is worn (`hardware/worn.rs`), so one culled query answers; else, or after a failure, it walks. A release build runs those queries without wgpu's check (`hardware::load_on`, which loads every shader that asks one), so `rt/query.wgsl` alone calls them (`make rules`, `ray-query`) and keeps wgpu's rules. A pipeline
   over it is a `RayPipeline`, picked by the path the tree came with (`rays::Taken`). **Rigid moving
   objects get a second top** (`rays/moving.rs`), gathered on the tracing camera's mask; after a whole upload all is

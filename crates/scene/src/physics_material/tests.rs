@@ -32,8 +32,12 @@ fn the_cache_follows_rebakes() {
 
 #[test]
 fn a_file_missing_fields_or_out_of_range_reads_clamped_defaults() {
-    let m = parse(r#"{"friction": -3, "bounciness": 4, "bounce_combine": "Maximum"}"#).unwrap();
+    let m = parse(
+        r#"{"friction": -3, "bounciness": 4, "bounce_combine": "Maximum", "sound_absorption": 2}"#,
+    )
+    .unwrap();
     assert_eq!((m.friction, m.bounciness), (0.0, 1.0));
+    assert_eq!(m.sound_absorption, 1.0);
     assert_eq!(m.bounce_combine, CombineMode::Maximum);
     assert_eq!(m.friction_combine, CombineMode::Average);
     assert_eq!(parse("{}").unwrap(), PhysicsMaterial::default());
@@ -41,7 +45,13 @@ fn a_file_missing_fields_or_out_of_range_reads_clamped_defaults() {
 
 #[test]
 fn a_malformed_file_is_an_error_and_its_lookup_a_miss() {
-    for text in ["", "{\"friction\": ", "{\"friction\": 1e999}", "\"wood\""] {
+    for text in [
+        "",
+        "{\"friction\": ",
+        "{\"friction\": 1e999}",
+        "{\"sound_absorption\": 1e999}",
+        "\"wood\"",
+    ] {
         assert!(parse(text).is_err(), "{text:?} must not parse");
     }
     let path = path_in("torn.physmat");
@@ -54,6 +64,7 @@ fn a_write_round_trips_and_refuses_another_extension() {
     let path = path_in("deep/folder/wood.physmat");
     let wood = PhysicsMaterial {
         friction_combine: CombineMode::Minimum,
+        sound_absorption: 0.6,
         ..PhysicsMaterial::new(0.6, 0.2)
     };
     write(&path, wood).unwrap();

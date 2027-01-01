@@ -4,10 +4,10 @@
 
 use glam::Vec3;
 
-use crate::{BakedFrom, Gate, Input, Opening, Point, Settings, SoundPaths, Zone};
+use crate::{BakedFrom, Echo, Face, Gate, Input, Opening, Point, Settings, SoundPaths, Zone};
 
 const MAGIC: &[u8; 4] = b"RSND";
-const VERSION: u32 = 1;
+const VERSION: u32 = 3;
 const NONE: u32 = u32::MAX;
 const OPEN: u32 = 1;
 const BY_HAND: u32 = 2;
@@ -24,12 +24,19 @@ pub fn encode(paths: &SoundPaths) -> Vec<u8> {
         for i in inputs {
             put(&mut out, i.shape);
             put(&mut out, i.pose);
+            put(&mut out, i.surface);
         }
     }
     put(&mut out, paths.openings.len() as u32);
     for o in &paths.openings {
         o.zones.iter().for_each(|&z| put(&mut out, z));
         put_f32(&mut out, o.width);
+        put(&mut out, o.faces.len() as u32);
+        for f in &o.faces {
+            [f.min, f.max, f.way]
+                .iter()
+                .for_each(|&v| put_vec(&mut out, v));
+        }
         put(&mut out, o.spots.len() as u32);
         o.spots.iter().for_each(|&s| put_vec(&mut out, s));
     }
@@ -52,6 +59,8 @@ fn zone_block(zone: &Zone) -> Vec<u8> {
         &mut out,
         flag(zone.open, OPEN) | flag(zone.by_hand, BY_HAND),
     );
+    put_f32(&mut out, zone.echo.length);
+    put_f32(&mut out, zone.echo.absorption);
     put(&mut out, zone.points.len() as u32);
     for p in &zone.points {
         put_vec(&mut out, p.at);
@@ -84,10 +93,10 @@ pub fn decode(bytes: &[u8]) -> Result<SoundPaths, String> {
         settings,
         cell: r.size()?,
         floor: r.u32()?,
-        colliders: r.list(8, input)?,
-        hand_zones: r.list(8, input)?,
+        colliders: r.list(12, input)?,
+        hand_zones: r.list(12, input)?,
     };
-    let openings = r.list(16, opening)?;
+    let openings = r.list(56, opening)?;
     let zones = r.list(4, |r| {
         let len = r.u32()? as usize;
         let mut block = Reader(r.take(len)?);
@@ -111,15 +120,31 @@ fn input(r: &mut Reader) -> Result<Input, String> {
     Ok(Input {
         shape: r.u32()?,
         pose: r.u32()?,
+        surface: r.u32()?,
     })
 }
 
 fn opening(r: &mut Reader) -> Result<Opening, String> {
+    let zones = [r.u32()?, r.u32()?];
+    let width = r.size()?;
+    let faces = r.list(36, face)?;
+    if faces.is_empty() {
+        return Err("an opening with no face".into());
+    }
     Ok(Opening {
-        zones: [r.u32()?, r.u32()?],
-        width: r.size()?,
+        zones,
+        width,
+        faces,
         spots: r.list(12, Reader::vec)?,
     })
+}
+
+fn face(r: &mut Reader) -> Result<Face, String> {
+    let (min, max, way) = (r.vec()?, r.vec()?, r.vec()?);
+    if !min.cmple(max).all() {
+        return Err("an opening's box inside out".into());
+    }
+    Ok(Face { min, max, way })
 }
 
 fn zone(r: &mut Reader, openings: &[Opening]) -> Result<Zone, String> {
@@ -127,6 +152,13 @@ fn zone(r: &mut Reader, openings: &[Opening]) -> Result<Zone, String> {
     let flags = r.u32()?;
     if flags & !(OPEN | BY_HAND) != 0 {
         return Err(format!("zone flags {flags:#x}"));
+    }
+    let echo = Echo {
+        length: r.size()?,
+        absorption: r.size()?,
+    };
+    if echo.absorption > 1.0 {
+        return Err("a zone that absorbs more than all".into());
     }
     let points = r.list(20, |r| {
         let (at, opening, spot) = (r.vec()?, r.u32()?, r.u32()?);
@@ -147,6 +179,7 @@ fn zone(r: &mut Reader, openings: &[Opening]) -> Result<Zone, String> {
         volume,
         open: flags & OPEN != 0,
         by_hand: flags & BY_HAND != 0,
+        echo,
         points,
         links: Vec::new(),
     };

@@ -45,7 +45,7 @@ fn play_is_refused() {
 #[test]
 fn a_running_bake_is_refused_and_reads_as_running() {
     let s = hosted("running", true);
-    s.world().scene().borrow_mut().lighting_bake_running = true;
+    s.world().scene().borrow_mut().lighting_queue.running = true;
     assert_eq!(s.eval("Lighting.IsRunning()").unwrap(), "true");
     let err = s.eval("Lighting.GenerateAsync()").unwrap_err();
     assert!(err.contains("already running"), "{err}");

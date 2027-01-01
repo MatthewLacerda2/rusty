@@ -27,8 +27,9 @@ A gate that runs locally but not in CI is a false green on every pull request, s
 - a suite `make test` runs in parts (`PART=dev1`, `dev2`, …, #2781) nests in CI's
   split of it (`local_split_gaps`): its `--partition count:k/n` runs list each `k`
   of `1..n` once, and `n` is a multiple of the shard count `m` of CI's split of the
-  same command. `count:` deals tests out in turn, so CI's shard `j/m` is exactly the
-  local parts `k ≡ j (mod m)`, and a red shard is re-run locally by its parts.
+  same command. Both `count:` (in turn) and `shard_run.py` (`shards/deal.py`) make
+  CI's shard `j/m` exactly the local parts `k ≡ j (mod m)`, so a red shard is re-run
+  locally by its parts.
 
 The comparison is one way: CI may run more than `make gates ALL=1` (the canaries,
 the JUnit copies), never less. Stdlib only, a text parser for the narrow YAML
@@ -56,6 +57,10 @@ NEUTRAL = {
 #: splits one suite across a matrix's shards (#2264), and `test_shards` holds
 #: that every shard of each split is an entry, so together they run it whole.
 NEUTRAL_WITH_VALUE = ("--partition",)
+#: What runs a split dealt by time: `shard_run.py --partition count:k/n <command>` runs
+#: `<command>`'s tests, all of them across the `n`. Part of the command compared, so a
+#: gate and CI deal a suite the same way.
+SHARD_RUNNER = ["python3", ".github/scripts/shard_run.py"]
 
 
 def makefile_gates(text: str) -> dict[str, list[str]]:

@@ -4,6 +4,7 @@ mod gather;
 mod grass;
 mod reach;
 mod runs;
+mod statics;
 mod sweep;
 
 use std::collections::HashMap;
@@ -12,6 +13,7 @@ use std::ops::Range;
 use super::clips::Clip;
 use super::ShadowRenderer;
 use crate::draw::batch::IndexRun;
+use crate::gpu::draw_buffers::JointMatrix;
 use crate::gpu::groups;
 use crate::gpu::material_cache::MaterialCache;
 use crate::gpu::pipelines::surface::SurfaceShaders;
@@ -28,6 +30,8 @@ use runs::batch_casters;
 pub(crate) use runs::{shadow_runs, ShadowRun};
 use rusty_components::RenderFace;
 use rusty_scene::Scene;
+pub(super) use statics::KeptStatics;
+use statics::Picked;
 pub(super) use sweep::{Gather, Sweep};
 
 /// Its material's render face, as Unity's ShadowCaster pass culls by `_Cull`.
@@ -92,30 +96,7 @@ impl ShadowRenderer {
     ) -> Vec<Vec<CasterBatch>> {
         frame.timer.lap("shadows");
         let start = std::time::Instant::now();
-        let views: Vec<Mat4> = volumes.iter().map(|v| v.view_proj).collect();
-        let (candidates, joints) = match self.index_casters {
-            true => {
-                // A static sweep draws the baked of a level the camera may hide.
-                let hides = |id| !gather.sweep.baked() && gather.lod.hides(id);
-                let near = frame.objects.casters_near(&views, gather.near(), hides);
-                self.collect_casters(frame, &gather, near)
-            }
-            false => self.collect_casters(frame, &gather, frame.objects.objects()),
-        };
-        let (walls, pvs) = (frame.objects.walls(), &frame.objects.occlusion);
-        let index = self.index_casters.then(|| frame.objects.caster_index());
-        let reach = Reach::new(&candidates, index);
-        let mut matrices = Vec::new();
-        let mut per_volume = Vec::with_capacity(volumes.len());
-        for volume in volumes {
-            let volume = volume.clone().resident(walls);
-            let picked = reach.of(volume.view_proj);
-            let picked = picked.into_iter().flat_map(|runs| &candidates[runs]);
-            let casters = cull::cull(picked, volume, pvs, &mut self.culls);
-            let batches = batch_casters(casters, self.instancing, &mut matrices);
-            self.drawn.extend(batches.iter().map(CasterBatch::counts));
-            per_volume.push(batches);
-        }
+        let (mut per_volume, matrices, joints) = self.batch_volumes(frame, gather, volumes);
         let clips = per_volume.iter().flatten().map(|b| b.key.clip.as_ref());
         let records = CasterRecords::new(clips, frame.records.table());
         for batch in per_volume.iter_mut().flatten() {
@@ -139,6 +120,57 @@ impl ShadowRenderer {
         };
         buffer.upload(frame.device, frame.queue, layout, sweep);
         per_volume
+    }
+
+    /// Each volume's draws, and the instances and joints they index.
+    fn batch_volumes(
+        &mut self,
+        frame: &CasterFrame,
+        gather: Gather,
+        volumes: &[LightVolume],
+    ) -> (Vec<Vec<CasterBatch>>, Vec<CasterData>, Vec<JointMatrix>) {
+        let views: Vec<Mat4> = volumes.iter().map(|v| v.view_proj).collect();
+        let keeps = self.index_casters && gather.sweep.baked();
+        let mut statics = std::mem::take(self.statics_of(gather.sweep));
+        let kept = match keeps {
+            true => statics.pick(frame, &gather, &views),
+            false => Picked::default(),
+        };
+        let (candidates, joints) = match self.index_casters {
+            true => {
+                // What a static sweep keeps is picked: it gathers the rest.
+                let views = if keeps { &[][..] } else { &views };
+                // A static sweep draws the baked of a level the camera may hide.
+                let hides = |id| !keeps && gather.lod.hides(id);
+                let near = frame.objects.casters_near(views, gather.near(), hides);
+                self.collect_casters(frame, &gather, near)
+            }
+            false => self.collect_casters(frame, &gather, frame.objects.objects()),
+        };
+        let (walls, pvs) = (frame.objects.walls(), &frame.objects.occlusion);
+        let index = self.index_casters.then(|| frame.objects.caster_index());
+        let reach = Reach::new(&candidates, index);
+        let mut matrices = Vec::new();
+        let mut per_volume = Vec::with_capacity(volumes.len());
+        for (i, volume) in volumes.iter().enumerate() {
+            let volume = volume.clone().resident(walls);
+            let picked = reach.of(volume.view_proj);
+            let picked = picked.into_iter().flat_map(|runs| &candidates[runs]);
+            let picked = statics.of(&kept, i).chain(picked);
+            let casters = cull::cull(picked, volume, pvs, &mut self.culls);
+            let batches = batch_casters(casters, self.instancing, &mut matrices);
+            self.drawn.extend(batches.iter().map(CasterBatch::counts));
+            per_volume.push(batches);
+        }
+        *self.statics_of(gather.sweep) = statics;
+        (per_volume, matrices, joints)
+    }
+
+    fn statics_of(&mut self, sweep: Sweep) -> &mut KeptStatics {
+        match sweep {
+            Sweep::Static | Sweep::Dynamic => &mut self.statics,
+            Sweep::AtlasStatic | Sweep::AtlasDynamic => &mut self.atlas.statics,
+        }
     }
 
     pub(super) fn draw_casters<'a>(

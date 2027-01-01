@@ -18,7 +18,7 @@ use crate::gpu::pipelines::LazyPipeline;
 use crate::CameraUniform;
 use atlas::ShadowAtlas;
 use cascades::{Cascade, MAX_CASCADES};
-use casters::{CasterBuffer, ShadowCulls};
+use casters::{CasterBuffer, KeptStatics, ShadowCulls};
 use clips::Clip;
 use glam::Mat4;
 use rusty_core::settings::quality::ShadowQuality;
@@ -74,6 +74,7 @@ pub struct ShadowRenderer {
     entity_layout: wgpu::BindGroupLayout,
 
     kept: kept::KeptCasters,
+    statics: KeptStatics,
     static_casters: CasterBuffer,
     dynamic_casters: CasterBuffer,
     grass_casters: CasterBuffer,
@@ -132,6 +133,7 @@ impl ShadowRenderer {
             global_layout,
             entity_layout,
             kept: kept::KeptCasters::default(),
+            statics: KeptStatics::default(),
             static_casters,
             dynamic_casters,
             grass_casters,

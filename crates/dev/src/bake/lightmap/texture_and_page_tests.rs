@@ -1,12 +1,14 @@
 use super::tests::{quick, scene, scene_path};
-use rusty_asset::sidecar::WrapMode;
+use glam::Vec3;
+use rusty_asset::{sidecar::WrapMode, MapRef};
+use rusty_lighting::lightmap::{Clip, MapEncoding};
+use rusty_lighting::texture_reads::{texture_alpha, texture_average, texture_kept};
 use std::path::Path;
 
 use super::*;
 
 fn png(name: &str, pixels: &[[u8; 4]], rows: usize) -> String {
-    let dir = Path::new(&scene_path(name)).parent().unwrap().to_path_buf();
-    let path = dir.join("albedo.png");
+    let path = Path::new(&scene_path(name)).with_file_name("albedo.png");
     let bytes = pixels.concat().repeat(rows);
     image::RgbaImage::from_raw(pixels.len() as u32, rows as u32, bytes)
         .unwrap()
@@ -56,11 +58,7 @@ fn a_maps_alpha_is_read_raw_texel_by_texel_under_its_import_wrap() {
 
 #[test]
 fn a_float_maps_average_keeps_its_light_above_one_and_it_is_opaque() {
-    let dir = Path::new(&scene_path("radiance"))
-        .parent()
-        .unwrap()
-        .to_path_buf();
-    let path = dir.join("lamp.exr");
+    let path = Path::new(&scene_path("radiance")).with_file_name("lamp.exr");
     let texel = |x, _| image::Rgb([x as f32 * 30.0, 0.5, 0.0]);
     (image::Rgb32FImage::from_fn(2, 2, texel).save(&path)).unwrap();
     let map: MapRef = path.to_string_lossy().as_ref().into();

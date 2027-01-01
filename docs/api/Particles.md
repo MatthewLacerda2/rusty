@@ -312,8 +312,8 @@ GPU's ray tracing hardware where it has any), so a particle lands on it off scre
 and behind things alike, from the first frame.
 
 - It meets only what the tree holds: entities marked Static, drawn by an opaque
-  material, from the sides that material draws (a ray mesh stands in for its
-  model). Moving and skinned objects, translucent and `"Cutout"` materials, grass and a
+  material, from the sides that material draws (a *Ray mesh* stands in for its
+  model, one the engine makes for a plant too: [`Mesh`](Mesh.md#ray-mesh)). Moving and skinned objects, translucent and `"Cutout"` materials, grass and a
   streamed world's stand-ins are passed through, even while another effect traces
   movers. So is an entity on a layer no active camera's culling mask draws.
 - A particle at rest still traces each tick while gravity moves it; one that does
