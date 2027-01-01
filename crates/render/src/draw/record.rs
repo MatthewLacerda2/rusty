@@ -85,9 +85,10 @@ impl Renderer {
                 probe::set(solid_pass, pick);
             }
             let offsets = DrawBuffers::offsets(batch.uniform_slot);
-            render_pass.set_vertex_buffer(0, gpu_mesh.vertex_buffer.slice(..));
-            render_pass
-                .set_index_buffer(gpu_mesh.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
+            match depth_only {
+                Some(_) => gpu_mesh.bind_positions(render_pass),
+                None => gpu_mesh.bind(render_pass),
+            }
             let (own, args) = emitter.flatten().unzip();
             let group = own.unwrap_or(group);
             render_pass.set_bind_group(groups::DRAW, group, &offsets);

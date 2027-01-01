@@ -36,7 +36,7 @@ pub(crate) fn draw_group(
     buffers: [&wgpu::Buffer; DRAW_GROUP_BUFFERS],
 ) -> wgpu::BindGroup {
     // Binding 3 is `forward::shadow_caster`'s.
-    let bindings = [0, 1, 2, 4, 5, 6, 7, 8];
+    let bindings = [0, 1, 2, 4, 5, 6, 7, 8, 9];
     let entries = std::array::from_fn::<_, DRAW_GROUP_BUFFERS, _>(|i| wgpu::BindGroupEntry {
         binding: bindings[i],
         resource: match i {

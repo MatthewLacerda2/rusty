@@ -1,7 +1,7 @@
 // One sky of a fade (`render::ibl::sky_cube::fade`), panorama or procedural. The skies are drawn
 // one over the other, each mixed in by the blend constant. Fog and air are affine in the colour
 // and the weights sum to 1, so mixing after them is mixing the skies.
-#import common::{CameraUniforms, ProceduralSky, VertexInput, procedural_sky, sky_fog}
+#import common::{CameraUniforms, ProceduralSky, procedural_sky, sky_fog}
 #import sky::air::through_air
 #import sky::box::{SkyVertex, sky_vertex}
 #import sky::motion::{SkyTargets, sky_targets}
@@ -26,8 +26,8 @@ struct Sky {
 var<uniform> sky: Sky;
 
 @vertex
-fn vs_main(model: VertexInput) -> SkyVertex {
-    return sky_vertex(camera, model.position);
+fn vs_main(@location(0) position: vec3<f32>) -> SkyVertex {
+    return sky_vertex(camera, position);
 }
 
 @fragment

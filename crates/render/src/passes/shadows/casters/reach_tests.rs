@@ -39,7 +39,7 @@ fn level(n: u32, s: &mut u64) -> (Vec<Candidate>, CasterIndex) {
                         end: run * 6 + 6,
                     },
                 },
-                caster: CasterData::new(Mat4::from_translation(lo), id),
+                caster: CasterData::new(Mat4::from_translation(lo), [id, 0]),
                 bounds,
                 small: id % 7 == 0,
                 outside_pvs: false,

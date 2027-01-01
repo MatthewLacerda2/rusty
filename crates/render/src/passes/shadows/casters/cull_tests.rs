@@ -21,7 +21,7 @@ fn runs(id: u32, at: Vec3, small: bool, outside_pvs: bool) -> [Candidate; 2] {
                 end: start + 36,
             },
         },
-        caster: CasterData::new(Mat4::from_translation(at), 0),
+        caster: CasterData::new(Mat4::from_translation(at), [0; 2]),
         bounds: Some((at - Vec3::splat(0.5), at + Vec3::splat(0.5))),
         small,
         outside_pvs,

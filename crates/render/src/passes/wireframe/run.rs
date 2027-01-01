@@ -132,8 +132,7 @@ impl Renderer {
                 pass.set_pipeline(self.wireframe.ids.get(batch.key.facing));
                 bound = Some(batch.key.facing);
             }
-            pass.set_vertex_buffer(0, gpu_mesh.vertex_buffer.slice(..));
-            pass.set_index_buffer(gpu_mesh.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
+            gpu_mesh.bind_positions(pass);
             let offsets = DrawBuffers::offsets(batch.uniform_slot);
             let group = emitter.map_or(group, |(own, _)| own);
             pass.set_bind_group(groups::DRAW, group, &offsets);

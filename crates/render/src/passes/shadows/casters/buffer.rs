@@ -6,7 +6,7 @@ use crate::gpu::ops::CountedDevice as _;
 use crate::gpu::uniforms::MappingUniform;
 use crate::passes::shadows::clips::{Clip, Cutout};
 use crate::passes::shadows::layouts::{
-    CASTERS_BINDING, CLUMPS_BINDING, DRAW_BINDING, JOINTS_BINDING, MATERIALS_BINDING,
+    CASTERS_BINDING, CLUMPS_BINDING, DRAW_BINDING, JOINTS_BINDING, MATERIALS_BINDING, SKINS_BINDING,
 };
 use crate::scene::SlotTable;
 use crate::{DrawUniform, MaterialData};
@@ -14,6 +14,7 @@ use crate::{DrawUniform, MaterialData};
 /// `shadow_caster.wgsl`'s `CASTER_*`.
 const READS_MAP: u32 = 1;
 const READS_VERTEX_COLORS: u32 = 2;
+const SKIN_SHIFT: u32 = 2;
 
 #[repr(C)]
 #[derive(Copy, Clone, Debug, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
@@ -23,18 +24,19 @@ pub(in crate::passes::shadows) struct CasterData {
     pub bone_base: u32,
     /// 0 clips nothing.
     pub alpha_cutoff: f32,
+    /// `READS_*`, above them `GpuMesh::skin_base`.
     pub reads: u32,
     pub lod_fade: u32,
     pub terms: MappingUniform,
 }
 
 impl CasterData {
-    pub fn new(model: glam::Mat4, bone_base: u32) -> Self {
+    pub fn new(model: glam::Mat4, [bone_base, skin_base]: [u32; 2]) -> Self {
         Self {
             model: model.to_cols_array(),
             bone_base,
             alpha_cutoff: 0.0,
-            reads: 0,
+            reads: skin_base << SKIN_SHIFT,
             lod_fade: 0,
             terms: MappingUniform::default(),
         }
@@ -43,7 +45,8 @@ impl CasterData {
     pub fn cutout(self, cut: Cutout) -> Self {
         Self {
             alpha_cutoff: cut.cutoff,
-            reads: (u32::from(cut.textured) * READS_MAP)
+            reads: self.reads
+                | (u32::from(cut.textured) * READS_MAP)
                 | (u32::from(cut.vertex_colors) * READS_VERTEX_COLORS),
             terms: cut.mapping,
             ..self
@@ -94,6 +97,7 @@ pub(in crate::passes::shadows) struct CasterBuffer {
     materials: GrowBuffer,
     /// Another's: the grass's, or a spare word no draw reads.
     clumps: wgpu::Buffer,
+    skins: wgpu::Buffer,
     pub(super) bind_group: wgpu::BindGroup,
 }
 
@@ -105,6 +109,7 @@ pub(in crate::passes::shadows) struct CasterUpload<'a> {
     pub draws: &'a [DrawUniform],
     /// `None` keeps the last.
     pub clumps: Option<&'a wgpu::Buffer>,
+    pub skins: &'a wgpu::Buffer,
 }
 
 impl CasterBuffer {
@@ -122,7 +127,8 @@ impl CasterBuffer {
             usage: storage,
             mapped_at_creation: false,
         });
-        let bind_group = caster_group(device, layout, buffers.each_ref(), &clumps);
+        let skins = clumps.clone();
+        let bind_group = caster_group(device, layout, buffers.each_ref(), [&clumps, &skins]);
         let [casters, joints, draws, materials] = buffers;
         Self {
             casters,
@@ -130,6 +136,7 @@ impl CasterBuffer {
             draws,
             materials,
             clumps,
+            skins,
             bind_group,
         }
     }
@@ -156,9 +163,13 @@ impl CasterBuffer {
         if let Some(clumps) = moved {
             self.clumps = clumps.clone();
         }
-        if grew.contains(&true) || moved.is_some() {
+        let regrown = *sweep.skins != self.skins;
+        if regrown {
+            self.skins = sweep.skins.clone();
+        }
+        if grew.contains(&true) || moved.is_some() || regrown {
             let buffers = [&self.casters, &self.joints, &self.draws, &self.materials];
-            self.bind_group = caster_group(device, layout, buffers, &self.clumps);
+            self.bind_group = caster_group(device, layout, buffers, [&self.clumps, &self.skins]);
         }
     }
 
@@ -171,7 +182,7 @@ fn caster_group(
     device: &wgpu::Device,
     layout: &wgpu::BindGroupLayout,
     [casters, joints, draws, materials]: [&GrowBuffer; 4],
-    clumps: &wgpu::Buffer,
+    [clumps, skins]: [&wgpu::Buffer; 2],
 ) -> wgpu::BindGroup {
     fn whole(binding: u32, buffer: &GrowBuffer) -> wgpu::BindGroupEntry<'_> {
         wgpu::BindGroupEntry {
@@ -189,6 +200,10 @@ fn caster_group(
             wgpu::BindGroupEntry {
                 binding: CLUMPS_BINDING,
                 resource: clumps.as_entire_binding(),
+            },
+            wgpu::BindGroupEntry {
+                binding: SKINS_BINDING,
+                resource: skins.as_entire_binding(),
             },
             wgpu::BindGroupEntry {
                 binding: DRAW_BINDING,

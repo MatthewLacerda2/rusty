@@ -3,7 +3,7 @@
 use super::{EdgeUniform, MASK_FORMAT};
 use crate::gpu::fullscreen::Fullscreen;
 use crate::gpu::layout_entries::{texture_entry, uniform_entry};
-use crate::gpu::mesh::vertex_layout;
+use crate::gpu::mesh::VERTICES;
 use crate::gpu::ops::CountedDevice as _;
 use crate::gpu::pipelines::cache::CachedDevice as _;
 use crate::gpu::pipelines::{FacedPipeline, Facing, LazyPipeline};
@@ -115,7 +115,7 @@ fn mask_pipeline(
             module: shader,
             entry_point: Some("vs_mask"),
             compilation_options: Default::default(),
-            buffers: &[Some(vertex_layout())],
+            buffers: &VERTICES,
         },
         fragment: Some(wgpu::FragmentState {
             module: shader,

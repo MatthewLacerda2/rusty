@@ -112,15 +112,17 @@ fn layers(r: &Renderer) -> Vec<Vec<u8>> {
     layers.collect()
 }
 
+/// Boxed: two renderers moved about fill a debug test's stack.
 pub(super) struct Pair {
-    kept: (Renderer, RenderView),
-    each: (Renderer, RenderView),
+    kept: (Box<Renderer>, RenderView),
+    each: (Box<Renderer>, RenderView),
 }
 
 impl Pair {
     pub(super) fn new() -> Option<Self> {
         let (kept, pair) = crate::test_gpu::headless_pair_or_skip(RES, RES)?;
-        let mut each = pair.renderer(RES, RES);
+        let kept = Box::new(kept);
+        let mut each = Box::new(pair.renderer(RES, RES));
         each.shadow_renderer.keeps_by_view = false;
         let [kept, each] = [kept, each].map(|r| {
             let view = RenderView::offscreen(&r.device, OFFSCREEN_FORMAT, RES, RES);

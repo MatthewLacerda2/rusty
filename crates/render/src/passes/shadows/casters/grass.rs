@@ -35,8 +35,7 @@ impl ShadowRenderer {
             let group = &self.grass_casters.bind_group;
             pass.set_bind_group(groups::DRAW, group, &CasterBuffer::offsets(i));
             pass.set_bind_group(groups::MATERIAL, frame.materials.group(clip.material), &[]);
-            pass.set_vertex_buffer(0, mesh.vertex_buffer.slice(..));
-            pass.set_index_buffer(mesh.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
+            mesh.bind(&mut pass);
             for cell in &field.cells {
                 let indices = field.key.indices;
                 pass.draw_indexed(indices.range(), 0, cell.clone());
@@ -50,7 +49,7 @@ impl ShadowRenderer {
         let records = CasterRecords::new(clips, frame.records.table());
         let casters: Vec<CasterData> = (frame.grass.iter())
             .map(|field| {
-                let mut plain = CasterData::new(field.model, 0);
+                let mut plain = CasterData::new(field.model, [0, 0]);
                 plain.lod_fade = field.lod_fade.into();
                 field.clip.cutout.map_or(plain, |cut| plain.cutout(cut))
             })
@@ -71,6 +70,7 @@ impl ShadowRenderer {
             records: &records,
             draws: &(0u32..).zip(frame.grass).map(draw).collect::<Vec<_>>(),
             clumps: Some(frame.clumps),
+            skins: frame.skins,
         };
         let (device, layout) = (frame.device, &self.entity_layout);
         self.grass_casters

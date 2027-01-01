@@ -118,7 +118,8 @@ assembles byte-identical WGSL.
 
 - **`surface`** — varies the *look* of the forward/surface pass. The full PBR
   lighting is kept **verbatim** (so the variant binds against the forward pipeline
-  unchanged — same `VertexInput`, the `LightingUniforms`, the per-draw group's `draw`
+  unchanged — the same vertex (`PackedVertex`, which `unpacked` turns into the
+  `VertexInput` the stage reads: `forward/vertex.wgsl`), the `LightingUniforms`, the per-draw group's `draw`
   and material record, the material group's maps, and `vs_main`/`fs_main` entry points); each colour block restyles
   the shaded color before the final write. The vertex stage is the standard one
   too, unless a **vertex-stage** block (`impostor`, `plant_sway`, `vertex_waves`, below) moves the vertices.

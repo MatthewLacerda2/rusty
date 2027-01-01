@@ -275,17 +275,6 @@ fn sample_local_shadow(
     return lit / 9.0;
 }
 
-struct VertexInput {
-    @location(0) position: vec3<f32>,
-    @location(1) normal: vec3<f32>,
-    @location(2) tex_coords: vec2<f32>,
-    @location(3) joint_indices: vec4<u32>,
-    @location(4) joint_weights: vec4<f32>,
-    @location(5) tangent: vec4<f32>,
-    @location(6) lightmap_uv: vec2<f32>,
-    @location(7) color: vec4<f32>,
-};
-
 fn blend_joints(
     j0: mat4x4<f32>,
     j1: mat4x4<f32>,
