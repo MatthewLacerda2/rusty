@@ -1,4 +1,5 @@
 mod activity;
+mod routes;
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -13,6 +14,7 @@ use rusty_scene::{game_camera_from_scene, layer_in_mask, Scene};
 
 pub(super) fn register(app: &mut App) {
     // `Startup` follows the scripts' `Start`, which may have changed a source's flags.
+    app.add_system(Stage::Startup, routes::forget_doors);
     app.add_system(Stage::Startup, start_play_on_start);
     app.add_system(Stage::LateUpdate, activity::follow_activity);
     app.add_system(Stage::LateUpdate, advance_mixer);
@@ -48,6 +50,7 @@ fn resolve_reverb(world: &mut World, res: &mut Resources) {
 }
 
 fn occlude_voices(world: &mut World, res: &mut Resources) {
+    routes::follow(world, res);
     let dt = res.time.borrow().unscaled_delta_time;
     let scene = world.scene.borrow();
     let listener = game_camera_from_scene(&res.camera.borrow(), &scene).position;
@@ -57,6 +60,8 @@ fn occlude_voices(world: &mut World, res: &mut Resources) {
     };
     res.audio.borrow_mut().occlude(listener, dt, lookup);
 }
+
+pub(super) use routes::walls;
 
 pub(super) fn occluder(
     scene: Rc<RefCell<Scene>>,
@@ -109,6 +114,9 @@ pub(super) fn start_sources(world: &World, res: &Resources, admit: impl Fn(u32) 
             })
             .collect()
     };
+    if !rows.is_empty() {
+        routes::before_start(world, res);
+    }
     let tick = res.play_frame();
     let mut audio = res.audio.borrow_mut();
     for (id, src, pos) in rows {
@@ -132,6 +140,10 @@ mod audio_occlusion_tests;
 #[cfg(test)]
 #[path = "reverb_tests.rs"]
 mod audio_reverb_tests;
+
+#[cfg(test)]
+#[path = "routes_tests.rs"]
+mod audio_routes_tests;
 
 #[cfg(test)]
 #[path = "activity_tests.rs"]

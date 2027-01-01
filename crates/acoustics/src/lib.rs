@@ -4,6 +4,7 @@
 
 mod compare;
 mod file;
+pub mod net;
 mod paths;
 
 pub use compare::{compare, Difference, Input};

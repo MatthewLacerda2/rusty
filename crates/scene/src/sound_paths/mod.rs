@@ -3,7 +3,7 @@
 mod inputs;
 mod saved;
 
-pub use inputs::{collider_inputs, floor_hash, hand_zones, occluders, HandZone};
+pub use inputs::{blocks_routes, collider_inputs, floor_hash, hand_zones, occluders, HandZone};
 pub use saved::{apply, load, path_of, read, save, save_of, SoundPathsFile};
 
 use std::sync::Arc;

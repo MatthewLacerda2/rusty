@@ -5,6 +5,7 @@ pub mod animator;
 pub mod application;
 pub mod assets;
 pub mod audio;
+pub mod audio_portal;
 pub mod backdrop_filter;
 pub mod breakable;
 pub mod camera;
@@ -162,6 +163,7 @@ pub fn register(lua: &Lua, ctx: &ApiCtx) -> Reg {
     shader::register(lua)?;
     shape::register(lua, ctx.scene)?;
     sound::register(lua)?;
+    audio_portal::register(lua, ctx.scene)?;
     sound_zone::register(lua, ctx.scene)?;
     storage::register(lua, ctx.storage)?;
     text::register(lua, ctx.scene, ctx.screen, ctx.video)?;
