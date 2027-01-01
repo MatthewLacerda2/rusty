@@ -157,26 +157,29 @@ def git(*args: str, cwd: Path = ROOT) -> str | None:
     return run.stdout.strip() if run.returncode == 0 else None
 
 
-def own_paths(sha: str, head: str = "HEAD", root: Path = ROOT) -> tuple[list[str], bool] | None:
-    """The paths the branch's own commits after `sha` change, and whether `head` also holds
-    more of `main` than `sha` does; `None` when git cannot tell the two apart."""
+def own_paths(sha: str, head: str = "HEAD", root: Path = ROOT) -> tuple[list[str], str | None] | None:
+    """The paths the branch's own commits after `sha` change, and, when `head` also holds more
+    of `main` than `sha` does, the tree of `sha` with that `main` merged in (their old side);
+    `None` when git cannot tell the two apart."""
     if git("merge-base", "--is-ancestor", sha, head, cwd=root) is None:
         return None
     main = git("merge-base", head, "origin/main", cwd=root)
     # `sha` with the `main` that `head` holds, merged with no hand edit: what differs from it is the branch's own.
     tree = git("merge-tree", "--write-tree", sha, main, cwd=root) if main else None
     paths = fuzz_gate.diff_paths(tree, head=head, root=root) if tree else None
-    return None if paths is None else (paths, tree != git("rev-parse", f"{sha}^{{tree}}", cwd=root))
+    return None if paths is None else (paths, tree if tree != git("rev-parse", f"{sha}^{{tree}}", cwd=root) else None)
 
 
-def plan_since(paths: list[str], sha: str, main_moved: bool) -> Plan:
+def plan_since(paths: list[str], sha: str, merged: str | None) -> Plan:
     """`paths`' plan, a `Makefile`, manifest or nextest config read against `sha`. With `main`
-    merged since, `sha` is not their old side, so none of them is narrowed."""
+    merged since, `sha` is not their old side, so none of them is narrowed; the changed types
+    are read against `merged` (`own_paths`), which is."""
     packages = gate_plan.metadata()
     if isinstance(packages, str):
         return Plan(fallback=packages)
-    if main_moved:
-        return gate_plan.plan(paths, gate_plan.members_of(packages), (ROOT / CI).read_text())
+    if merged:
+        return gate_plan.plan(paths, gate_plan.members_of(packages), (ROOT / CI).read_text(),
+                              types=gate_plan.gate_lua.changes(paths, merged))
     return gate_plan.of(paths, packages, gate_plan.makefile_text_change(paths, sha),
                         printed_only=gate_config.printed_change(paths, sha), against=sha)
 
@@ -188,10 +191,10 @@ def since_steps(sha: str, r: Recipes, head: str = "HEAD", root: Path = ROOT,
     found = own_paths(sha, head, root)
     if found is None:
         return None
-    paths, main_moved = found
+    paths, merged = found
     if not paths:
         return []
-    p = planner(paths, sha, main_moved)
+    p = planner(paths, sha, merged)
     return None if p.fallback else steps(p, r)
 
 
