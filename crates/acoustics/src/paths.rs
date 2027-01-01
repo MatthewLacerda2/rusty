@@ -95,12 +95,17 @@ pub struct Opening {
     /// The lower first.
     pub zones: [u32; 2],
     pub width: f32,
-    pub min: Vec3,
-    pub max: Vec3,
-    /// From the first zone to the second.
-    pub way: Vec3,
+    pub faces: Vec<Face>,
     /// One in a doorway, several in a wide mouth.
     pub spots: Vec<Vec3>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Face {
+    pub min: Vec3,
+    pub max: Vec3,
+    /// To the second zone; longer for more faces.
+    pub way: Vec3,
 }
 
 impl Zone {

@@ -108,13 +108,10 @@ fn join(
             gates[a as usize].push((cells[0], gate));
             gates[b as usize].push((cells[1], gate));
         }
-        let ([min, max], way) = mouths::extent(spaces, o);
         openings.push(Opening {
             zones: [a, b],
             width: opening.width,
-            min,
-            max,
-            way,
+            faces: mouths::faces(spaces, o),
             spots: (spots.iter().map(|s| mouths::between(spaces, s))).collect(),
         });
     }

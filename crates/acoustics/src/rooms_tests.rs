@@ -1,15 +1,17 @@
 use glam::Vec3;
 
-use crate::{BakedFrom, Gate, Opening, Point, SoundPaths, Zone};
+use crate::{BakedFrom, Face, Gate, Opening, Point, SoundPaths, Zone};
 
 /// Three rooms 10 m long in a row along x, 4 m wide and 3 m high, a 2 m door between each two.
 fn row() -> SoundPaths {
     let door = |k: u32| Opening {
         zones: [k, k + 1],
         width: 2.0,
-        min: Vec3::new(10.0 * (k + 1) as f32, 0.0, 1.0),
-        max: Vec3::new(10.0 * (k + 1) as f32, 3.0, 3.0),
-        way: Vec3::X,
+        faces: vec![Face {
+            min: Vec3::new(10.0 * (k + 1) as f32, 0.0, 1.0),
+            max: Vec3::new(10.0 * (k + 1) as f32, 3.0, 3.0),
+            way: Vec3::X,
+        }],
         spots: vec![Vec3::new(10.0 * (k + 1) as f32, 1.5, 2.0)],
     };
     let openings = vec![door(0), door(1)];
@@ -133,9 +135,10 @@ fn the_zones_either_side_of_a_door_glide_into_each_other() {
 fn a_second_door_close_by_makes_no_step_either() {
     let mut row = row();
     // The middle room is a lobby 0.6 m deep.
-    let to = row.openings[1].min.x - 10.6;
-    row.openings[1].min.x -= to;
-    row.openings[1].max.x -= to;
+    let door = &mut row.openings[1].faces[0];
+    let to = door.min.x - 10.6;
+    door.min.x -= to;
+    door.max.x -= to;
     let last = |x: f32, zone: usize| {
         let shares = row.shares(head(x, 2.0), zone);
         shares.iter().find(|s| s.0 == 2).map_or(0.0, |s| s.1)

@@ -1,7 +1,7 @@
 use glam::Vec3;
 
 use super::{decode, encode};
-use crate::{BakedFrom, Echo, Gate, Input, Opening, Point, Settings, SoundPaths, Zone};
+use crate::{BakedFrom, Echo, Face, Gate, Input, Opening, Point, Settings, SoundPaths, Zone};
 
 fn zone(at: Vec3, by_hand: bool) -> Zone {
     let gate = Some(Gate {
@@ -57,9 +57,11 @@ fn two_rooms() -> SoundPaths {
         openings: vec![Opening {
             zones: [0, 1],
             width: 1.5,
-            min: Vec3::new(1.0, 0.0, -0.75),
-            max: Vec3::new(1.0, 2.0, 0.75),
-            way: Vec3::X,
+            faces: vec![Face {
+                min: Vec3::new(1.0, 0.0, -0.75),
+                max: Vec3::new(1.0, 2.0, 0.75),
+                way: Vec3::X,
+            }],
             spots: vec![Vec3::X],
         }],
     }
@@ -117,8 +119,9 @@ fn an_index_past_its_list_is_refused() {
     assert!(broken(|p| p.openings[0].zones = [1, 1]).contains("an opening"));
     assert!(broken(|p| p.openings[0].spots.clear()).contains("a point"));
     assert!(broken(|p| p.from.cell = f32::NAN).contains("out of range"));
+    assert!(broken(|p| p.openings[0].faces.clear()).contains("no face"));
     assert!(broken(|p| p.openings[0].width = -1.0).contains("under zero"));
-    assert!(broken(|p| p.openings[0].min.x = 2.0).contains("inside out"));
+    assert!(broken(|p| p.openings[0].faces[0].min.x = 2.0).contains("inside out"));
     assert!(broken(|p| p.zones[1].echo.absorption = 1.5).contains("absorbs"));
     assert!(broken(|p| p.zones[1].echo.length = f32::INFINITY).contains("out of range"));
 }
