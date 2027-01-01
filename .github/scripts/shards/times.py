@@ -26,12 +26,21 @@ def load() -> dict[tuple[str, str], float]:
 
 
 def merged(logs: list[str]) -> dict[tuple[str, str], float]:
-    """Each test's median seconds over the jobs' logs that list it, `FLOOR` up."""
-    seen: dict[tuple[str, str], list[float]] = {}
-    for log in logs:
-        for seconds, binary, name in ROW.findall(log):
-            seen.setdefault((binary, name), []).append(float(seconds))
-    mid = {test: statistics.median(s) for test, s in seen.items()}
+    """Each test's seconds over the jobs' logs that list it, `FLOOR` up: the median,
+    each log's times first divided by its runner's speed, read from the tests it
+    shares with the other logs."""
+    jobs = [{(binary, name): float(seconds) for seconds, binary, name in ROW.findall(log)} for log in logs]
+    slow = [1.0] * len(jobs)
+    for _ in range(5):
+        seen: dict[tuple[str, str], list[float]] = {}
+        for job, factor in zip(jobs, slow):
+            for test, seconds in job.items():
+                seen.setdefault(test, []).append(seconds / factor)
+        mid = {test: statistics.median(s) for test, s in seen.items()}
+        shared = [[s / mid[t] for t, s in job.items() if len(seen[t]) > 1 and mid[t] >= FLOOR] for job in jobs]
+        slow = [statistics.median(r) if r else 1.0 for r in shared]
+        middle = statistics.median(slow or [1.0])
+        slow = [factor / middle for factor in slow]
     return {test: s for test, s in mid.items() if s >= FLOOR}
 
 

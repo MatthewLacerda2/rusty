@@ -462,7 +462,7 @@ jobs:
       - name: Slowest tests
         if: always() && needs.changes.outputs.engine != 'false'
         continue-on-error: true
-        run: python3 .github/scripts/slowest_tests.py junit-${{ matrix.features }}.xml 5000
+        run: python3 .github/scripts/slowest_tests.py junit-${{ matrix.features }}.xml 400
       - name: Doctests (this feature set)
         if: needs.changes.outputs.engine != 'false' && startsWith(matrix.shard, '1/') && needs.changes.outputs.doctests != 'false'
         run: |

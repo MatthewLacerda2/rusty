@@ -4,7 +4,8 @@
     shard_times.py <run id> [<run id> …]
 
 Each `build-test` job's log lists its slowest tests (`slowest_tests.py`); a test's time is
-its median over the runs given. Give several, since runners differ by half. A test no
+its median over the runs given, each job's runner speed divided out. Give several, since
+runners differ by half and a job's speed is read from tests another job ran too. A test no
 given run lists keeps its old line, so name full runs: a narrowed one times only a part.
 """
 

@@ -56,6 +56,13 @@ class Times(unittest.TestCase):
         self.assertEqual(times.merged(logs), {("rusty-a", "slow"): 20.0})
         self.assertEqual(times.read(times.write(times.merged(logs))), {("rusty-a", "slow"): 20.0})
 
+    def test_a_slow_runner_does_not_make_its_tests_look_heavy(self):
+        def log(factor: float, *names: str) -> str:
+            return "".join(f"2027-01-01T00:00:00Z   {10 * factor:.3f}s  rusty-a {n}\n" for n in names)
+
+        found = times.merged([log(1, "a", "b"), log(1, "b", "c"), log(2, "a", "c", "only_slow")])
+        self.assertEqual(found[("rusty-a", "only_slow")], 10.0)
+
     def test_the_committed_table_reads(self):
         self.assertTrue(all(s >= 0 and binary and name for (binary, name), s in times.load().items()))
         self.assertGreater(len(times.load()), deal.CI_SHARDS)
