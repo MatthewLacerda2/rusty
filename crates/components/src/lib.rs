@@ -30,6 +30,7 @@ pub use animator::{
     MONTAGE_END,
 };
 pub use audio::reverb_zone::{ReverbParams, ReverbPreset, ReverbZoneComponent};
+pub use audio::sound_zone::SoundZoneComponent;
 pub use audio::source::AudioSourceComponent;
 pub use entity::{
     escape_token, visit_override_refs, Entity, EntityRefs, PrefabLink, PrefabOverrides, RefVisit,

@@ -23,6 +23,7 @@ pub mod scene;
 pub mod serialize;
 pub mod settings;
 pub mod skeleton;
+pub mod sound_paths;
 pub mod state;
 pub mod streaming;
 #[doc(hidden)]

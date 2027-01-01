@@ -10,7 +10,8 @@ pub(super) fn register(lua: &Lua, ctx: &ApiCtx) -> Reg {
         &global_table(lua, "Lighting")?,
         "GetBakeReport",
         lua.create_function(move |lua, kind: String| {
-            let lighting = Kind::parse(&kind).filter(|k| *k != Kind::Navmesh);
+            let lighting =
+                Kind::parse(&kind).filter(|k| !matches!(k, Kind::Navmesh | Kind::SoundPaths));
             let Some(kind) = lighting else {
                 return Err(mlua::Error::runtime(format!(
                     "Lighting.GetBakeReport: unknown kind {kind:?} (lightmaps, probes, \
@@ -19,6 +20,11 @@ pub(super) fn register(lua: &Lua, ctx: &ApiCtx) -> Reg {
             };
             report(lua, scene_path, kind)
         }),
+    )?;
+    put(
+        &global_table(lua, "Audio")?,
+        "GetBakeReport",
+        lua.create_function(move |lua, ()| report(lua, scene_path, Kind::SoundPaths)),
     )?;
     put(
         &global_table(lua, "Navigation")?,

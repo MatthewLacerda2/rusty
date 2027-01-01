@@ -11,7 +11,7 @@ mod collider;
 mod joint;
 mod nav;
 mod offmesh_link;
-mod physics;
+pub(in crate::inspector::components) mod physics;
 
 pub use ai_perception::draw_ai_perception;
 pub use breakable::draw_breakable;

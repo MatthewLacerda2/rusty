@@ -6,6 +6,7 @@ use crate::EditorUi;
 use rusty_dev::bake::generate_lighting::{apply_occlusion, finish, start_probes, write_lighting};
 use rusty_dev::bake::lightmap::{BakeOutcome, Baked};
 use rusty_dev::bake::occlusion::{reach, OcclusionBakeJob};
+use rusty_dev::bake::sound::stale;
 use rusty_dev::bake::steps::PROBES_CHANGED;
 use rusty_edit::LightingSave;
 use rusty_navigation::NavigationGraph;
@@ -132,7 +133,8 @@ fn advance(
     let job = match step {
         Step::Lightmaps(job) => job,
         Step::Probes { .. } => return advance_probes(step, scene, log, nav),
-        Step::Occlusion { .. } => return advance_occlusion(step, scene, log),
+        Step::Occlusion { .. } => return advance_occlusion(step, scene, log, nav),
+        Step::Sound { .. } => return super::sound::advance(step, scene, log),
         Step::OcclusionOnly { .. } => return advance_occlusion_only(step, scene, log),
     };
     if !job.is_finished() {
@@ -231,7 +233,12 @@ fn advance_probes(
     }
 }
 
-fn advance_occlusion(step: &mut Step, scene: &mut Scene, log: &mut ConsoleLogs) -> Option<bool> {
+fn advance_occlusion(
+    step: &mut Step,
+    scene: &mut Scene,
+    log: &mut ConsoleLogs,
+    nav: &NavigationGraph,
+) -> Option<bool> {
     let Step::Occlusion {
         job,
         lightmaps,
@@ -249,6 +256,10 @@ fn advance_occlusion(step: &mut Step, scene: &mut Scene, log: &mut ConsoleLogs) 
     };
     let lighting = (lightmaps.clone(), *probes, *saved);
     match scene.unrecorded(|scene| finish(scene, path, lighting, baked)) {
+        Ok(report) if stale(scene, Some(nav)) => {
+            let ended = (report.summary(), needs_save);
+            super::sound::start(step, scene, log, nav, ended)
+        }
         Ok(report) => Some(done(scene, log, report.summary(), needs_save)),
         Err(e) => fail(scene, log, e, true),
     }

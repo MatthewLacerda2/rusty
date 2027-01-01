@@ -18,7 +18,10 @@ pub fn save_sidecar_of(
 ) -> Result<Saved, String> {
     let path = occlusion_path(scene_path);
     let want = data.map(encode);
-    scene.bake_files.store(&path, want.as_deref(), "Occlusion")
+    scene
+        .disk_text
+        .bakes
+        .store(&path, want.as_deref(), "Occlusion")
 }
 
 pub fn load_sidecar(scene: &mut Scene, scene_path: &str) {
@@ -66,14 +69,14 @@ pub fn apply_sidecar(scene: &mut Scene, file: OcclusionFile) {
     let OcclusionFile { path, read } = file;
     *scene.occlusion = None;
     match read {
-        Read::Missing => scene.bake_files.loaded(&path, None, None),
+        Read::Missing => scene.disk_text.bakes.loaded(&path, None, None),
         Read::Unreadable(e) => {
             log::warn!(
                 "[Occlusion] could not read {} ({e}): nothing is occlusion-culled, and \
                  the file is kept",
                 path.display()
             );
-            scene.bake_files.unreadable(&path, &e.to_string())
+            scene.disk_text.bakes.unreadable(&path, &e.to_string())
         }
         Read::Refused(bytes, e) => {
             log::warn!(
@@ -81,14 +84,17 @@ pub fn apply_sidecar(scene: &mut Scene, file: OcclusionFile) {
                  save removes it",
                 path.display()
             );
-            scene.bake_files.refused(&path, &bytes, &e)
+            scene.disk_text.bakes.refused(&path, &bytes, &e)
         }
         Read::OtherVersion(bytes, why) => {
             log::warn!("[Occlusion] {} is {why}", path.display());
-            scene.bake_files.refused(&path, &bytes, &why)
+            scene.disk_text.bakes.refused(&path, &bytes, &why)
         }
         Read::Decoded(bytes, held, data) => {
-            scene.bake_files.loaded(&path, Some(&bytes), Some(&held));
+            scene
+                .disk_text
+                .bakes
+                .loaded(&path, Some(&bytes), Some(&held));
             *scene.occlusion = Some(Arc::new(data));
         }
     }
@@ -97,12 +103,12 @@ pub fn apply_sidecar(scene: &mut Scene, file: OcclusionFile) {
 impl Scene {
     /// The next save writes what lands here even over a newer file another process baked.
     pub fn put_baked_occlusion(&mut self, data: Option<OcclusionData>) {
-        self.bake_files.baked(SUFFIX);
+        self.disk_text.bakes.baked(SUFFIX);
         *self.occlusion = data.map(Arc::new);
     }
 
     /// A kept PVS owns its file as a bake's output does: the next save writes it there.
     pub fn keep_baked_occlusion(&mut self) {
-        self.bake_files.baked(SUFFIX);
+        self.disk_text.bakes.baked(SUFFIX);
     }
 }

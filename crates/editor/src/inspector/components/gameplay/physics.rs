@@ -159,7 +159,11 @@ fn draw_rb_collision_detection(
     }
 }
 
-pub(super) fn vec3_row(ui: &mut egui::Ui, label: &str, value: Vec3) -> Option<Vec3> {
+pub(in crate::inspector::components) fn vec3_row(
+    ui: &mut egui::Ui,
+    label: &str,
+    value: Vec3,
+) -> Option<Vec3> {
     let mut value = value;
     let changed = ui
         .horizontal(|ui| {

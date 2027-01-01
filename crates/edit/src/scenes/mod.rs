@@ -134,6 +134,8 @@ fn save_member(scene: &Scene, handle: u32, path: &str) -> Result<(), String> {
         let (own, _) = scene.probes_of(handle).ok_or("that scene is not loaded")?;
         rusty_scene::lighting::io::save_sh_sidecar_of(own, path)?;
         rusty_scene::nav_settings::save_navmesh(scene, path)?;
+        let sound = scene.sound_paths_of(handle);
+        rusty_scene::sound_paths::save_of(scene, path, sound)?;
     }
     Ok(())
 }

@@ -1,3 +1,4 @@
+pub use rusty_acoustics as acoustics;
 pub use rusty_ai as ai;
 pub use rusty_app as app;
 pub use rusty_asset as asset;

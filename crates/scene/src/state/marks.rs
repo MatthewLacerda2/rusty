@@ -101,6 +101,7 @@ pub const MARKS: &[Mark] = marks! {
         s.occlusion.as_ref().is_some_and(|d| d.grid.cell == 7.0);
     "navmesh" => |s, _| s.navmesh.bytes = Some(std::sync::Arc::from(vec![7u8])),
         s.navmesh.bytes.as_deref() == Some(&[7u8][..]);
+    "sound_paths" => |s, _| s.sound_paths = Some(Default::default()), s.sound_paths.is_some();
     "lighting_settings" => |s, _| s.lighting_settings.reflections.budget_mb = 77,
         s.lighting_settings.reflections.budget_mb == 77;
     "pending_destroy" => |s, b| s.pending_destroy.push(b), s.pending_destroy.contains(&b);
@@ -129,8 +130,8 @@ pub const MARKS: &[Mark] = marks! {
         s.mesh_reads.at == u64::MAX - 1 && s.mesh_reads.reimported.contains_key("marked.glb");
     "disk_text" => |s, _| s.record_disk_text("marked.scene", "marked".into()),
         s.is_disk_text("marked.scene", "marked");
-    "bake_files" => |s, _| s.bake_files.loaded(std::path::Path::new("marked.occlusion"), None, None),
-        s.bake_files.has(std::path::Path::new("marked.occlusion"));
+    "disk_text.bakes" as DiskRecord => |s, _| s.disk_text.bakes.loaded(std::path::Path::new("marked.occlusion"), None, None),
+        s.disk_text.bakes.has(std::path::Path::new("marked.occlusion"));
     "edits" => |s, b| {
             s.begin_edits();
             if let Some(mut t) = s.world.transform_mut(b) {
