@@ -160,10 +160,10 @@ pub(super) fn depth_postpass(r: &mut Renderer, view: &mut RenderView, ctx: &mut 
 
 pub(super) fn world_ui(r: &mut Renderer, view: &mut RenderView, ctx: &mut CameraCtx) {
     let encoder = ctx.commands.encoder();
-    let before = view.ui.drawn;
+    let before = view.ui.last_drawn();
     r.draw_world_ui(encoder, view, ctx.cam, ctx.view_proj, ctx.fog);
     // A canvas says nothing of what changed on it.
-    let drew = view.ui.drawn > before;
+    let drew = view.ui.last_drawn() > before;
     view.post_fx.motion.history.still.stir(drew);
 }
 

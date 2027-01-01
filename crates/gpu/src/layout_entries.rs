@@ -33,6 +33,21 @@ pub fn sampler_entry(binding: u32) -> wgpu::BindGroupLayoutEntry {
     }
 }
 
+/// A texture and its sampler, as a [`GpuTexture`](crate::textures::GpuTexture) binds them.
+pub fn texture_entries() -> [wgpu::BindGroupLayoutEntry; 2] {
+    [
+        texture_entry(0, wgpu::TextureViewDimension::D2),
+        sampler_entry(1),
+    ]
+}
+
+pub fn create_texture_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
+    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("Texture Layout"),
+        entries: &texture_entries(),
+    })
+}
+
 /// A uniform entry bound at a dynamic offset, `size` bytes wide, seen by `visibility`.
 pub fn dynamic_uniform_entry(
     binding: u32,

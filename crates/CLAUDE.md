@@ -23,7 +23,7 @@ layer table **equal** to the manifests (each row's `deps` are its sibling
 `[dependencies]`, its `uses` its external ones, plus the common crates in
 `tools/lint/src/layers/externs/policy.rs`), and adds what cargo cannot know: the
 rows' bottom-up order, the sim mark (a sim crate depends only on sim crates and
-never on a display crate, `rusty-gpu`, `rusty-render`, `rusty-editor` or the `wgpu` and `egui`
+never on a display crate, `rusty-gpu`, `rusty-uidraw`, `rusty-render`, `rusty-editor` or the `wgpu` and `egui`
 families (`egui_*`, `wgpu_*`), not even as a dev-dependency), `test-support` on no
 sibling and no display crate, a dev-dependency only on a crate below its row (cargo
 accepts a dev-dependency cycle), and no declared edge that live code no longer
@@ -67,7 +67,11 @@ manifest, the row, then the compiler names every path left to fix.
   (a dependency cycle). When the new crate is the one below, the crate that stays may name its
   modules again (`render::gpu` is `rusty_gpu`'s), so its own callers keep their paths; a part
   that later leaves too names the lower crate. The gate plan follows the second name
-  (`gate_names.Names.aliased`).
+  (`gate_names.Names.aliased`), and runs the tests left in the folder that names the module
+  again (`gate_names.Names.folders`): keep a `pub use rusty_<new>::*` in the old folder's `mod.rs`.
+- An `impl` on a type the base keeps (`Renderer`) becomes the new crate's own type's, taking as
+  arguments what it read (`uidraw::UiGpu`, `UiFrame`); the base keeps a thin `impl` that hands
+  them over (`render::ui`).
 - **Inside the new crate**, `crate::<old>::<m>` becomes `crate::<m>`, the old
   crate's own items become `rusty_<old>::…`, and `pub(in crate::<old>)` becomes
   `pub(crate)`. A `use super::*` test reaching a moved item finds it through a

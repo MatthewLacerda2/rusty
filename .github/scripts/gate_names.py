@@ -142,18 +142,33 @@ class Names:
                         out.append((gate_readers.member_of(file, self.members), at + own, names[1:-1] if not own else names[1:]))
         return tuple(out)
 
+    @lru_cache(maxsize=None)
+    def spelled(self, path: str) -> frozenset[tuple[str, tuple[str, ...]]]:
+        """The names other crates give `path`'s module as their own: the crate's folder, the path there."""
+        module, at = self.module(path), gate_readers.member_of(path, self.members)
+        if not module:
+            return frozenset()
+        target = tuple(module.split("::"))
+        return frozenset((directory, here + target[len(there):])
+                         for directory, here, there in self.again(self.members[at].replace("-", "_"))
+                         if directory and target[:len(there)] == there)
+
     def aliased(self, path: str) -> set[str]:
         """The files that go through `path`'s module by the name another crate gives it."""
-        module = self.module(path)
-        if not module or path.endswith("/mod.rs"):  # as `through`
+        if path.endswith("/mod.rs"):  # as `through`
             return set()
-        target = tuple(module.split("::"))
-        library = self.members[gate_readers.member_of(path, self.members)].replace("-", "_")
-        spelled = {(directory, here + target[len(there):]) for directory, here, there in self.again(library)
-                   if target[:len(there)] == there}
-        return {f for directory, name in spelled for f, text in self.sources.items()
-                if directory and f.startswith(f"{directory}/src/") and name[-1] in text
+        return {f for directory, name in self.spelled(path) for f, text in self.sources.items()
+                if f.startswith(f"{directory}/src/") and name[-1] in text
                 and gate_suite.uses(text, tuple((self.module(f) or "").split("::")), name)}
+
+    def folders(self, path: str) -> list[str]:
+        """The folder each crate that names `path`'s module again keeps for it, the nearest over
+        that name that exists: where the tests stayed when the module left that crate."""
+        out = set()
+        for directory, name in self.spelled(path):
+            over = (f"{directory}/src/{'/'.join(name[:n])}/" for n in range(len(name), 0, -1))
+            out.update([next((o for o in over if any(f.startswith(o) for f in self.sources)), None)])
+        return sorted(out - {None})
 
     def across(self, path: str, shared: set[str]) -> set[str]:
         """The files of other crates that reach by path what `path` defines; `shared`, the names

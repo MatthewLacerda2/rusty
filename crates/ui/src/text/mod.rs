@@ -4,7 +4,7 @@
 //! (`lines`) and the final placement with alignment and auto-size ([`layout`]).
 //! Pure and GPU-free, so headless layout — and the preferred sizes layout groups
 //! read — is exactly the window's. The SDF atlas and the drawing live in
-//! `render::ui::text`.
+//! `uidraw::text`.
 
 #[cfg(test)]
 mod cluster_tests;

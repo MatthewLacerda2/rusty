@@ -137,7 +137,7 @@ pub const LAYERS: &[Layer] = &[
     )
     .uses(&["bytemuck", "image", "naga", "naga_oil", "pollster", "wgpu"]),
     platform(
-        "render",
+        "uidraw",
         &[
             "asset",
             "components",
@@ -145,11 +145,26 @@ pub const LAYERS: &[Layer] = &[
             "ecs",
             "font",
             "gpu",
+            "scene",
+            "shadergen",
+            "ui",
+        ],
+    )
+    .uses(&["bytemuck", "pollster", "wgpu"]),
+    platform(
+        "render",
+        &[
+            "asset",
+            "components",
+            "core",
+            "ecs",
+            "gpu",
             "lighting",
             "physics",
             "scene",
             "shadergen",
             "ui",
+            "uidraw",
         ],
     )
     .uses(&[
