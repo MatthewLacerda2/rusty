@@ -280,8 +280,8 @@ its check and its command changed to match).
   plain `cargo test`. On Linux, `build-test` is a matrix of seven parallel jobs
   (#2264): `build-test (default, 1/1)` runs the default suite (all but the GPU group,
   which the `dev` suite runs: *Which suite runs the GPU tests*), and `build-test (dev,
-  1/6)` to `(dev, 6/6)` split the `dev` one with nextest's `--partition count:k/6`;
-  each prints its twenty slowest tests (step *Slowest tests*, read from the shard's own `junit.xml`), and each runs the GPU and
+  1/6)` to `(dev, 6/6)` split the `dev` one by time (*The `dev` shards are dealt by time*);
+  each prints its slowest tests (step *Slowest tests*, read from the shard's own `junit.xml`), and each runs the GPU and
   OIDN canaries again on its own runner (step *Canaries*), since a partition puts each
   canary in one shard only. Each feature set's first shard also runs its doctests, and
   the default entry the lint xtask's tests. A run of a pull request, a train or a push
@@ -292,8 +292,16 @@ its check and its command changed to match).
   lavapipe, and the real-GPU check is `make test-gpu` on the operator's desktop
   (*Which adapters a GPU tolerance holds on*). A job past three quarters of its
   `timeout-minutes` on `main` files an issue by itself (`ci_headroom.py`, `docs/linting.md`). See *The test runner* below.
+- **The `dev` shards are dealt by time.** `.github/scripts/shard_run.py` lists the tests
+  a shard's command would run, deals them all into the shards (`shards/deal.py`: the GPU
+  tests first, since two at a time is all that run, then the rest, each longest first to
+  the shard with the least) and runs its own by name. It fails if a test is not in
+  exactly one shard. A test's seconds are its line in `shards/times.tsv`; one with no
+  line runs at a guess, so a new or renamed test needs no entry. When the shards drift
+  apart, `python3 .github/scripts/shard_times.py <run id> …` rewrites the table from
+  full runs of `ci.yml`. Runners themselves differ by up to 70 %, which no deal evens.
 - **Slow tests are read, not policed.** Each suite job's *Slowest tests* step prints the
-  twenty slowest tests of its shard from `target/nextest/ci/junit.xml`
+  slowest tests of its shard from `target/nextest/ci/junit.xml`
   (`.github/scripts/slowest_tests.py`): no comparison with `main`, no artifact. It
   informs, never gates; a test that needs the time says why in its PR, one that does
   not is trimmed against what it proves, still failing on the mutation it guards.
@@ -435,7 +443,7 @@ which caches it, #1973). What it buys over `cargo test`:
   brief*): a coder runs its own tests here, and CI the long list, in parallel, once.
 - **In parts that each fit one cloud tool call**, for a run CI cannot do: `make test PART=<part>` runs one of
   `default<k>` (the default suite in the Makefile's `DEFAULT_SPLIT` parts), `dev<k>` (the
-  `dev` suite in `DEV_SPLIT`), both by nextest's `--partition count:k/n` (each a multiple
+  `dev` suite in `DEV_SPLIT`, dealt by time as CI's shards are), by `--partition count:k/n` (each a multiple
   of CI's shard count, so a red `build-test (dev, k/6)` re-runs as every sixth `dev` part
   from `dev<k>`) and `doc` (both
   doctest runs); plain `make test` runs them all. A part that took over 420 s prints
