@@ -173,37 +173,8 @@ impl AudioMaestro {
         self.occlusion.listener = listener;
         let candidates = self.candidates(lookup);
         let mode = self.propagation();
-        let off = self.occlusion.settings.strength <= 0.0;
-        let voices = &mut self.occlusion.voices;
-        voices.retain(|id, _| candidates.binary_search_by_key(id, |c| c.0).is_ok());
-        for c in candidates.iter().filter(|c| off || !c.3) {
-            voices.insert(c.0, VoiceOcclusion::default());
-        }
-        let deaf = mode == Propagation::Off;
-        if deaf {
-            voices.values_mut().for_each(|v| v.target = 0.0);
-        }
-        let picks = if off || deaf {
-            Vec::new()
-        } else {
-            self.picks(&candidates)
-        };
-        let casts: Vec<_> = picks
-            .iter()
-            .map(|&(id, entity, at)| (id, self.cast_at(entity, at)))
-            .collect();
+        self.recast(&candidates, mode);
         let occlusion = &mut self.occlusion;
-        for (id, value) in casts {
-            match occlusion.voices.get_mut(&id) {
-                Some(v) => {
-                    v.target = value;
-                    occlusion.cursor = Some(id);
-                }
-                None => {
-                    occlusion.voices.insert(id, VoiceOcclusion::at(value));
-                }
-            }
-        }
         for v in occlusion.voices.values_mut() {
             v.step(dt);
         }
@@ -224,6 +195,40 @@ impl AudioMaestro {
         occlusion
             .routes
             .tick(listener, dt, &muffled, mode == Propagation::Paths);
+    }
+
+    fn recast(&mut self, candidates: &[Candidate], mode: Propagation) {
+        let off = self.occlusion.settings.strength <= 0.0;
+        let voices = &mut self.occlusion.voices;
+        voices.retain(|id, _| candidates.binary_search_by_key(id, |c| c.0).is_ok());
+        for c in candidates.iter().filter(|c| off || !c.3) {
+            voices.insert(c.0, VoiceOcclusion::default());
+        }
+        let deaf = mode == Propagation::Off;
+        if deaf {
+            voices.values_mut().for_each(|v| v.target = 0.0);
+        }
+        let picks = if off || deaf {
+            Vec::new()
+        } else {
+            self.picks(candidates)
+        };
+        let casts: Vec<_> = picks
+            .iter()
+            .map(|&(id, entity, at)| (id, self.cast_at(entity, at)))
+            .collect();
+        let occlusion = &mut self.occlusion;
+        for (id, value) in casts {
+            match occlusion.voices.get_mut(&id) {
+                Some(v) => {
+                    v.target = value;
+                    occlusion.cursor = Some(id);
+                }
+                None => {
+                    occlusion.voices.insert(id, VoiceOcclusion::at(value));
+                }
+            }
+        }
     }
 
     fn candidates(
