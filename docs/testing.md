@@ -1762,7 +1762,7 @@ every binary's open makes them.
     streaming keeps: the bench streams as a window does, and
     `--set texture_streaming.active=false` measures without it), `gpu_lightmap_mb` (the
     lightmap page arrays) and `gpu_reflection_mb` (the reflection probes' cube
-    array), `gpu_mesh_mb` (the mesh vertex and index buffers) and
+    array), `gpu_mesh_mb` (the meshes' vertices, joints and indices) and
     `gpu_cluster_pool_mb` (what the clustered meshes lease of the cluster pool),
     as of the last measured frame (`docs/api/Debug.md`, the `_bytes` keys);
   - with `gpu_mb`: `gpu_held.<row>_mb`, the report's allocations summed by the label

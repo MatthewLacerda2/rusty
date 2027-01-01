@@ -22,7 +22,7 @@ fn batched(
 }
 
 fn at(x: f32, bone_base: u32) -> CasterData {
-    CasterData::new(Mat4::from_translation(Vec3::X * x), bone_base)
+    CasterData::new(Mat4::from_translation(Vec3::X * x), [bone_base, 0])
 }
 
 fn mesh(m: &str, n: u32) -> CasterKey {

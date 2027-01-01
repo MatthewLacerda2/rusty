@@ -67,11 +67,13 @@ pub(crate) use gpu::uniforms::{
 pub struct GpuMesh {
     pub vertex_buffer: wgpu::Buffer,
     pub index_buffer: wgpu::Buffer,
+    pub(crate) num_vertices: u32,
     pub num_indices: u32,
     pub local_aabb: (glam::Vec3, glam::Vec3),
     pub skin_bounds: SkinBounds,
     pub revision: MeshRevision,
     pub(crate) clusters: Option<crate::passes::hiz::clusters::GpuClusters>,
+    pub(crate) skin: Option<gpu::mesh::skins::SkinLease>,
     pub(crate) uv_spans: Vec<(std::ops::Range<u32>, rusty_asset::mesh_data::UvSpan)>,
 }
 

@@ -1,7 +1,7 @@
 use super::ssil::Targets;
 use super::transparent::TransparentBlend;
 use super::{Facing, LazyPipeline};
-use crate::gpu::mesh::vertex_layout;
+use crate::gpu::mesh::{LINES, VERTICES};
 use crate::gpu::pipelines::cache::CachedDevice as _;
 use crate::gpu::DEPTH_FORMAT;
 use crate::postfx::effects::ssr::surface::target_state as surface_target_state;
@@ -139,6 +139,7 @@ pub(super) fn ssr_surface_spec() -> PipelineSpec {
 pub(super) fn line_spec() -> PipelineSpec {
     PipelineSpec {
         facing: Facing::Both,
+        vertex: "vs_gizmo",
         fragment: "fs_gizmo",
         topology: wgpu::PrimitiveTopology::LineList,
         blend: wgpu::BlendState::ALPHA_BLENDING,
@@ -151,7 +152,6 @@ pub(super) fn line_spec() -> PipelineSpec {
 pub(super) fn vertex_line_spec() -> PipelineSpec {
     PipelineSpec {
         label: "Vertex Colour Line Pipeline",
-        vertex: "vs_gizmo_vertex",
         fragment: "fs_gizmo_vertex",
         ..line_spec()
     }
@@ -210,6 +210,10 @@ fn make_pipeline(
     layout: &wgpu::PipelineLayout,
     spec: &PipelineSpec,
 ) -> wgpu::RenderPipeline {
+    let buffers = match spec.topology {
+        wgpu::PrimitiveTopology::LineList => &LINES[..],
+        _ => &VERTICES[..],
+    };
     device.cached_render_pipeline(&wgpu::RenderPipelineDescriptor {
         label: Some(spec.label),
         layout: Some(layout),
@@ -217,7 +221,7 @@ fn make_pipeline(
             module: shader,
             entry_point: Some(spec.vertex),
             compilation_options: Default::default(),
-            buffers: &[Some(vertex_layout())],
+            buffers,
         },
         fragment: Some(wgpu::FragmentState {
             module: shader,

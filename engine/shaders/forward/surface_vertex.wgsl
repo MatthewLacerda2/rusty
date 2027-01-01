@@ -3,7 +3,7 @@
 
 #define_import_path forward::surface_vertex
 
-#import common::VertexInput
+#import forward::vertex::VertexInput
 #import forward::bindings::{normal_to_world, tangent_to_world}
 
 // The hook's `toward` points from the object's origin to where the pass looks from: the camera of
