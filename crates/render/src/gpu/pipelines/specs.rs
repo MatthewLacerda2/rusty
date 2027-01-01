@@ -1,6 +1,6 @@
 use super::ssil::Targets;
 use super::transparent::TransparentBlend;
-use super::winding::Facing;
+use super::{Facing, LazyPipeline};
 use crate::gpu::mesh::vertex_layout;
 use crate::gpu::pipelines::cache::CachedDevice as _;
 use crate::gpu::DEPTH_FORMAT;
@@ -190,7 +190,20 @@ fn targets(
         .collect()
 }
 
-pub(super) fn make_pipeline(
+pub(super) fn lazy_pipeline(
+    device: &wgpu::Device,
+    shader: &wgpu::ShaderModule,
+    format: wgpu::TextureFormat,
+    layout: &wgpu::PipelineLayout,
+    spec: PipelineSpec,
+) -> LazyPipeline {
+    let (shader, layout) = (shader.clone(), layout.clone());
+    LazyPipeline::new(device, move |device| {
+        make_pipeline(device, &shader, format, &layout, &spec)
+    })
+}
+
+fn make_pipeline(
     device: &wgpu::Device,
     shader: &wgpu::ShaderModule,
     format: wgpu::TextureFormat,

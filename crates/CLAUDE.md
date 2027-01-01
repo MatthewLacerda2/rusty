@@ -23,7 +23,7 @@ layer table **equal** to the manifests (each row's `deps` are its sibling
 `[dependencies]`, its `uses` its external ones, plus the common crates in
 `tools/lint/src/layers/externs/policy.rs`), and adds what cargo cannot know: the
 rows' bottom-up order, the sim mark (a sim crate depends only on sim crates and
-never on a display crate, `rusty-render`, `rusty-editor` or the `wgpu` and `egui`
+never on a display crate, `rusty-gpu`, `rusty-render`, `rusty-editor` or the `wgpu` and `egui`
 families (`egui_*`, `wgpu_*`), not even as a dev-dependency), `test-support` on no
 sibling and no display crate, a dev-dependency only on a crate below its row (cargo
 accepts a dev-dependency cycle), and no declared edge that live code no longer
@@ -63,8 +63,11 @@ manifest, the row, then the compiler names every path left to fix.
   A crate *above* the new one whose tests alone reach it takes it as a
   `[dev-dependencies]` entry, never a live edge (`navigation`'s tests and
   `rusty-lighting`); a crate below it cannot, so such a test moves up instead.
-- Callers name the new crate directly: the base cannot re-export it (that would be a
-  dependency cycle).
+- Callers name the new crate directly when it sits above the base, which cannot re-export it
+  (a dependency cycle). When the new crate is the one below, the crate that stays may name its
+  modules again (`render::gpu` is `rusty_gpu`'s), so its own callers keep their paths; a part
+  that later leaves too names the lower crate. The gate plan follows the second name
+  (`gate_names.Names.aliased`).
 - **Inside the new crate**, `crate::<old>::<m>` becomes `crate::<m>`, the old
   crate's own items become `rusty_<old>::…`, and `pub(in crate::<old>)` becomes
   `pub(crate)`. A `use super::*` test reaching a moved item finds it through a

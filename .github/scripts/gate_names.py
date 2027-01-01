@@ -9,7 +9,8 @@ that name those (the closure of `Renderer` is the crate). A file is a `namer` wh
 - **goes through the changed module by path**, for a name several files define: inside the
   crate (`super::refresh`, `crate::ibl::realtime`) or from another (`across`:
   `rusty_render::ibl::live`, `rusty::render::ibl::live`, or the name itself where a module
-  above re-exports it, `rusty_render::wake`);
+  above re-exports it, `rusty_render::wake`; inside a crate that names the module again as its
+  own, `aliased`: `pub use rusty_gpu::ops` makes `crate::gpu::ops` one);
 - **calls a Lua function it registers** (`"SetShadowDistance"` in a file of the API's), from
   a script held in a string: a test of the API names no Rust item;
 - **starts the binary it is** (`engine_bin!("play")`; `src/main.rs` is `rusty`).
@@ -40,6 +41,7 @@ DEFINED = re.compile(r"\b" + ITEM + r"|macro_rules!\s*(\w+)")
 LUA_API = "crates/script/src/api/"
 LUA_NAME = re.compile(r'^"([A-Z]\w+)"$')
 BINARY = re.compile(r'\bengine_bin!\s*\(\s*"([^"]*)"|"CARGO_BIN_EXE_([^"]*)"')
+AGAIN = re.compile(r"\bpub(?:\([^)]*\))?\s+use\s+([^;]+);")
 FUNCTION = re.compile(r"[a-z_]\w*")
 
 
@@ -122,6 +124,37 @@ class Names:
         return {f for f, text in self.sources.items() if f.startswith(inside) and last in text and f != path
                 and gate_suite.uses(text, tuple((self.module(f) or "").split("::")), target)}
 
+    @lru_cache(maxsize=None)
+    def again(self, library: str) -> tuple[tuple[str, tuple[str, ...], tuple[str, ...]], ...]:
+        """Every module of `library` another crate names as its own: the crate's folder, the path
+        it gets there, and its path in `library`."""
+        out = []
+        for file, text in self.sources.items():
+            if library not in text or self.members[gate_readers.member_of(file, self.members)].replace("-", "_") == library:
+                continue
+            at = tuple((self.module(file) or "").split("::")) if self.module(file) else ()
+            for tree in AGAIN.findall(gate_readers.bare(text)):
+                for full in gate_suite.expand(tree):
+                    path, _, alias = full.partition(" as ")
+                    names = tuple(n.strip() for n in path.split("::"))
+                    if names[0] == library:
+                        own = () if names[-1] == "*" else (alias.strip() or names[-1],)
+                        out.append((gate_readers.member_of(file, self.members), at + own, names[1:-1] if not own else names[1:]))
+        return tuple(out)
+
+    def aliased(self, path: str) -> set[str]:
+        """The files that go through `path`'s module by the name another crate gives it."""
+        module = self.module(path)
+        if not module or path.endswith("/mod.rs"):  # as `through`
+            return set()
+        target = tuple(module.split("::"))
+        library = self.members[gate_readers.member_of(path, self.members)].replace("-", "_")
+        spelled = {(directory, here + target[len(there):]) for directory, here, there in self.again(library)
+                   if target[:len(there)] == there}
+        return {f for directory, name in spelled for f, text in self.sources.items()
+                if directory and f.startswith(f"{directory}/src/") and name[-1] in text
+                and gate_suite.uses(text, tuple((self.module(f) or "").split("::")), name)}
+
     def across(self, path: str, shared: set[str]) -> set[str]:
         """The files of other crates that reach by path what `path` defines; `shared`, the names
         of its items that other files define too."""
@@ -156,6 +189,7 @@ class Names:
                    for name in lua_names(path, text) if self.lua[name] == 1}
         groups[self.module(path) or path] = self.through(path)
         groups[f"{path} from other crates"] = self.across(path, {n for n in exported if self.count[n] > 1})
+        groups[f"{path} by another crate's name for it"] = self.aliased(path)
         if started := binary(path):
             groups[started] = {f for f, t in self.sources.items() if f.startswith("tests/")
                                and any((a or b).replace("-", "_") == started

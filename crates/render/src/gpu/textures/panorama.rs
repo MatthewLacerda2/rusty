@@ -1,5 +1,6 @@
 use std::rc::Rc;
 
+use super::finalize_texture;
 use crate::{GpuTexture, Renderer};
 use rusty_asset::sidecar::FilterMode;
 use rusty_asset::MapRef;
@@ -21,7 +22,7 @@ fn panorama_sampler(device: &wgpu::Device) -> wgpu::Sampler {
 impl Renderer {
     pub(crate) fn load_panorama(&mut self, path: &str) -> Rc<GpuTexture> {
         let image = self.load_texture(&MapRef::from(path));
-        Rc::new(Self::finalize_texture(
+        Rc::new(finalize_texture(
             &self.device,
             &self.texture_layout,
             (

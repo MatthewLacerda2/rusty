@@ -142,12 +142,14 @@ fn create_billboard_passes(
 ) -> BillboardPasses {
     use crate::passes::particles::{ParticleRenderer, SharedLayouts};
     use crate::passes::ribbons::RibbonRenderer;
-    use crate::Renderer;
     use std::rc::Rc;
     let texture_layout = &textures.texture_layout;
     let scene_depth_layout = bind_layouts::create_scene_depth_layout(device);
     let uploader = (device, writes, &textures.mip_generator);
-    let sprite = Rc::new(Renderer::create_soft_disc_texture(uploader, texture_layout));
+    let sprite = Rc::new(crate::gpu::textures::create_soft_disc_texture(
+        uploader,
+        texture_layout,
+    ));
     let layouts = SharedLayouts {
         texture: texture_layout,
         depth: &scene_depth_layout,

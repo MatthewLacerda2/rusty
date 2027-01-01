@@ -4,9 +4,9 @@ use crate::code::bare_lines;
 use crate::modules::module_path;
 
 pub const RULE: &str = "gpu-ops";
-const SCOPE: &str = "src/render/";
-const HOMES: [&str; 2] = ["src/render/gpu/ops.rs", CACHE_HOME];
-const CACHE_HOME: &str = "src/render/gpu/pipelines/cache/mod.rs";
+const SCOPES: [&str; 2] = ["src/gpu/", "src/render/"];
+const HOMES: [&str; 2] = ["src/gpu/ops.rs", CACHE_HOME];
+const CACHE_HOME: &str = "src/gpu/pipelines/cache/mod.rs";
 
 const ROWS: &str = "the frame's GPU-call rows";
 const WRITES: &str = "the camera stages' write check (`draw::graph::written`)";
@@ -68,7 +68,7 @@ fn home(missed: &str) -> &'static str {
 
 pub fn check_file(path: &str, source: &str, test: &[bool]) -> Vec<Finding> {
     let at = module_path(path);
-    if !at.starts_with(SCOPE) || HOMES.contains(&at.as_ref()) {
+    if !SCOPES.iter().any(|s| at.starts_with(s)) || HOMES.contains(&at.as_ref()) {
         return Vec::new();
     }
     let mut found = Vec::new();

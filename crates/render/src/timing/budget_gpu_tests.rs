@@ -80,8 +80,8 @@ fn gpu_the_deepest_stack_asks_for_fewer_pairs_than_a_frame_holds() {
     assert!(most > 20, "the stack ran its passes: {most}");
     assert!(r.frame_counters.hiz_tested > 0, "the Hi-Z stage ran");
     assert!(
-        most < super::PAIRS,
+        most < rusty_gpu::timing::PAIRS,
         "{most} pairs: past the {} a frame holds",
-        super::PAIRS
+        rusty_gpu::timing::PAIRS
     );
 }

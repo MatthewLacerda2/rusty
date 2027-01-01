@@ -1,6 +1,4 @@
-pub(crate) mod budget;
 pub(crate) mod build;
-pub(crate) mod gpu_rule;
 pub(crate) mod headless;
 pub(crate) mod limits;
 pub(crate) mod resize;
@@ -11,12 +9,9 @@ mod warm;
 use self::build::GpuResources;
 use crate::gpu::pipelines::cache::{self, PipelineKeeper};
 use crate::{PixelSize, RenderSwitches, Renderer};
+use rusty_gpu::headless::{budget, BACKENDS};
 use std::collections::HashMap;
 use std::path::PathBuf;
-
-/// The one backend rusty renders on, windowed and headless: Linux on Vulkan. GL would hold
-/// the device's floors (`limits`) down for everyone, and its EGL display is process-wide.
-pub(crate) const BACKENDS: wgpu::Backends = wgpu::Backends::VULKAN;
 
 pub trait SurfaceWindow:
     wgpu::WindowHandle + wgpu::rwh::HasDisplayHandle + std::fmt::Debug + Clone + 'static
@@ -104,6 +99,8 @@ impl Renderer {
         gpu_permit: Option<budget::Permit>,
         pipelines: Option<PathBuf>,
     ) -> Self {
+        #[cfg(test)]
+        crate::gpu::textures::read_back_uploads();
         let pipeline_keeper = PipelineKeeper::open(&device, pipelines);
         crate::gpu::device_errors::watch(&device);
         // Freed streaming decodes must not stay resident.

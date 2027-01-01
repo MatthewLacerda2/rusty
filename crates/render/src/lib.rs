@@ -20,7 +20,7 @@ pub(crate) mod passes;
 pub mod postfx;
 mod preview;
 pub mod rays;
-pub mod readback;
+pub use rusty_gpu::readback;
 pub(crate) mod render_texture;
 pub(crate) mod scene;
 mod setup;
@@ -50,7 +50,7 @@ pub use gpu::textures::GpuTexture;
 pub use ibl::cubemap_capture::{CubemapCapture, CubemapFace};
 pub use ibl::probe::bake::{project_cubemap, project_light_probe};
 pub use ibl::probe::capture::ProbeCapture;
-pub use setup::headless::{gpu_required, ADAPTER_ENV, OFFSCREEN_FORMAT, REQUIRE_GPU_ENV};
+pub use rusty_gpu::headless::{gpu_required, ADAPTER_ENV, OFFSCREEN_FORMAT, REQUIRE_GPU_ENV};
 pub use setup::SurfaceWindow;
 pub use stats::{
     gpu_memory, return_large_frees, GpuMemory, OpCounts, RenderCounters, StaleOcclusion, Uploads,
@@ -207,5 +207,5 @@ pub struct Renderer {
 
     // Declared last: fields drop in order, so the permit frees after the device and every
     // GPU resource.
-    _gpu_permit: Option<setup::budget::Permit>,
+    _gpu_permit: Option<rusty_gpu::headless::budget::Permit>,
 }

@@ -2959,6 +2959,7 @@ dependencies = [
  "rusty-edit",
  "rusty-editor",
  "rusty-font",
+ "rusty-gpu",
  "rusty-lighting",
  "rusty-logging",
  "rusty-navigation",
@@ -3194,6 +3195,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "rusty-gpu"
+version = "0.1.0"
+dependencies = [
+ "bytemuck",
+ "glam 0.33.12",
+ "image",
+ "log",
+ "naga",
+ "naga_oil",
+ "pollster",
+ "rusty-asset",
+ "rusty-components",
+ "rusty-core",
+ "rusty-scene",
+ "rusty-shadergen",
+ "rusty-test-support",
+ "wgpu",
+]
+
+[[package]]
 name = "rusty-lighting"
 version = "0.1.0"
 dependencies = [
@@ -3291,6 +3312,7 @@ dependencies = [
  "rusty-core",
  "rusty-ecs",
  "rusty-font",
+ "rusty-gpu",
  "rusty-lighting",
  "rusty-physics",
  "rusty-scene",

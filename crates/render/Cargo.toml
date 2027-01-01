@@ -18,6 +18,7 @@ rusty-components = { workspace = true }
 rusty-core = { workspace = true }
 rusty-ecs = { workspace = true }
 rusty-font = { workspace = true }
+rusty-gpu = { workspace = true }
 # The lightmap bake's own ray tree reads a `BakeScene` (`rays::bake`).
 rusty-lighting = { workspace = true }
 rusty-physics = { workspace = true }

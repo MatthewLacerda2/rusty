@@ -644,7 +644,9 @@ Tests that need a real device call `Renderer::new_headless`, which returns `None
 when no adapter is present — so **every GPU test skips gracefully** rather than
 failing. In-crate tests acquire one through
 `crate::render::test_gpu::headless_or_skip`, which carries that skip contract in one
-place; the `let Some(r) = … else { return }` shape is the whole convention. A direct
+place; the `let Some(r) = … else { return }` shape is the whole convention. A crate below
+`rusty-render` has no renderer, so its tests take a device alone, through
+`rusty_gpu::test_gpu::device_or_skip`, on the same budget. A direct
 `new_headless` in test code fails `make rules` (`test-gpu-entry`, #980).
 
 Where they actually run is not uniform, and it is worth knowing before you rely on one:
@@ -770,7 +772,7 @@ first, so a number tuned there is first seen failing on the second, by whoever r
   else on the machine's own; `ADAPTER=nvidia` (any part of
   an adapter's name, case ignored) picks another. Under it sits wgpu's own
   `WGPU_ADAPTER_NAME`, which every headless renderer honours
-  (`render::setup::headless::ADAPTER_ENV`): set on any command, only that adapter is
+  (`gpu::headless::ADAPTER_ENV`): set on any command, only that adapter is
   used. None of that name skips each GPU test but fails the canary, whatever
   `RUSTY_REQUIRE_GPU` says, so a mistyped name is never a green run that rendered
   nothing. A test red on a real GPU and green on lavapipe, on the same commit, is the
@@ -821,7 +823,7 @@ buys much: fewer pipelines per renderer does, and fewer GPU tests per diff
   its neighbours. The GPU **test group** in `.config/nextest.toml` bounds how many GPU
   tests run at once: the `gpu` group, picked by an override with the one filter; a
   filter names it as `group(gpu*)`.
-- **`cargo test`:** `MAX_CONCURRENT_HEADLESS` in `crates/render/src/setup/budget.rs` bounds
+- **`cargo test`:** `MAX_CONCURRENT_HEADLESS` in `crates/gpu/src/headless/budget.rs` bounds
   how many renderers are alive in the one process, enforced by an RAII permit the
   renderer holds for its whole life. It applies to the normal library build, not just
   `cfg(test)`, because the screenshot integration tests reach the renderer indirectly
@@ -854,7 +856,7 @@ a test renders:
   (`fn gpu_resize_tracks_the_new_size`).
 
 You cannot forget it quietly: in debug builds, a test that builds a headless renderer
-without such a name panics and names this rule (`render::setup::gpu_rule`, called
+without such a name panics and names this rule (`gpu::headless::gpu_rule`, called
 from the budget's acquire). A test in that module also fails if the filter in
 `.config/nextest.toml` stops matching the Rust predicate, so the two copies of the
 rule cannot drift apart.
@@ -1222,7 +1224,7 @@ machine's speed changes, so work redone though its inputs did not change fails C
   canvas, with nothing moving: each tick's `poses_sampled`, `skin_palettes_built` and
   `ui_layouts_computed` (`Debug.Stats`) are held both ways too.
 - **`lists_remade`** counts the renderer's kept lists made again. Each is a row of
-  `KeptList` (`crates/render/src/gpu/ops/remade.rs`) and a `remade` call where its making
+  `KeptList` (`crates/gpu/src/ops/remade.rs`) and a `remade` call where its making
   starts, whether or not the result differs: **a new kept list adds both**, or nothing sees it redone every frame.
 - **A feature that is off costs nothing** (`off/`): each post effect, configured and
   switched off by its own flag or the player's option, counts what one that never had it

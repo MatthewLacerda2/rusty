@@ -5,7 +5,7 @@ Two rules written in several files and held equal by hand until now:
 
 - **The cap** (#2363). nextest's `gpu` test group (read by
   `[test-groups]`) and `MAX_CONCURRENT_HEADLESS`
-  (`crates/render/src/setup/budget.rs`) bound the same thing for the two runners;
+  (`crates/gpu/src/headless/budget.rs`) bound the same thing for the two runners;
   one edited alone is the #366 out-of-memory red. Every GPU override keeps the
   one filter. Beside
   it, the nextest settings the doc promises: no retries, `fail-fast = false`, the
@@ -15,7 +15,7 @@ Two rules written in several files and held equal by hand until now:
   missing, and reads green.
 """
 
-# reads: .config/nextest.toml, crates/render/src/setup/budget.rs
+# reads: .config/nextest.toml, crates/gpu/src/headless/budget.rs
 from __future__ import annotations
 
 import re
@@ -33,7 +33,7 @@ REPO = Path(__file__).resolve().parents[3]
 WORKFLOWS = REPO / ".github" / "workflows"
 NEXTEST_TEXT = (REPO / ".config" / "nextest.toml").read_text()
 NEXTEST = tomllib.loads(NEXTEST_TEXT) if tomllib else {}
-BUDGET = REPO / "crates" / "render" / "src" / "setup" / "budget.rs"
+BUDGET = REPO / "crates" / "gpu" / "src" / "headless" / "budget.rs"
 
 #: A command that runs the engine's tests. `cargo test --doc` renders nothing, and
 #: `tools/lint` is its own crate with no renderer.
@@ -43,7 +43,7 @@ NOT_SUITE = re.compile(r"--doc\b|tools/lint/")
 
 def headless_cap(source: str) -> int:
     """`MAX_CONCURRENT_HEADLESS` from budget.rs's text: one constant, no `cfg`."""
-    found = re.findall(r"(#\[cfg[^\n]*\n)?pub\(crate\) const MAX_CONCURRENT_HEADLESS: usize = (\d+);",
+    found = re.findall(r"(#\[cfg[^\n]*\n)?pub const MAX_CONCURRENT_HEADLESS: usize = (\d+);",
                        source)
     assert len(found) == 1 and not found[0][0], "one unconditional MAX_CONCURRENT_HEADLESS in budget.rs"
     return int(found[0][1])
@@ -84,11 +84,11 @@ class Cap(unittest.TestCase):
         self.assertEqual(NEXTEST["test-groups"]["gpu-desktop"]["max-threads"], 4)
 
     def test_a_split_budget_is_refused(self):
-        split = ('#[cfg(target_os = "linux")]\npub(crate) const MAX_CONCURRENT_HEADLESS: usize = 2;\n'
-                 '#[cfg(not(target_os = "linux"))]\npub(crate) const MAX_CONCURRENT_HEADLESS: usize = 3;\n')
+        split = ('#[cfg(target_os = "linux")]\npub const MAX_CONCURRENT_HEADLESS: usize = 2;\n'
+                 '#[cfg(not(target_os = "linux"))]\npub const MAX_CONCURRENT_HEADLESS: usize = 3;\n')
         with self.assertRaises(AssertionError):
             headless_cap(split)
-        self.assertEqual(headless_cap("pub(crate) const MAX_CONCURRENT_HEADLESS: usize = 2;\n"), 2)
+        self.assertEqual(headless_cap("pub const MAX_CONCURRENT_HEADLESS: usize = 2;\n"), 2)
 
 
 @NEEDS_TOML
