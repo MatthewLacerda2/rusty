@@ -82,6 +82,7 @@ pub(super) fn scene(door_open: bool) -> (Scene, u32) {
     };
     scene.world.set_audio_portal(door, Some(portal));
     scene.sound_paths = Some(Arc::new(paths()));
+    scene.sound_propagation = Some(rusty_audio::Propagation::Paths);
     (scene, door)
 }
 

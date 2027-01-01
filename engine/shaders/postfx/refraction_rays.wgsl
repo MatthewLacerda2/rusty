@@ -1,4 +1,4 @@
-// *Ray-traced refraction*: `fs_ray` traces the ray that leaves the nearest such glass
+// *Ray-traced refraction*: `fs_ray` traces the ray that enters the nearest such glass
 // (`shader.wgsl`'s `fs_ssr_transparent`, at the rays' size) and shades its hit as SSR's are.
 // `ssr_transparent_bound.wgsl` bounds it by its neighbours, and the forward pass blends that in
 // where its own march missed (`forward::refraction`).
@@ -52,6 +52,14 @@ fn world_at(uv: vec2<f32>, at: f32) -> vec3<f32> {
     return mix(a, b, (at - view_depth(a)) / (view_depth(b) - view_depth(a)));
 }
 
+// `t_surface` is as large as the larger kind of ray asks (`camera.view.y`, `forward::ssr_rays`).
+fn full_height() -> f32 {
+    let bent = camera.view.y & 15u;
+    let reflected = (camera.view.y >> 4u) & 15u;
+    let divisor = select(min(bent, reflected), bent, reflected == 0u);
+    return f32(textureDimensions(t_surface).y * divisor);
+}
+
 // Under the air before the hit, and at least that before the glass.
 fn aired(colour: vec3<f32>, world: vec3<f32>, at: vec3<f32>) -> vec3<f32> {
     let eye = camera.camera_pos;
@@ -73,17 +81,28 @@ fn fs_ray(in: Corner) -> @location(0) vec4<f32> {
     let V = normalize(camera.camera_pos - world);
     let out = bend::through(m.refraction_model, m.ior, m.thickness, world, V, ssr_surface::oct_decode(s.xy));
     let reach = camera.lod.z;
-    let hit = trace_closest(out.at, out.dir, reach);
-    if (!hit_found(hit)) {
-        return vec4<f32>(0.0);
+    // Through the glass, where a thing nearer than its thickness stands, then on from its far side.
+    var origin = world;
+    var dir = out.inward;
+    var hit = trace_closest(origin, dir, out.inside);
+    let left = !hit_found(hit);
+    if (left) {
+        origin = out.at;
+        dir = out.dir;
+        hit = trace_closest(origin, dir, reach);
+        if (!hit_found(hit)) {
+            return vec4<f32>(0.0);
+        }
     }
-    let pixel = 2.0 * (distance(world, camera.camera_pos) + hit.t) / f32(textureDimensions(t_surface).y * (camera.view.y & 15u));
+    let inside = select(hit.t, out.inside, left);
+    let past = select(0.0, hit.t, left);
+    let pixel = 2.0 * (distance(world, camera.camera_pos) + inside + past) / full_height();
     // A sphere's rays cross at its focus and spread past it.
     let power = 4.0 * (m.ior - 1.0) / (m.ior * max(m.thickness, 1e-3));
-    let spread = select(1.0, max(hit.t * power, 1.0), (m.refraction_model & bend::MODEL) == bend::SPHERE);
-    let lit = aired(shade(hit, out.at, out.dir, pixel * spread), world, out.at + out.dir * hit.t);
-    let c = lit * bend::absorbed(m.refraction_model, m.absorption.rgb, out.inside, hit.t);
-    let w = clamp((reach - hit.t) / (reach * REACH_FADE), 0.0, 1.0);
+    let spread = select(1.0, max(past * power, 1.0), (m.refraction_model & bend::MODEL) == bend::SPHERE);
+    let lit = aired(shade(hit, origin, dir, pixel * spread), world, origin + dir * hit.t);
+    let c = lit * bend::absorbed(m.refraction_model, m.absorption.rgb, inside, past);
+    let w = clamp((reach - past) / (reach * REACH_FADE), 0.0, 1.0);
     // Past f16, `inf`: no answer.
     return select(vec4<f32>(0.0), vec4<f32>(c, w), all(c < vec3<f32>(65000.0)));
 }

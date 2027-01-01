@@ -50,6 +50,15 @@ impl VoiceRoute {
         (self.seen, self.wide) = (seen, wide);
     }
 
+    pub fn fade_out(&mut self, from: Vec3, to: Vec3, source: &AudioSourceComponent) {
+        if self.route.is_some() {
+            (self.was, self.part) = (self.heard(from, to, source), 0.0);
+            self.route = None;
+        }
+        (self.at, self.chosen, self.wide) = (None, None, false);
+        (self.seen, self.sees) = Default::default();
+    }
+
     pub fn land(&mut self) {
         (self.was, self.part) = (None, 1.0);
     }

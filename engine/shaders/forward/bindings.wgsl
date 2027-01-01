@@ -1,10 +1,12 @@
 
 #define_import_path forward::bindings
 
-#import common::{CameraUniforms, Decal, LightingUniforms, LocalLight, ShadowTile, VertexInput, blend_joints}
+#import common::{CameraUniforms, Decal, LightingUniforms, LocalLight, ShadowTile}
 #import lighting::cascades::ShadowCascades
 #import forward::grass
 #import forward::particle_mesh
+#import forward::skin::{bones, posed}
+#import forward::vertex::VertexInput
 
 // Mirrors `DrawUniform` byte for byte: the draw's transform over each instance's (identity
 // for instanced solids), its joint 0 in `bones` (0 the shared identity), its record.
@@ -13,7 +15,7 @@ struct DrawUniforms {
     bone_base: u32,
     material: u32,
     clumps: u32,
-    draw_pad: u32,
+    skin_base: u32,
     clump_shared: vec4<u32>,
     clump_thin: vec4<f32>,
 };
@@ -177,9 +179,6 @@ var t_lightmap_masks: texture_2d_array<f32>;
 @group(3) @binding(0)
 var<uniform> draw: DrawUniforms;
 
-@group(3) @binding(1)
-var<storage, read> bones: array<mat4x4<f32>>;
-
 @group(3) @binding(2)
 var<storage, read> instances: array<InstanceData>;
 
@@ -254,11 +253,7 @@ fn vertex_to_world(model: VertexInput, instance: u32) -> mat4x4<f32> {
     if (draw.clumps == PARTICLES) {
         return particle_placed(instance);
     }
-    let joints = model.joint_indices + vec4<u32>(draw.bone_base);
-    let bone_transform = blend_joints(
-        bones[joints.x], bones[joints.y], bones[joints.z], bones[joints.w],
-        model.joint_weights,
-    );
+    let bone_transform = posed(model, draw.bone_base, draw.skin_base);
     return draw.model_matrix * objects[instance_of(instance).object].model_matrix * bone_transform;
 }
 
@@ -288,11 +283,7 @@ fn vertex_to_world_prev(model: VertexInput, instance: u32) -> mat4x4<f32> {
         return bones[motion] * clump_placed(instance);
     }
     let prev_base = select(0u, motion + 1u, draw.bone_base != 0u);
-    let joints = model.joint_indices + vec4<u32>(prev_base);
-    let bone_transform = blend_joints(
-        bones[joints.x], bones[joints.y], bones[joints.z], bones[joints.w],
-        model.joint_weights,
-    );
+    let bone_transform = posed(model, prev_base, draw.skin_base);
     return draw.model_matrix * bones[motion] * bone_transform;
 }
 

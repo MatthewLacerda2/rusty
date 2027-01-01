@@ -4,6 +4,7 @@ use crate::widgets::DragRange;
 use crate::EditorUi;
 use rusty_core::application::{Application, BuildSettings, WindowMode};
 use rusty_core::project::PROJECT_FILE;
+use rusty_core::settings::audio::Propagation;
 use rusty_core::settings::graphics_options::{GraphicsOption, GraphicsOptions};
 use rusty_core::settings::render_scale::{RenderScale, RenderScaleDefault, RenderScaleSetting};
 use rusty_core::settings::GraphicsSettings;
@@ -153,7 +154,25 @@ fn render_scale_default(
     }
 }
 
+fn propagation(ui: &mut egui::Ui, app: &mut Application, console: &mut ConsoleLogs) {
+    let now = app.audio_settings().propagation;
+    let mut next = now;
+    egui::ComboBox::from_label("Sound propagation")
+        .selected_text(now.name())
+        .show_ui(ui, |ui| {
+            for mode in Propagation::ALL {
+                ui.selectable_value(&mut next, mode, mode.name());
+            }
+        });
+    if next != now {
+        if let Err(err) = app.set_propagation(next) {
+            console.error(err);
+        }
+    }
+}
+
 fn audio(ui: &mut egui::Ui, app: &mut Application, console: &mut ConsoleLogs) {
+    propagation(ui, app, console);
     let id = ui.id().with("speed_of_sound");
     let draft = ui.data(|d| d.get_temp::<f32>(id));
     let mut c = draft.unwrap_or(app.audio_settings().speed_of_sound);

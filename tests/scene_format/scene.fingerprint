@@ -1295,3 +1295,5 @@ scene.skybox.rotation: f32
 scene.skybox.tint: tuple(3)
 scene.skybox.tint[]: f32
 scene.skybox_path: string
+scene.sound_propagation: enum Off|Simple|Paths
+scene.sound_propagation: option

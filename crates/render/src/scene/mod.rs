@@ -182,8 +182,8 @@ impl RenderScene {
         self.dynamic.iter().map(|&id| (id, &self.objects[&id]))
     }
 
-    pub(crate) fn bending(&self) -> impl Iterator<Item = &RenderObject> {
-        self.bending.iter().map(|id| &self.objects[id])
+    pub(crate) fn bending(&self) -> impl Iterator<Item = (u32, &RenderObject)> {
+        self.bending.iter().map(|&id| (id, &self.objects[&id]))
     }
 
     fn take_departed(&mut self, scene: &Scene, ids: &[u32]) -> Vec<(u32, RenderObject)> {

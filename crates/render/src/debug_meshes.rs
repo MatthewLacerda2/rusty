@@ -1,18 +1,13 @@
-use crate::gpu::ops::CountedQueue as _;
 use glam::Vec3;
 use wgpu::util::DeviceExt;
 
 use std::collections::BTreeMap;
 
-use super::{GpuMesh, MeshId, Renderer, SkinBounds};
+use super::{MeshId, Renderer};
 use rusty_components::mesh::{MeshRevision, Vertex};
 use rusty_scene::Scene;
 
-const INDEX_USAGE: wgpu::BufferUsages = wgpu::BufferUsages::INDEX
-    .union(wgpu::BufferUsages::STORAGE)
-    .union(wgpu::BufferUsages::COPY_DST);
-
-fn local_aabb(vertices: &[Vertex]) -> (Vec3, Vec3) {
+pub(crate) fn local_aabb(vertices: &[Vertex]) -> (Vec3, Vec3) {
     let mut min = Vec3::splat(f32::MAX);
     let mut max = Vec3::splat(f32::MIN);
     for v in vertices {
@@ -71,69 +66,6 @@ impl Renderer {
             let mesh = scene.world.mesh(entity).expect("collected above");
             self.upload_geometry(id, revision, &mesh);
         }
-    }
-
-    pub fn update_gpu_mesh(
-        &mut self,
-        id: MeshId,
-        revision: MeshRevision,
-        vertices: &[Vertex],
-        indices: &[u32],
-    ) {
-        if !has_geometry(vertices, indices) {
-            return;
-        }
-
-        let v_bytes: &[u8] = bytemuck::cast_slice(vertices);
-        let i_bytes: &[u8] = bytemuck::cast_slice(indices);
-        let local_aabb = local_aabb(vertices);
-        let skin_bounds = SkinBounds::from_vertices(vertices);
-        self.retained.meshes.uploaded(&id);
-        self.uploads.add((v_bytes.len() + i_bytes.len()) as u64);
-
-        let queue = &self.queue;
-        if let Some(existing) = self.gpu_meshes.get_mut(&id) {
-            if existing.vertex_buffer.size() >= v_bytes.len() as u64
-                && existing.index_buffer.size() >= i_bytes.len() as u64
-            {
-                existing.num_indices = indices.len() as u32;
-                existing.local_aabb = local_aabb;
-                existing.skin_bounds = skin_bounds;
-                existing.revision = revision;
-                existing.clusters = None;
-                existing.uv_spans.clear();
-                queue.counted_write_buffer(&existing.vertex_buffer, 0, v_bytes);
-                queue.counted_write_buffer(&existing.index_buffer, 0, i_bytes);
-                return;
-            }
-        }
-
-        let buffer = |what: &str, contents, usage| {
-            let label = format!("Mesh {what} ({})", id.0);
-            let described = wgpu::util::BufferInitDescriptor {
-                label: Some(&label),
-                contents,
-                usage,
-            };
-            self.device.create_buffer_init(&described)
-        };
-        let vertex_usage = wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST;
-        let vertex_buffer = buffer("Vertices", v_bytes, vertex_usage);
-        let index_buffer = buffer("Indices", i_bytes, INDEX_USAGE);
-
-        self.gpu_meshes.insert(
-            id,
-            GpuMesh {
-                vertex_buffer,
-                index_buffer,
-                num_indices: indices.len() as u32,
-                local_aabb,
-                skin_bounds,
-                revision,
-                clusters: None,
-                uv_spans: Vec::new(),
-            },
-        );
     }
 
     pub(crate) fn generate_grid_mesh(&mut self) {

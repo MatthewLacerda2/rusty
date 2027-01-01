@@ -113,7 +113,7 @@ mod tests {
                     mesh: MeshHandle(0),
                     indices: indices.into(),
                 };
-                (key, CasterData::new(glam::Mat4::IDENTITY, 0))
+                (key, CasterData::new(glam::Mat4::IDENTITY, [0; 2]))
             })
             .collect::<Vec<_>>();
         let casters = casters.iter().map(|(k, c)| (k, c)).collect();

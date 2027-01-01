@@ -13,6 +13,7 @@ pub(super) const CASTERS_BINDING: u32 = 3;
 pub(super) const JOINTS_BINDING: u32 = 1;
 pub(super) const DRAW_BINDING: u32 = 0;
 pub(super) const MATERIALS_BINDING: u32 = 4;
+pub(super) const SKINS_BINDING: u32 = 9;
 
 pub(super) fn global_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
     device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -28,7 +29,7 @@ pub(crate) fn light_entries() -> [wgpu::BindGroupLayoutEntry; 2] {
     ]
 }
 
-pub(crate) fn caster_entries() -> [wgpu::BindGroupLayoutEntry; 5] {
+pub(crate) fn caster_entries() -> [wgpu::BindGroupLayoutEntry; 6] {
     let both = wgpu::ShaderStages::VERTEX_FRAGMENT;
     let draw_size = std::mem::size_of::<crate::DrawUniform>() as u64;
     [
@@ -37,6 +38,7 @@ pub(crate) fn caster_entries() -> [wgpu::BindGroupLayoutEntry; 5] {
         storage_entry(CLUMPS_BINDING, wgpu::ShaderStages::VERTEX),
         dynamic_uniform_entry(DRAW_BINDING, both, draw_size),
         storage_entry(MATERIALS_BINDING, both),
+        storage_entry(SKINS_BINDING, wgpu::ShaderStages::VERTEX),
     ]
 }
 

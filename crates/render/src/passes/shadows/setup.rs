@@ -2,7 +2,7 @@ use super::cascades::MAX_CASCADES;
 use super::layouts::{caster_entries, clip_layout, global_group, global_layout};
 use super::{ShadowRenderer, LIGHT_SPACE_STRIDE};
 use crate::gpu::groups::Groups;
-use crate::gpu::mesh::vertex_layout;
+use crate::gpu::mesh::{POSITIONS, VERTICES};
 use crate::gpu::ops::CountedDevice as _;
 use crate::gpu::pipelines::cache::CachedDevice as _;
 use crate::gpu::pipelines::winding::Facing;
@@ -171,6 +171,10 @@ pub(crate) fn depth_pipeline(
     fragment: Option<&str>,
     facing: Facing,
 ) -> wgpu::RenderPipeline {
+    let (entry, buffers) = match fragment {
+        Some(_) => ("vs_shadow", &VERTICES[..]),
+        None => ("vs_shadow_depth", &POSITIONS[..]),
+    };
     device.cached_render_pipeline(&wgpu::RenderPipelineDescriptor {
         label: Some(match (fragment, facing) {
             (None, Facing::Ccw) => "Shadow Render Pipeline",
@@ -183,9 +187,9 @@ pub(crate) fn depth_pipeline(
         layout: Some(layout),
         vertex: wgpu::VertexState {
             module: shader,
-            entry_point: Some("vs_shadow"),
+            entry_point: Some(entry),
             compilation_options: Default::default(),
-            buffers: &[Some(vertex_layout())],
+            buffers,
         },
         fragment: fragment.map(|entry_point| wgpu::FragmentState {
             module: shader,

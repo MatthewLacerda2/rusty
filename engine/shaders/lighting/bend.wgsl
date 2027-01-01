@@ -11,7 +11,8 @@ const TRACED: u32 = 4u;
 struct Exit {
     at: vec3<f32>,
     dir: vec3<f32>,
-    // Metres through the glass.
+    // The way through the glass, and its metres.
+    inward: vec3<f32>,
     inside: f32,
 };
 
@@ -23,7 +24,7 @@ fn through(model: u32, ior: f32, thickness: f32, world: vec3<f32>, V: vec3<f32>,
     if ((model & MODEL) != SPHERE) {
         // `RefractionModelBox`: the ray leaves a slab parallel to the way it came.
         let inside = thickness / max(cosine, 1e-5);
-        return Exit(world + inward * inside, -V, inside);
+        return Exit(world + inward * inside, -V, inward, inside);
     }
     // `RefractionModelSphere`: a sphere `thickness` across that touches the surface here, and
     // bends the ray going in and again coming out.
@@ -32,11 +33,11 @@ fn through(model: u32, ior: f32, thickness: f32, world: vec3<f32>, V: vec3<f32>,
     // `refract` out of the sphere, where the ray leaves at the angle it came in by: no
     // rounding at the rim can turn it into a total reflection.
     let R = normalize(ior * inward + (ior * cosine - dot(Nf, V)) * out_normal);
-    return Exit(world + inward * inside, R, inside);
+    return Exit(world + inward * inside, R, inward, inside);
 }
 
-// What the glass leaves of light from `dist` past it: a slab absorbs over the way to what is
-// behind, as `Planar` does unmarched, a sphere over the glass alone.
+// What the glass leaves of light from `dist` past it, `inside` gone in it: a slab absorbs over the
+// way to what is behind, as `Planar` does unmarched, a sphere over the glass alone.
 fn absorbed(model: u32, absorption: vec3<f32>, inside: f32, dist: f32) -> vec3<f32> {
     let way = select(inside + dist, inside, (model & MODEL) == SPHERE);
     return exp(-absorption * way);

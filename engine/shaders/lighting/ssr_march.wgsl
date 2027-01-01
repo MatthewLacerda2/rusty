@@ -59,8 +59,8 @@ fn footprint(f: Frame, p: vec3<f32>, r: vec3<f32>, t: f32, cone: f32, uv: vec2<f
     return 2.0 * length((rim_uv - uv) * dim);
 }
 
-// A step's longest move, of the screen's shorter side: a fixed world step near the camera
-// skips thin objects.
+// The longest step, of the screen's shorter side: a fixed world step skips thin objects
+// near the eye.
 const SCREEN_STEP: f32 = 1.0 / 64.0;
 
 fn step_cap(steps: i32, dim: vec2<f32>) -> f32 {
@@ -73,7 +73,7 @@ const THICKNESS: f32 = 0.15;
 const DEPTH_SLACK: f32 = 0.02;
 
 // A hit fades to the probe as its blur (on-screen cone radius over the shorter side) runs
-// between these: a wider blur reads as a block in a hard edge.
+// between these: a wider blur reads as a block.
 const BLUR_FADE_START: f32 = 0.04;
 const BLUR_FADE_END: f32 = 0.12;
 
@@ -142,6 +142,44 @@ fn last_over(f: Frame, t_depth: texture_2d<f32>, a: vec3<f32>, b: vec3<f32>, bet
     return over;
 }
 
+struct Within {
+    // `BEYOND`: something may hide it.
+    state: i32,
+    colour: vec4<f32>,
+    dist: f32,
+};
+
+const LEAST_STEPS: f32 = 4.0;
+const MOST_STEPS: f32 = 16.0;
+
+// What stands between `a`, which the camera sees, and `b`.
+fn within(f: Frame, t_scene: texture_2d<f32>, s_scene: sampler, a: vec3<f32>, b: vec3<f32>) -> Within {
+    let dim = vec2<f32>(textureDimensions(t_scene));
+    let moved = length((project(f, b).xy - project(f, a).xy) * dim);
+    let steps = i32(clamp(ceil(moved / step_cap(1 << 16u, dim)), LEAST_STEPS, MOST_STEPS));
+    var prev = a;
+    for (var i = 1; i <= steps; i = i + 1) {
+        let p = mix(a, b, f32(i) / f32(steps));
+        let here = probe(f, t_scene, p);
+        if (!here.on_screen) {
+            break;
+        }
+        if (state(f, here, p) == FRONT) {
+            prev = p;
+            continue;
+        }
+        let back = refine(f, t_scene, prev, p, FRONT);
+        let hit = probe(f, t_scene, back);
+        if (state(f, hit, back) != ON) {
+            return Within(BEYOND, vec4<f32>(0.0), 0.0);
+        }
+        let edge = min(min(hit.uv.x, 1.0 - hit.uv.x), min(hit.uv.y, 1.0 - hit.uv.y));
+        let colour = textureSampleLevel(t_scene, s_scene, hit.uv, 0.0).rgb;
+        return Within(ON, vec4<f32>(colour, clamp(edge / SCREEN_FADE, 0.0, 1.0)), distance(a, back));
+    }
+    return Within(FRONT, vec4<f32>(0.0), 0.0);
+}
+
 // `careful`: ends where something may hide the hit, and looks again at an edge it stepped past.
 fn trace_growing(f: Frame, t_depth: texture_2d<f32>, t_color: texture_2d<f32>, s_color: sampler, origin: vec3<f32>, r: vec3<f32>, steps: i32, first: f32, cone: f32, blur_scale: f32, growth: f32, careful: bool) -> Hit {
     let depth_dim = vec2<f32>(textureDimensions(t_depth));
@@ -198,8 +236,7 @@ fn trace_growing(f: Frame, t_depth: texture_2d<f32>, t_color: texture_2d<f32>, s
                 let done = f32(i) + distance(prev, back) / len;
                 let far = clamp((f32(steps) - done) / (f32(steps) * REACH_FADE), 0.0, 1.0);
                 let wide = clamp((BLUR_FADE_END - blur) / (BLUR_FADE_END - BLUR_FADE_START), 0.0, 1.0);
-                // The tested depth texel's centre: a refined hit sits on its edge, where a
-                // filtered read bleeds the neighbour.
+                // A refined hit sits on its texel's edge, where a filtered read bleeds.
                 let centre = (floor(clamp(hit.uv, vec2<f32>(0.0), vec2<f32>(0.999999)) * depth_dim) + 0.5) / depth_dim;
                 let colour = textureSampleLevel(t_color, s_color, centre, lod).rgb;
                 return Hit(vec4<f32>(colour, clamp(edge / (SCREEN_FADE + blur), 0.0, 1.0) * far * wide), t);

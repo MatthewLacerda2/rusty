@@ -12,7 +12,7 @@ use crate::gpu::layout_entries::{sampler_entry, texture_entry, uniform_entry};
 use crate::gpu::ops::CountedDevice as _;
 use crate::gpu::shaders::ShaderRegistry;
 use crate::rays::hardware;
-use crate::scene::RenderObject;
+use crate::scene::RenderScene;
 use crate::timing::GpuPass;
 use crate::{Frustum, RenderView, Renderer};
 use glam::Vec3;
@@ -97,17 +97,24 @@ pub(crate) struct Glass {
     pub in_view: bool,
 }
 
-fn may_see(o: &RenderObject, camera: &Camera, frustum: &Frustum) -> bool {
-    let drawn = o.shown && rusty_scene::layer_in_mask(o.layer, camera.culling_mask);
-    drawn && reach(o).is_none_or(|(min, max)| frustum.intersects_aabb(min, max))
-}
-
-/// Its shader may move a vertex anywhere.
-fn reach(o: &RenderObject) -> Option<(Vec3, Vec3)> {
-    o.bounds.filter(|_| !o.moving)
-}
-
 impl Renderer {
+    /// Where each that `camera` may see reaches: `None` where its shader may move a vertex
+    /// anywhere.
+    fn bending_in<'a>(
+        &'a self,
+        scene: &'a Scene,
+        rs: &'a RenderScene,
+        (camera, frustum): (&'a Camera, &'a Frustum),
+    ) -> impl Iterator<Item = Option<(Vec3, Vec3)>> + 'a {
+        let mask = camera.culling_mask;
+        let drawn = (rs.bending()).filter(move |(_, o)| self.camera_draws(o, mask));
+        let reach = drawn.map(|(id, o)| match o.moving {
+            true => None,
+            false => self.object_bounds(scene, id, o),
+        });
+        reach.filter(|b| b.is_none_or(|(min, max)| frustum.intersects_aabb(min, max)))
+    }
+
     /// `cameras`: each with its aspect.
     pub(crate) fn traced_glass<'a>(
         &self,
@@ -122,7 +129,8 @@ impl Renderer {
         }
         let in_view = cameras.any(|(camera, aspect)| {
             let frustum = Frustum::from_view_proj(camera.build_view_projection(aspect));
-            rs.bending().any(|o| may_see(o, camera, &frustum))
+            let mut seen = self.bending_in(scene, rs, (camera, &frustum));
+            seen.next().is_some()
         });
         Glass {
             held: true,
@@ -143,8 +151,8 @@ impl Renderer {
             return None;
         }
         let rs = self.retained.scene(ctx.scene.id())?;
-        let seen = rs.bending().filter(|o| may_see(o, ctx.cam, &ctx.frustum));
-        let covers = Some(covered(ctx.view_proj, seen.map(reach))?);
+        let seen = self.bending_in(ctx.scene, rs, (ctx.cam, &ctx.frustum));
+        let covers = Some(covered(ctx.view_proj, seen)?);
         let (tree, shade) = self.ray_groups(true)?;
         let view = |v| wgpu::BindingResource::TextureView(v);
         let inputs = self.device.counted_bind_group(&wgpu::BindGroupDescriptor {

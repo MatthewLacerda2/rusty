@@ -127,7 +127,12 @@ impl Renderer {
         c.realtime_probes_waiting = self.realtime_probes.stats.waiting;
         c.history_passes += u32::from(self.realtime_probes.stats.pending);
         c.mesh_count = self.gpu_meshes.len() as u32;
-        c.mesh_bytes = self.gpu_meshes.values().map(mesh_bytes).sum::<u64>() + stand_in_bytes;
+        c.mesh_bytes = self
+            .gpu_meshes
+            .values()
+            .map(crate::GpuMesh::bytes)
+            .sum::<u64>()
+            + stand_in_bytes;
         c.cluster_pool_bytes = self.hiz.clusters.pool.leased_bytes();
         c.ray_tree_bytes = ray_tree_bytes;
         c.ray_tree_objects = ray_tree_objects;
@@ -139,10 +144,6 @@ impl Renderer {
         crate::gpu::ops::run_planted(&self.device, &self.queue);
         self.frame_counters.ops = crate::gpu::ops::take();
     }
-}
-
-fn mesh_bytes(mesh: &crate::GpuMesh) -> u64 {
-    mesh.vertex_buffer.size() + mesh.index_buffer.size()
 }
 
 impl RenderCounters {

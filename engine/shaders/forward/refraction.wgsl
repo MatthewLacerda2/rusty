@@ -51,8 +51,15 @@ fn through_glass(world: vec3<f32>, N: vec3<f32>, pixel: vec2<f32>, probes: u32) 
         ray = refracted_ray(world, N, pixel);
     }
     let f = ssr_march::Frame(camera.view_proj, camera.camera_pos, vec3<f32>(0.0), vec4<f32>(0.0, 0.0, 0.0, 1.0));
-    let hit = ssr_march::trace_growing(f, t_opaque, t_opaque, s_opaque, out.at, out.dir, steps, STEP, 0.0, 1.0, growth, ray.known);
-    var colour = hit.colour.rgb * hit.colour.a * bend::absorbed(m.refraction_model, m.absorption.rgb, out.inside, hit.dist);
+    // What stands nearer than the glass is thick is met before the ray leaves it.
+    let near = ssr_march::within(f, t_opaque, s_opaque, world, out.at);
+    var hit = ssr_march::Hit(near.colour, 0.0);
+    var inside = near.dist;
+    if (near.state == ssr_march::FRONT || (near.state == ssr_march::BEYOND && !ray.known)) {
+        hit = ssr_march::trace_growing(f, t_opaque, t_opaque, s_opaque, out.at, out.dir, steps, STEP, 0.0, 1.0, growth, ray.known);
+        inside = out.inside;
+    }
+    var colour = hit.colour.rgb * hit.colour.a * bend::absorbed(m.refraction_model, m.absorption.rgb, inside, hit.dist);
     var rest = 1.0 - hit.colour.a;
     // Absorbed where it was traced.
     colour += ray.light.rgb * ray.light.a * rest;

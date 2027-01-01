@@ -102,3 +102,57 @@ fn gpu_one_surface_keeps_its_reflected_and_its_refracted_ray_apart() {
     // Measured on lavapipe.
     assert!(off <= 3, "no refracted ray reflects: {plain:?} {traced:?}");
 }
+
+/// Stripes about as wide as the hit: one mip sharper, they show.
+fn striped() -> String {
+    let stripe = |x: u32, _| image::Rgba([0, 0, [0, 255][(x / 16 % 2) as usize], 255]);
+    let path = rusty_test_support::temp::dir().join("rusty_refraction_stripes.png");
+    image::RgbaImage::from_fn(256, 256, stripe)
+        .save(&path)
+        .unwrap();
+    path.to_string_lossy().into_owned()
+}
+
+#[test]
+fn gpu_a_bent_rays_hit_is_as_sharp_whether_a_reflection_traces_finer_beside_it_or_not() {
+    let Some(mut r) = super::super::super::fixture::renderer() else {
+        return;
+    };
+    r.quality.ray_traced_refraction.trace_resolution_divisor = 4;
+    // One step leaves the screen: the ray answers.
+    r.quality.ray_traced_refraction.steps = 1;
+    let mut balls = |receives: bool| {
+        let mut s = beside(true, |_| {});
+        s.materials.get_mut("floor").unwrap().receive_ssr = Some(receives);
+        let low = s.materials.get_mut("low").unwrap();
+        (low.emissive, low.emissive_map) = ([0.0, 0.0, 1.0], Some(striped().into()));
+        let ball = s.materials.get_mut("ball").unwrap();
+        // A ball's own rays spread, which blurs the stripes away.
+        (ball.refraction_model, ball.thickness) = (RefractionModel::Planar, 0.01);
+        let low = s.find_entity_by_name("Low").unwrap();
+        place(
+            &mut s,
+            low,
+            Vec3::new(0.0, -2.0, 0.0),
+            Vec3::new(20.0, 0.1, 20.0),
+        );
+        let (with, counts) = drawn(&mut r, &s);
+        s.materials.get_mut("ball").unwrap().ray_traced_refraction = false;
+        let (plain, _) = drawn(&mut r, &s);
+        (with, plain, counts)
+    };
+    let (fine, plain, counts) = balls(true);
+    assert_eq!(counts[0], 2 * at(2), "the pool's rays, twice as fine");
+    let (alone, _, counts) = balls(false);
+    assert_eq!(counts[0], at(2), "no ray of the pool's");
+    let blue = |px: &[u8], i: usize| i32::from(px[i * 4 + 2]);
+    let traced: Vec<usize> = (0..fine.len() / 4)
+        .filter(|&i| (blue(&fine, i) - blue(&plain, i)).abs() > 20)
+        .collect();
+    let apart = traced
+        .iter()
+        .map(|&i| (blue(&fine, i) - blue(&alone, i)).abs());
+    let apart = apart.max().unwrap_or(255);
+    eprintln!("[refraction] {} traced, {apart} apart", traced.len());
+    assert!(apart <= 4, "the look moved by {apart}");
+}
