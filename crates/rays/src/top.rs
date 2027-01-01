@@ -26,9 +26,9 @@ fn top_leaf() -> Leaf {
     TOP_LEAF.get().unwrap_or(INSTANCES)
 }
 
-/// Its world-to-local rows, its mesh's root node, its object slot and its runs' [`face`]
-/// words; `runs` carries [`MORE`] when the next instance shares its leaf, and [`CASTS_NONE`]
-/// when no shadow ray meets it, [`UNSEEN`] when only one does.
+/// Its world-to-local rows, its mesh's root node, its object slot and its runs'
+/// [`face`](crate::face) words; `runs` carries [`MORE`] when the next instance shares its leaf,
+/// and [`CASTS_NONE`] when no shadow ray meets it, [`UNSEEN`] when only one does.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
 pub struct Instance {

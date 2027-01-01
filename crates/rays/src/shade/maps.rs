@@ -11,7 +11,7 @@ const NO_LAYER: u32 = u32::MAX;
 pub type Layers = [u32; 4];
 pub const NONE: Layers = [NO_LAYER; 4];
 
-/// The maps a ray hit reads, a layer each in one array at [`SIZE`] with mips.
+/// The maps a ray hit reads, a layer each in one array at 256 texels with mips.
 pub struct HitMaps {
     pub view: wgpu::TextureView,
     pub layers: wgpu::Buffer,
