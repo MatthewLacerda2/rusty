@@ -1,6 +1,7 @@
 use rusty_scene::lighting::io::{read_lighting_sidecar, LightingFile};
 use rusty_scene::nav_settings::{read_navmesh, NavmeshFile};
 use rusty_scene::serialize::{RehydratedScene, SceneData};
+use rusty_scene::sound_paths::SoundPathsFile;
 use rusty_scene::Scene;
 
 pub use crate::serialize::staged;
@@ -8,6 +9,7 @@ pub use crate::serialize::staged;
 pub struct SceneSidecars {
     pub(super) navmesh: NavmeshFile,
     pub(super) lighting: LightingFile,
+    pub(super) sound: SoundPathsFile,
 }
 
 impl SceneSidecars {
@@ -15,6 +17,7 @@ impl SceneSidecars {
         Self {
             navmesh: read_navmesh(path),
             lighting: read_lighting_sidecar(path),
+            sound: rusty_scene::sound_paths::read(path),
         }
     }
 

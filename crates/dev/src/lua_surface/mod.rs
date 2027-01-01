@@ -12,6 +12,7 @@ mod game_view;
 mod generate;
 mod impostor;
 mod ray_mesh;
+mod sound_paths;
 mod split;
 mod stand_ins;
 
@@ -33,7 +34,8 @@ fn register(lua: &Lua, ctx: &ApiCtx) -> Reg {
     capture::register(lua, ctx)?;
     debug::register(lua, ctx)?;
     editor::register(lua, ctx)?;
-    generate::register(lua, ctx)
+    generate::register(lua, ctx)?;
+    sound_paths::register(lua, ctx)
 }
 
 #[cfg(test)]

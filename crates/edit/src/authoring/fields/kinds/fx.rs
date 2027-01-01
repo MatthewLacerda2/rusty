@@ -3,13 +3,14 @@ use glam::Vec3;
 use super::super::table::{effect, inspect, op, ro, with};
 use crate::authoring::particles as fx;
 use crate::authoring::{
-    animator, audio::reverb_zone as reverb, audio::source as audio, ribbon, ribbon::line,
-    ribbon::trail,
+    animator, audio::reverb_zone as reverb, audio::sound_zone, audio::source as audio, ribbon,
+    ribbon::line, ribbon::trail,
 };
 use rusty_components::{
     AnimatorComponent, AudioSourceComponent, DepthCollision, LineComponent,
     ParticleEmitterComponent, ParticleForces, ParticleLights, ParticleRender, ParticleTrails,
-    ReverbZoneComponent, RibbonStyle, SubEmitTrigger, SubEmitters, TrailComponent,
+    ReverbZoneComponent, RibbonStyle, SoundZoneComponent, SubEmitTrigger, SubEmitters,
+    TrailComponent,
 };
 
 const PLAYBACK: &str =
@@ -107,6 +108,11 @@ inspect! {
         // preset runs after.
         op!("params", reverb::set_params),
         op!("preset", reverb::set_preset),
+    ];
+    SoundZoneComponent => sound_zone, sound_zone_mut, &[
+        op!("active", sound_zone::set_active),
+        op!("center", sound_zone::set_center),
+        op!("size", sound_zone::set_size),
     ];
     TrailComponent => trail, trail_mut, &[
         op!("emitting", trail::set_emitting),

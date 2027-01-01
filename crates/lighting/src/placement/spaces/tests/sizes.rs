@@ -54,7 +54,7 @@ fn a_space_of_more_cells_than_an_f32_counts_has_its_whole_volume() {
     let inside = room([0.0, 0.0, 0.0], [16.0, 9.0, 16.0]);
     let air = fitting(&inside, 0.05, MOST).expect("a room");
     let mut label = vec![0; air.cells()];
-    let s = describe(&air, &mut label);
+    let s = describe(&air, &mut label, u32::MAX);
     assert!(label.len() > 1 << 24, "{}", label.len());
     let whole = label.len() as f32 * air.columns.frame.cell.powi(3);
     assert!((s[0].volume / whole - 1.0).abs() < 1.0e-3, "{s:?} {whole}");

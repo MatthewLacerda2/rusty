@@ -33,7 +33,7 @@ impl Default for OcclusionSettings {
     fn default() -> Self {
         Self {
             strength: 1.0,
-            layer_mask: u32::MAX,
+            layer_mask: rusty_acoustics::OCCLUDER_LAYERS,
             voices_per_tick: 16,
         }
     }

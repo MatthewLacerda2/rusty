@@ -78,6 +78,9 @@ pub(super) fn dropped(step: &Step, why: &str) -> String {
         Step::Occlusion { .. } => format!(
             "Generate Lighting dropped: {why}; the lightmaps and probes were applied and written, the occlusion culling kept its old bake"
         ),
+        Step::Sound { .. } => format!(
+            "Generate Lighting dropped: {why}; the lighting was applied and written, the sound paths kept their old bake"
+        ),
         Step::OcclusionOnly { .. } => {
             format!("Bake Occlusion dropped: {why}; the occlusion culling kept its old bake")
         }

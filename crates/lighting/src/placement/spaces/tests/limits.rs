@@ -1,6 +1,6 @@
 use glam::Vec3;
 
-use super::{block, find, room, solids, two_rooms, walled, Spaces, CELL};
+use super::{block, find, room, solids, two_rooms, walled, Cut, Spaces, CELL};
 use crate::placement::six_levels::shooter;
 use crate::placement::Solid;
 
@@ -53,11 +53,11 @@ fn broken_corners_are_left_out() {
 #[test]
 fn a_level_too_large_for_its_cell_is_gridded_coarser() {
     let level = two_rooms(&[(0.0, 4.0), (6.0, 10.0)]);
-    let s = Spaces::capped(&level, 0.1, 100_000).expect("two rooms");
+    let s = Spaces::capped(&level, &Cut::of(0.1), 100_000).expect("two rooms");
     assert!(s.cell() > 0.1 && s.label.len() <= 100_000, "{}", s.cell());
     assert_eq!(walled(&s).len(), 2);
     let wide = [block([-1.0e6, 0.0, -1.0e6], [1.0e6, 1.0, 1.0e6])];
-    let s = Spaces::capped(&wide, CELL, 100_000).expect("a plain");
+    let s = Spaces::capped(&wide, &Cut::of(CELL), 100_000).expect("a plain");
     assert!(s.label.len() <= 100_000);
 }
 
@@ -67,7 +67,7 @@ fn a_mast_and_a_long_road_cost_no_more_than_their_air() {
         block([0.0, 0.0, 0.0], [90.0, 1.0, 90.0]),
         block([0.0, 0.0, 0.0], [1.0, 1.0e9, 1.0]),
     ];
-    let mast = Spaces::capped(&mast, CELL, 5_000_000).expect("a mast");
+    let mast = Spaces::capped(&mast, &Cut::of(CELL), 5_000_000).expect("a mast");
     assert!(mast.cell() > CELL && mast.label.len() <= 5_000_000);
     let road = Spaces::find(&[block([0.0, 0.0, 0.0], [4000.0, 0.3, 1.0])], CELL).expect("a road");
     let over = |k: i32| road.at(Vec3::new(1000.0 + k as f32 * CELL, 1.0, 0.5));

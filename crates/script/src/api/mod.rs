@@ -61,6 +61,7 @@ pub mod shader;
 pub mod shape;
 pub mod snapshot;
 pub mod sound;
+pub mod sound_zone;
 mod state;
 pub mod storage;
 pub mod streaming;
@@ -161,6 +162,7 @@ pub fn register(lua: &Lua, ctx: &ApiCtx) -> Reg {
     shader::register(lua)?;
     shape::register(lua, ctx.scene)?;
     sound::register(lua)?;
+    sound_zone::register(lua, ctx.scene)?;
     storage::register(lua, ctx.storage)?;
     text::register(lua, ctx.scene, ctx.screen, ctx.video)?;
     texture::register(lua)?;

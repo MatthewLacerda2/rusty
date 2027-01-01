@@ -172,10 +172,15 @@ fn activate(
     timed(probe, "sources", || {
         super::audio::start_sources(world, res, |id| !survivors.contains(&id));
     });
-    res.console
-        .borrow_mut()
-        .info(format!("Loaded scene {path}"));
+    say_loaded(world, res, &path);
     path
+}
+
+fn say_loaded(world: &World, res: &Resources, path: &str) {
+    let scene = world.scene.borrow();
+    scene.say_stale_sound_paths(Some(path));
+    let line = format!("Loaded scene {path}");
+    res.console.borrow_mut().info(line);
 }
 
 fn stop_voices(world: &World, res: &Resources, ids: &[u32]) {

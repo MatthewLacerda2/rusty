@@ -33,6 +33,7 @@ impl ActiveBake {
                 ("lighting (probes)", cells(counts), false)
             }
             Step::Occlusion { job, .. } => ("lighting (occlusion)", cells(job.cells()), false),
+            Step::Sound { .. } => ("sound paths", None, false),
             Step::OcclusionOnly { job, .. } => ("occlusion", cells(job.cells()), false),
         };
         BakeProgress {
@@ -51,6 +52,10 @@ pub(super) fn draw_progress(ui: &mut egui::Ui, editor: &mut EditorUi) {
     let job = match &active.step {
         Step::Lightmaps(job) => job,
         Step::Probes { job, .. } => return draw_probe_progress(ui, job.stage()),
+        Step::Sound { .. } => {
+            ui.label("Sound paths…");
+            return;
+        }
         Step::Occlusion { job, .. } | Step::OcclusionOnly { job, .. } => {
             return draw_occlusion_progress(ui, job.cells())
         }
