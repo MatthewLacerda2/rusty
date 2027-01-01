@@ -7,7 +7,8 @@ use egui_phosphor::regular as icon;
 use glam::Vec3;
 
 use crate::theme;
-use rusty_edit::authoring::audio::set_room_reverb;
+use rusty_core::settings::audio::Propagation;
+use rusty_edit::authoring::audio::{set_room_reverb, set_sound_propagation};
 use rusty_edit::authoring::environment as env_ops;
 use rusty_edit::authoring::fog as fog_ops;
 use rusty_scene::{FogMode, FogSettings, Scene, LAYER_COUNT};
@@ -27,6 +28,7 @@ pub fn draw(ui: &mut egui::Ui, scene: &mut Scene) {
     ui.add_space(8.0);
 
     draw_room_reverb(ui, scene);
+    draw_sound_propagation(ui, scene);
     ui.add_space(8.0);
 
     draw_layers(ui, scene);
@@ -83,6 +85,21 @@ fn draw_room_reverb(ui: &mut egui::Ui, scene: &mut Scene) {
     if response.changed() {
         set_room_reverb(scene, on);
     }
+}
+
+fn draw_sound_propagation(ui: &mut egui::Ui, scene: &mut Scene) {
+    let now = scene.sound_propagation;
+    let name = |mode: Option<Propagation>| mode.map_or("Game's", Propagation::name);
+    egui::ComboBox::from_label("Sound Propagation")
+        .selected_text(name(now))
+        .show_ui(ui, |ui| {
+            let modes = Propagation::ALL.map(Some);
+            for mode in std::iter::once(None).chain(modes) {
+                if ui.selectable_label(now == mode, name(mode)).clicked() {
+                    set_sound_propagation(scene, mode);
+                }
+            }
+        });
 }
 
 /// The Tags & Layers surface: rename the project's 32 layer slots. Layer 0 is the

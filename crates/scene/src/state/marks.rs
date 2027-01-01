@@ -105,6 +105,8 @@ pub const MARKS: &[Mark] = marks! {
     "lighting_settings" => |s, _| s.lighting_settings.reflections.budget_mb = 77,
         s.lighting_settings.reflections.budget_mb == 77;
     "room_reverb" => |s, _| s.room_reverb = false, !s.room_reverb;
+    "sound_propagation" => |s, _| s.sound_propagation = Some(Default::default()),
+        s.sound_propagation.is_some();
     "pending_destroy" => |s, b| s.pending_destroy.push(b), s.pending_destroy.contains(&b);
     "playing" => |s, _| s.playing = true, s.is_playing();
     "loads" => |s, _| s.loads.request("marked.scene".into()), s.loads.has_pending();

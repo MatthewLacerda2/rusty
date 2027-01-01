@@ -7,6 +7,7 @@ use super::{cast, effect, Occluder, OcclusionSettings, VoiceOcclusion};
 use crate::backend::{VoiceId, VoiceMix};
 use crate::maestro::{AudioMaestro, LiveVoice, OneShot};
 use crate::mix::resolve_voice;
+use crate::propagation::Propagation;
 use crate::spatial::distance_rolloff;
 use rusty_components::AudioSourceComponent;
 use rusty_core::collections::Map;
@@ -94,7 +95,8 @@ impl AudioMaestro {
         entity: Option<u32>,
         at: Vec3,
     ) -> f32 {
-        if self.occlusion.settings.strength <= 0.0 || !eligible(source) {
+        let off = self.propagation() == Propagation::Off;
+        if off || self.occlusion.settings.strength <= 0.0 || !eligible(source) {
             return 0.0;
         }
         self.cast_at(entity, at)
@@ -111,8 +113,9 @@ impl AudioMaestro {
         let applied = occluded * self.occlusion.settings.strength;
         let ear = self.occlusion.listener;
         let voice = muffled(source, entity, at, ear, applied);
+        let paths = self.propagation() == Propagation::Paths;
         let routes = &mut self.occlusion.routes;
-        let route = routes.start(ear, &voice);
+        let route = paths.then(|| routes.start(ear, &voice)).flatten();
         let listener = self.env.listener.position;
         let around = route.as_ref();
         let around = around.and_then(|r| routes.around_of(r, listener, &voice));
@@ -169,33 +172,9 @@ impl AudioMaestro {
     ) {
         self.occlusion.listener = listener;
         let candidates = self.candidates(lookup);
-        let off = self.occlusion.settings.strength <= 0.0;
-        let voices = &mut self.occlusion.voices;
-        voices.retain(|id, _| candidates.binary_search_by_key(id, |c| c.0).is_ok());
-        for c in candidates.iter().filter(|c| off || !c.3) {
-            voices.insert(c.0, VoiceOcclusion::default());
-        }
-        let picks = if off {
-            Vec::new()
-        } else {
-            self.picks(&candidates)
-        };
-        let casts: Vec<_> = picks
-            .iter()
-            .map(|&(id, entity, at)| (id, self.cast_at(entity, at)))
-            .collect();
+        let mode = self.propagation();
+        self.recast(&candidates, mode);
         let occlusion = &mut self.occlusion;
-        for (id, value) in casts {
-            match occlusion.voices.get_mut(&id) {
-                Some(v) => {
-                    v.target = value;
-                    occlusion.cursor = Some(id);
-                }
-                None => {
-                    occlusion.voices.insert(id, VoiceOcclusion::at(value));
-                }
-            }
-        }
         for v in occlusion.voices.values_mut() {
             v.step(dt);
         }
@@ -213,7 +192,43 @@ impl AudioMaestro {
             true => BTreeMap::new(),
             false => muffled.collect(),
         };
-        occlusion.routes.tick(listener, dt, &muffled);
+        occlusion
+            .routes
+            .tick(listener, dt, &muffled, mode == Propagation::Paths);
+    }
+
+    fn recast(&mut self, candidates: &[Candidate], mode: Propagation) {
+        let off = self.occlusion.settings.strength <= 0.0;
+        let voices = &mut self.occlusion.voices;
+        voices.retain(|id, _| candidates.binary_search_by_key(id, |c| c.0).is_ok());
+        for c in candidates.iter().filter(|c| off || !c.3) {
+            voices.insert(c.0, VoiceOcclusion::default());
+        }
+        let deaf = mode == Propagation::Off;
+        if deaf {
+            voices.values_mut().for_each(|v| v.target = 0.0);
+        }
+        let picks = if off || deaf {
+            Vec::new()
+        } else {
+            self.picks(candidates)
+        };
+        let casts: Vec<_> = picks
+            .iter()
+            .map(|&(id, entity, at)| (id, self.cast_at(entity, at)))
+            .collect();
+        let occlusion = &mut self.occlusion;
+        for (id, value) in casts {
+            match occlusion.voices.get_mut(&id) {
+                Some(v) => {
+                    v.target = value;
+                    occlusion.cursor = Some(id);
+                }
+                None => {
+                    occlusion.voices.insert(id, VoiceOcclusion::at(value));
+                }
+            }
+        }
     }
 
     fn candidates(

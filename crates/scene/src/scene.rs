@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 
 use glam::Vec3;
+use rusty_core::settings::audio::Propagation;
 
 use crate::collision_matrix::CollisionMatrix;
 use crate::identity::SceneId;
@@ -51,6 +52,7 @@ pub struct Scene {
     pub navmesh: crate::nav_settings::SavedNavmesh,
     pub sound_paths: crate::sound_paths::SceneSoundPaths,
     pub room_reverb: bool,
+    pub sound_propagation: Option<Propagation>,
     pub lighting_settings: crate::lighting::LightingSettings,
     pub pending_destroy: Vec<u32>,
     pub(crate) playing: bool,
@@ -107,6 +109,7 @@ impl Default for Scene {
             navmesh: Default::default(),
             sound_paths: Default::default(),
             room_reverb: true,
+            sound_propagation: None,
             lighting_settings: Default::default(),
             pending_destroy: Vec::new(),
             playing: false,
