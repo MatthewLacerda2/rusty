@@ -192,7 +192,7 @@ impl AudioMaestro {
             let v = voices.get(&id).filter(|v| v.value.max(v.target) > 0.0)?;
             Some((id, muffled(source, at, listener, v.value * strength)))
         });
-        let muffled = match occlusion.routes.is_empty() {
+        let muffled = match occlusion.routes.is_idle() {
             true => BTreeMap::new(),
             false => muffled.collect(),
         };

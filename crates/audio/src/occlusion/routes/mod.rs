@@ -55,6 +55,11 @@ impl Routes {
         self.net.is_empty()
     }
 
+    /// No paths, and no route still fading.
+    pub(crate) fn is_idle(&self) -> bool {
+        self.net.is_empty() && self.voices.is_empty()
+    }
+
     pub(crate) fn set_walls(&mut self, walls: Walls) {
         self.walls = Some(walls);
     }
@@ -90,12 +95,8 @@ impl Routes {
     }
 
     pub(crate) fn tick(&mut self, listener: Vec3, dt: f32, muffled: &BTreeMap<VoiceId, Muffled>) {
-        if self.net.is_empty() {
-            self.voices.clear();
-            return;
-        }
-        self.join();
         self.voices.retain(|id, _| muffled.contains_key(id));
+        self.join();
         let reach = muffled.values().map(|m| m.source.final_distance);
         let Some(reach) = reach.max_by(f32::total_cmp) else {
             return;
@@ -112,6 +113,9 @@ impl Routes {
             route.step(dt);
             self.lean(route, &muffled[id], listener, dt);
         }
+        if self.net.is_empty() {
+            voices.retain(|_, route| !route.is_over());
+        }
         self.voices = voices;
     }
 
@@ -119,7 +123,9 @@ impl Routes {
         let stamp = self.stamp();
         let due = |(id, m): &(&VoiceId, &Muffled)| {
             let route = self.voices.get(id);
-            route.is_none_or(|r| r.is_stale(stamp, m.at + self.offset))
+            route.map_or(!self.net.is_empty(), |r| {
+                r.is_stale(stamp, m.at + self.offset)
+            })
         };
         let mut due: Vec<VoiceId> = muffled.iter().filter(due).map(|(&id, _)| id).collect();
         let next = due.partition_point(|id| Some(*id) <= self.cursor);
@@ -139,8 +145,7 @@ impl Routes {
         voice: &Muffled,
     ) -> Option<Around> {
         let (from, to) = (listener + self.offset, voice.at + self.offset);
-        let mut around = route.around(from, to, voice.source)?;
-        around.gain *= voice.occlusion;
+        let mut around = route.around(from, to, voice)?;
         around.at -= self.offset;
         Some(around)
     }
@@ -166,6 +171,10 @@ impl Routes {
 }
 
 impl Sees {
+    fn already(nodes: &[Node]) -> Self {
+        Self(nodes.iter().map(|&n| (n, true)).collect())
+    }
+
     fn look(&mut self, node: Node, clear: impl FnOnce() -> bool) -> bool {
         *self.0.entry(node).or_insert_with(clear)
     }

@@ -39,7 +39,7 @@ impl Routes {
             self.ear.at = Some(here);
             self.ear.loads = self.net.loads();
             self.ear.seen = self.seen_from(here, STARTS);
-            self.ear.sees = Sees::default();
+            self.ear.sees = Sees::already(&self.ear.seen);
         }
         let from = self.ear.at.unwrap_or(here);
         let starts = self.ear.seen.iter().copied();

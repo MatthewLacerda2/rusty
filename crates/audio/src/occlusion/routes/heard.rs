@@ -5,7 +5,6 @@ use rusty_acoustics::net::Route;
 use rusty_components::AudioSourceComponent;
 
 use crate::backend::VoiceMix;
-use crate::mixer::settings::LOW_PASS_OFF;
 use crate::spatial::{self, distance_rolloff, Listener};
 
 /// Decibels a full turn back takes: 6 at a right angle, what a wall's edge leaves of a sound at
@@ -47,7 +46,7 @@ impl Around {
         ear: &Listener,
     ) -> VoiceMix {
         let share = self.share(wall, volume);
-        if share <= 0.0 {
+        if share.max(self.lead) <= 0.0 {
             return wall;
         }
         let towards = spatial::direction(ear, self.at);
@@ -101,9 +100,5 @@ impl Heard {
             octaves: was.octaves + (self.octaves - was.octaves) * part,
             length: self.length,
         }
-    }
-
-    pub fn low_pass(&self) -> f32 {
-        LOW_PASS_OFF * (-self.octaves).exp2()
     }
 }

@@ -4,6 +4,7 @@ use rusty_components::AudioSourceComponent;
 
 use super::heard::{Around, Heard};
 use super::{Muffled, Routes, Sees, STEP};
+use crate::mixer::settings::LOW_PASS_OFF;
 use crate::occlusion::FADE_SECONDS;
 
 /// Points a voice's routes may end at.
@@ -46,9 +47,14 @@ impl VoiceRoute {
 
     pub fn step(&mut self, dt: f32) {
         self.part = (self.part + dt.max(0.0) / FADE_SECONDS).min(1.0);
-        if self.part >= 1.0 {
+        // The last route's cutoff is heard until the wall's has taken its place.
+        if self.part >= 1.0 && (self.route.is_some() || self.lead <= 0.0) {
             self.was = None;
         }
+    }
+
+    pub fn is_over(&self) -> bool {
+        self.route.is_none() && self.was.is_none()
     }
 
     fn heard(&self, from: Vec3, to: Vec3, source: &AudioSourceComponent) -> Option<Heard> {
@@ -61,12 +67,12 @@ impl VoiceRoute {
         }
     }
 
-    pub fn around(&self, from: Vec3, to: Vec3, source: &AudioSourceComponent) -> Option<Around> {
-        let heard = self.heard(from, to, source)?;
+    pub fn around(&self, from: Vec3, to: Vec3, voice: &Muffled) -> Option<Around> {
+        let heard = self.heard(from, to, voice.source)?;
         Some(Around {
-            gain: heard.gain,
+            gain: heard.gain * voice.occlusion,
             at: heard.at,
-            low_pass: heard.low_pass(),
+            low_pass: LOW_PASS_OFF * (-heard.octaves * voice.occlusion).exp2(),
             lead: self.lead,
             length: heard.length,
         })
@@ -84,7 +90,7 @@ impl Routes {
         if !v.is_near(to) || v.loads != self.net.loads() {
             (v.at, v.loads) = (Some(to), self.net.loads());
             v.seen = self.seen_from(to, ENDS);
-            v.sees = Sees::default();
+            v.sees = Sees::already(&v.seen);
         }
         v.chosen = Some(self.stamp());
         let heard = |r: &Route| Heard::by(r, from, to, voice.source);
