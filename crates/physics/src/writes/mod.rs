@@ -5,8 +5,12 @@
 
 use rapier3d::prelude::*;
 
-use super::shape::build::EntityBodyState;
+use crate::shape::build::EntityBodyState;
 use rusty_components::RigidBodyComponent;
+
+mod frozen;
+
+pub(crate) use frozen::Frozen;
 
 pub(super) fn state_differs(
     b: &RigidBody,
@@ -27,6 +31,7 @@ pub(super) fn state_differs(
             || b.angvel() != snap.angular_velocity
             || b.gravity_scale() != scale
             || !snap.damping.held_by(b)
+            || !snap.frozen.held_by(b)
     };
     b.body_type() != class || b.is_ccd_enabled() != snap.ccd_enabled || moved
 }

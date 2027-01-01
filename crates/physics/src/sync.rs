@@ -74,6 +74,7 @@ impl PhysicsWorld {
                 continue;
             };
             self.apply_body_state(handle, &snapshot);
+            self.place_frozen(scene, owner, handle, &snapshot);
             self.sync_compound_parts(scene, owner, ids);
         }
         self.plan = plan;

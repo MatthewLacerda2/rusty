@@ -2,6 +2,7 @@ use glam::Vec3;
 
 use super::{breakable_above, centre, pieces_of, Motion};
 use crate::world::PhysicsWorld;
+use crate::writes::Frozen;
 use rusty_scene::Scene;
 
 /// What `impulse` at `point` adds to `id`'s linear and angular velocity; `None` when it is no
@@ -12,13 +13,13 @@ pub fn velocity_change(
     id: u32,
     (impulse, point): (Vec3, Vec3),
 ) -> Option<(Vec3, Vec3)> {
-    let mass = {
+    let (mass, frozen) = {
         let rb = scene.world.rigidbody(id).filter(|rb| !rb.is_kinematic)?;
-        rb.mass.max(0.0001)
+        (rb.mass.max(0.0001), Frozen::of(Some(&rb)))
     };
-    let response = physics.and_then(|p| p.impulse_response(id, impulse, point));
+    let response = physics.and_then(|p| p.impulse_response(id, (impulse, point), frozen));
     // Without a live body (outside Play) only the linear part applies; 0.0001 kg floors the mass.
-    Some(response.unwrap_or((impulse / mass, Vec3::ZERO)))
+    Some(response.unwrap_or((frozen.linear(impulse / mass), Vec3::ZERO)))
 }
 
 /// A hit's push on a whole, read before its scripts answer: one that breaks it itself leaves no
