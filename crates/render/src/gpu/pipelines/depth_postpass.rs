@@ -2,7 +2,7 @@
 //! invariant position lands on its own depth.
 
 use super::{velocity_target, FacedPipeline, Facing, LazyPipeline};
-use crate::gpu::mesh::vertex_layout;
+use crate::gpu::mesh::VERTICES;
 use crate::gpu::pipelines::cache::CachedDevice as _;
 use crate::gpu::DEPTH_FORMAT;
 
@@ -75,7 +75,7 @@ fn build(
             module: shader,
             entry_point: Some(vertex),
             compilation_options: Default::default(),
-            buffers: &[Some(vertex_layout())],
+            buffers: &VERTICES,
         },
         fragment: Some(wgpu::FragmentState {
             module: shader,

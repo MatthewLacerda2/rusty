@@ -2,7 +2,7 @@
 
 #define_import_path forward::clump_light
 
-#import common::VertexInput
+#import forward::vertex::VertexInput
 #import forward::bindings::{clump_at, clump_distance, draw}
 #import forward::grass
 

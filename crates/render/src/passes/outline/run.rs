@@ -81,8 +81,7 @@ impl Renderer {
                 pass.set_pipeline(self.outline.mask.get(draw.facing));
                 bound = Some(draw.facing);
             }
-            pass.set_vertex_buffer(0, gpu_mesh.vertex_buffer.slice(..));
-            pass.set_index_buffer(gpu_mesh.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
+            gpu_mesh.bind(&mut pass);
             let offsets = DrawBuffers::offsets(draw.uniform_slot);
             pass.set_bind_group(groups::DRAW, self.draw_buffers.bind_group(), &offsets);
             pass.set_bind_group(groups::MATERIAL, self.materials.group(draw.material), &[]);

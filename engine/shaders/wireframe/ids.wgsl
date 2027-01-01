@@ -10,8 +10,8 @@ enable primitive_index;
 // a surface shader's vertex blocks are not run. `lines.wgsl` draws a line where the ID changes.
 // No material is read: a cutout's clipped texels keep their triangles' lines.
 
-#import common::VertexInput
 #import forward::bindings::{camera, vertex_to_world}
+#import forward::vertex::bare
 
 struct IdVertex {
     @builtin(position) clip_position: vec4<f32>,
@@ -19,9 +19,9 @@ struct IdVertex {
 };
 
 @vertex
-fn vs_ids(model: VertexInput, @builtin(instance_index) instance: u32) -> IdVertex {
+fn vs_ids(@location(0) position: vec3<f32>, @builtin(vertex_index) index: u32, @builtin(instance_index) instance: u32) -> IdVertex {
     var out: IdVertex;
-    let world = vertex_to_world(model, instance) * vec4<f32>(model.position, 1.0);
+    let world = vertex_to_world(bare(position, index), instance) * vec4<f32>(position, 1.0);
     out.clip_position = camera.view_proj * world;
     out.instance = instance + (u32(camera.stack.x) << 24u);
     return out;

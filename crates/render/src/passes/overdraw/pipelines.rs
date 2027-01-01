@@ -1,7 +1,7 @@
 use super::{add, FORMAT};
 use crate::gpu::fullscreen::Fullscreen;
 use crate::gpu::layout_entries::texture_entry;
-use crate::gpu::mesh::vertex_layout;
+use crate::gpu::mesh::VERTICES;
 use crate::gpu::pipelines::cache::CachedDevice as _;
 use crate::gpu::pipelines::{FacedPipeline, LazyPipeline};
 use crate::gpu::shaders::ShaderRegistry;
@@ -87,7 +87,7 @@ fn counting(
                 module: shader,
                 entry_point: Some("vs_main"),
                 compilation_options: Default::default(),
-                buffers: &[Some(vertex_layout())],
+                buffers: &VERTICES,
             },
             fragment: Some(wgpu::FragmentState {
                 module: shader,

@@ -1,5 +1,5 @@
 use super::sky_cube::Drawn;
-use crate::gpu::mesh::vertex_layout;
+use crate::gpu::mesh::POSITIONS;
 use crate::gpu::ops::CountedDevice as _;
 use crate::gpu::pipelines::cache::CachedDevice as _;
 use crate::gpu::pipelines::{velocity_target, LazyPipeline};
@@ -60,7 +60,7 @@ impl SkyKind {
                 module: &self.shader,
                 entry_point: Some("vs_main"),
                 compilation_options: Default::default(),
-                buffers: &[Some(vertex_layout())],
+                buffers: &POSITIONS,
             },
             fragment: Some(wgpu::FragmentState {
                 module: &self.shader,
@@ -200,9 +200,10 @@ impl SkyboxRenderer {
 
     fn create_box_buffers(device: &wgpu::Device) -> (wgpu::Buffer, wgpu::Buffer, u32) {
         let (vertices, indices) = rusty_components::mesh::primitives::generate_box(2.0, 2.0, 2.0);
+        let positions: Vec<[f32; 3]> = vertices.iter().map(|v| v.position).collect();
         let vertex_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("Skybox Vertex Buffer"),
-            contents: bytemuck::cast_slice(&vertices),
+            contents: bytemuck::cast_slice(&positions),
             usage: wgpu::BufferUsages::VERTEX,
         });
         let index_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {

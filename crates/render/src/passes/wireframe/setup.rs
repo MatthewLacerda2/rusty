@@ -1,6 +1,6 @@
 use super::{FEATURE, ID_FORMAT, WARMED};
 use crate::gpu::fullscreen::Fullscreen;
-use crate::gpu::mesh::vertex_layout;
+use crate::gpu::mesh::POSITIONS;
 use crate::gpu::ops::CountedDevice as _;
 use crate::gpu::pipelines::cache::CachedDevice as _;
 use crate::gpu::pipelines::{FacedPipeline, Facing, LazyPipeline};
@@ -95,7 +95,7 @@ fn ids_pipeline(
             module: shader,
             entry_point: Some("vs_ids"),
             compilation_options: Default::default(),
-            buffers: &[Some(vertex_layout())],
+            buffers: &POSITIONS,
         },
         fragment: Some(wgpu::FragmentState {
             module: shader,

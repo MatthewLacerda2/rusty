@@ -177,8 +177,7 @@ impl Renderer {
             };
             pass.set_pipeline(pipelines.get(draw.facing));
             pass.set_bind_group(groups::SCENE, &spawn.group, &[(band * STRIDE) as u32]);
-            pass.set_vertex_buffer(0, mesh.vertex_buffer.slice(..));
-            pass.set_index_buffer(mesh.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
+            mesh.bind(&mut pass);
             let offsets = DrawBuffers::offsets(draw.uniform_slot);
             pass.set_bind_group(groups::DRAW, self.draw_buffers.bind_group(), &offsets);
             pass.set_bind_group(groups::MATERIAL, self.materials.group(draw.material), &[]);

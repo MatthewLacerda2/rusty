@@ -1,6 +1,6 @@
 use super::{FacedPipeline, Facing, LazyPipeline};
 use crate::gpu::groups::Groups;
-use crate::gpu::mesh::vertex_layout;
+use crate::gpu::mesh::{POSITIONS, VERTICES};
 use crate::gpu::pipelines::cache::CachedDevice as _;
 use crate::gpu::DEPTH_FORMAT;
 
@@ -45,8 +45,8 @@ impl PrepassPipelines {
     }
 }
 
-/// Same vertex stage, primitive and depth state as [`prepass_set`]'s, so the depth is
-/// bit-identical.
+/// `vs_depth` over the positions alone: its position is `vs_main`'s, so the depth is
+/// bit-identical to [`prepass_set`]'s.
 fn depth_only_set(
     device: &wgpu::Device,
     shader: &wgpu::ShaderModule,
@@ -57,7 +57,7 @@ fn depth_only_set(
     })
 }
 
-/// Gaps stand where the material and scene groups sit, keeping `vs_main`'s group indices.
+/// Gaps stand where the material and scene groups sit, keeping `vs_depth`'s group indices.
 fn depth_only_layout(
     device: &wgpu::Device,
     groups: Groups<&wgpu::BindGroupLayout>,
@@ -77,14 +77,18 @@ fn make_prepass(
     fragment: Option<&str>,
     facing: Facing,
 ) -> wgpu::RenderPipeline {
+    let (entry, buffers) = match fragment {
+        Some(_) => ("vs_main", &VERTICES[..]),
+        None => ("vs_depth", &POSITIONS[..]),
+    };
     device.cached_render_pipeline(&wgpu::RenderPipelineDescriptor {
         label: Some("Depth Prepass Pipeline"),
         layout: Some(layout),
         vertex: wgpu::VertexState {
             module: shader,
-            entry_point: Some("vs_main"),
+            entry_point: Some(entry),
             compilation_options: Default::default(),
-            buffers: &[Some(vertex_layout())],
+            buffers,
         },
         fragment: fragment.map(|entry| wgpu::FragmentState {
             module: shader,
