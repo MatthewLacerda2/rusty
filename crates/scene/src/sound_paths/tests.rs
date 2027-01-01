@@ -60,7 +60,9 @@ fn a_change_since_the_bake_is_named_and_undoing_it_clears_it() {
 fn another_sound_absorption_is_named_an_assets_too() {
     let (mut scene, [wall, ..], _) = baked();
     let take = |scene: &mut Scene, edit: &dyn Fn(&mut ColliderComponent)| {
-        scene.world.collider_mut(wall).map(|mut c| edit(&mut c));
+        if let Some(mut c) = scene.world.collider_mut(wall) {
+            edit(&mut c);
+        }
         scene.sound_paths_out_of_date()
     };
     let named = Some("1 static collider changed sound_absorption: Wall".to_string());
