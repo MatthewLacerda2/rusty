@@ -8,7 +8,7 @@ use std::sync::Arc;
 use glam::{Mat4, Vec3};
 
 use super::{cut_end, cut_start, Net, Node, Route, Search};
-use crate::{Gate, Opening, Point, SoundPaths, Zone};
+use crate::{Face, Gate, Opening, Point, SoundPaths, Zone};
 
 /// Rooms of 10 m along x from `x0`, 4 m high, a point amid each and one in each doorway: `doors`
 /// gives the z of those in the wall after each room.
@@ -32,9 +32,16 @@ pub(super) fn rooms(x0: f32, doors: &[&[f32]]) -> Arc<SoundPaths> {
             let at = Vec3::new(x0 + (wall as f32 + 1.0) * 10.0, 1.0, z);
             let opening = paths.openings.len() as u32;
             let gate = Some(Gate { opening, spot: 0 });
+            let wall_x = x0 + (wall as f32 + 1.0) * 10.0;
             paths.openings.push(Opening {
                 zones: [wall as u32, wall as u32 + 1],
                 width: 1.0,
+                // One flat face across the wall, as wide as the doorway.
+                faces: vec![Face {
+                    min: Vec3::new(wall_x, 0.0, z - 0.5),
+                    max: Vec3::new(wall_x, 2.0, z + 0.5),
+                    way: Vec3::new(10.0, 0.0, 0.0),
+                }],
                 spots: vec![at],
             });
             for zone in &mut paths.zones[wall..wall + 2] {

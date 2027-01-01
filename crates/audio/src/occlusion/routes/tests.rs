@@ -8,7 +8,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use glam::{Mat4, Quat, Vec3};
-use rusty_acoustics::{Gate, Opening, Point, SoundPaths, Zone};
+use rusty_acoustics::{Face, Gate, Opening, Point, SoundPaths, Zone};
 use rusty_components::AudioSourceComponent;
 
 use crate::{AudioMaestro, Listener, MixEnv, VoiceMix};
@@ -39,6 +39,12 @@ pub(super) fn paths(x0: f32, doors: &[f32]) -> Arc<SoundPaths> {
         paths.openings.push(Opening {
             zones: [0, 1],
             width: 1.0,
+            // One flat face across the wall at x0 + 10, as wide as the doorway.
+            faces: vec![Face {
+                min: Vec3::new(x0 + 10.0, 0.0, z - 0.5),
+                max: Vec3::new(x0 + 10.0, 2.0, z + 0.5),
+                way: Vec3::new(10.0, 0.0, 0.0),
+            }],
             spots: vec![at],
         });
         let gate = Some(Gate { opening, spot: 0 });

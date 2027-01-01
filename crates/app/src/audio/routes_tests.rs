@@ -3,7 +3,7 @@ use std::sync::Arc;
 use glam::Vec3;
 
 use crate::GameWorld;
-use rusty_acoustics::{Gate, Opening, Point, SoundPaths, Zone};
+use rusty_acoustics::{Face, Gate, Opening, Point, SoundPaths, Zone};
 use rusty_components::{AudioPortalComponent, AudioSourceComponent, ColliderComponent};
 use rusty_components::{CameraComponent, ColliderShape};
 use rusty_scene::Scene;
@@ -36,6 +36,12 @@ fn paths() -> SoundPaths {
         openings: vec![Opening {
             zones: [0, 1],
             width: 2.0,
+            // One flat face across the wall at x = 10, as wide as the doorway (z 0 to 2).
+            faces: vec![Face {
+                min: Vec3::new(10.0, 0.0, 0.0),
+                max: Vec3::new(10.0, 2.0, 2.0),
+                way: Vec3::new(10.0, 0.0, 0.0),
+            }],
             spots: vec![door],
         }],
         ..SoundPaths::default()
