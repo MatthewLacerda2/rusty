@@ -126,11 +126,16 @@ struct Hit {
 };
 
 fn trace_hit(f: Frame, t_depth: texture_2d<f32>, t_color: texture_2d<f32>, s_color: sampler, origin: vec3<f32>, r: vec3<f32>, steps: i32, step: f32, cone: f32, blur_scale: f32) -> Hit {
+    return trace_growing(f, t_depth, t_color, s_color, origin, r, steps, step, cone, blur_scale, 1.0);
+}
+
+fn trace_growing(f: Frame, t_depth: texture_2d<f32>, t_color: texture_2d<f32>, s_color: sampler, origin: vec3<f32>, r: vec3<f32>, steps: i32, first: f32, cone: f32, blur_scale: f32, growth: f32) -> Hit {
     let depth_dim = vec2<f32>(textureDimensions(t_depth));
     let cap = step_cap(steps, depth_dim);
     var prev = origin;
     var prev_uv = project(f, origin).xy;
     var was = FRONT;
+    var step = first;
     for (var i = 0; i < steps; i = i + 1) {
         var len = step;
         let ahead = project(f, prev + r * step);
@@ -173,6 +178,7 @@ fn trace_hit(f: Frame, t_depth: texture_2d<f32>, t_color: texture_2d<f32>, s_col
         prev = p;
         prev_uv = here.uv;
         was = now;
+        step *= growth;
     }
     return Hit(vec4<f32>(0.0), 0.0);
 }

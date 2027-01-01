@@ -48,8 +48,10 @@ Material.DefineAsset("window_glass", { render_mode = "Transparent", alpha = 0.08
 Material.DefineAsset("tinted_glass", { render_mode = "Transparent", alpha = 0.25,
     base_color = { 0.3, 0.8, 0.5 }, roughness = 0.05, ior = 1.5,
     transmittance_color = { 0.3, 0.8, 0.5 }, absorption_distance = 0.5 })
-Material.DefineAsset("drinking_glass", { render_mode = "Transparent", alpha = 0.15,
-    base_color = { 1, 1, 1 }, roughness = 0.0, ior = 1.5, render_face = "Both" })
+local GLASS_WIDTH = 0.08 -- m
+Material.DefineAsset("drinking_glass", { render_mode = "Transparent", alpha = 0.02,
+    base_color = { 1, 1, 1 }, roughness = 0.0, ior = 1.5, refraction_model = "Sphere",
+    thickness = GLASS_WIDTH })
 Material.DefineAsset("sign", { base_color = { 0.1, 0.02, 0.01 }, roughness = 0.5,
     emissive = { 6.0, 1.2, 0.3 } })
 Material.DefineAsset("ball", { base_color = { 0.85, 0.85, 0.85 }, roughness = 0.4 })
@@ -75,11 +77,10 @@ block("Mirror", "mirror", -W + 0.03, 1.5, 0, 0.04, 1.8, 2.6)
 block("Table", "wood", -W + 1.2, 0.4, 0, 0.8, 0.8, 1.2)
 local glass = Scene.CreateEntity("Glass", "Cylinder")
 Transform.SetPosition(glass, -W + 1.2, 0.92, 0)
-Transform.SetLocalScale(glass, 0.08, 0.12, 0.08)
+Transform.SetLocalScale(glass, GLASS_WIDTH, 0.12, GLASS_WIDTH)
 Material.Set(glass, "drinking_glass")
 Scene.SetStatic(glass, true)
--- Glass lets the sun through: a Mesh casts a solid shadow unless told not to, as
--- in Unity.
+-- Glass lets the sun through: a Mesh casts a solid shadow unless told not to.
 for _, id in ipairs({ pane, tinted, glass }) do
     Component.Set(id, "Mesh", { cast_shadows = "Off" })
 end

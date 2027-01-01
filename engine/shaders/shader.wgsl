@@ -133,7 +133,9 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     return shaded(in);
 }
 
-fn shaded(in: VertexOutput) -> vec4<f32> {
+fn shaded(in: VertexOutput) -> vec4<f32> { return transparent::with_sphere(solid(in)); }
+
+fn solid(in: VertexOutput) -> vec4<f32> {
     let color = transparent::finite_hdr(surface_color(in));
     fade_clip(in);
     return color;
@@ -180,9 +182,8 @@ fn vs_velocity(model: VertexInput, @builtin(instance_index) instance: u32) -> Ve
     );
 }
 
-@fragment
-fn fs_velocity(in: VelocityVertex) -> VelocityTargets {
-    return VelocityTargets(shaded(still_part(in)), velocity_texel(in));
+@fragment fn fs_velocity(in: VelocityVertex) -> VelocityTargets {
+    return VelocityTargets(solid(still_part(in)), velocity_texel(in));
 }
 
 @fragment fn fs_velocity_ssil(in: VelocityVertex) -> VelocityTargets {
@@ -212,7 +213,7 @@ var<private> ssr_texels: ssr_surface::SsrTexels;
 
 @fragment
 fn fs_velocity_ssr(in: VelocityVertex) -> VelocitySsrTargets {
-    return with_ssr(VelocityTargets(shaded(still_part(in)), velocity_texel(in)));
+    return with_ssr(VelocityTargets(solid(still_part(in)), velocity_texel(in)));
 }
 
 @fragment fn fs_velocity_ssr_ssil(in: VelocityVertex) -> VelocitySsrTargets {
@@ -250,7 +251,7 @@ fn surface_color(in: VertexOutput) -> vec4<f32> {
     let maps = b.maps;
     if (m.is_lit == 0u) {
         if (view_mode::debug_view()) {
-            return transparent::debug_composite(view_mode::unlit(base_color.rgb, geometric, in.world_position, maps, in.instance.xyz, in.lightmap_uv), base_color.a, false, vec3<f32>(0.0), in.world_position, geometric, in.clip_position.xy);
+            return transparent::debug_composite(view_mode::unlit(base_color.rgb, geometric, in.world_position, maps, in.instance.xyz, in.lightmap_uv), base_color.a, false, vec3<f32>(0.0), in.world_position, geometric, in.clip_position.xy, in.instance.y);
         }
         return vec4<f32>(transparent::fogged(base_color.rgb, in.world_position), base_color.a);
     }
@@ -349,7 +350,7 @@ fn surface_color(in: VertexOutput) -> vec4<f32> {
     }
     if (view_mode::debug_view()) {
         let value = view_mode::lit(surface, N, V, emissive, ao, direct, indirect_light + reflection, indirect.source, range.y, in.world_position, maps, in.instance.xyz, in.lightmap_uv);
-        return transparent::debug_composite(value, base_color.a, white, env_brdf, in.world_position, N, in.clip_position.xy);
+        return transparent::debug_composite(value, base_color.a, white, env_brdf, in.world_position, N, in.clip_position.xy, in.instance.y);
     }
     lighting_color += emissive;
     ssil_realtime += emissive * f32(lightmap_page == 0u && !bake_bits::in_bake_flag(objects[in.instance.x].in_bake));
@@ -357,5 +358,5 @@ fn surface_color(in: VertexOutput) -> vec4<f32> {
     ssil_response = diffuse_albedo * diffuse_share * ao * (1.0 - surface_fog);
     ssil_paged = f32(lightmap_page > 0u);
 
-    return transparent::composite(lighting_color, base_color.a, env_brdf, in.world_position, N, in.clip_position.xy);
+    return transparent::composite(lighting_color, base_color.a, env_brdf, in.world_position, N, in.clip_position.xy, in.instance.y);
 }
