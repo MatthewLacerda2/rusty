@@ -150,7 +150,7 @@ impl Renderer {
             }
             let pipeline = self.surface_shaders.pipeline_id(&self.device, shader);
             if let Some(layout) = self.surface_shaders.params(pipeline) {
-                let values = layout.pack(&asset.shader_params);
+                let values = layout.pack_drawn(&asset.shader_params, asset.is_transparent());
                 let (device, queue) = (&self.device, &self.queue);
                 self.materials.write_params(device, queue, &owner, values);
             }

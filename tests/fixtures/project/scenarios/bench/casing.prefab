@@ -96,7 +96,17 @@
         "use_gravity": true,
         "collision_detection": "Discrete",
         "drag": 0.0,
-        "angular_drag": 0.05
+        "angular_drag": 0.05,
+        "freeze_position": [
+          false,
+          false,
+          false
+        ],
+        "freeze_rotation": [
+          false,
+          false,
+          false
+        ]
       },
       "selectable": null,
       "shape": null,

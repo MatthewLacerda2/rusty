@@ -103,15 +103,17 @@ struct Shader(String);
 
 impl Shader {
     fn bake(block: &str) -> Self {
-        let name = format!("test_2973_{block}_{}", std::process::id());
         let id = block.into();
+        let params = Default::default();
+        Self::of(BlockSel { id, params })
+    }
+
+    fn of(block: BlockSel) -> Self {
+        let name = format!("test_2973_{}_{}", block.id, std::process::id());
         let recipe = ShaderRecipe {
             pass: PassKind::Surface,
             name: name.clone(),
-            blocks: vec![BlockSel {
-                id,
-                params: Default::default(),
-            }],
+            blocks: vec![block],
         };
         bake_recipe(&recipe, engine_shader_dir(), DEFAULT_OUT_DIR).expect("bake succeeds");
         Self(name)
@@ -220,4 +222,22 @@ fn gpu_a_refracting_pane_is_still_until_something_moves_behind_it() {
         p.scene.world.set_particles(p.crate_, Some(e));
     };
     assert!(!still(&mut r, &bent, &debris), "debris flew behind it");
+}
+
+#[test]
+fn gpu_a_pane_reading_the_scene_behind_is_still_until_anything_in_view_moves() {
+    let Some(mut r) = renderer() else { return };
+    let code = "fn custom(c: vec4<f32>, in: VertexOutput) -> vec4<f32> {
+        return vec4<f32>(c.rgb + 0.2 * scene_behind(vec2<f32>(0.3, 0.0)), c.a);
+    }";
+    let (id, params) = ("custom".into(), Default::default());
+    let shader = Shader::of(BlockSel { id, params }.with_code(code));
+    let small = |p: &mut Pane, y: f32| {
+        p.scene.world.transform_mut(p.pane).unwrap().scale = Vec3::new(0.8, 0.8, 0.1);
+        p.scene.world.transform_mut(p.crate_).unwrap().position = Vec3::new(3.0, y, -6.5);
+    };
+    let rest = move |p: &mut Pane, _| small(p, 0.0);
+    assert!(still(&mut r, &shader.glass(), &rest), "nothing moved");
+    let aside = move |p: &mut Pane, i| small(p, 0.05 * i as f32);
+    assert!(!still(&mut r, &shader.glass(), &aside), "beside it");
 }

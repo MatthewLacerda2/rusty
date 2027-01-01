@@ -105,6 +105,8 @@ pub(crate) fn rigidbody_value(r: &RigidBodyComponent) -> Value {
         "collision_detection": r.collision_detection.name(),
         "drag": r.drag,
         "angular_drag": r.angular_drag,
+        "freeze_position": r.freeze_position,
+        "freeze_rotation": r.freeze_rotation,
     })
 }
 

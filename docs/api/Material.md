@@ -223,7 +223,8 @@ sphere and ray-traced refraction, order-independent transparency).
 Refraction and absorption read the **opaque copy** (Unity's *Opaque Texture* and
 *Depth Texture*): the camera's colour and depth after its opaque pass and
 screen-space reflections, made only on a frame that shows a surface that refracts
-or absorbs (or traces SSR with `receive_ssr`), and counted in
+or absorbs (or traces SSR with `receive_ssr`, or whose shader's `custom` block calls
+[`scene_behind`](Shader.md#your-own-wgsl-the-custom-block), under any blend mode), and counted in
 `Debug.Stats().opaque_copies`. So what a refracting
 surface shows behind it is the opaque scene (other translucents behind it are not
 in the copy, as in Unity), and only under `Alpha` or `Premultiply`: an `Additive` or

@@ -103,8 +103,8 @@ steps: invoke them, name them in a brief; where they disagree, this file wins.
   description still clears the three gates.
 - **Pull requests — open early, draft until ready.** A branch's first commit gets a PR,
   unasked. **A draft makes no claim** (say why it is one); **a ready PR claims it passes
-  every gate its change can break** (`make gates`), and a hook refuses ready until those
-  are stamped for its head (`ready_gate.py`); a red ready PR stays ready and is fixed
+  every gate its change can break**: the long test list runs once, on GitHub (`make ci-wait`),
+  and a hook refuses ready until a green run, or the gates' stamps, prove its head (`ready_gate.py`); a red ready PR stays ready and is fixed
   forward. Branches are `{issue_number}-short-slug`,
   or a slug of the subject when issue-less (`ci-merge`, *Draft or ready*).
 - **Merging — serialized, one tested tree at a time:** one PR green on the latest
@@ -279,7 +279,8 @@ workspace that does no I/O; `crates/script/src/api/sound/` adapts it.
 ## Commit gate (programmatic — no AI needed)
 `make gates` runs the gates the branch's diff can break, fastest-failing first, and
 `make gates ALL=1` every gate there is: **nobody runs a test for what already worked
-and the change does not touch** (`make check` is the edit loop; failures land in
+and the change does not touch**, the tooling's own included, **nor the long list by hand**: a coder runs
+`quick-gates`, `clippy` and its own tests, and `make ci-wait` the rest on GitHub (`make check` is the edit loop; failures land in
 `.lint/report.txt`); the compiler holds the module edges.
 **Nothing is grandfathered.** The gates and hooks: `docs/linting.md`, *The commit gate in brief*.
 

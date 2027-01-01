@@ -1,14 +1,21 @@
 use std::fmt::Write as _;
 
 use crate::blocks::{Block, Param, Reflection, Stage};
-use crate::params::ParamLayout;
+use crate::custom;
+use crate::params::{field, ParamLayout};
 use crate::recipe::{BlockSel, ParamValue};
 
 pub type Instance<'a> = (&'static Block, &'a BlockSel);
 
 pub fn check_params(block: &Block, sel: &BlockSel, index: usize) -> Result<(), String> {
+    if block.id == custom::ID {
+        return custom::check_block(sel, index);
+    }
+    let at = format!("block {:?} (blocks[{index}])", block.id);
+    if sel.code().is_some() {
+        return Err(format!("{at}: only `{}` takes `code`", custom::ID));
+    }
     for (key, value) in &sel.params {
-        let at = format!("block {:?} (blocks[{index}])", block.id);
         let Some(p) = block.params.iter().find(|p| p.name == key) else {
             let declared: Vec<&str> = block.params.iter().map(|p| p.name).collect();
             return Err(format!(
@@ -86,8 +93,7 @@ fn arg(block: &Block, index: usize, p: &Param, layout: &ParamLayout) -> String {
     let Some(s) = layout.slot_of(index, p.name) else {
         return const_name(block, index, p);
     };
-    let swizzle = ["", ".x", ".xy", ".xyz", ""][s.arity];
-    format!("shader_params.v[{}]{swizzle}", s.slot)
+    field(s)
 }
 
 fn wgsl_type(p: &Param) -> &'static str {
@@ -133,7 +139,8 @@ pub fn chain(instances: &[Instance], seed: &str, layout: &ParamLayout, stage: St
             continue;
         }
         let args = args(block, index, layout);
-        expr = block.call.replace("{prev}", &expr).replace("{args}", &args);
+        let call = block.call.replace("{index}", &index.to_string());
+        expr = call.replace("{prev}", &expr).replace("{args}", &args);
     }
     expr
 }

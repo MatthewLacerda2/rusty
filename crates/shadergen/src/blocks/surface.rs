@@ -237,4 +237,15 @@ pub const BLOCKS: &[Block] = &[
         cut: None,
         reflection: Reflection::Kept,
     },
+    Block {
+        id: crate::custom::ID,
+        desc: "Run your own WGSL, the block's `code`: `fn custom(c: vec4<f32>, in: VertexOutput, <params>) -> vec4<f32>`, from the lit colour and opacity so far to the new ones. Its params are the recipe's own, all runtime. `scene_behind(offset)` reads the opaque scene behind a Transparent surface, `offset` in screen uv, and `t_mask` the material's mask.",
+        params: &[],
+        helper: "",
+        call: "srf_custom_{index}({prev}, in)",
+        textures: &[],
+        stage: Stage::Color,
+        cut: None,
+        reflection: Reflection::Dropped,
+    },
 ];

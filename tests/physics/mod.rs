@@ -3,6 +3,7 @@ mod cast_options;
 mod character;
 mod contacts;
 mod drag;
+mod frozen;
 mod gravity;
 mod live_edits;
 mod materials;

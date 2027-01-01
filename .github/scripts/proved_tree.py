@@ -63,6 +63,8 @@ the line this run's `changes` job planned, and a proving run's own plan must cov
 holding its members', and a plan being the union of what each path asks. A superseded push is still skipped: the tree it leaves was tested when
 its pull request, or its train, was proved, and the full run of `main` (`make full-run`) is whole.
 
+`lint`'s plan says only whether the tooling's tests run (#3372), and is asked the same.
+
 **Fail toward running.** Any error (an API failure, a field missing, a compare
 too long to read) answers no, and the push runs every gate as before.
 
@@ -193,7 +195,7 @@ def proving_run(get: Get, repo: str, tree: str, workflow: str,
             jobs = get(f"repos/{repo}/actions/runs/{run['id']}/jobs?filter=latest&per_page=100")
             if not isinstance(jobs, dict):
                 raise LookupError(f"the jobs of run {run['id']} did not come")
-            if built(jobs["jobs"], workflow) and (needs is None or planned.covers(planned.printed(jobs["jobs"]), needs)):
+            if built(jobs["jobs"], workflow) and (needs is None or planned.answers(workflow, jobs["jobs"], needs)):
                 return run["html_url"]
         if len(runs) < ghrest.PER_PAGE:
             break
@@ -265,10 +267,10 @@ def main() -> int:
     parser.add_argument("--sha", required=True)
     parser.add_argument("--before", default="", help="the previous tip, on a push")
     parser.add_argument("--event", default="push", choices=sorted(PROOF_EVENTS))
-    parser.add_argument("--plan", default="", help="ci.yml: the line of this run's plan")
+    parser.add_argument("--plan", default="", help="the line of this run's plan")
     args = parser.parse_args()
     # A plan that does not parse needs everything, which only a whole run covers.
-    needs = (planned.parse(args.plan) or planned.Record(planned.WHOLE)) if args.workflow == "ci.yml" else None
+    needs = planned.parse(args.plan) or planned.Record(planned.WHOLE)
     repo = os.environ.get("GITHUB_REPOSITORY", "")
     url, why = verdict(gh_get, repo, args.workflow, args.sha, args.before, args.event, needs) if repo else (
         None, "runs in full: GITHUB_REPOSITORY is not set")

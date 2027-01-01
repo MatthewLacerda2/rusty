@@ -70,7 +70,7 @@ class Diffs(unittest.TestCase):
 
     def test_a_manifest_runs_everything_and_prose_runs_the_quick_gates(self):
         self.assertIn("manifest", plan("crates/navigation/Cargo.toml").fallback)
-        self.assertEqual([n for n, _ in gate_run.steps(plan("docs/testing.md", "README.md"), RECIPES)],
+        self.assertEqual([n for n, _ in gate_run.steps(plan("docs/ui.md", "README.md"), RECIPES)],
                          ["quick-gates"])
 
 

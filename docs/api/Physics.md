@@ -33,6 +33,8 @@ every number after `hit` is `0` and the rest are `nil`.
 | `Physics.SetTrigger` | `(id, on)` | — (Unity `Collider.isTrigger`: a trigger reports overlaps and blocks nothing) |
 | `Physics.GetCollisionDetection` | `(id)` | `"Discrete"` \| `"Continuous"` |
 | `Physics.SetCollisionDetection` | `(id, mode)` | — (`mode` is `"Discrete"` or `"Continuous"`, case-insensitive; an unknown name is an error) |
+| `Physics.GetConstraints` | `(id)` | array of the frozen axes' names, `"FreezePositionX"` … `"FreezeRotationZ"` (empty when nothing is frozen, or without a Rigidbody) |
+| `Physics.SetConstraints` | `(id, names)` | — (Unity `Rigidbody.constraints`: one name or an array, replacing what was frozen; an unknown name is an error; see [Frozen axes](#frozen-axes-3215)) |
 | `Physics.Raycast` | `(ox, oy, oz, dx, dy, dz [, ignore_id [, layer_mask [, max_distance [, query_triggers]]]])` | `hit, entity_id, distance, px, py, pz, nx, ny, nz, bone, bone_name, root, material` |
 | `Physics.SphereCast` | `(ox, oy, oz, dx, dy, dz, radius [, ignore_id [, layer_mask [, max_distance [, query_triggers]]]])` | `hit, entity_id, distance, px, py, pz, nx, ny, nz, bone, bone_name, root, material` |
 | `Physics.CapsuleCast` | `(x0, y0, z0, x1, y1, z1, radius, dx, dy, dz [, ignore_id [, layer_mask [, max_distance [, query_triggers]]]])` | `hit, entity_id, distance, px, py, pz, nx, ny, nz, bone, bone_name, root, material` |
@@ -579,6 +581,42 @@ Physics.SetAngularDrag(crate, -1)                 -- floored at 0
 assert(Physics.GetDrag(crate) == 0.5 and Physics.GetAngularDrag(crate) == 0)
 Component.Set(crate, "RigidBody", { angular_drag = 0.05 })
 ```
+
+### Frozen axes (#3215)
+
+A Rigidbody's position and rotation can each be frozen on X, Y and Z (Unity's
+`Rigidbody.constraints`): a pillar that must stay upright, a crate that slides on one
+plane, a turnstile that turns on one axis. The names are Unity's: `"FreezePositionX"`,
+`"FreezePositionY"`, `"FreezePositionZ"`, `"FreezeRotationX"`, `"FreezeRotationY"`,
+`"FreezeRotationZ"`, and the groups `"FreezePosition"`, `"FreezeRotation"`, `"FreezeAll"`
+and `"None"`, case-insensitive.
+
+```lua with=crate:RigidBody
+Physics.SetConstraints(crate, { "FreezeRotationX", "FreezeRotationZ" })   -- stays upright
+assert(#Physics.GetConstraints(crate) == 2)
+Physics.SetConstraints(crate, "None")
+Component.Set(crate, "RigidBody", { freeze_position = { false, true, false } })   -- x, y, z
+assert(Physics.GetConstraints(crate)[1] == "FreezePositionY")
+```
+
+- **The axes are the world's**, for position and rotation alike. Freezing on the body's own
+  axes would differ only for a tilted body with some, not all, of its rotation frozen.
+- **Forces, impulses, contacts and joints do not move a body along a frozen axis**, and a
+  velocity written along one reads back `0` after the step. What is held is the body's
+  centre of mass: one that is off the entity's origin still lets the origin swing around it
+  while the body turns.
+- **The Transform does move it.** `Transform.SetPosition` lands along the frozen axes and
+  `Transform.SetRotation` when any rotation axis is frozen (a player with its rotation frozen
+  is turned by its script). Everywhere else the simulation owns a dynamic body's pose, and
+  only `Transform.Teleport` moves it. A skinned model's bone is the exception: its Transform
+  is the Animator's.
+- A body frozen on all six acts as an immovable one, but stays dynamic: a
+  `CharacterController` does not step up onto it, as onto no dynamic body.
+- A kinematic body goes where its Transform says, frozen or not.
+- A joint whose anchor a frozen body cannot reach stays stretched, and settles.
+
+The locks are saved with the scene, shown as six boxes on the inspector's Rigidbody card, and
+a change in Play wakes the body and takes effect on the next step.
 
 `AddImpulseAtPosition(id, jx, jy, jz, px, py, pz)` applies an impulse (N·s) at a
 world point — Unity's `AddForceAtPosition(…, ForceMode.Impulse)`. It changes the

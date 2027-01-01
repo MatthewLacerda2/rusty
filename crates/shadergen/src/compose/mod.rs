@@ -3,7 +3,7 @@
 pub mod view_modes;
 
 use naga_oil::compose::{
-    ComposableModuleDescriptor, Composer, NagaModuleDescriptor, ShaderDefValue,
+    ComposableModuleDescriptor, Composer, ComposerError, NagaModuleDescriptor, ShaderDefValue,
 };
 use rusty_core::view_mode::{rows, Row, VIEW_MODES};
 
@@ -262,6 +262,15 @@ pub fn compose_with(
     file_path: &str,
     defines: &[&str],
 ) -> Result<Module, String> {
+    try_compose(composer, source, file_path, defines).map_err(|e| format!("{e:?}"))
+}
+
+pub(crate) fn try_compose(
+    composer: &mut Composer,
+    source: &str,
+    file_path: &str,
+    defines: &[&str],
+) -> Result<Module, Box<ComposerError>> {
     let on = |name: &&str| ((*name).to_owned(), ShaderDefValue::Bool(true));
     composer
         .make_naga_module(NagaModuleDescriptor {
@@ -270,5 +279,5 @@ pub fn compose_with(
             shader_defs: defines.iter().map(on).collect(),
             ..Default::default()
         })
-        .map_err(|e| format!("{e:?}"))
+        .map_err(Box::new)
 }

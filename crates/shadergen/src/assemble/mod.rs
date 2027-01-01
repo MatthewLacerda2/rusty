@@ -9,9 +9,11 @@ pub(crate) mod vertex;
 
 use std::fmt::Write as _;
 
-use emit::{chain, check_params, emit_helpers, emit_params, reflection_folds, Instance};
+pub(crate) use emit::Instance;
+use emit::{chain, check_params, emit_helpers, emit_params, reflection_folds};
 
 use super::blocks::{find, Stage};
+use super::custom;
 use super::params::{uniform_decl, ParamLayout};
 use super::recipe::{PassKind, ShaderRecipe};
 use super::textures;
@@ -61,16 +63,13 @@ fn resolve(recipe: &ShaderRecipe) -> Result<Vec<Instance<'_>>, String> {
         .collect()
 }
 
-fn assemble_surface(
+/// What sits above the base: the blocks' bindings, params and helpers.
+fn additions(
     recipe: &ShaderRecipe,
     resolved: &[Instance],
     layout: &ParamLayout,
     base: &str,
-) -> Result<String, String> {
-    if !base.contains(SURFACE_RETURN) {
-        return Err("surface base shader is missing the expected final-return splice point".into());
-    }
-
+) -> String {
     let mut additions = String::new();
     let _ = writeln!(
         additions,
@@ -81,10 +80,8 @@ fn assemble_surface(
         additions.push_str(&uniform_decl());
     }
     for slot in textures::SLOTS {
-        if resolved
-            .iter()
-            .any(|(b, _)| b.textures.contains(&slot.name))
-        {
+        let sampled = |(b, _): &Instance| b.textures.contains(&slot.name);
+        if resolved.iter().any(sampled) || custom::samples(resolved, slot) {
             additions.push_str(&textures::decl(slot));
         }
     }
@@ -92,15 +89,31 @@ fn assemble_surface(
     additions.push_str(dust::state(resolved));
     emit_params(&mut additions, resolved, layout);
     emit_helpers(&mut additions, resolved);
+    custom::emit(&mut additions, resolved, layout, base);
+    additions
+}
 
+fn assemble_surface(
+    recipe: &ShaderRecipe,
+    resolved: &[Instance],
+    layout: &ParamLayout,
+    base: &str,
+) -> Result<String, String> {
+    if !base.contains(SURFACE_RETURN) {
+        return Err("surface base shader is missing the expected final-return splice point".into());
+    }
+
+    let additions = additions(recipe, resolved, layout, base);
     let folded = chain(resolved, "lighting_color", layout, Stage::Color);
     let mut new_return = String::from(FACED_IN);
     for fold in reflection_folds(resolved, layout) {
         let _ = write!(new_return, "{fold}\n        ");
     }
+    let (opening, folded, composited) = custom::folded(resolved, folded, SURFACE_RETURN);
+    new_return.push_str(&opening);
     let (keeping, folded) = dust::kept(resolved, folded);
     new_return.push_str(&keeping);
-    new_return.push_str(&SURFACE_RETURN.replace("lighting_color", &folded));
+    new_return.push_str(&composited.replace("lighting_color", &folded));
     new_return.push_str("\n    }");
 
     let header = format!(
@@ -114,11 +127,13 @@ fn assemble_surface(
     let body = uv::splice(&base.replace(SURFACE_RETURN, &new_return), resolved, layout)?;
     let body = vertex::splice(&body, resolved, layout)?;
     let body = depth::ssr_surface(&body, resolved, layout)?;
+    let body = custom::unlit(&body, resolved)?;
     let (imports, body) = hoist_imports(&body);
     let depth = depth::entry_points(resolved, layout);
     let baked = meta::entry_points(resolved, layout);
     let dust = dust::entry_point(resolved, layout);
-    let import = [meta::IMPORT, dust::import(resolved)].concat();
+    let behind = layout.behind().map_or("", |_| custom::IMPORT);
+    let import = [meta::IMPORT, dust::import(resolved), behind].concat();
     Ok(format!(
         "{header}{imports}{import}{additions}\n{body}{depth}{baked}{dust}"
     ))

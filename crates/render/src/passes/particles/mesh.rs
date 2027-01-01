@@ -146,7 +146,7 @@ impl Renderer {
         }
         let shader = material.and_then(|m| m.shader.as_deref());
         let pipeline = self.surface_shaders.pipeline_id(&self.device, shader);
-        let (record, traits) = self.material_record(scene.id(), entry, Variant::Debris);
+        let (record, traits) = self.material_record(scene.id(), entry, (Variant::Debris, pipeline));
         let mut key = BatchKey {
             pipeline,
             facing: Facing::of_material(Mat4::IDENTITY, material),

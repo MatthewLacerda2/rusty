@@ -9,6 +9,7 @@ use glam::Mat4;
 use super::Bounds;
 use crate::draw::batch::sort::TransparentOrder;
 use crate::draw::batch::DrawItem;
+use crate::draw::solid_key::shows_behind;
 use crate::gpu::pipelines::surface::STANDARD;
 use crate::lod::STILL;
 use crate::motion::still::{overlap, Sphere};
@@ -171,9 +172,16 @@ impl Renderer {
     fn bend(&self, object: &RenderObject) -> f32 {
         let records = self.retained.records.table();
         let slots = object.slots.iter().filter(|s| s.key.traits.uses_opaque);
-        slots
-            .map(|s| records.get(s.key.record).surface)
-            .filter(|s| s.refraction_model != 0)
-            .fold(0.0, |widest, s| widest.max(s.thickness))
+        let reach = slots.map(|slot| {
+            if shows_behind(&self.surface_shaders, slot.key.pipeline) {
+                return f32::INFINITY;
+            }
+            let surface = records.get(slot.key.record).surface;
+            match surface.refraction_model {
+                0 => 0.0,
+                _ => surface.thickness,
+            }
+        });
+        reach.fold(0.0, f32::max)
     }
 }
