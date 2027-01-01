@@ -16,7 +16,8 @@ fn user_cache_from(var: impl Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
     Some(base.join("rusty"))
 }
 
-/// Where the open project keeps the renderer's compiled pipelines; `None` with no project open.
+/// Where the open project keeps the renderer's compiled pipelines, and the shapes it made for
+/// plants; `None` with no project open.
 pub fn pipelines_folder() -> Option<PathBuf> {
     pipelines_of(&root(), moves())
 }

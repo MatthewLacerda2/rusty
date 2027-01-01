@@ -163,13 +163,14 @@ impl MaterialRecords {
     }
 }
 
-/// Record-only fields are set aside, but what they feed on the CPU (`RecordTraits`, `Cutout`) still
-/// compares, so a value that flips a pass re-keys.
+/// Record-only fields are set aside, but what they feed on the CPU (`RecordTraits`, `Cutout`,
+/// `plants::Part`) still compares, so a value that flips a pass re-keys.
 pub(crate) fn rekeys(old: &MaterialAsset, new: &MaterialAsset) -> bool {
     let traits = |m| Variant::ALL.map(|v| RecordTraits::of(&v.record(Some(m))));
     record_free(old) != record_free(new)
         || traits(old) != traits(new)
         || Cutout::of(old) != Cutout::of(new)
+        || (old.transmission > 0.0) != (new.transmission > 0.0)
 }
 
 pub(crate) fn params_moved(old: &MaterialAsset, new: &MaterialAsset) -> bool {

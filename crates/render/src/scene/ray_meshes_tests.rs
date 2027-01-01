@@ -8,7 +8,11 @@ fn named(handles: &mut MeshHandles, spec: &str) -> (RayMeshes, MeshHandle) {
         ..Kept::default()
     };
     let kept = [(mesh, kept)].into();
-    (RayMeshes { kept }, mesh)
+    let shapes = RayMeshes {
+        kept,
+        ..Default::default()
+    };
+    (shapes, mesh)
 }
 
 #[test]

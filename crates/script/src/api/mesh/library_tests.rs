@@ -123,6 +123,7 @@ const BAD_CREATES: &[(&str, &str, &str)] = &[
     ("m", "{ positions = { 0,0,0 }, uvs = { 1 } }", "u,v pairs"),
     ("m", r#"{ positions = { "x", 0, 0 } }"#, "positions"),
     ("Box", "{ positions = {} }", "a primitive's name"),
+    ("None", "{ positions = {} }", "names no mesh"),
     ("a::b", "{ positions = {} }", "separator"),
 ];
 

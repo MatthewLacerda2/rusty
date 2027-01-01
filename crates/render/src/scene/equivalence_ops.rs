@@ -136,7 +136,7 @@ fn remesh(scene: &mut Scene, op: &R) {
         }),
         R::RayMesh(i, k) => on(scene, pick(scene, i), |s, id| {
             if let Some(mut mesh) = s.world.mesh_mut(id) {
-                let names = [None, Some("Sphere"), Some("Box"), Some("absent.glb::0")];
+                let names = [None, Some("Sphere"), Some("None"), Some("absent.glb::0")];
                 mesh.ray_mesh = names[usize::from(k)].map(str::to_string);
             }
         }),
@@ -187,7 +187,7 @@ pub(super) fn library(scene: &mut Scene, c: u8) {
     match c {
         4 => red.metallic = 1.0 - red.metallic,
         5 if red.render_mode == RenderMode::Cutout => red.render_mode = RenderMode::Opaque,
-        5 => red.render_mode = RenderMode::Cutout,
+        5 => (red.render_mode, red.transmission) = (RenderMode::Cutout, 0.5),
         6 => red.alpha_cutoff = 1.0 - red.alpha_cutoff * 0.5,
         _ => red.base_color[0] = f32::from(c),
     }

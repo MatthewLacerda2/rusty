@@ -6,7 +6,6 @@ use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
 use super::lightmap::logged::watch;
-use super::lightmap::MAP_READS;
 use super::paint::painted;
 use super::progress::{BakeLog, Progress, Step};
 use super::report::{self, probes::Timeline};
@@ -14,6 +13,7 @@ use super::steps::Stage;
 use glam::Vec3;
 use rusty_lighting::lightmap::{bake_probes, BakeProgress, ProbeLight, UnreadScene};
 use rusty_lighting::placement::FitScene;
+use rusty_lighting::texture_reads::MAP_READS;
 use rusty_render::Renderer;
 use rusty_scene::lighting::probe::ProbeVolume;
 use rusty_scene::lighting::settings::BakeSettings;
