@@ -470,7 +470,7 @@ batch together as `Normal` solid geometry; the scan line's `Additive` is a new b
 
 ### Masks and backdrops
 
-Every batch — overlay or world — binds one **batch group** (`render::ui::effects`):
+Every batch — overlay or world — binds one **batch group** (`uidraw::effects`):
 its slot of the view's batch uniform (its `RectMask` bounds and per-edge feather in
 canvas NDC, a backdrop's tint and filter), the nearest `Mask`'s coverage texture, the
 blurred frame for a backdrop, and a sampler. The fragment shader multiplies every
@@ -507,7 +507,7 @@ change of clip.
   6. One blur per distinct level per frame across every canvas; **none** when no
   backdrop is visible. `ui_blur_passes` counts them (the composite included).
 - **An Image's glow and soft shadow: a kept blur.** The Image's triangles are drawn as
-  bare alpha into a small target (`render::ui::effects::outline`), blurred by the
+  bare alpha into a small target (`uidraw::effects::outline`), blurred by the
   backdrop's down and up passes, and kept by the view: a still HUD pays only the extra
   quad (`ui_outline_passes` reads `0`). Its texels are sized to the blur, not the screen,
   so a wide glow is a small target; each texel averages a grid of taps (up to 16 a side), so

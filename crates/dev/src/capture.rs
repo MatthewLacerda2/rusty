@@ -32,7 +32,7 @@ pub struct RenderedFrame {
     pub level_change: bool,
 }
 
-/// Holds a headless budget slot (`render::setup::budget`) while its renderer lives:
+/// Holds a headless budget slot (`rusty_gpu::headless::budget`) while its renderer lives:
 /// own one per batch, never per process.
 #[derive(Default)]
 pub struct CaptureHost {

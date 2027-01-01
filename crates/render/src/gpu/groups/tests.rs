@@ -234,7 +234,7 @@ fn the_particle_wgsl_declares_each_binding_in_its_rust_group() {
     let (global, depth, sprite) = (
         layouts::camera_lighting_entries(),
         layouts::scene_depth_entries(),
-        layouts::texture_entries(),
+        crate::gpu::layout_entries::texture_entries(),
     );
     let (globals, draw, step) = (
         Globals::entries(),

@@ -656,7 +656,8 @@ failing. In-crate tests acquire one through
 `crate::render::test_gpu::headless_or_skip`, which carries that skip contract in one
 place; the `let Some(r) = … else { return }` shape is the whole convention. A crate below
 `rusty-render` has no renderer, so its tests take a device alone, through
-`rusty_gpu::test_gpu::device_or_skip`, on the same budget. A direct
+`rusty_gpu::test_gpu::device_or_skip`, on the same budget (`uidraw::fixture` draws a scene's
+UI alone with it). A direct
 `new_headless` in test code fails `make rules` (`test-gpu-entry`, #980).
 
 Where they actually run is not uniform, and it is worth knowing before you rely on one:
