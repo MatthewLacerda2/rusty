@@ -45,6 +45,7 @@ Material.DefineAsset("stick", { base_color = { 0.2, 0.15, 0.1 }, roughness = 0.8
 Material.DefineAsset("steel", { base_color = { 0.5, 0.52, 0.55 }, metallic = 1.0, roughness = 0.4 })
 
 local ABSORBS = { concrete = 0.05, floor = 0.05, steel = 0.05, wood = 0.1 }
+local BLOCKS_SOUND = { concrete = 1, floor = 1, steel = 1, wood = 0.5 }
 
 local function box(name, x, y, z, sx, sy, sz, material)
     local id = Scene.CreateEntity(name, "Box")
@@ -53,7 +54,7 @@ local function box(name, x, y, z, sx, sy, sz, material)
     Material.Set(id, material)
     Scene.AddComponent(id, "Collider")
     Physics.SetColliderShape(id, { kind = "Box", x = 1, y = 1, z = 1 })
-    Physics.SetPhysicsMaterial(id, 0.5, 0, nil, nil, ABSORBS[material])
+    Physics.SetPhysicsMaterial(id, 0.5, 0, nil, nil, ABSORBS[material], BLOCKS_SOUND[material])
     Scene.SetStatic(id, true)
     return id
 end

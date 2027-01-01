@@ -6,11 +6,14 @@ use crate::CameraUniform;
 pub(crate) enum Slot {
     /// No later pass reads SSIL's bounce or the surface cache.
     IndirectCleared,
+    /// The translucents' prepass draws bent surfaces, and then says where their rays are.
+    BentSurface,
+    BentRays,
     GizmoBase,
     GizmoBack,
 }
 
-const SLOTS: u64 = 3;
+const SLOTS: u64 = 5;
 const SIZE: u64 = std::mem::size_of::<CameraUniform>() as u64;
 
 pub(crate) struct CameraBuffer {

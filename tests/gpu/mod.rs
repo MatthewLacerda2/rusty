@@ -1,7 +1,7 @@
 //! Integration tests that render, skipping when no adapter exists. Grouped under one
 //! `gpu::` path because nextest's `gpu` test group (`.config/nextest.toml`) selects
 //! them by it; a test that builds a renderer outside it panics in debug builds
-//! (`render::setup::gpu_rule`). Modules and re-exports only: a function here would make every
+//! (`rusty_gpu::headless::gpu_rule`). Modules and re-exports only: a function here would make every
 //! new GPU test's `mod` line run them all (`.github/scripts/gate_content.py`).
 
 pub use brightness::{black_sky, mean, mean_brightness};

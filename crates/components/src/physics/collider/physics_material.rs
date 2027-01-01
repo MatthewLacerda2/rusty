@@ -20,6 +20,9 @@ pub struct PhysicsMaterial {
     pub bounce_combine: CombineMode,
     /// `0..1` of the sound that meets it: concrete 0.05, a curtain 0.6. Read by the reverb's bake.
     pub sound_absorption: f32,
+    /// `0..1` of a sound behind it that it holds back: concrete 1, wood 0.5, glass 0.25. Read by
+    /// the audio's occlusion.
+    pub sound_blocking: f32,
 }
 
 impl PhysicsMaterial {
@@ -44,6 +47,7 @@ impl Default for PhysicsMaterial {
             friction_combine: CombineMode::Average,
             bounce_combine: CombineMode::Average,
             sound_absorption: Self::DEFAULT_ABSORPTION,
+            sound_blocking: 1.0,
         }
     }
 }
@@ -79,5 +83,6 @@ mod tests {
         assert_eq!(m.friction, 0.5);
         assert_eq!(m.bounce_combine, CombineMode::Average);
         assert_eq!(m.sound_absorption, 0.25);
+        assert_eq!(m.sound_blocking, 1.0);
     }
 }

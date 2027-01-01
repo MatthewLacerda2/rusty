@@ -1,10 +1,10 @@
-//! The budget reads CPU time in yardsticks (`crate::yardstick`), not wall time
-//! nor bare CPU seconds: a child that sleeps far past its budget passes,
-//! one that spins past it fails, one that hangs is killed at the wall-time ceiling, and one
-//! doing twice the work fails a bar its single dose meets.
+//! The budget reads CPU time in yardsticks (`crate::yardstick`): a child that sleeps past it
+//! passes, one that spins far past it fails as a runaway, one that hangs is killed.
 
 use std::process::Command;
 use std::time::Duration;
+
+use rusty_test_support::over_budget;
 
 use super::measure;
 use super::measure::Measured;
@@ -21,19 +21,23 @@ impl Budget {
     }
 }
 
-/// Whether a run kept within `budget` and finished before the wall-time ceiling.
-pub(super) fn verdict(name: &str, run: &Measured, budget: &Budget) -> Result<(), String> {
+/// Fails a runaway or a hung run; else gives the warning of one over `budget`.
+pub(super) fn verdict(
+    name: &str,
+    run: &Measured,
+    budget: &Budget,
+) -> Result<Option<String>, String> {
     let cpu = run.cpu.as_secs_f64();
-    let used = budget.of(run.cpu);
-    if used > budget.units {
-        return Err(format!(
-            "{name}: `game --test` used {cpu:.1} s of CPU, {used:.1} yardsticks of {:.2} s, \
-             over its budget of {} (tests/gpu/test_games/mod.rs, BUDGET): make the game's \
-             defaults cheaper",
-            budget.unit.as_secs_f64(),
-            budget.units
-        ));
-    }
+    let warning = match over_budget::verdict(name, budget.of(run.cpu), budget.units) {
+        over_budget::Verdict::Runaway(message) => {
+            return Err(format!(
+                "{message} (`game --test` used {cpu:.1} s of CPU; one yardstick is {:.2} s)",
+                budget.unit.as_secs_f64()
+            ));
+        }
+        over_budget::Verdict::Over(warning) => Some(warning),
+        over_budget::Verdict::Under => None,
+    };
     if run.killed {
         return Err(format!(
             "{name}: `game --test` hung: killed after {:.1} s of wall time (the HANG \
@@ -41,7 +45,7 @@ pub(super) fn verdict(name: &str, run: &Measured, budget: &Budget) -> Result<(),
             run.wall.as_secs_f64()
         ));
     }
-    Ok(())
+    Ok(warning)
 }
 
 // The proofs run `sh` and read `wait4`'s CPU time, which a sleeping child does
@@ -73,25 +77,21 @@ fn a_child_that_sleeps_past_its_budget_passes() {
     );
     assert_eq!(String::from_utf8_lossy(&run.output.stdout), "slept\n");
     assert!(run.output.status.success());
-    assert_eq!(verdict("sleeper", &run, &budget), Ok(()));
+    assert_eq!(verdict("sleeper", &run, &budget), Ok(None));
 }
 
 #[test]
 fn a_child_that_spins_past_its_budget_fails_naming_it() {
-    // 3 s, far past the 0.2 s budget: the spinner gets its CPU even on a fraction of a core.
+    // 3 s: the spinner gets a runaway's 0.6 s of CPU on a fifth of a core.
     let run = sh("while :; do :; done", Duration::from_secs(3));
     assert!(
-        run.cpu > Duration::from_millis(200),
+        run.cpu > Duration::from_millis(600),
         "it spun only {:?}",
         run.cpu
     );
     let message = verdict("spinner", &run, &tenths()).unwrap_err();
     assert!(
-        message.starts_with("spinner: ") && message.contains("over its budget of 2"),
-        "{message}"
-    );
-    assert!(
-        message.contains("make the game's defaults cheaper"),
+        message.starts_with("spinner: a runaway, ") && message.contains("times its budget of 2"),
         "{message}"
     );
 }

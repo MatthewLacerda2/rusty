@@ -39,4 +39,6 @@ impl MipSettings {
 pub use rusty_asset::texture_import::full_chain_len;
 
 #[cfg(test)]
+mod gpu_tests;
+#[cfg(test)]
 mod tests;

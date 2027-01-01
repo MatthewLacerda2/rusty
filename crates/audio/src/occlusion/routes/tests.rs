@@ -12,7 +12,7 @@ use glam::{Mat4, Quat, Vec3};
 use rusty_acoustics::{Face, Gate, Opening, Point, SoundPaths, Zone};
 use rusty_components::AudioSourceComponent;
 
-use crate::{AudioMaestro, Listener, MixEnv, Propagation, VoiceMix};
+use crate::{AudioMaestro, Listener, MixEnv, Propagation, Solid, VoiceMix};
 
 pub(super) const DT: f32 = 1.0 / 60.0;
 
@@ -60,6 +60,15 @@ pub(super) fn paths(x0: f32, doors: &[f32]) -> Arc<SoundPaths> {
     Arc::new(paths)
 }
 
+pub(super) fn sheet(at: f32) -> Solid {
+    Solid {
+        enter: at,
+        exit: at,
+        slant: 1.0,
+        blocking: 1.0,
+    }
+}
+
 pub(super) struct Level {
     pub maestro: AudioMaestro,
     /// Rays cast to find routes.
@@ -99,7 +108,9 @@ impl Level {
         let cast = Rc::clone(&rays);
         let mut maestro = AudioMaestro::default();
         maestro.set_propagation(Propagation::Paths);
-        maestro.set_occluder(Box::new(move |a, b, _, _| hit(a, b)));
+        maestro.set_occluder(Box::new(move |a, b, _, _| {
+            hit(a, b).map(sheet).into_iter().collect()
+        }));
         maestro.set_walls(Box::new(move |a, b, _| {
             cast.set(cast.get() + 1);
             walls(a, b).is_some()

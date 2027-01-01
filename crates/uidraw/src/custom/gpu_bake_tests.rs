@@ -1,0 +1,77 @@
+use super::fixture::{scene, set_param, shot, Baked};
+use crate::fixture::Stage;
+use rusty_shadergen::recipe::{BlockSel, PassKind, ShaderRecipe};
+use rusty_shadergen::{bake_recipe, engine_shader_dir, DEFAULT_OUT_DIR};
+
+#[test]
+fn gpu_a_missing_or_non_ui_shader_draws_with_the_standard_one() {
+    let Some(mut stage) = Stage::or_skip() else {
+        return;
+    };
+    let surface = format!("test_ui_surface_{}", std::process::id());
+    let recipe = ShaderRecipe {
+        pass: PassKind::Surface,
+        name: surface.clone(),
+        blocks: vec![BlockSel {
+            id: "toon_ramp".into(),
+            params: Default::default(),
+        }],
+    };
+    bake_recipe(&recipe, engine_shader_dir(), DEFAULT_OUT_DIR).unwrap();
+    let _cleanup = Baked(surface.clone());
+    for name in ["no_such_ui_shader", surface.as_str()] {
+        let (scene, _, _) = scene(Some(name));
+        let px = shot(&mut stage, &mut None, &scene).px(32, 32);
+        assert!(
+            px[..3].iter().all(|&c| c > 240),
+            "{name}: white, got {px:?}"
+        );
+    }
+}
+
+#[test]
+fn gpu_a_runtime_param_redraws_without_a_rebuild() {
+    let Some(mut stage) = Stage::or_skip() else {
+        return;
+    };
+    let baked = Baked::new("param", &[("wipe", &[("softness", 0.01)])]);
+    let (mut scene, _, id) = scene(Some(&baked.0));
+    let mut view = None;
+    assert!(shot(&mut stage, &mut view, &scene).px(44, 32)[0] > 240);
+    let builds = stage.ui.shaders.builds();
+    let set = set_param(&mut scene, id, "wipe.progress", 0.25);
+    assert_eq!(set, [0.25; 1], "the image draws with the value set");
+    let after = shot(&mut stage, &mut view, &scene);
+    assert!(after.px(44, 32)[0] < 15, "the right side wiped away");
+    assert!(after.px(18, 32)[0] > 240, "the left quarter still shows");
+    assert_eq!(stage.ui.shaders.builds(), builds, "no rebuild");
+}
+
+#[test]
+fn gpu_a_rebake_is_picked_up_next_frame() {
+    let Some(mut stage) = Stage::or_skip() else {
+        return;
+    };
+    let hidden = Baked::new("rebake", &[("wipe", &[("progress", 0.0)])]);
+    let (scene, _, _) = scene(Some(&hidden.0));
+    let mut view = None;
+    assert!(shot(&mut stage, &mut view, &scene).px(32, 32)[0] < 15);
+    let _shown = Baked::new("rebake", &[("wipe", &[("progress", 1.0)])]);
+    assert!(shot(&mut stage, &mut view, &scene).px(32, 32)[0] > 240);
+}
+
+#[test]
+fn gpu_a_bake_of_another_shader_rebuilds_no_variant() {
+    let Some(mut stage) = Stage::or_skip() else {
+        return;
+    };
+    let kept = Baked::new("kept", &[("wipe", &[("progress", 1.0)])]);
+    let (scene, _, _) = scene(Some(&kept.0));
+    let mut view = None;
+    assert!(shot(&mut stage, &mut view, &scene).px(32, 32)[0] > 240);
+    let builds = stage.ui.shaders.builds();
+    let _unrelated = Baked::new("unrelated", &[("scanlines", &[])]);
+    assert!(shot(&mut stage, &mut view, &scene).px(32, 32)[0] > 240);
+    assert!(stage.ui.shaders.built(&kept.0));
+    assert_eq!(stage.ui.shaders.builds(), builds, "no rebuild");
+}

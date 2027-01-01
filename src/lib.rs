@@ -22,6 +22,7 @@ pub use rusty_shell as shell;
 pub use rusty_snyder as snyder;
 pub use rusty_time as time;
 pub use rusty_ui as ui;
+pub use rusty_uidraw as uidraw;
 pub use rusty_zimmer as zimmer;
 
 #[cfg(feature = "dev")]

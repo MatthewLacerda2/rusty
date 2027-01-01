@@ -93,6 +93,15 @@ class Reads(unittest.TestCase):
         self.assertIn("#1", said[0])
         self.assertEqual(len([p for p in fetch.asked if "/compare/" in p]), 2)  # asked again, not kept
 
+    def test_a_merge_git_could_not_answer_for_is_asked_again(self):
+        compare = {"ahead_by": 2, "commits": [{"sha": "abc1234", "parents": [{"sha": "a0"}]},
+                                              {"sha": "f" * 40, "parents": [{"sha": "abc1234"}, {"sha": "m1"}]}]}
+        said, answers = [], [None, True]
+        reader = verdicts.Reader(REPO, Fetch({1: [comment(REVIEW)]}, compare), say=said.append, plain=lambda sha: answers.pop(0))
+        seen = [reader.attach([pull(1, head="f" * 40)])[0]["standing"] for _ in range(3)]
+        self.assertEqual([(s["verdict"], s["current"]) for s in seen], [("round", None), ("queue", True), ("queue", True)])
+        self.assertEqual(len(said), 1)
+
     def test_a_failed_re_read_is_unread_whatever_the_last_read_said(self):
         fetch = Fetch({1: [comment(REVIEW)]})
         reader = verdicts.Reader(REPO, fetch, say=lambda line: None)

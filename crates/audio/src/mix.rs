@@ -4,7 +4,7 @@ use super::backend::VoiceMix;
 use super::doppler;
 use super::introspection::{SpatialResult, VoiceInfo};
 use super::maestro::AudioMaestro;
-use super::occlusion::{self, routes::Around};
+use super::occlusion::{routes::Around, Muffle};
 use super::spatial::{self, Listener};
 use rusty_components::AudioSourceComponent;
 
@@ -34,7 +34,7 @@ pub fn resolve_voice(
     source: &AudioSourceComponent,
     volume: f32,
     position: Vec3,
-    occlusion: f32,
+    occlusion: Muffle,
     around: Option<Around>,
 ) -> VoiceMix {
     let SpatialResult { gain, pan } = spatial::resolve(
@@ -46,10 +46,9 @@ pub fn resolve_voice(
         source.final_distance,
     );
     let scaled = source.is_time_scaled;
-    let (muffle, low_pass) = occlusion::effect(occlusion);
     let blend = source.spatial_blend.clamp(0.0, 1.0);
     let wall = VoiceMix {
-        gain: gain * muffle,
+        gain: gain * occlusion.gain(),
         pan,
         spatial_blend: blend,
         // Zero for a 2D voice: a turning listener changes nothing of it.
@@ -61,7 +60,7 @@ pub fn resolve_voice(
         speed: if scaled { env.time_scale } else { 1.0 },
         doppler: 1.0,
         paused: scaled && (env.paused || env.time_scale <= 0.0),
-        low_pass,
+        low_pass: occlusion.cutoff(),
     };
     match around {
         Some(a) => a.beside(wall, volume, gain, &env.listener),
@@ -183,7 +182,8 @@ impl AudioMaestro {
     ) -> VoiceInfo {
         let live = self.entity_voices.get(&id);
         let volume = live.map_or(source.volume.max(0.0), |live| live.source_volume);
-        let occluded = live.map_or(0.0, |live| self.occlusion.applied(live.voice));
+        let occluded = live.map(|live| self.occlusion.applied(live.voice));
+        let occluded = occluded.unwrap_or_default();
         let env = MixEnv {
             listener: *listener,
             ..self.env

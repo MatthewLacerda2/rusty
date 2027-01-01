@@ -64,8 +64,8 @@ fn straight(lit: vec3<f32>, alpha: f32, env_brdf: vec3<f32>) -> vec4<f32> {
 }
 
 fn over_scene(color: vec3<f32>, opacity: f32, world: vec3<f32>, N: vec3<f32>, pixel: vec2<f32>, probes: u32) -> vec4<f32> {
-    if (material().refraction_model == refraction::SPHERE) {
-        refraction::bent = refraction::Bent(world, N, probes, 1.0 - opacity);
+    if (refraction::marches(material().refraction_model)) {
+        refraction::bent = refraction::Bent(world, N, pixel, probes, 1.0 - opacity);
         return vec4<f32>(color, 1.0);
     }
     return vec4<f32>(color + (1.0 - opacity) * behind(world, N, pixel), 1.0);
@@ -117,7 +117,7 @@ fn finite_hdr(c: vec4<f32>) -> vec4<f32> {
     return vec4<f32>(clamp(c.rgb, vec3<f32>(-MAX_HDR), vec3<f32>(MAX_HDR)), c.a);
 }
 
-fn with_sphere(color: vec4<f32>) -> vec4<f32> {
+fn with_bent(color: vec4<f32>) -> vec4<f32> {
     return finite_hdr(color + vec4<f32>(refraction::seen(), 0.0));
 }
 

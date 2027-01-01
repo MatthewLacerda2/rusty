@@ -1,4 +1,5 @@
 mod maestro;
+mod muffle;
 pub mod routes;
 
 use std::collections::BTreeMap;
@@ -6,18 +7,17 @@ use std::collections::BTreeMap;
 use glam::Vec3;
 
 use super::backend::VoiceId;
-use super::mixer::settings::LOW_PASS_OFF;
+pub use muffle::{loss, Muffle, Solid, WALL_LOSS};
 use routes::{Around, Muffled};
 pub use rusty_acoustics::{OCCLUDED_GAIN, SURFACE_CLEARANCE};
 use rusty_components::AudioSourceComponent;
 
-/// Metres to what first blocks `from → to`, past entity `ignore`, its ancestors and
-/// layers outside `mask`.
-pub type Occluder = Box<dyn Fn(Vec3, Vec3, Option<u32>, u32) -> Option<f32>>;
+/// What blocks `from → to`, past entity `ignore`, its ancestors and layers outside `mask`.
+pub type Occluder = Box<dyn Fn(Vec3, Vec3, Option<u32>, u32) -> Vec<Solid>>;
 
-/// Low-pass Hz at full occlusion.
+/// Low-pass Hz behind a wall of no thickness that blocks fully.
 pub const OCCLUDED_CUTOFF: f32 = 800.0;
-/// Unscaled seconds for `0 ↔ 1`.
+/// Unscaled seconds from clear to the most a wall can take.
 pub const FADE_SECONDS: f32 = 0.25;
 /// Metres to each side ray's target.
 pub const SOURCE_SPREAD: f32 = 0.5;
@@ -27,6 +27,8 @@ pub struct OcclusionSettings {
     pub strength: f32,
     pub layer_mask: u32,
     pub voices_per_tick: u32,
+    /// Decibels a metre of concrete takes, past the wall's own [`WALL_LOSS`].
+    pub loss_per_metre: f32,
 }
 
 impl Default for OcclusionSettings {
@@ -35,20 +37,9 @@ impl Default for OcclusionSettings {
             strength: 1.0,
             layer_mask: rusty_acoustics::OCCLUDER_LAYERS,
             voices_per_tick: 16,
+            loss_per_metre: 12.0,
         }
     }
-}
-
-pub fn effect(occlusion: f32) -> (f32, f32) {
-    let o = occlusion.clamp(0.0, 1.0);
-    if o <= 0.0 {
-        return (1.0, LOW_PASS_OFF);
-    }
-    let gain = 1.0 - o * (1.0 - OCCLUDED_GAIN);
-    (
-        gain,
-        LOW_PASS_OFF * (OCCLUDED_CUTOFF / LOW_PASS_OFF).powf(o),
-    )
 }
 
 /// Middle and sides, level (none dips into the floor). A side stops short of what is
@@ -77,21 +68,29 @@ pub fn ray_targets(
     [middle, side(-right), side(right)]
 }
 
-/// The blocked share of [`ray_targets`].
-pub fn cast(listener: Vec3, source: Vec3, hit: impl Fn(Vec3, Vec3) -> Option<f32>) -> f32 {
-    let targets = ray_targets(listener, source, &hit);
-    let blocked = targets.iter().filter(|&&t| hit(listener, t).is_some());
-    blocked.count() as f32 / targets.len() as f32
+pub fn cast(
+    listener: Vec3,
+    source: Vec3,
+    per_metre: f32,
+    solids: impl Fn(Vec3, Vec3) -> Vec<Solid>,
+) -> Muffle {
+    let first = |from, to| {
+        let met = solids(from, to).into_iter().map(|s| s.enter);
+        met.min_by(f32::total_cmp)
+    };
+    let rays = ray_targets(listener, source, first)
+        .map(|to| Muffle::by(loss(&mut solids(listener, to), per_metre)));
+    Muffle::mean(&rays)
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct VoiceOcclusion {
-    pub target: f32,
-    pub value: f32,
+    pub target: Muffle,
+    pub value: Muffle,
 }
 
 impl VoiceOcclusion {
-    pub fn at(value: f32) -> Self {
+    pub fn at(value: Muffle) -> Self {
         Self {
             target: value,
             value,
@@ -99,9 +98,7 @@ impl VoiceOcclusion {
     }
 
     pub fn step(&mut self, dt: f32) {
-        let reach = dt.max(0.0) / FADE_SECONDS;
-        let delta = (self.target - self.value).clamp(-reach, reach);
-        self.value += delta;
+        self.value = self.value.towards(self.target, dt);
     }
 }
 
@@ -118,11 +115,12 @@ pub struct Occlusion {
 
 impl Occlusion {
     pub fn factor(&self, id: VoiceId) -> f32 {
-        self.voices.get(&id).map_or(0.0, |v| v.value)
+        self.voices.get(&id).map_or(0.0, |v| v.value.blocked)
     }
 
-    pub fn applied(&self, id: VoiceId) -> f32 {
-        self.factor(id) * self.settings.strength
+    pub fn applied(&self, id: VoiceId) -> Muffle {
+        let heard = self.voices.get(&id).map(|v| v.value).unwrap_or_default();
+        heard.scaled(self.settings.strength)
     }
 
     /// What a voice is heard by beside its wall; `None` with no wall or no route.
@@ -139,7 +137,7 @@ impl Occlusion {
             entity: None,
             source,
             through: 0.0,
-            occlusion: self.applied(id),
+            occlusion: self.applied(id).blocked,
         };
         self.routes.around_of(route, listener, &voice)
     }

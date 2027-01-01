@@ -111,6 +111,15 @@ impl super::MaterialAsset {
         let absorbs = self.transmittance_color != white();
         self.is_transparent() && blends_over && (refracts || absorbs)
     }
+
+    /// Whether what it bends may be traced: a `Thin` one barely bends.
+    pub fn traces_refraction(&self) -> bool {
+        let bends = matches!(
+            self.refraction_model,
+            RefractionModel::Planar | RefractionModel::Sphere
+        );
+        self.ray_traced_refraction && bends && self.reads_opaque()
+    }
 }
 
 #[cfg(test)]

@@ -39,7 +39,8 @@ impl Renderer {
             if !tree.fallback_said {
                 log::warn!(
                     "[Render] SSR's Mixed tracing falls back to RayMarching, the surface cache \
-                     stays off and Static particle collision falls back to Depth in scene {:?}: \
+                     stays off, ray-traced refraction keeps to the screen and Static particle \
+                     collision falls back to Depth in scene {:?}: \
                      its ray-traced tree does not fit this GPU",
                     scene.id()
                 );

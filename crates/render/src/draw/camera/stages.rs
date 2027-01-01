@@ -9,6 +9,7 @@ use crate::motion::still::steady_eye;
 use crate::passes::ssao::SsaoFrame;
 use crate::passes::wireframe::Turn;
 use crate::postfx::effects::ssr;
+use crate::postfx::effects::ssr::rays::transparent::{refraction, Asked};
 use crate::postfx::effects::taa::jitter::jittered;
 use crate::{RenderView, Renderer};
 use rusty_scene::view_mode::ViewMode;
@@ -141,10 +142,14 @@ pub(super) fn transparent_rays(r: &mut Renderer, view: &mut RenderView, ctx: &mu
         let graphics = r.graphics(stack.editor_mode);
         let movers = ssr::rays::hits_movers(stack.post, graphics);
         let rays = ssr::ray_frame(stack.post, graphics, full).map(|rays| (rays, movers));
-        let translucents = &ctx.solids.draws.transparent;
-        let encoder = ctx.commands.encoder();
-        let texels = r.trace_transparent_rays(encoder, view, translucents, rays);
-        r.frame_counters.ssr_ray_texels += texels;
+        let bent = refraction::divisor(graphics.quality.ray_traced_refraction, full);
+        let asked = Asked {
+            reflected: rays,
+            bent: bent.filter(|_| !view.has_forward_override()),
+        };
+        let drawn = r.trace_transparent_rays(ctx, view, asked);
+        r.frame_counters.ssr_ray_texels += drawn.reflected;
+        r.frame_counters.refraction_ray_texels += drawn.bent;
     }
 }
 
@@ -160,10 +165,10 @@ pub(super) fn depth_postpass(r: &mut Renderer, view: &mut RenderView, ctx: &mut 
 
 pub(super) fn world_ui(r: &mut Renderer, view: &mut RenderView, ctx: &mut CameraCtx) {
     let encoder = ctx.commands.encoder();
-    let before = view.ui.drawn;
+    let before = view.ui.last_drawn();
     r.draw_world_ui(encoder, view, ctx.cam, ctx.view_proj, ctx.fog);
     // A canvas says nothing of what changed on it.
-    let drew = view.ui.drawn > before;
+    let drew = view.ui.last_drawn() > before;
     view.post_fx.motion.history.still.stir(drew);
 }
 

@@ -14,7 +14,8 @@ pub fn blocks_routes(scene: &Scene, id: u32) -> bool {
     world.is_static(id)
         && world.is_active_in_hierarchy(id)
         && crate::layer_in_mask(world.layer(id), OCCLUDER_LAYERS)
-        && (world.collider(id)).is_some_and(|c| c.active && !c.is_trigger)
+        && (world.collider(id))
+            .is_some_and(|c| c.active && !c.is_trigger && effective(&c).sound_blocking > 0.0)
 }
 
 /// The active scene's that do.

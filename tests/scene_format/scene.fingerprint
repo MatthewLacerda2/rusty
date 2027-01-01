@@ -250,6 +250,7 @@ scene.entities[].collider.material.bounciness: f32
 scene.entities[].collider.material.friction: f32
 scene.entities[].collider.material.friction_combine: enum Average|Minimum|Multiply|Maximum
 scene.entities[].collider.material.sound_absorption: f32
+scene.entities[].collider.material.sound_blocking: f32
 scene.entities[].collider.material_asset: option
 scene.entities[].collider.material_asset: string
 scene.entities[].collider.shape: enum Box|Sphere|Cylinder|Capsule|Mesh
@@ -1162,6 +1163,7 @@ scene.materials{}.occlusion_strength: f32
 scene.materials{}.offset: tuple(2)
 scene.materials{}.offset[]: f32
 scene.materials{}.preserve_specular: bool
+scene.materials{}.ray_traced_refraction: bool
 scene.materials{}.reactive: enum Auto|Off|Full
 scene.materials{}.receive_decals: bool
 scene.materials{}.receive_shadows: bool

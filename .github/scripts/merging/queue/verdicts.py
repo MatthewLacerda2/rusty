@@ -2,11 +2,12 @@
 
 [`verdict.standing`] decides; this reads what it decides on: the pull request's
 comments (REST, paged), and for a verdict given on an older head, the compare
-of `main...head` that says whether only merges followed it: a `queue` needs it
-to stand, and the quiet watch ([`view.quiet`]) to tell a round that came back.
+of `main...head` that says whether only merges followed it, each held to the one
+git makes ([`merges`], #3406): a `queue` needs it to stand, and the quiet watch
+([`view.quiet`]) to tell a round that came back.
 
 **A comment read that fails fails the listing**, so a verdict is never read as
-absent. **A compare that fails does not**: that pull request reads as not
+absent. **A compare that fails, or a merge git cannot make again, does not**: that pull request reads as not
 queued by its verdict (`current` `None`, [`standing.effective`]), its label
 still deciding, and the log names it once per head ([`Reader.unread`]); the
 next listing asks again.
@@ -25,7 +26,7 @@ import time
 from typing import Callable
 
 import ghrest
-from merging.queue import outcomes
+from merging.queue import merges, outcomes
 from merging.verdict import standing
 
 # How long a pull request's comments are trusted unchanged when its `updatedAt` has not moved.
@@ -40,8 +41,9 @@ class Reader:
     """`fetch(path)` is `gh api path`, parsed, or `None` when it failed."""
 
     def __init__(self, repo: str, fetch: Callable[[str], object], clock: Callable[[], float] = time.monotonic,
-                 say: Callable[[str], None] = outcomes.say):
+                 say: Callable[[str], None] = outcomes.say, plain: Callable[[str], bool | None] | None = None):
         self.repo, self.fetch, self.clock, self.say = repo, fetch, clock, say
+        self.plain = plain or merges.Merges().plain
         self.comments: dict[int, tuple[str | None, float, list[dict]]] = {}
         self.compares: dict[tuple[str, str], bool] = {}
         self.unread: set[tuple[int, str]] = set()
@@ -57,8 +59,8 @@ class Reader:
             current = self.current(verdict[1], head)
             if current is None and (number, head) not in self.unread:
                 self.unread.add((number, head))
-                self.say(f"#{number}: GitHub did not show what followed its `{verdict[0]}` verdict on {verdict[1][:7]}"
-                         " (the compare of main...head), so it is not queued by that verdict; asked again on the next listing.")
+                self.say(f"#{number}: could not read what followed its `{verdict[0]}` verdict on {verdict[1][:7]}"
+                         " (GitHub's compare of main...head, or git on a merge in it), so it is not queued by that verdict; asked again on the next listing.")
         return standing.standing(comments, current)
 
     def said(self, pull: dict) -> list[dict] | None:
@@ -79,8 +81,11 @@ class Reader:
             compared = self.fetch(f"repos/{self.repo}/compare/main...{head}")
             if not isinstance(compared, dict):
                 return None
-            self.compares[(since, head)] = standing.merges_only(
-                compared.get("commits") or [], int(compared.get("ahead_by") or 0), since, head)
+            found = standing.merges_only(
+                compared.get("commits") or [], int(compared.get("ahead_by") or 0), since, head, self.plain)
+            if found is None:
+                return None
+            self.compares[(since, head)] = found
         return self.compares[(since, head)]
 
     def again(self, pull: dict) -> dict:
