@@ -38,6 +38,10 @@ fn code_that_does_not_compile_is_refused_at_its_own_line() {
         &running("let own = own_missing;\n    return c;"),
         &["`own_missing`"],
     );
+    holds(
+        &running("let d = 1.0;\n    return c * detail;"),
+        &["line 3", "engine's"],
+    );
     // The validator's own: the front end lets it through.
     let missing = "fn half(x: f32) -> f32 {\n    if (x > 0.0) {\n        return x;\n    }\n}\n";
     holds(&format!("{missing}{PLAIN}"), &["half"]);

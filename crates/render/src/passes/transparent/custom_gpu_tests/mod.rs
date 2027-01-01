@@ -49,7 +49,12 @@ pub(super) fn renderer(tag: &str) -> Option<Renderer> {
     Some(r)
 }
 
-fn slab(scene: &mut Scene, name: &str, (at, size): (Vec3, Vec3), look: MaterialAsset) -> u32 {
+pub(super) fn slab(
+    scene: &mut Scene,
+    name: &str,
+    (at, size): (Vec3, Vec3),
+    look: MaterialAsset,
+) -> u32 {
     let id = create_entity(scene, name, Some(Primitive::Box));
     let mut t = scene.world.transform_mut(id).unwrap();
     (t.position, t.scale) = (at, size);

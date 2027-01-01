@@ -148,6 +148,10 @@ fn told(error: &ComposerErrorInner) -> (String, Vec<usize>) {
             spans.sort_by_key(|span| span.len());
             (why, spans.into_iter().map(|span| span.start).collect())
         }
+        ComposerErrorInner::ImportNotFound(_, at) => {
+            let why = "a name here is one of the engine's shader modules, not a value";
+            (why.to_owned(), vec![*at])
+        }
         other => (other.to_string(), Vec::new()),
     }
 }

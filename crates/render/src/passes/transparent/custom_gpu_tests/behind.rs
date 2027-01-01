@@ -1,6 +1,9 @@
-use rusty_components::{PostProcessingComponent, RenderMode};
+use glam::Vec3;
+use rusty_components::{MaterialAsset, RenderMode};
 
-use super::{paned, renderer, shot, side, worn};
+use crate::test_gpu::ssil;
+
+use super::{paned, renderer, shot, side, slab, worn};
 
 #[test]
 fn gpu_scene_behind_shows_the_neighbouring_opaque_pixel_and_asks_for_the_copy() {
@@ -53,15 +56,14 @@ fn gpu_an_opaque_surface_sees_black_behind_it_with_ssil_on_too() {
     let Some(mut r) = renderer("ssil") else {
         return;
     };
-    let (mut scene, _) = paned(worn(Some("shift"), RenderMode::Opaque));
-    let eye = rusty_scene::create::create_entity(&mut scene, "Volume", None);
-    let mut volume = PostProcessingComponent::default();
-    volume.ssil.active = true;
-    scene.world.set_post_processing(eye, Some(volume));
-    let mut last = Vec::new();
-    for _ in 0..3 {
-        last = shot(&mut r, &scene).0;
-    }
-    let shown = side(&last, false);
-    assert!(shown.into_iter().max() <= Some(2), "{shown:?}");
+    let (mut scene, _) = ssil::scene(ssil::on(4.0), 30.0);
+    let at = Vec3::new(-1.0, 0.8, -3.5);
+    let look = MaterialAsset {
+        shader_params: [("custom.dim".to_owned(), vec![50.0])].into(),
+        ..worn(Some("shift"), RenderMode::Opaque)
+    };
+    slab(&mut scene, "Own", (at, Vec3::splat(0.6)), look);
+    let px = ssil::settled(&mut r, &scene, 4);
+    let shown = ssil::patch_at(&px, at, 0.0);
+    assert!(shown.into_iter().all(|c| c <= 2.0), "{shown:?}");
 }

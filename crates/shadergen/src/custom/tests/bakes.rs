@@ -1,5 +1,5 @@
 use super::{custom, module, recipe, runnable, PLAIN};
-use crate::baked::Baked;
+use crate::baked::{load_against, Baked};
 use crate::rebake::tests::{copy_engine, engine_copy};
 use crate::rebake::{refresh_against, Refresh};
 use crate::recipe::{BlockSel, ParamValue, ShaderRecipe};
@@ -81,6 +81,7 @@ fn only_a_shader_that_reads_the_scene_behind_flags_the_copy() {
 fn the_recipe_keeps_the_code_beside_its_params() {
     let json = recipe(vec![ball()]).to_json().unwrap();
     assert!(json.contains("\"code\": \"// A lens.\\n"), "{json}");
+    assert!(!json.contains("<code>"), "{json}");
     let back: ShaderRecipe = serde_json::from_str(&json).unwrap();
     assert_eq!(back, recipe(vec![ball()]));
     let tint = recipe(vec![runnable("tint")]).to_json().unwrap();
@@ -102,5 +103,22 @@ fn a_changed_engine_shader_re_bakes_it_from_its_recipe() {
     assert_eq!(refresh_against(wgsl, &engine), Refresh::Rebaked);
     let after = std::fs::read_to_string(wgsl).unwrap();
     assert!(after.contains("NEW_ENGINE") && after.contains("fn custom_0_noise("));
+    std::fs::remove_dir_all(&root).ok();
+}
+
+#[test]
+fn a_player_keeps_the_baked_module_when_its_recipe_s_code_is_refused() {
+    let (root, engine) = engine_copy("custom_player");
+    std::fs::create_dir_all(&root).unwrap();
+    let wgsl = root.join("own.wgsl");
+    std::fs::write(&wgsl, "// as shipped\n").unwrap();
+    let load = |code: &str| {
+        let json = recipe(vec![custom(code, &[])]).to_json().unwrap();
+        std::fs::write(crate::rebake::recipe_path(&wgsl), json).unwrap();
+        load_against(&wgsl, &engine, false).unwrap().source
+    };
+    let lit = PLAIN.replace("return c", "return c * f32(lighting.num_dir_lights)");
+    assert_eq!(load(&lit), "// as shipped\n");
+    assert!(load(PLAIN).contains("fn custom_0_custom("));
     std::fs::remove_dir_all(&root).ok();
 }
