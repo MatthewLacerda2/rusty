@@ -1,6 +1,8 @@
 #define_import_path forward::refraction
 
-#import forward::bindings::{camera, material, s_opaque, t_opaque}
+#import common::{fog_factor, sky_fog}
+#import fog::volumetric::{through_volume, volumetric_sky}
+#import forward::bindings::{camera, material, s_linear_clamp, s_opaque, t_fog_volume, t_opaque}
 #import forward::reflection::environment_reflection
 #import lighting::ssr_march
 
@@ -47,7 +49,37 @@ fn through_sphere(world: vec3<f32>, N: vec3<f32>, probes: u32) -> vec3<f32> {
     let hit = ssr_march::trace_growing(f, t_opaque, t_opaque, s_opaque, origin, R, SPHERE_STEPS, SPHERE_STEP, 0.0, 1.0, SPHERE_GROWTH).colour;
     var colour = hit.rgb;
     if (hit.w < 1.0) {
-        colour = mix(environment_reflection(origin, R, R, 0.0, probes, vec2<f32>(0.0)), hit.rgb, hit.w);
+        colour = mix(beyond(world, origin, R, probes), hit.rgb, hit.w);
     }
     return colour * exp(-m.absorption.rgb * inside);
+}
+
+// What a ray that meets nothing shows: where it points on screen, what is drawn there behind
+// everything (the sky, a `SolidColor` background, the cameras under an overlay), else the
+// reflection probes or the sky. Under the air before the glass, and the sky's own.
+fn beyond(world: vec3<f32>, origin: vec3<f32>, R: vec3<f32>, probes: u32) -> vec3<f32> {
+    let clip = camera.view_proj * vec4<f32>(R, 0.0);
+    let s = clip.xy / max(clip.w, 1e-6);
+    let uv = vec2<f32>(s.x * 0.5 + 0.5, 0.5 - s.y * 0.5);
+    var k = 0.0;
+    var drawn = vec4<f32>(0.0);
+    if (clip.w > 0.0 && all(uv > vec2<f32>(0.0)) && all(uv < vec2<f32>(1.0))) {
+        drawn = ssr_march::texel(t_opaque, uv);
+        let edge = min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y));
+        k = select(0.0, min(edge / ssr_march::SCREEN_FADE, 1.0), drawn.a >= ssr_march::SKY_DEPTH);
+    }
+    let before = fog_factor(camera.fog, world, camera.camera_pos);
+    // The sky's own share of the fog.
+    var white = camera.fog;
+    white.color = vec3<f32>(1.0);
+    let along = sky_fog(white, vec3<f32>(0.0), R, camera.camera_pos).x;
+    let share = max(before, along);
+    var colour = vec3<f32>(0.0);
+    if (k < 1.0) {
+        let far = mix(environment_reflection(origin, R, R, 0.0, probes, vec2<f32>(0.0)), camera.fog.color, share);
+        colour = through_volume(far, volumetric_sky(t_fog_volume, s_linear_clamp, camera.volumetric, clip));
+    }
+    // Drawn with `along` of it already.
+    let more = (share - along) / max(1.0 - along, 1e-4);
+    return mix(colour, mix(drawn.rgb, camera.fog.color, more), k);
 }

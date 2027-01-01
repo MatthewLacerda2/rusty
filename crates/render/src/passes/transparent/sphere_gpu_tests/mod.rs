@@ -1,5 +1,7 @@
 //! The `Sphere` refraction model: what a glass ball shows of a wall and of the sky.
 
+mod beyond;
+
 use glam::Vec3;
 
 use super::custom_gpu_tests::slab;
@@ -60,9 +62,13 @@ fn ball(look: MaterialAsset, wall: f32) -> Scene {
 }
 
 fn shot(r: &mut Renderer, scene: &Scene) -> Vec<u8> {
+    shot_from(r, scene, &camera())
+}
+
+fn shot_from(r: &mut Renderer, scene: &Scene, eye: &Camera) -> Vec<u8> {
     let mut view = RenderView::offscreen(&r.device, OFFSCREEN_FORMAT, RES, RES);
     let out = view.color_target_view().unwrap();
-    r.render(&mut view, scene, &camera(), &out, false);
+    r.render(&mut view, scene, eye, &out, false);
     let target = view.color_target().unwrap();
     readback::read_texture_rgba8(&r.device, &r.queue, target, RES, RES)
 }

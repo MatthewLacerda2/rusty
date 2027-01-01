@@ -1330,8 +1330,9 @@ when all of these hold, read on the CPU from the object and its material, never 
 - its surface shader does not read game time (`uv_scroll`, `vertex_waves`, `pulse_glow`,
   … do, even at speed 0, so water that scrolls or waves stays reactive), and it shows no
   render texture;
-- where it refracts or absorbs, nothing solid moved that could show through it (tested by
-  bounds, so a mover close beside it can count);
+- where it refracts or absorbs, nothing solid came or went in view, and none moved that could
+  show through it (tested by bounds, so a mover close beside it can count; a `"Sphere"`, which
+  bends to anywhere, counts every mover in view);
 - where it traces SSR (`receive_ssr`, with SSR running), nothing solid in view moved, came or
   went, wherever it is on screen: the reflection may show it. Under `"Mixed"` tracing with
   `trace_dynamic_objects`, a moving object the rays can hit counts out of view too. So a
