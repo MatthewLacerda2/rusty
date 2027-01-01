@@ -1,6 +1,7 @@
 //! The `Sphere` refraction model: what a glass ball shows of a wall and of the sky.
 
 mod beyond;
+mod traced;
 
 use glam::Vec3;
 
@@ -79,11 +80,12 @@ fn camera() -> Camera {
 
 /// Where the ball's own surface shows `across` and `up` of its radius from its middle.
 fn at(px: &[u8], across: f32, up: f32) -> [i32; 3] {
+    let side = (px.len() / 4).isqrt() as u32;
     let p = Vec3::new(across, up, (1.0 - across * across - up * up).sqrt());
     let clip = camera().build_view_projection(1.0) * p.extend(1.0);
-    let texel = |ndc: f32| ((ndc * 0.5 + 0.5) * RES as f32) as u32;
+    let texel = |ndc: f32| ((ndc * 0.5 + 0.5) * side as f32) as u32;
     let (x, y) = (texel(clip.x / clip.w), texel(-clip.y / clip.w));
-    let i = ((y * RES + x) * 4) as usize;
+    let i = ((y * side + x) * 4) as usize;
     [0, 1, 2].map(|c| i32::from(px[i + c]))
 }
 

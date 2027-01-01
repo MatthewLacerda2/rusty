@@ -10,6 +10,7 @@ mod kept;
 mod metallic;
 mod moving;
 mod paths;
+mod refraction;
 mod ripples;
 mod specular;
 mod stand_in;

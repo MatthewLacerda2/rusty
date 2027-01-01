@@ -126,6 +126,23 @@ fn gpu_a_pool_under_mixed_is_not_still_while_something_out_of_view_moves() {
     assert!(!still(&mut r, &pool(), &unseen(0.05)), "a ray may hit it");
 }
 
+#[test]
+fn gpu_a_ball_tracing_its_rays_is_not_still_while_something_out_of_view_moves() {
+    let Some(mut r) = super::super::fixture::renderer() else {
+        return;
+    };
+    let ball = |ray_traced_refraction: bool| MaterialAsset {
+        refraction_model: RefractionModel::Sphere,
+        ray_traced_refraction,
+        ..scope()
+    };
+    let unseen = |p: &mut Pane, i: u32| put(p, OUT_OF_VIEW + 0.05 * i as f32 * Vec3::Y);
+    assert!(!still(&mut r, &ball(true), &unseen), "a ray may hit it");
+    assert!(still(&mut r, &ball(false), &unseen), "the march cannot");
+    let rest = |p: &mut Pane, _: u32| put(p, OUT_OF_VIEW);
+    assert!(still(&mut r, &ball(true), &rest), "nothing moved");
+}
+
 /// The pane on a viewmodel camera of its own, which the world's camera does not draw.
 fn viewmodel(p: &mut Pane, i: u32) {
     if i > 0 {
