@@ -84,6 +84,7 @@ impl Renderer {
                 self.draw_buffers.objects(),
                 self.shared_bones_buffer(),
                 self.shared_bones_buffer(),
+                self.draw_buffers.skins(),
             ],
         );
         Some(OverlayBindings { group })

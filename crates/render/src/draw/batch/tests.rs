@@ -115,7 +115,7 @@ fn a_different_uniform_or_skinned_palette_splits_the_batch() {
     );
     let slots: Vec<u32> = draws.opaque.iter().map(|b| b.uniform_slot).collect();
     assert_eq!(slots, [0, 1, 2, 3]);
-    let uniforms = draws.pack();
+    let uniforms = draws.pack(|_| 0);
     assert_eq!(uniforms.len(), 4);
     let named: Vec<_> = uniforms.iter().map(|u| (u.material, u.bone_base)).collect();
     assert_eq!(

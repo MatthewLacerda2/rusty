@@ -60,6 +60,7 @@ impl Renderer {
             small,
             grass: &grass,
             clumps: self.grass.buffer(),
+            skins: self.draw_buffers.skins(),
         };
         if self.casts_shadows() {
             let sun = &mut self.shadow_renderer;

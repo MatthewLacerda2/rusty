@@ -8,6 +8,7 @@ pub(crate) use pack::{
 };
 
 use super::grow_buffer::GrowBuffer;
+use super::mesh::skins::{SkinLease, SkinPool};
 use super::uniforms::ObjectData;
 use crate::scene::{ObjectTable, SlotTable};
 use crate::{DrawUniform, InstanceData, MaterialData};
@@ -17,7 +18,7 @@ use crate::{DrawUniform, InstanceData, MaterialData};
 pub(crate) const UNIFORM_STRIDE: usize = 256;
 const _: () = assert!(std::mem::size_of::<DrawUniform>() <= UNIFORM_STRIDE);
 
-pub(crate) const DRAW_GROUP_BUFFERS: usize = 8;
+pub(crate) const DRAW_GROUP_BUFFERS: usize = 9;
 
 /// The instances' index in `draw_group`'s buffer array.
 pub(crate) const DRAW_GROUP_INSTANCES: usize = 2;
@@ -43,6 +44,7 @@ pub(crate) struct DrawBuffers {
     materials: GrowBuffer,
     proxies: GrowBuffer,
     objects: GrowBuffer,
+    skins: SkinPool,
     /// Bytes written since the last [`Self::take_written`] (`Debug.Stats`'
     /// `render_upload_bytes`).
     written: u64,
@@ -77,6 +79,7 @@ impl DrawBuffers {
         let materials = GrowBuffer::new(device, "Material Records", U::STORAGE | U::COPY_SRC);
         let proxies = GrowBuffer::new(device, "Frame Proxy Volumes", U::STORAGE);
         let objects = GrowBuffer::new(device, "Object Records", U::STORAGE | U::COPY_SRC);
+        let skins = SkinPool::new(device);
         let init = |label, contents: &[u8]| {
             device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
                 label: Some(label),
@@ -100,6 +103,7 @@ impl DrawBuffers {
                 objects.buffer(),
                 &default_bones,
                 &default_bones,
+                skins.buffer(),
             ],
         );
         Self {
@@ -109,6 +113,7 @@ impl DrawBuffers {
             materials,
             proxies,
             objects,
+            skins,
             written: 0,
             bind_group,
             default_bones,
@@ -177,6 +182,23 @@ impl DrawBuffers {
         self.bind_group = self.group_over(device, layout, ("Frame Draw Bind Group", instances));
     }
 
+    pub(crate) fn skins(&self) -> &wgpu::Buffer {
+        self.skins.buffer()
+    }
+
+    pub(super) fn lease_skin(
+        &mut self,
+        gpu: (&wgpu::Device, &wgpu::Queue),
+        layout: &wgpu::BindGroupLayout,
+        rows: &[[u32; 4]],
+    ) -> Option<SkinLease> {
+        let (lease, grew) = self.skins.lease(gpu, rows)?;
+        if grew {
+            self.rebind(gpu.0, layout);
+        }
+        Some(lease)
+    }
+
     /// The bytes written since the last call.
     pub(crate) fn take_written(&mut self) -> u64 {
         std::mem::take(&mut self.written)
@@ -234,6 +256,7 @@ impl DrawBuffers {
             self.objects.buffer(),
             slots,
             curves,
+            self.skins.buffer(),
         ];
         debug_assert!(std::ptr::eq(buffers[DRAW_GROUP_INSTANCES], instances));
         buffers

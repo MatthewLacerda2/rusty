@@ -79,6 +79,8 @@ pub(super) struct CasterFrame<'a> {
     pub small: SmallObjectCull,
     pub grass: &'a [crate::grass::GrassCaster],
     pub clumps: &'a wgpu::Buffer,
+    /// Every skinned mesh's rows (`gpu::mesh::skins`).
+    pub skins: &'a wgpu::Buffer,
 }
 
 impl CasterFrame<'_> {
@@ -117,6 +119,7 @@ impl ShadowRenderer {
             records: &records,
             draws: &records.draws(),
             clumps: None,
+            skins: frame.skins,
         };
         buffer.upload(frame.device, frame.queue, layout, sweep);
         per_volume
@@ -212,9 +215,10 @@ impl ShadowRenderer {
                     &[],
                 );
             }
-            render_pass.set_vertex_buffer(0, gpu_mesh.vertex_buffer.slice(..));
-            render_pass
-                .set_index_buffer(gpu_mesh.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
+            match clip {
+                Some(_) => gpu_mesh.bind(render_pass),
+                None => gpu_mesh.bind_positions(render_pass),
+            }
             render_pass.draw_indexed(batch.key.indices.range(), 0, batch.instances.clone());
         }
     }

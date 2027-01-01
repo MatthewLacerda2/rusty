@@ -6,6 +6,8 @@
 #import forward::bindings::{camera, clump_at, draw, s_diffuse, t_diffuse, vertex_color}
 #import forward::grass
 #import forward::mapping
+#import forward::skin::posed
+#import forward::vertex::VertexInput
 
 struct ShadowLight {
     light_space: mat4x4<f32>,
@@ -41,6 +43,7 @@ fn toward_light(p: vec3<f32>) -> vec3<f32> {
 // Mirrors `CasterData` (crates/render/src/passes/shadows/casters/buffer.rs) byte-for-byte.
 const CASTER_MAP: u32 = 1u;
 const CASTER_VERTEX_COLORS: u32 = 2u;
+const CASTER_SKIN_SHIFT: u32 = 2u;
 
 struct Caster {
     model: mat4x4<f32>,
@@ -64,21 +67,21 @@ fn caster_of(instance: u32) -> u32 {
 
 struct Cast {
     to_world: mat4x4<f32>,
-    bone_base: u32,
     fade: u32,
 };
 
 // A clump casts as wide and as faded as the camera draws it.
-fn cast_of(instance: u32) -> Cast {
+fn cast_of(model: VertexInput, instance: u32) -> Cast {
     let caster = casters[caster_of(instance)];
+    let pose = posed(model, caster.bone_base, caster.reads >> CASTER_SKIN_SHIFT);
     if (draw.clumps == 1u) {
         let clump = clump_at(instance);
         let away = distance(camera.camera_pos, caster.model[3].xyz + clump.foot);
         let own = grass::packed_fade(grass::standing(clump.rank, away, draw.clump_thin));
         let fade = select(caster.lod_fade, own, caster.lod_fade == 0u);
-        return Cast(caster.model * grass::placement(clump, away, draw.clump_thin), caster.bone_base, fade);
+        return Cast(caster.model * grass::placement(clump, away, draw.clump_thin) * pose, fade);
     }
-    return Cast(caster.model, caster.bone_base, caster.lod_fade);
+    return Cast(caster.model * pose, caster.lod_fade);
 }
 
 // A standard clip names no record.

@@ -83,7 +83,7 @@ fn gpu_cutouts_differing_only_in_tint_share_one_caster_batch() {
             mesh: crate::scene::MeshHandle(0),
             indices: (0..6).into(),
         };
-        (key, CasterData::new(glam::Mat4::IDENTITY, 0))
+        (key, CasterData::new(glam::Mat4::IDENTITY, [0; 2]))
     });
     let casters = casters.iter().map(|(key, data)| (key, data)).collect();
     let batches = batch_casters(casters, true, &mut Vec::new());

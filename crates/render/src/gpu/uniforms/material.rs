@@ -13,7 +13,7 @@ pub(crate) struct DrawUniform {
     pub bone_base: u32,
     pub material: u32,
     pub clumps: u32,
-    pub _pad: u32,
+    pub skin_base: u32,
     pub clump_shared: InstanceData,
     pub clump_thin: crate::grass::thin::Thin,
 }
@@ -28,7 +28,7 @@ impl DrawUniform {
             bone_base,
             material,
             clumps: 0,
-            _pad: 0,
+            skin_base: 0,
             clump_shared: InstanceData::IDENTITY,
             clump_thin: Default::default(),
         }

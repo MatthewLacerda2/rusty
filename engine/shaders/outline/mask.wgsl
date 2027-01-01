@@ -7,9 +7,9 @@
 // is posed and which LOD it shows; a surface shader's vertex blocks are not
 // run (`passes::outline`). `outline/edge.wgsl` rings it.
 
-#import common::VertexInput
 #import forward::bindings::{camera, normal_to_world, vertex_color, vertex_to_world}
 #import forward::cutout
+#import forward::vertex::{PackedVertex, unpacked}
 
 struct MaskVertex {
     @builtin(position) clip_position: vec4<f32>,
@@ -21,7 +21,8 @@ struct MaskVertex {
 };
 
 @vertex
-fn vs_mask(model: VertexInput, @builtin(instance_index) instance: u32) -> MaskVertex {
+fn vs_mask(packed: PackedVertex, @builtin(instance_index) instance: u32) -> MaskVertex {
+    let model = unpacked(packed);
     var out: MaskVertex;
     let to_world = vertex_to_world(model, instance);
     let world = to_world * vec4<f32>(model.position, 1.0);
