@@ -1,5 +1,6 @@
 //! A wood drawn by two renderers: one keeps its trees in the sun's static layers, the other
-//! casts each of them every frame. The sun's maps and the picture must be the same bits.
+//! casts each of them every frame, and copies every layer. The sun's maps and the picture must be
+//! the same bits.
 
 use glam::{Quat, Vec3};
 
@@ -133,9 +134,15 @@ impl Pair {
         layers(&self.kept.0)
     }
 
+    pub(super) fn both(&mut self, change: impl Fn(&mut Renderer)) {
+        change(&mut self.kept.0);
+        change(&mut self.each.0);
+    }
+
     /// Draws a frame on each, asserts them equal, and gives their counters: keeping, casting
     /// each frame.
     pub(super) fn frame(&mut self, at: &str, scene: &Scene, eye: &Camera) -> [RenderCounters; 2] {
+        self.each.0.shadow_renderer.copied = Default::default();
         let [kept, each] = [&mut self.kept, &mut self.each].map(|(r, view)| {
             let out = view.color_target_view().unwrap();
             r.render(view, scene, eye, &out, false);

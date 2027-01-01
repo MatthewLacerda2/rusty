@@ -74,22 +74,22 @@ class TextOnly(unittest.TestCase):
 
 
 class Plans(unittest.TestCase):
-    def test_help_text_alone_plans_quick_gates_only(self):
+    def test_help_text_alone_plans_quick_gates_and_the_mirror_alone(self):
         p = plan_with_makefile("Makefile")
         self.assertIsNone(p.fallback)
         self.assertEqual(gate_run.steps(p, RECIPES),
-                         [("quick-gates", [["make", "--no-print-directory", "quick-gates"]])])
+                         [(name, [["make", "--no-print-directory", name]]) for name in ("quick-gates", "scripts")])
 
     def test_help_text_plus_a_rust_file_plans_that_files_gates_too(self):
         with_makefile = gate_run.steps(plan_with_makefile("Makefile", "crates/time/src/clock.rs"), RECIPES)
         rust_only = gate_run.steps(gate_plan.plan(["crates/time/src/clock.rs"], MEMBERS, CI), RECIPES)
         self.assertEqual(with_makefile, rust_only)
 
-    def test_a_plain_comment_edit_plans_quick_gates_only(self):
+    def test_a_plain_comment_edit_plans_quick_gates_and_the_mirror_alone(self):
         p = plan_with_makefile("Makefile")
         self.assertIsNone(p.fallback)
         self.assertEqual(gate_run.steps(p, RECIPES),
-                         [("quick-gates", [["make", "--no-print-directory", "quick-gates"]])])
+                         [(name, [["make", "--no-print-directory", name]]) for name in ("quick-gates", "scripts")])
 
     def test_a_comment_gaining_a_backslash_plans_everything(self):
         self.assertIsNotNone(gate_plan.plan(["Makefile"], MEMBERS, CI,

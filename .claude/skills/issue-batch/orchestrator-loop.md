@@ -64,7 +64,7 @@ exits non-zero, or says *unconfirmed*. Its exit statuses are in `ci-merge`.
   **`QUIET: #N: its coder ended and the pull request is still a draft: <why>`**
   is a coder that is not coming back (its run reads idle): read the description
   and the issue's comments, answer what it waits for in a new `Brief` and
-  relaunch (`make coder ISSUE=M`), or run `make gates` and ready it if nothing
+  relaunch (`make coder ISSUE=M`), or run `make ci-wait` and ready it if nothing
   is missing. It is said once per head and launch, and `make coders` names that
   coder as waiting; it keeps its slot. **A limit:** a shepherd that ends with no record is not
   started again on that head, and nothing is said: run `make shepherd PR=N`, or review by hand.

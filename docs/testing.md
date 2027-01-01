@@ -431,7 +431,9 @@ which caches it, #1973). What it buys over `cargo test`:
   at the first failing binary — the list an agent reads to decide what to fix. `make
   test` goes on the same way across its runs (nextest and doctests, both feature
   sets), and fails at the end if any did.
-- **In parts that each fit one cloud tool call**: `make test PART=<part>` runs one of
+- **On GitHub for a branch's whole plan** (`make ci-wait`, `docs/linting.md`, *The commit gate in
+  brief*): a coder runs its own tests here, and CI the long list, in parallel, once.
+- **In parts that each fit one cloud tool call**, for a run CI cannot do: `make test PART=<part>` runs one of
   `default<k>` (the default suite in the Makefile's `DEFAULT_SPLIT` parts), `dev<k>` (the
   `dev` suite in `DEV_SPLIT`), both by nextest's `--partition count:k/n` (each a multiple
   of CI's shard count, so a red `build-test (dev, k/6)` re-runs as every sixth `dev` part
