@@ -38,6 +38,7 @@ impl SceneRest {
                 reflection_probes: scene.reflection_probes.clone(),
                 lightmaps: (*scene.lightmaps).clone(),
                 lighting_settings: scene.lighting_settings,
+                room_reverb: scene.room_reverb,
             },
         }
     }
@@ -128,6 +129,7 @@ pub(crate) fn adopt(scene: &mut Scene, mut staged: Scene) {
     scene.inspected_reflection_probe = None;
     scene.lightmaps = staged.lightmaps;
     scene.lighting_settings = staged.lighting_settings;
+    scene.room_reverb = staged.room_reverb;
     scene.sync_scene_meshes();
 }
 
@@ -205,6 +207,7 @@ fn apply(scene: &mut Scene, document: RehydratedScene, from_disk: bool) {
     scene.inspected_reflection_probe = None;
     scene.lightmaps = data.lightmaps.into();
     scene.lighting_settings = data.lighting_settings;
+    scene.room_reverb = data.room_reverb;
     scene.lighting_settings.reflections.clamp();
     let lightmaps = &mut scene.lighting_settings.lightmaps;
     *lightmaps = lightmaps.sanitized();

@@ -8,17 +8,17 @@ use super::tests::Rig;
 #[test]
 fn a_running_bake_refuses_play_until_it_ends() {
     let mut rig = Rig::new();
-    rig.scene.lighting_bake_running = true;
+    rig.scene.lighting_queue.running = true;
     rig.frame(vec![]);
     rig.click(icon::PLAY);
     assert!(!rig.playing, "a click is refused");
     rig.shortcut();
     assert!(!rig.playing, "the shortcut is refused");
-    rig.scene.lighting_bake_running = false;
+    rig.scene.lighting_queue.running = false;
     rig.frame(vec![]);
     rig.click(icon::PLAY);
     assert!(rig.playing, "the bake ended: Play is back");
-    rig.scene.lighting_bake_running = true;
+    rig.scene.lighting_queue.running = true;
     rig.click(icon::STOP);
     assert!(!rig.playing, "Stop is never refused");
 }

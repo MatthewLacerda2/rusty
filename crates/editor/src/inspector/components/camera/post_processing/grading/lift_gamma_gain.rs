@@ -1,6 +1,7 @@
 //! Lift / Gamma / Gain: a colour and an offset per wheel.
 
 use super::super::{Section, COLOR_CORRECTION};
+use crate::widgets::edit_rgb;
 use rusty_components::Wheel;
 use rusty_edit::authoring::rendering::post_processing::grading::lift_gamma_gain;
 use rusty_scene::PostProcessingComponent;
@@ -19,7 +20,7 @@ fn draw(ui: &mut egui::Ui, world: &mut rusty_ecs::World, id: u32, vc: &PostProce
         let changed = ui
             .horizontal(|ui| {
                 ui.label(format!("    {}:", which.name()));
-                let colour = ui.color_edit_button_rgb(&mut wheel.color).changed();
+                let colour = edit_rgb(ui, &mut wheel.color);
                 let offset = crate::widgets::slider(&mut wheel.offset, -1.0..=1.0);
                 colour | ui.add(offset).changed()
             })

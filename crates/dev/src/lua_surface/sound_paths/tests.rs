@@ -57,6 +57,21 @@ fn drawing_them_draws_every_link_and_nothing_with_none() {
 }
 
 #[test]
+fn a_scene_keeps_its_room_reverb_setting_and_the_report_says_how_each_zone_rings() {
+    let s = level("rings");
+    let read = "Audio.BakePaths() local z = Audio.GetBakeReport().mostPoints[1]
+        return z.decayTime > 0.1 and z.wet > 0 and Audio.GetRoomReverb()";
+    assert_eq!(s.eval(read).unwrap(), "true");
+    let path = rusty_test_support::temp::lua_path("sound_rings.scene");
+    let kept = format!(
+        "Audio.SetRoomReverb(false) Scene.Save('{path}') Scene.New()
+         local fresh = Audio.GetRoomReverb() Scene.Load('{path}')
+         return tostring(fresh) .. ' ' .. tostring(Audio.GetRoomReverb())"
+    );
+    assert_eq!(s.eval(&kept).unwrap(), "true false");
+}
+
+#[test]
 fn an_unsaved_scene_is_refused() {
     let s = Session::new("").expect("an empty session boots");
     let why = s.eval("Audio.BakePaths()").unwrap_err();

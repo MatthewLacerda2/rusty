@@ -1,7 +1,7 @@
 use glam::Vec3;
 
 use super::{decode, encode};
-use crate::{BakedFrom, Gate, Input, Opening, Point, Settings, SoundPaths, Zone};
+use crate::{BakedFrom, Echo, Gate, Input, Opening, Point, Settings, SoundPaths, Zone};
 
 fn zone(at: Vec3, by_hand: bool) -> Zone {
     let gate = Some(Gate {
@@ -15,6 +15,10 @@ fn zone(at: Vec3, by_hand: bool) -> Zone {
         volume: 64.0,
         open: !by_hand,
         by_hand,
+        echo: Echo {
+            length: 3.5,
+            absorption: 0.25,
+        },
         points: vec![
             point(Vec3::X, gate),
             point(at, None),
@@ -29,14 +33,22 @@ fn zone(at: Vec3, by_hand: bool) -> Zone {
     zone
 }
 
+fn input(first: u32) -> Input {
+    Input {
+        shape: first,
+        pose: first + 1,
+        surface: first + 2,
+    }
+}
+
 fn two_rooms() -> SoundPaths {
     SoundPaths {
         from: BakedFrom {
             settings: Settings::default(),
             cell: 0.25,
             floor: 7,
-            colliders: vec![Input { shape: 1, pose: 2 }, Input { shape: 3, pose: 4 }],
-            hand_zones: vec![Input { shape: 5, pose: 6 }],
+            colliders: vec![input(1), input(4)],
+            hand_zones: vec![input(7)],
         },
         zones: vec![
             zone(Vec3::new(-3.0, 1.0, 0.0), false),
@@ -45,6 +57,9 @@ fn two_rooms() -> SoundPaths {
         openings: vec![Opening {
             zones: [0, 1],
             width: 1.5,
+            min: Vec3::new(1.0, 0.0, -0.75),
+            max: Vec3::new(1.0, 2.0, 0.75),
+            way: Vec3::X,
             spots: vec![Vec3::X],
         }],
     }
@@ -103,4 +118,7 @@ fn an_index_past_its_list_is_refused() {
     assert!(broken(|p| p.openings[0].spots.clear()).contains("a point"));
     assert!(broken(|p| p.from.cell = f32::NAN).contains("out of range"));
     assert!(broken(|p| p.openings[0].width = -1.0).contains("under zero"));
+    assert!(broken(|p| p.openings[0].min.x = 2.0).contains("inside out"));
+    assert!(broken(|p| p.zones[1].echo.absorption = 1.5).contains("absorbs"));
+    assert!(broken(|p| p.zones[1].echo.length = f32::INFINITY).contains("out of range"));
 }

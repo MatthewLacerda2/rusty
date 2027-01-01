@@ -63,6 +63,7 @@ pub(crate) fn document(scene: &Scene, handle: u32) -> Option<Document> {
         reflection_probes: rest.reflection_probes,
         lightmaps: rest.lightmaps,
         lighting_settings: settings.lighting_settings,
+        room_reverb: settings.room_reverb,
     };
     Some(Document {
         data,

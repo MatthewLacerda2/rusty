@@ -17,11 +17,12 @@ pub fn set_shape(c: &mut ColliderComponent, shape: ColliderShape) {
 
 /// Never touches `material_asset`: a scene load re-runs this op (`fields::hold`), which must keep
 /// the asset.
-// lint: allow(sanitize) both coefficients go through a helper below
+// lint: allow(sanitize) every coefficient goes through a helper below
 pub fn set_material(c: &mut ColliderComponent, material: PhysicsMaterial) {
     c.material = PhysicsMaterial {
         friction_combine: material.friction_combine,
         bounce_combine: material.bounce_combine,
+        sound_absorption: unit(material.sound_absorption),
         ..PhysicsMaterial::new(non_negative(material.friction), unit(material.bounciness))
     };
 }
@@ -76,6 +77,7 @@ mod tests {
             bounciness: 2.0,
             friction_combine: CombineMode::Minimum,
             bounce_combine: CombineMode::Maximum,
+            sound_absorption: 3.0,
         };
         set_material(&mut e, wanted);
         assert_eq!(
@@ -83,6 +85,7 @@ mod tests {
             PhysicsMaterial {
                 friction: 0.0,
                 bounciness: 1.0,
+                sound_absorption: 1.0,
                 ..wanted
             }
         );

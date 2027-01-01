@@ -2,6 +2,7 @@
 //! two sliders overflow the inspector's width).
 
 use super::super::{knob, knob_row, toggle, Section, LENS_EFFECTS};
+use crate::widgets::edit_rgb;
 use rusty_components::Vignette;
 use rusty_edit::authoring::rendering::post_processing::lens::vignette;
 use rusty_scene::PostProcessingComponent;
@@ -35,7 +36,7 @@ fn draw(ui: &mut egui::Ui, world: &mut rusty_ecs::World, id: u32, vc: &PostProce
     let changed = ui
         .horizontal(|ui| {
             ui.label("    Color:");
-            ui.color_edit_button_rgb(&mut color).changed()
+            edit_rgb(ui, &mut color)
         })
         .inner;
     if changed {

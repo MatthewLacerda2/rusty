@@ -1,13 +1,15 @@
+use super::label::label;
 use glam::Vec3;
 use mlua::Lua;
 
-use rusty_acoustics::{SoundPaths, Zone};
+use rusty_acoustics::{Point, SoundPaths, Zone};
+use rusty_components::ReverbParams;
 use rusty_scene::runtime::debug_lines::{duration_ticks, MAX_DEBUG_LINES};
 use rusty_scene::Scene;
 use rusty_script::api::{global_table, put, ApiCell, Reg};
 use rusty_script::scripting::ConsoleLogs;
 
-type Line = (Vec3, Vec3, [f32; 4]);
+pub(super) type Line = (Vec3, Vec3, [f32; 4]);
 
 /// Metres.
 const CROSS: f32 = 0.15;
@@ -21,15 +23,15 @@ pub(super) fn register(lua: &Lua, scene: ApiCell<Scene>, console: ApiCell<Consol
         lua.create_function(move |lua, duration: Option<f32>| {
             let scene = scene.get(lua)?;
             let mut scene = scene.borrow_mut();
+            let shift = scene.loaded.origin.offset_f32();
+            let camera = scene.world.ids_with_camera().into_iter().min();
+            let eye = camera.map_or(Vec3::ZERO, |id| scene.world.world_position(id)) + shift;
             let mut lines: Vec<Line> = Vec::new();
             for (_, paths) in scene.sound_paths_sets() {
-                paths.iter().for_each(|p| draw(p, &mut lines));
+                paths.iter().for_each(|p| draw(p, eye, &mut lines));
             }
             let all = lines.len();
-            let shift = scene.loaded.origin.offset_f32();
             if all > MAX_DEBUG_LINES {
-                let camera = scene.world.ids_with_camera().into_iter().min();
-                let eye = camera.map_or(Vec3::ZERO, |id| scene.world.world_position(id)) + shift;
                 let far = |l: &Line| ((l.0 + l.1) * 0.5).distance_squared(eye);
                 lines.sort_by(|a, b| far(a).total_cmp(&far(b)));
                 lines.truncate(MAX_DEBUG_LINES);
@@ -47,10 +49,11 @@ pub(super) fn register(lua: &Lua, scene: ApiCell<Scene>, console: ApiCell<Consol
     )
 }
 
-fn draw(paths: &SoundPaths, lines: &mut Vec<Line>) {
+fn draw(paths: &SoundPaths, eye: Vec3, lines: &mut Vec<Line>) {
     for (k, zone) in paths.zones.iter().enumerate() {
         let color = hue(k);
         frame(zone, color, lines);
+        ring(zone, eye, color, lines);
         for link in &zone.links {
             let [a, b] = link.points.map(|p| zone.points[p as usize].at);
             lines.push((a, b, [color[0], color[1], color[2], 0.6]));
@@ -60,6 +63,25 @@ fn draw(paths: &SoundPaths, lines: &mut Vec<Line>) {
     }
     let spots = paths.openings.iter().flat_map(|o| &o.spots);
     spots.for_each(|&at| cross(at, GATE, WHITE, lines));
+}
+
+/// Its decay in seconds, and its wet under it, by the point nearest its middle, clear of its doors.
+fn ring(zone: &Zone, eye: Vec3, color: [f32; 4], lines: &mut Vec<Line>) {
+    let middle = (zone.min + zone.max) * 0.5;
+    let far = |p: &Point| (p.gate.is_some(), p.at.distance_squared(middle));
+    let nearer = |a: &&Point, b: &&Point| {
+        let (a, b) = (far(a), far(b));
+        a.0.cmp(&b.0).then(a.1.total_cmp(&b.1))
+    };
+    let Some(Point { at, .. }) = zone.points.iter().min_by(nearer) else {
+        return;
+    };
+    let echo = ReverbParams::of_room(zone.echo.length, zone.echo.absorption);
+    let rows = [
+        format!("{:.1}", echo.decay_time),
+        format!("{:.2}", echo.wet),
+    ];
+    label(*at, eye, &rows, |a, b| lines.push((a, b, color)));
 }
 
 fn cross(at: Vec3, half: f32, color: [f32; 4], lines: &mut Vec<Line>) {

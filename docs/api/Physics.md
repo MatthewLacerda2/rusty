@@ -54,12 +54,12 @@ every number after `hit` is `0` and the rest are `nil`.
 | `Physics.GetBounds` | `(id)` | `found, min_x, min_y, min_z, max_x, max_y, max_z` |
 | `Physics.GetColliderShape` | `(id)` | shape table (see below), or `nil` without a collider |
 | `Physics.SetColliderShape` | `(id, shape)` | — (`shape` is the same table; errors on a bad one) |
-| `Physics.GetPhysicsMaterial` | `(id)` | `friction, bounciness, friction_combine, bounce_combine` — the values the solver uses: the asset's when the collider names one |
-| `Physics.SetPhysicsMaterial` | `(id, friction, bounciness [, friction_combine [, bounce_combine]])` | — (inline values; drops a shared asset the collider named) |
+| `Physics.GetPhysicsMaterial` | `(id)` | `friction, bounciness, friction_combine, bounce_combine, sound_absorption` — the values the solver uses: the asset's when the collider names one |
+| `Physics.SetPhysicsMaterial` | `(id, friction, bounciness [, friction_combine [, bounce_combine [, sound_absorption]]])` | — (inline values; drops a shared asset the collider named) |
 | `Physics.SetMaterial` | `(id, path)` | — (the collider uses the physics material asset at `path`; `nil` goes back to its inline values; errors when nothing loads from `path`) |
 | `Physics.GetMaterial` | `(id)` | the asset path the collider names, as authored, or `nil` |
 | `Physics.CreateMaterialAsset` | `(path [, fields])` | — (writes a new `.physmat` asset; errors when `path` exists) |
-| `Physics.GetMaterialAsset` | `(path)` | `{friction, bounciness, friction_combine, bounce_combine}`, or `nil` when nothing loads from `path` |
+| `Physics.GetMaterialAsset` | `(path)` | `{friction, bounciness, friction_combine, bounce_combine, sound_absorption}`, or `nil` when nothing loads from `path` |
 | `Physics.SetMaterialAsset` | `(path, fields)` | — (rewrites the fields given; every collider using it is retuned) |
 | `Physics.IgnoreLayerCollision` | `(a, b [, ignore = true])` | — (layer indices `0..31`; `false` makes the pair collide again) |
 | `Physics.GetIgnoreLayerCollision` | `(a, b)` | `bool` — `true` when layers `a` and `b` don't collide |
@@ -382,10 +382,15 @@ and bounces:
   `"Maximum"` (case-insensitive; an unknown name is an error). When the two colliders disagree, the later mode in that list wins
   (Unity's priority): a `Maximum`-bounce grenade still bounces off an `Average`
   wall, and a `Minimum`-friction ice floor stays slippery under any boot.
+- **`sound_absorption`** (`0`–`1`, default `0.25`) — how much of a sound that meets the
+  surface it takes: bare concrete about `0.05`, a curtain about `0.6`. Only
+  `Audio.BakePaths()` reads it, for
+  [how each room rings](Audio.md#rooms-that-ring-by-themselves), so a change asks for a new
+  bake. It does not say how much a wall muffles what is behind it.
 
 `SetPhysicsMaterial` clamps the coefficients into range, errors on a
-non-finite one or an unknown mode name, and treats an omitted mode as
-`"Average"`. Unlike the shape, a material edit reaches the solver on the next
+non-finite one or an unknown mode name, treats an omitted mode as
+`"Average"` and keeps the collider's `sound_absorption` when it is left out. Unlike the shape, a material edit reaches the solver on the next
 physics step, mid-play included. These values are stored **inline** on the
 collider; a family of colliders that should share them names one asset instead
 (below), and `SetPhysicsMaterial` on such a collider gives it its own values
@@ -394,7 +399,7 @@ again, as Unity's `Collider.material` instances the shared one.
 ### Physics material assets (#1878)
 
 Unity's `PhysicMaterial` asset: a small JSON file in the project holding the
-four fields above (any missing field reads as its default, a value out of range
+five fields above (any missing field reads as its default, a value out of range
 is clamped), by convention under `assets/materials/` with the extension
 `.physmat`. A collider names one by its project path (`SetMaterial`, or the
 **Asset** field of the inspector's Collider card, or `Component.Set(id,
