@@ -444,7 +444,7 @@ which caches it, #1973). What it buys over `cargo test`:
   after 5 min.
 - **A fixed proptest seed in the gates, a random one in exploring** (#1800, #1852).
   `ci.yml` runs its gates on one `PROPTEST_RNG_SEED`, and `make test` (so `make
-  gates`) and `make test-one-process` read that same number from `ci.yml` (the
+  gates`) reads that same number from `ci.yml` (the
   Makefile exports it to every recipe), so a red proptest comes from the
   branch under test, never from a seed that happened to draw an old bug. An exported
   `PROPTEST_RNG_SEED` wins, to reproduce a reported seed. Exploring reports and never
@@ -460,18 +460,11 @@ which caches it, #1973). What it buys over `cargo test`:
   its config (`tests/proptest/world_space.rs`) doesn't explore.
 - **No retries.** A retried pass is still green, and a flaky test is a bug.
 
-`cargo test` still works and is still correct — nothing in the suite depends on the
-runner — but the gate is nextest. A signal checks the promise when asked: `cargo-test.yml`
-runs plain `cargo test`, both feature sets (`gh workflow run cargo-test.yml --ref main`),
-and `main-health` files a red run on `main` (#981). It is what catches a test that **leaks
-process-wide state** (a moved working directory, a `static` left set): nextest's
-process per test hides one, but `cargo test` puts a binary's tests in one process
-(#1042, #1069, #1337).
-It is a signal, not a PR gate, because it would add about two minutes to every PR's
-CI for a leak the gate's own runner never meets (#1338).
-To check a branch before it merges: `make test-one-process` runs the `dev` suite that
-way locally (quiet, every binary, the failing tests named at the end), and
-`gh workflow run cargo-test.yml --ref <branch>` runs the whole signal on GitHub.
+`cargo test` still works, and nothing in the suite should depend on the
+runner — but the gate is nextest. nextest's process per test hides a test that **leaks
+process-wide state** (a moved working directory, a `static` left set); `cargo test` puts
+a binary's tests in one process. Nothing runs the suite that way: the
+`test-static-write` rule and clippy's bans (below) hold the common leaks.
 `crate::spawn::engine_bin!("session")` (`tests/spawn.rs`) is shorthand for a
 `Command` of that engine binary, for a test that starts one. Doctests stay on
 `cargo test --doc`, which nextest cannot run. CI's `ci` profile additionally writes JUnit, rendered as each

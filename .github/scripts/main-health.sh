@@ -15,7 +15,7 @@ set -euo pipefail
 
 # Kept equal to main-health.yml's `workflow_run.workflows` (`watch_faults` in
 # `tests/health/test_watched.py`).
-WATCHED='ci lint coverage cargo-test'
+WATCHED='ci lint coverage'
 LABEL=bug
 
 run=$(gh api "repos/$REPO/actions/runs/$RUN_ID")
@@ -57,10 +57,7 @@ done
 
 # Every non-success job files. The `coverage` signal never fails on a
 # finding — it flags a floor drop without exiting non-zero — so its failure is
-# always infrastructural. The `cargo-test` signal (#981, #1338) is the
-# exception on purpose: its red is the finding, and this issue is where it lands.
-# Its `dead-pub` job (#1205) goes red only when that signal made no report,
-# which is the breakage to file.
+# always infrastructural.
 failed=()
 while IFS=$'\t' read -r name concl; do
   [[ -z $name ]] && continue

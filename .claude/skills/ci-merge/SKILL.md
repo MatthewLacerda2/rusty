@@ -327,7 +327,7 @@ What `make mergeable` asks:
 - **A Markdown-only change to a `CODE_DOCS` file** needs `build-test`'s dev test
   step to have really run, and passed in each `dev` shard that ran it.
 
-It ignores what is not a gate: `main-health`, coverage and `cargo-test`,
+It ignores what is not a gate: `main-health` and coverage,
 and jobs outside a gate's `needs:` (a `ci` run counts as settled once `ci-gate`
 concluded). Its tests run in `make scripts`. A `lint` run that skipped those tests is refused
 for another diff, or one that changes the tooling.
