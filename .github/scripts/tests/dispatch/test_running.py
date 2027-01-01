@@ -15,7 +15,7 @@ FIRE = "2026-11-07T03:51:42.123Z"
 WAITING = {"name": "rusty #1 a", "enabled": True, "ended_reason": "", "run_once_at": "2026-11-07T04:28:00Z"}
 FIRED = {"name": "rusty #2 b", "enabled": False, "ended_reason": "run_once_fired", "last_fired_at": FIRE,
          "last_run": {"status": "ROUTINE_RUN_STATUS_PENDING", "fired_at": FIRE}}
-#: #1844's coder on 2026-11-07: waiting on a mutation run, its run reads finished.
+#: #1844's coder on 2026-11-07: waiting on a dispatched run, its run reads finished.
 WAITS = {**FIRED, "last_run": {"status": "ROUTINE_RUN_STATUS_SUCCEEDED", "fired_at": FIRE,
                                "finished_at": "2026-11-07T04:22:04Z"}}
 NO_TIME = {"name": "rusty #5 e", "enabled": False, "ended_reason": "run_once_fired"}

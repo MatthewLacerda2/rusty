@@ -1,8 +1,7 @@
 """The queue's JSON state files under `.git/merge-queue/`: one writer, one reader (#2215).
 
-The hand-back memory ([`watch.handbacks`]), the kept board ([`watch.kept`])
-and the mutation requests ([`after.slots`]) are each read back by the next
-watch. This machine loses power without warning, and a file written in place
+The hand-back memory ([`watch.handbacks`]) and the kept board ([`watch.kept`])
+are each read back by the next watch. This machine loses power without warning, and a file written in place
 can be cut short: a `handed-back.json` read as `{}` forgets every hand-back,
 and each is taken again.
 

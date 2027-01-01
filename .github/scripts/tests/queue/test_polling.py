@@ -57,7 +57,7 @@ class Polling(unittest.TestCase):
         self.assertEqual(state, outcomes.WAIT)
         self.assertIn("queued", " ".join(lines))
 
-    def test_green_gates_are_not_held_by_a_running_mutation_job(self):
+    def test_green_gates_are_not_held_by_a_running_signal(self):
         # #555: the signal shares the `ci` run; the queue must not wait it out.
         busy = run("ci", status="in_progress", conclusion=None)
         state, lines = asked(busy, run("lint"), jobs={1: fixtures.signalling(None), 2: built("lint")})

@@ -17,10 +17,10 @@ LINT := cargo run --quiet --manifest-path tools/lint/Cargo.toml
 TEST := cargo nextest run --locked
 # The gates' fixed proptest seed (#1852): ci.yml's, read from there so there is one
 # number, and a local gate run goes red only for the branch under test, never for a
-# seed that drew an old bug. Exported to every recipe, so `make test` and `make
-# test-one-process` both run on it; only `make test-explore` draws fresh seeds. An
+# seed that drew an old bug. Exported to every recipe, so `make test`
+# runs on it; only `make test-explore` draws fresh seeds. An
 # exported PROPTEST_RNG_SEED wins, so a seed from a report still reproduces.
-# test_workflow_hygiene.py runs both verbs' recipes on a probe and fails when either
+# test_workflow_hygiene.py runs the verb's recipe on a probe and fails when it
 # sees another number than ci.yml's, or none.
 PROPTEST_SEED := $(shell sed -n "s/^  PROPTEST_RNG_SEED: .* '\([0-9][0-9]*\)' .*/\1/p" .github/workflows/ci.yml)
 export PROPTEST_RNG_SEED ?= $(PROPTEST_SEED)
@@ -47,7 +47,7 @@ STAMP_SUMMARY := $(if $(filter gates,$(MAKECMDGOALS)),:,$(STAMP) summary)
 
 .DEFAULT_GOAL := help
 .NOTPARALLEL:
-.PHONY: help setup compile-cache check loop gates quick-gates stamp-begin $(addprefix lap-,$(SELF_CHECKS) $(QUICK_GATES)) pre-commit resolved $(SELF_CHECKS) $(GATES) mergeable ruleset queue queue-daemon queue-stop queue-status queue-events queue-quiet blockers checks conflicts reclaim coder coders shepherd orchestrator review-level rebriefs model-report coder-cost mutants-remote test-gpu test-explore test-one-process dead-pub editor-capture library-previews game game-test export import launcher bench bench-scenes ray-scene level-change bench-ab shader-cost taa-quality bless-converters fuzz-lock
+.PHONY: help setup compile-cache check loop gates quick-gates stamp-begin $(addprefix lap-,$(SELF_CHECKS) $(QUICK_GATES)) pre-commit resolved $(SELF_CHECKS) $(GATES) mergeable ruleset queue queue-daemon queue-stop queue-status queue-events queue-quiet blockers checks conflicts reclaim coder coders shepherd orchestrator review-level rebriefs model-report coder-cost test-gpu test-explore dead-pub editor-capture library-previews game game-test export import launcher bench bench-scenes ray-scene level-change bench-ab shader-cost taa-quality bless-converters fuzz-lock
 
 help: ## List the verbs
 	@grep -E '^[a-z-]+:.*## ' $(firstword $(MAKEFILE_LIST)) | \
@@ -356,7 +356,7 @@ deny: ## [gate] Advisories, bans, sources, licenses (cargo-deny)
 # and a gate, because `mergeable` is the merge path's judge: the ruleset's required checks
 # (#491) cannot tell a draft's run from a ready one. Not a quick gate: `make gates` runs it
 # when the diff touches the tooling or a file one of them reads (`gate_scripts.py`, #3372).
-scripts: ## [gate] Tests of the merge and mutation helpers in .github/scripts, tools/launcher and tools/breaker
+scripts: ## [gate] Tests of the tooling in .github/scripts, tools/launcher and tools/breaker
 	@$(STAMP) begin scripts
 	python3 .github/scripts/run_tests.py
 	@$(STAMP) end scripts
@@ -442,7 +442,7 @@ blockers: ## Diff body "Blocked by #N" against GitHub, both ways: ARGS='--fix [N
 # with no branch or PR, open issues with no type label, and open bugs with no
 # `Kind:` line or one their sub-issue parent contradicts (#1173), and `human` issues
 # whose body's first line is not `Human: <reason>` (#2666, #2702). A signal: it exits 1 on
-# findings (board.yml runs it on GitHub on request, into the run summary).
+# findings.
 .PHONY: board
 board: ## Stray branches, stale assignments, unlabelled issues, bugs with no Kind, humans without a first-line reason, label descriptions that differ from CLAUDE.md. ARGS="--hours 48" sets the age
 	@python3 .github/scripts/board.py $(ARGS)
@@ -526,46 +526,12 @@ coder-cost: ## What coder sessions cost: sandbox, reading, gates and the rest, f
 
 # ---- signals (#750)---------------------------------------------------------
 
-# Mutation testing on GitHub's runners, over exactly what SCOPE names: `diff`
-# (this branch against origin/main) or path globs. Dispatches
-# mutants-on-request.yml on the pushed branch, waits, and prints the report and
-# the survivors' diffs. A signal, never a gate: survivors exit 0, and only "no
-# report" (a red, cancelled or missing run) exits 1. No PR runs mutation any
-# more, so ask for this before readying a branch that adds mechanism.
-mutants-remote: ## Mutation on GitHub's runners, scoped. make mutants-remote SCOPE=diff or SCOPE='crates/physics/src/**'
-	@test -n "$(SCOPE)" || { \
-		echo "mutants-remote: what should be mutated? SCOPE=diff, or path globs" >&2; \
-		echo "                e.g. make mutants-remote SCOPE='crates/navigation/src/**'" >&2; \
-		exit 1; }
-	@python3 .github/scripts/mutants-remote.py '$(SCOPE)'
-
-# The `dev` suite under plain `cargo test`, every test of a binary in one process
-# (#1338): nextest's process per test hides a test that leaks process-wide state (the
-# working directory, a `static` left set); while cargo-mutants ran `cargo test`, such a
-# leak broke the mutation baseline of every branch after it (#1042, #1069, #1337, #1844).
-# A signal, never a gate: cargo-test.yml runs it on GitHub on request, and this verb
-# runs it here. It runs on the gates' proptest seed
-# (PROPTEST_RNG_SEED, above; the full run explores). `--quiet`, since its ~1,800 pass lines are
-# output every agent pays for; `--no-fail-fast` runs every binary, and the failing tests
-# are named again at the end (the log stays in target/one-process.log).
-test-one-process: ## Signal: the dev suite under plain cargo test, one process per binary
-	@mkdir -p target; \
-	{ cargo test --locked --features dev --tests --no-fail-fast --quiet 2>&1; \
-		echo $$? > target/one-process.rc; } | tee target/one-process.log; \
-	rc=$$(cat target/one-process.rc); \
-	if [ "$$rc" -ne 0 ]; then \
-		printf '\nFailed under one process (#1338):\n'; \
-		sed -n 's/^---- \(.*\) stdout ----$$/\1/p' target/one-process.log | sort -u; \
-	fi; \
-	exit "$$rc"
-
 # `pub` items nothing in the project uses, and items only tests use (#1003): rustc's
 # dead_code over a copy of the tree (under target/dead-pub/) with every member crate
 # mounted as a crate-private module of the lib and every bin and the integration
 # suite folded in. A signal, never a
 # gate: it prints the report (and .lint/dead-pub.txt) and exits 0. About a minute
-# warm; the first run checks the copied crate's dependencies once. On GitHub, on
-# request, cargo-test.yml's `dead-pub` job, red only when no report came out (#1205).
+# warm; the first run checks the copied crate's dependencies once.
 dead-pub: ## Signal: pub items nothing uses, and items only tests use (tools/lint --dead-pub)
 	$(LINT) -- --dead-pub
 

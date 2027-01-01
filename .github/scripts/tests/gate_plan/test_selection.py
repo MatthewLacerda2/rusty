@@ -35,8 +35,6 @@ class Selection(unittest.TestCase):
 
     def test_tooling_outside_rust_runs_quick_gates_and_its_own_tests(self):
         self.assertEqual(steps(".github/scripts/coder.py", ".claude/skills/x/SKILL.md"), TOOLING)
-        p = plan(".cargo/mutants.toml")
-        self.assertEqual((p.fallback, p.crates, p.clippy), (None, [], False))
 
     def test_the_root_gitignore_runs_quick_gates_alone(self):
         self.assertIsNone(plan(".gitignore").fallback)

@@ -55,10 +55,6 @@ local-games.md
 # Lint reports
 .lint/
 
-# cargo-mutants output (transient local mutation-testing run; CI uploads it as an artifact)
-mutants.out/
-mutants.out*.tmp/
-
 # Background-agent git worktrees (transient; auto-cleaned)
 .claude/worktrees/
 
@@ -66,10 +62,6 @@ mutants.out*.tmp/
 # (Debug.Preview paths are relative to the project). Anchored, #936.
 /out/
 /tests/fixtures/*/out/
-
-# cargo-mutants run output
-/mutants.out/
-/mutants.out.old/
 
 # Python bytecode from the merge helpers in .github/scripts (#486)
 __pycache__/
