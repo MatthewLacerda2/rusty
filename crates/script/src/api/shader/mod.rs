@@ -201,6 +201,36 @@ mod tests {
     }
 
     #[test]
+    fn a_custom_block_is_listed_and_runs_the_code_a_script_gives_it() {
+        let lua = Lua::new();
+        register(&lua).unwrap();
+        let (params, entries, refused): (usize, usize, String) = lua
+            .load(
+                r#"local listed
+                   for _, b in ipairs(Shader.Blocks("surface")) do
+                     if b.id == "custom" then listed = b end
+                   end
+                   local function own(bend)
+                     return { pass = "surface", name = "own", blocks = { { id = "custom",
+                       params = { bend = bend }, code = [[
+                         fn custom(c: vec4<f32>, in: VertexOutput, bend: f32) -> vec4<f32> {
+                             return c * bend;
+                         }
+                       ]] } } }
+                   end
+                   local ok, why = pcall(Shader.Validate, own(1e39))
+                   return #listed.params, #Shader.Validate(own(2)), tostring(why)"#,
+            )
+            .eval()
+            .unwrap();
+        assert!(params == 0 && entries > 0);
+        assert!(
+            refused.contains("\"bend\" is not a finite number"),
+            "{refused}"
+        );
+    }
+
+    #[test]
     fn to_json_round_trips_back_to_a_recipe() {
         let lua = Lua::new();
         register(&lua).unwrap();

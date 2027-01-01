@@ -45,16 +45,17 @@ stale module from its recipe in memory and leaves the files as shipped.
   once, and the module is loaded as it is.
 
 This is authoring shaders that **fit the engine**, not a general-purpose shader
-compiler: the agent composes only from the curated block library — there is no
-free-form WGSL synthesis — and the output targets the existing contract (no new
-passes, bindings, or render features).
+compiler: a recipe composes blocks from the curated library, and the output targets the
+existing contract (no new passes, bindings, or render features). Where no block draws the
+look, a surface recipe's [`custom` block](#your-own-wgsl-the-custom-block) runs a function
+you write, inside the same contract.
 
 | Function | Signature | Returns |
 |---|---|---|
 | `Shader.Bake` | `(recipe [, out_dir])` | the written `<out_dir>/<name>.wgsl` path |
 | `Shader.Validate` | `(recipe)` | array of the composed module's entry-point names (dry-run; **writes nothing**) |
 | `Shader.ToJson` | `(recipe)` | the recipe's canonical JSON string |
-| `Shader.Blocks` | `(pass)` | the curated blocks for `pass` (`"surface"` \| `"postfx"` \| `"ui"`): `{ {id, desc, params = { {name, default, arity, runtime, choices?} }, textures = {slot…}, stage }, … }` — `stage` is `"color"`, `"uv"` or `"vertex"`; a **choice** param (`phosphor_mask`'s `kind`) lists the names it takes in `choices`, its `default` the first choice's name (a string, not a number or array) |
+| `Shader.Blocks` | `(pass)` | the curated blocks for `pass` (`"surface"` \| `"postfx"` \| `"ui"`): `{ {id, desc, params = { {name, default, arity, runtime, choices?} }, textures = {slot…}, stage }, … }` — `stage` is `"color"`, `"uv"` or `"vertex"`; a **choice** param (`phosphor_mask`'s `kind`) lists the names it takes in `choices`, its `default` the first choice's name (a string, not a number or array). `custom` lists no params: they are the recipe's |
 
 `recipe` is a table **or** its serialized JSON string (from `Shader.ToJson`, or a
 saved `.json`) — both forms decode alike, with the same errors. Its enum value `pass` is read in any case; a stored file holds the canonical spelling. `out_dir` defaults to `assets/shaders`. Use `Shader.Validate` to
@@ -94,7 +95,8 @@ end
 Each block has an `id` from the pass's catalog and an optional `params` map (a param
 is a scalar like `0.6`, a small float array like `{1,0.5,0.25}` for a color, or, for a
 **choice** param, one of its names as a string like `kind = "slot"`).
-Unsupplied params fall back to the block's defaults.
+Unsupplied params fall back to the block's defaults. A `custom` block also has `code`, the
+WGSL it runs; on any other block `code` is an error.
 
 **Params are checked, not guessed.** A param the block doesn't declare (`strenght`),
 an array where a number is expected, a color with the wrong number of components,
@@ -152,8 +154,8 @@ assembles byte-identical WGSL.
   Each surface block also says how it changes the environment reflection that SSR
   replaces (#1526): a block adding light (a rim, a glow) keeps it, one scaling the
   colour (a tint, a `mix` toward a colour such as `hit_flash`) scales it alike, and one
-  that isn't a per-channel scale (`toon_ramp`, `hologram`, `desaturate` above 0)
-  gives its pixels no SSR.
+  that isn't a per-channel scale (`toon_ramp`, `hologram`, `desaturate` above 0), or
+  whose effect the engine cannot know (`custom`), gives its pixels no SSR.
 - **`postfx`** — a self-contained **fullscreen-triangle** fragment program over the
   **tonemapped** scene color (`vs_fullscreen` + `fs_main`), the most self-contained
   pass; each block grades the sampled color, and sampling blocks may also tap
@@ -172,7 +174,8 @@ assembles byte-identical WGSL.
 
 ### Shader inputs
 
-What a block's helper can read (#398). Surface blocks get the forward contract:
+What a block's helper can read (#398), a `custom` block's code included. Surface blocks get
+the forward contract:
 
 - `in` — the interpolated `VertexOutput`: `world_position`, `world_normal`,
   `tex_coords`.
@@ -198,7 +201,10 @@ What a block's helper can read (#398). Surface blocks get the forward contract:
   `s_mask`: whatever texture the material names under `shader_textures.mask`,
   **white** when it names none or the file is missing. Only blocks that list
   `mask` in their `textures` read it, and a module declares it only when one of
-  its blocks does.
+  its blocks does. A `custom` block asks for it by naming `t_mask` or `s_mask`.
+- **`scene_behind(offset)`** — in a `custom` block only: the opaque scene's colour behind
+  this pixel, `offset` away in screen uv (see
+  [*Your own WGSL*](#your-own-wgsl-the-custom-block)).
 
 Postfx blocks see the sampled color `c`, the fragment `uv` (moved by a uv-stage
 block such as `barrel`, so a scanline curves with the glass), the fragment's pixel
@@ -276,6 +282,7 @@ into the lit color; postfx blocks grade the sampled scene color.
   multiply the **lit colour**, highlights and reflections included; to change a
   surface's albedo, roughness or normal before lighting, use the material's
   detail layer (`Material.SetDetailMap`, #1997).
+  `custom {your own params}` runs a function you write: *Your own WGSL* below.
   Params marked `*` are **runtime**: see below.
   Every surface variant is also fogged by the **scene fog** (`Graphics.SetFog*`,
   #437), applied after the blocks; `height_fog` is a per-material *look* layered
@@ -312,6 +319,63 @@ into the lit color; postfx blocks grade the sampled scene color.
   block (#397). Nor are `vignette`, `film_grain` and `chromatic_aberration`: they
   are the volume's **lens effects** now (`Graphics.SetVignette*`,
   `SetFilmGrain*`, `SetChromaticAberration*`; `Graphics.md`, #1439).
+
+### Your own WGSL: the `custom` block
+
+Unity Shader Graph's *Custom Function* node, in its String mode. The recipe holds the code, so
+a re-bake needs nothing else. `surface` only; `postfx` and `ui` have no such block.
+
+```lua no-run
+Shader.Bake({ pass = "surface", name = "heat_haze", blocks = { { id = "custom",
+  params = { tint = { 1.0, 0.9, 0.8 }, bend = 0.02 },
+  code = [[
+fn wave(p: vec2<f32>) -> vec2<f32> {
+    return sin(p.yx * 40.0 + camera.time * 6.0);
+}
+
+fn custom(c: vec4<f32>, in: VertexOutput, tint: vec3<f32>, bend: f32) -> vec4<f32> {
+    return vec4<f32>(scene_behind(wave(in.tex_coords) * bend) * tint, 1.0);
+}
+]] } } })
+Material.DefineAsset("haze", { shader = "heat_haze", render_mode = "Transparent" })
+Material.SetAssetShaderParam("haze", "custom.bend", 0.05)
+```
+
+- **The function** is `fn custom(c: vec4<f32>, in: VertexOutput, <params>) -> vec4<f32>`. `c.rgb`
+  is the lit colour so far, not multiplied by its opacity, and `c.a` that opacity (with
+  `preserve_specular`, what the reflection adds to it included). What it returns takes their
+  place: a `Transparent` surface blends the returned colour over what is behind by the returned
+  alpha, held to 0 to 1 (`"Additive"` adds the colour times the alpha, `"Multiply"` ignores the
+  alpha), and an opaque or cutout one ignores the alpha. Fog comes after it. It sits in the
+  chain where the recipe puts it, before or after any other block.
+- **Helpers**, structs, constants and `var<private>`s of its own go beside it, under any name but
+  `scene_behind`. Two `custom` blocks in one recipe share no name.
+- **Params** are the recipe's: each name maps to its default, a number (`f32`) or an array of 2 to 4
+  (`vec2<f32>` to `vec4<f32>`). The function takes each one by its name, in any order. All are
+  runtime (below), as `custom.<name>`, or `custom.<index>.<name>` when the recipe has more than
+  one `custom`.
+- **It reads** what *Shader inputs* lists for a surface block, and `mapping::` helpers such as
+  `mapping::lookup(t_mask, s_mask, uv)`, the material maps' sampling. Lights, shadows and the
+  engine's other textures are refused by name. It writes only the colour: `discard` cuts the
+  pixel from the picture and not from the shadow or the depth (use `dissolve`).
+- **`scene_behind(offset: vec2<f32>) -> vec3<f32>`** is the colour of the opaque scene at this
+  pixel plus `offset`, in screen uv (1 is the whole screen, +y down), held at the screen's
+  edge. It is the opaque copy a refracting material reads ([`Material`](Material.md#transparent-surfaces)),
+  so other translucents are not in it, and a visible `Transparent` material whose shader
+  calls it has the copy made. **It is black on an opaque or cutout material** (the bake cannot
+  know which material will wear the shader, so this is no error) and in a light bake. It takes one of the 16
+  runtime param slots.
+- **An unlit surface runs it too** (the mesh of an entity with a `Light`), and no other block:
+  `c.rgb` is then the base colour.
+- **In a light bake** it runs as the other blocks do, seen head-on at time 0: once over the
+  surface's glow and once over its glow and albedo, so the surface casts what the function draws.
+- **Refused at the bake**, writing no file, each naming the block and the line of *your* code:
+  WGSL that does not compile, no `custom` of that shape, bindings, entry points or `override`s of
+  its own, a `#` directive, and any character that is not ASCII outside a comment. So is code past what compilers take
+  safely: 64 KiB of it, brackets nested 48 deep, 512 tokens with no `;`, `,` or brace between
+  them, 256 declarations, 64 `else if`s, or 8192 bytes of variables in a function.
+- **An endless loop is not caught.** The GPU runs it until the driver resets, which can take the
+  game or the desktop down: give every loop a fixed count.
 
 ### The `ui` pass
 
@@ -372,7 +436,8 @@ changes it for one entity (`Material.SetAssetShaderParam` for every entity shari
 the material) with no re-bake (see `Material.md`). Its recipe value is the default a
 material starts from. A bake also writes `<name>.params.json` beside the module,
 recording each runtime param's name and slot, so the engine resolves names without
-reading WGSL. One shader holds at most 16 runtime params; more is a bake error.
+reading WGSL. One shader holds at most 16 runtime params; more is a bake error (15 with
+a `custom` block that calls `scene_behind`).
 A **postfx** shader's runtime params live on the post-processing volume instead
 (#671): `Graphics.SetPostParam("damage_vignette.intensity", 0.7)` sets it for every
 effect the active volume runs that has it (see `Graphics.md`); the module reads them
