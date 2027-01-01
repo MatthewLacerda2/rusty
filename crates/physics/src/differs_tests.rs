@@ -9,7 +9,7 @@ use super::live::body_type;
 use super::material::{combine_rule, material_differs};
 use super::shape::build::{gravity_scale, EntityBodyState};
 use super::world::state_differs;
-use super::writes::Damping;
+use super::writes::{Damping, Frozen};
 use rusty_components::{CombineMode, PhysicsMaterial};
 
 fn snap(edit: impl FnOnce(&mut EntityBodyState)) -> EntityBodyState {
@@ -26,6 +26,7 @@ fn snap(edit: impl FnOnce(&mut EntityBodyState)) -> EntityBodyState {
             linear: 0.0,
             angular: 0.05,
         },
+        frozen: Frozen::default(),
     };
     edit(&mut s);
     s
@@ -48,18 +49,23 @@ fn differs(b: &RigidBody, s: &EntityBodyState) -> bool {
     state_differs(b, s, body_type(s), pose, gravity_scale(s.use_gravity), None)
 }
 
+fn kinematic(s: &mut EntityBodyState) {
+    s.kinematic = true;
+}
+
 #[test]
 fn each_body_field_alone_flips_state_differs() {
-    let kinematic = |s: &mut EntityBodyState| s.kinematic = true;
     for base in [snap(|_| {}), snap(kinematic)] {
         assert!(
             !differs(&holding(&base), &base),
             "a body holding its snapshot"
         );
     }
-    let dynamic: [fn(&mut EntityBodyState); 8] = [
+    let dynamic: [fn(&mut EntityBodyState); 10] = [
         |s| s.damping.linear = 1.0,
         |s| s.damping.angular = 0.0,
+        |s| s.frozen.position.y = true,
+        |s| s.frozen.rotation.z = true,
         |s| s.vel = Vec3::Z,
         |s| s.angular_velocity = Vec3::Z,
         |s| s.use_gravity = false,
@@ -71,6 +77,10 @@ fn each_body_field_alone_flips_state_differs() {
     for (n, edit) in dynamic.into_iter().enumerate() {
         assert!(differs(&held, &snap(edit)), "dynamic field {n}");
     }
+}
+
+#[test]
+fn each_pose_field_alone_flips_a_kinematic_body_s_state_differs() {
     let held = holding(&snap(kinematic));
     let moved: [fn(&mut EntityBodyState); 2] = [|s| s.pos = Vec3::ZERO, |s| s.rot = Quat::IDENTITY];
     for (n, edit) in moved.into_iter().enumerate() {
