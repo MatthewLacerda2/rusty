@@ -111,6 +111,8 @@ pub struct MaterialAsset {
     #[serde(default)]
     pub refraction_model: RefractionModel,
     #[serde(default)]
+    pub ray_traced_refraction: bool,
+    #[serde(default)]
     pub sorting_priority: i32,
     #[serde(default = "default_ior")]
     pub ior: f32,

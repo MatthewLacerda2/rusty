@@ -1,5 +1,8 @@
 //! The `Sphere` refraction model: what a glass ball shows of a wall and of the sky.
 
+mod beyond;
+mod traced;
+
 use glam::Vec3;
 
 use super::custom_gpu_tests::slab;
@@ -60,9 +63,13 @@ fn ball(look: MaterialAsset, wall: f32) -> Scene {
 }
 
 fn shot(r: &mut Renderer, scene: &Scene) -> Vec<u8> {
+    shot_from(r, scene, &camera())
+}
+
+fn shot_from(r: &mut Renderer, scene: &Scene, eye: &Camera) -> Vec<u8> {
     let mut view = RenderView::offscreen(&r.device, OFFSCREEN_FORMAT, RES, RES);
     let out = view.color_target_view().unwrap();
-    r.render(&mut view, scene, &camera(), &out, false);
+    r.render(&mut view, scene, eye, &out, false);
     let target = view.color_target().unwrap();
     readback::read_texture_rgba8(&r.device, &r.queue, target, RES, RES)
 }
@@ -73,11 +80,12 @@ fn camera() -> Camera {
 
 /// Where the ball's own surface shows `across` and `up` of its radius from its middle.
 fn at(px: &[u8], across: f32, up: f32) -> [i32; 3] {
+    let side = (px.len() / 4).isqrt() as u32;
     let p = Vec3::new(across, up, (1.0 - across * across - up * up).sqrt());
     let clip = camera().build_view_projection(1.0) * p.extend(1.0);
-    let texel = |ndc: f32| ((ndc * 0.5 + 0.5) * RES as f32) as u32;
+    let texel = |ndc: f32| ((ndc * 0.5 + 0.5) * side as f32) as u32;
     let (x, y) = (texel(clip.x / clip.w), texel(-clip.y / clip.w));
-    let i = ((y * RES + x) * 4) as usize;
+    let i = ((y * side + x) * 4) as usize;
     [0, 1, 2].map(|c| i32::from(px[i + c]))
 }
 

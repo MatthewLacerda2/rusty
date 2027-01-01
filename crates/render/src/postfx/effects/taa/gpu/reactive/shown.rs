@@ -73,6 +73,19 @@ fn gpu_a_pool_tracing_ssr_is_still_until_something_in_view_moves() {
     assert!(still(&mut r, &pool(), &unseen), "the march cannot see it");
 }
 
+/// A row of boxes in view beside the pane, one fewer each frame.
+fn vanishing(p: &mut Pane, i: u32) {
+    if i == 0 {
+        for n in 0..12 {
+            let id = create_entity(&mut p.scene, &format!("bit {n}"), Some(Primitive::Box));
+            let mut t = p.scene.world.transform_mut(id).unwrap();
+            (t.position, t.scale) = (ASIDE + 0.2 * n as f32 * Vec3::Y, Vec3::splat(0.1));
+        }
+    }
+    let bit = p.scene.find_entity_by_name(&format!("bit {i}")).unwrap();
+    p.scene.world.set_active(bit, false);
+}
+
 #[test]
 fn gpu_a_pool_tracing_ssr_is_not_still_while_what_it_shows_vanishes() {
     let Some(mut r) = super::super::fixture::renderer() else {
@@ -80,17 +93,22 @@ fn gpu_a_pool_tracing_ssr_is_not_still_while_what_it_shows_vanishes() {
     };
     let vanish = |p: &mut Pane, i: u32| {
         reflecting(p, i, SsrTracing::RayMarching, true);
-        if i == 0 {
-            for n in 0..12 {
-                let id = create_entity(&mut p.scene, &format!("bit {n}"), Some(Primitive::Box));
-                let mut t = p.scene.world.transform_mut(id).unwrap();
-                (t.position, t.scale) = (ASIDE + 0.2 * n as f32 * Vec3::Y, Vec3::splat(0.1));
-            }
-        }
-        let bit = p.scene.find_entity_by_name(&format!("bit {i}")).unwrap();
-        p.scene.world.set_active(bit, false);
+        vanishing(p, i);
     };
     assert!(!still(&mut r, &pool(), &vanish));
+}
+
+#[test]
+fn gpu_a_ball_is_not_still_while_what_it_may_show_vanishes() {
+    let Some(mut r) = super::super::fixture::renderer() else {
+        return;
+    };
+    let ball = MaterialAsset {
+        refraction_model: RefractionModel::Sphere,
+        ..scope()
+    };
+    assert!(!still(&mut r, &ball, &vanishing));
+    assert!(still(&mut r, &glass(), &vanishing), "it refracts nothing");
 }
 
 #[test]
@@ -106,6 +124,23 @@ fn gpu_a_pool_under_mixed_is_not_still_while_something_out_of_view_moves() {
     };
     assert!(still(&mut r, &pool(), &unseen(0.0)), "nothing moved");
     assert!(!still(&mut r, &pool(), &unseen(0.05)), "a ray may hit it");
+}
+
+#[test]
+fn gpu_a_ball_tracing_its_rays_is_not_still_while_something_out_of_view_moves() {
+    let Some(mut r) = super::super::fixture::renderer() else {
+        return;
+    };
+    let ball = |ray_traced_refraction: bool| MaterialAsset {
+        refraction_model: RefractionModel::Sphere,
+        ray_traced_refraction,
+        ..scope()
+    };
+    let unseen = |p: &mut Pane, i: u32| put(p, OUT_OF_VIEW + 0.05 * i as f32 * Vec3::Y);
+    assert!(!still(&mut r, &ball(true), &unseen), "a ray may hit it");
+    assert!(still(&mut r, &ball(false), &unseen), "the march cannot");
+    let rest = |p: &mut Pane, _: u32| put(p, OUT_OF_VIEW);
+    assert!(still(&mut r, &ball(true), &rest), "nothing moved");
 }
 
 /// The pane on a viewmodel camera of its own, which the world's camera does not draw.

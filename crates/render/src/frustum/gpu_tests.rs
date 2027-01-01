@@ -10,7 +10,7 @@ use rusty_scene::{Camera, Scene};
 const W: u32 = 64;
 const H: u32 = 64;
 
-fn skinned_sphere(pose: Vec3) -> MeshComponent {
+pub(crate) fn skinned_sphere(pose: Vec3) -> MeshComponent {
     let (vertices, indices) = generate_sphere(1.0, 12, 16);
     let skin = SkinData {
         inverse_bind: vec![Mat4::IDENTITY],

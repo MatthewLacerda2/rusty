@@ -129,8 +129,8 @@ impl SsrPasses {
         }
     }
 
-    pub(crate) fn lazy_pipelines(&self) -> [&LazyPipeline; 13] {
-        let [ray, cached, merge, transparent, cached_transparent, bound] =
+    pub(crate) fn lazy_pipelines(&self) -> [&LazyPipeline; 15] {
+        let [ray, cached, merge, transparent, cached_transparent, bent, cached_bent, bound] =
             self.rays.lazy_pipelines();
         let pyramid = self.pyramid.lazy_pipeline();
         let [trace, blocks, gather, mirrors] = self.march.lazy_pipelines();
@@ -147,6 +147,8 @@ impl SsrPasses {
             merge,
             transparent,
             cached_transparent,
+            bent,
+            cached_bent,
             bound,
         ]
     }

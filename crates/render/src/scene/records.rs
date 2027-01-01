@@ -7,6 +7,7 @@ use crate::draw::batch::RecordTraits;
 use crate::draw::uniforms::material_data;
 use crate::passes::shadows::Cutout;
 use crate::MaterialData;
+use crate::Renderer;
 use rusty_components::MaterialAsset;
 use rusty_scene::revision::Revision;
 use rusty_scene::SceneId;
@@ -204,6 +205,7 @@ fn record_free(m: &MaterialAsset) -> MaterialAsset {
         preserve_specular: d.preserve_specular,
         receive_shadows: d.receive_shadows,
         refraction_model: d.refraction_model,
+        ray_traced_refraction: d.ray_traced_refraction,
         ior: d.ior,
         specular: d.specular,
         specular_color: d.specular_color,
@@ -218,6 +220,34 @@ fn record_free(m: &MaterialAsset) -> MaterialAsset {
         receive_decals: d.receive_decals,
         shader_params: d.shader_params,
         ..m.clone()
+    }
+}
+
+impl super::Retained {
+    /// Each kept scene's library materials whose normal map is `map`.
+    fn wearing_normal(&self, map: &str) -> Vec<(SceneId, String, rusty_components::MaterialAsset)> {
+        let scenes = self.scenes.iter();
+        let libraries = scenes.filter_map(|(id, rs)| Some((*id, rs.inputs.as_ref()?.library())));
+        let worn = libraries.flat_map(|(id, library)| {
+            let wears = |m: &rusty_components::MaterialAsset| {
+                m.normal_map.as_ref().is_some_and(|n| n.as_str() == map)
+            };
+            let named = library.iter().filter(move |(_, m)| wears(m));
+            named.map(move |(name, m)| (id, name.clone(), m.clone()))
+        });
+        worn.collect()
+    }
+}
+
+impl Renderer {
+    /// A normal map's re-made upload moves its variance table: its records follow.
+    pub(crate) fn rewrite_records_wearing(&mut self, map: &str) {
+        for (id, name, asset) in self.retained.wearing_normal(map) {
+            for (variant, slot) in self.retained.records.variants_of(id, &name) {
+                let record = self.variant_record(variant, Some(&asset));
+                self.retained.records.write(slot, record);
+            }
+        }
     }
 }
 
