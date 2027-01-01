@@ -22,7 +22,7 @@ class Placed(unittest.TestCase):
 
     def test_the_tooling_runs_them(self):
         for path in (".github/scripts/coder.py", ".githooks/pre-push", "Makefile", "tools/lint/src/main.rs", "docs/linting.md",
-                     ".claude/skills/x/SKILL.md", ".github/workflows/board.yml"):
+                     ".claude/skills/x/SKILL.md", ".github/workflows/lint.yml"):
             self.assertEqual(self.why("crates/a/src/z.rs", path), path)
 
     def test_a_file_or_a_folder_a_test_says_it_reads_runs_them(self):

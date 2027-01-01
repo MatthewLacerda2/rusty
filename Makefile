@@ -442,7 +442,7 @@ blockers: ## Diff body "Blocked by #N" against GitHub, both ways: ARGS='--fix [N
 # with no branch or PR, open issues with no type label, and open bugs with no
 # `Kind:` line or one their sub-issue parent contradicts (#1173), and `human` issues
 # whose body's first line is not `Human: <reason>` (#2666, #2702). A signal: it exits 1 on
-# findings (board.yml runs it on GitHub on request, into the run summary).
+# findings.
 .PHONY: board
 board: ## Stray branches, stale assignments, unlabelled issues, bugs with no Kind, humans without a first-line reason, label descriptions that differ from CLAUDE.md. ARGS="--hours 48" sets the age
 	@python3 .github/scripts/board.py $(ARGS)
