@@ -179,7 +179,8 @@ first* up to *Look especially for*:
 This PR was reviewed at <verdict sha> and the answer was no, for these blockers,
 pasted from the record: <the blockers, whole>. Read only what came after: `git
 diff <verdict sha>..<head> -- . ':!*.lock'` (a merge of `main` in it is not this
-PR's: read `git log --no-merges <verdict sha>..<head>` for its own commits).
+PR's: read `git log --remerge-diff <verdict sha>..<head> --not origin/main` for its own
+commits and what a merge changed by hand).
 Ask only: does each blocker above stand fixed, and did these commits make a new
 problem? Do not judge the rest of the job again: what the first read passed or
 listed is not raised again, an improvement left undone is never a reason for a
@@ -297,7 +298,7 @@ code first, then:
    record ends with one line of its own, `Verdict: queue on <sha>` (yes, the
    head reviewed), `Verdict: round on <sha>` (no, sent back) or `Verdict: hold on <sha>` (a decision for the user), and a
    `queue` takes the PR with no label while its head is that sha or only merges
-   followed it (`ci-merge`, *The merge, one tested tree at a time*). The
+   followed it, none carrying a change of its own (`ci-merge`, *The merge, one tested tree at a time*). The
    outcomes of a later round are a new comment headed `Independent review`
    with its own verdict line; the newest wins. **Three reviews at most**: post the record
    with `make shepherd PR=<n> ARGS='--record <file> --verdict <word> --reviewed <sha> --post'`,

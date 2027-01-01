@@ -2974,6 +2974,7 @@ dependencies = [
  "rusty-test-support",
  "rusty-time",
  "rusty-ui",
+ "rusty-uidraw",
  "rusty-zimmer",
  "serde",
  "serde_json",
@@ -3311,7 +3312,6 @@ dependencies = [
  "rusty-components",
  "rusty-core",
  "rusty-ecs",
- "rusty-font",
  "rusty-gpu",
  "rusty-lighting",
  "rusty-physics",
@@ -3320,6 +3320,7 @@ dependencies = [
  "rusty-snyder",
  "rusty-test-support",
  "rusty-ui",
+ "rusty-uidraw",
  "wgpu",
 ]
 
@@ -3460,6 +3461,28 @@ dependencies = [
  "rusty-snyder",
  "rusty-test-support",
  "rusty-time",
+]
+
+[[package]]
+name = "rusty-uidraw"
+version = "0.1.0"
+dependencies = [
+ "bytemuck",
+ "glam 0.33.12",
+ "image",
+ "log",
+ "pollster",
+ "rusty-asset",
+ "rusty-components",
+ "rusty-core",
+ "rusty-ecs",
+ "rusty-font",
+ "rusty-gpu",
+ "rusty-scene",
+ "rusty-shadergen",
+ "rusty-test-support",
+ "rusty-ui",
+ "wgpu",
 ]
 
 [[package]]

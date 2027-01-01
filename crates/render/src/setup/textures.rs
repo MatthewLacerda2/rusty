@@ -23,7 +23,7 @@ pub(crate) fn create_textures(
     writes: Writes,
     registry: &mut ShaderRegistry,
 ) -> Textures {
-    let texture_layout = bind_layouts::create_texture_layout(device);
+    let texture_layout = crate::gpu::layout_entries::create_texture_layout(device);
     let material_layout = bind_layouts::create_material_layout(device);
     let mip_generator = MipGenerator::new(device, registry);
     let gpu = (device, writes, &mip_generator);

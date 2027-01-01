@@ -4,7 +4,7 @@ use crate::code::bare_lines;
 use crate::modules::module_path;
 
 pub const RULE: &str = "gpu-ops";
-const SCOPES: [&str; 2] = ["src/gpu/", "src/render/"];
+const SCOPES: [&str; 3] = ["src/gpu/", "src/render/", "src/uidraw/"];
 const HOMES: [&str; 2] = ["src/gpu/ops.rs", CACHE_HOME];
 const CACHE_HOME: &str = "src/gpu/pipelines/cache/mod.rs";
 

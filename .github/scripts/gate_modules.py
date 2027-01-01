@@ -13,6 +13,10 @@ of its folders used to run them all. The unit is the **module folder**:
   dependent runs because it names what changed, not because it depends on it. A test helper
   that names it holds no test, so the tests that use the helper run (`of_namer`).
 
+- **the tests a module left behind** (`tied`): when another crate names it again as its own
+  (`pub use rusty_gpu::textures::*` in `rusty-render`'s `gpu/textures/`), those of that folder,
+  as if the file still sat there. The files of its own crate that name it bring theirs.
+
 **A small crate runs whole** (all but `NARROWED`): its tests take seconds, and it is flat enough
 that its files lean on each other. What names the change in other crates still runs by name.
 
@@ -55,7 +59,7 @@ NARROWED = ("rusty", "rusty-dev", "rusty-render")
 #: What says a file builds a pipeline, and the test that counts them all: a pass added to one
 #: folder turned it red twice (#1847, #2228), and it names no pass.
 BUILDS = re.compile(r"\bcreate_\w*pipeline\w*\b|\bLazyPipeline\b")
-BUILDERS = ("rusty-gpu", "rusty-render")
+BUILDERS = ("rusty-gpu", "rusty-render", "rusty-uidraw")
 COUNTED = next(row for row in SMOKE if row[1].endswith("::lazy_tests"))[:2]
 #: What says a file defines a stored shape, and the test that reads every kept scene.
 STORES = re.compile(r"\b(?:Des|S)erialize\b")
@@ -66,6 +70,7 @@ BUDGETS = [(re.compile(said), under, next(row for row in SMOKE if row[1] == f"gp
     (r"\bcount_tick_work\b", "crates/", "tick"),
     (r"\bCounted(?:Encoder|Queue)\b", "crates/render/src/postfx/effects/surface_cache/", "rays"),
     (r"\bCounted(?:Encoder|Queue)\b", "crates/gpu/src/", "scene"),
+    (r"\bCounted(?:Encoder|Queue)\b", "crates/uidraw/src/", "scene"),
     (r"\bCounted(?:Encoder|Queue)\b", "crates/render/src/", "scene"))]
 # The test modules a file declares, inline or in a file of their own.
 TEST_MODULES = re.compile(r"#\[cfg\((?:all\(\s*)?test\b[^\]]*\]\s*(?:#\[[^\]]*\]\s*)*(?:pub(?:\([^)]*\))?\s+)?mod\s+(\w+)\s*([{;])")
@@ -140,6 +145,12 @@ def above(path: str, names: gate_names.Names) -> list[Reader]:
     return []
 
 
+def tied(path: str, names: gate_names.Names) -> list[Reader]:
+    """The tests `path`'s module left in a crate above its own: they draw through that crate,
+    and name nothing of the file."""
+    return [r for folder in names.folders(path) for r in unit(f"{folder}mod.rs", names)]
+
+
 def of_namer(file: str, names: gate_names.Names) -> list[Reader] | None:
     """The tests a file that names the change stands for: its own, or a test helper's users';
     `None`, a helper too widely used to follow."""
@@ -187,6 +198,9 @@ def select(path: str, names: gate_names.Names) -> Picked:
             silent += [file] if not tests and file.rsplit("/", 1)[0] != folder else []
             out += tests or []
             wide += [file] if tests is None else []
+        else:
+            out += tied(file, names)
+    out += tied(path, names)
     why = f"{path}: everything goes through {', '.join(wide[:3])}" if wide else None
     if not (out or small or wide):
         why = f"{path}: no test names it"
