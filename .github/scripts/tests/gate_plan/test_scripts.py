@@ -47,7 +47,7 @@ class Today(unittest.TestCase):
     def test_an_engine_change_plans_no_scripts_and_each_thing_they_read_does(self):
         self.assertNotIn("scripts", self.names("crates/physics/src/shape/build.rs", "docs/api/Physics.md"))
         for path in (".github/scripts/coder.py", ".claude/hooks/ready-gate.sh", "engine/icon/rusty-16.png",
-                     "crates/core/src/storage.rs", "coverage-baseline.txt"):
+                     "crates/core/src/storage.rs"):
             with self.subTest(path=path):
                 self.assertIn("scripts", gate_plan.Plan(scripts=plan(path).scripts) and self.names(path))
         self.assertIn("scripts", self.names("Makefile"))

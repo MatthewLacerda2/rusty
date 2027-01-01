@@ -57,8 +57,7 @@ from __future__ import annotations
 # is one the gate's `needs:` collapses, `changes` aside — `changes` succeeds on
 # a draft too, so it proves nothing ran. Matrix jobs report as
 # `build-test (dev, 1/2)`; [`base`] strips the suffix. Anything else
-# on the commit — `main-health` (a `workflow_run` on `main`, never a PR check),
-# the coverage signal — is not asked about, and counting it would be the same mistake in a new costume.
+# on the commit — `main-health` (a `workflow_run` on `main`, never a PR check) — is not asked about, and counting it would be the same mistake in a new costume.
 WORKFLOWS: dict[str, tuple[str, tuple[str, ...]]] = {
     "ci": ("ci-gate", ("build-test", "blender", "deny", "fuzz-check", "fix-proof")),
     "lint": ("lint-gate", ("lint",)),

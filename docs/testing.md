@@ -679,7 +679,7 @@ when the two differ, `test_gate_mirror.py`). The adapter canary still runs in th
 default entry (step *Canaries*), so a runner that lost lavapipe fails there too.
 
 **CI requires an adapter.** Every workflow job that runs the suite (nextest,
-`cargo test` other than `--doc`, `llvm-cov`) sets `RUSTY_REQUIRE_GPU=1`, and
+`cargo test` other than `--doc`) sets `RUSTY_REQUIRE_GPU=1`, and
 `make scripts` fails a job that does not (#978). The variable turns one
 canary test (`render::test_gpu::tests::gpu_adapter_present_when_required`) from a skip into
 a failure when no adapter is found — so a runner image that loses its driver goes red
@@ -723,8 +723,8 @@ run on an image that ref (or `main`, whose cache every ref reads) has already se
 
 **Runner image.** Every job runs on a pinned image, never `-latest` (#930): lavapipe
 comes from the image's apt archive, so a moving image changes the driver under the GPU
-tests with nothing in any diff. Every Ubuntu job (the gates, and the coverage
-and `main`-health runs) names the image `ci.yml`'s `build-test` names, the one it is
+tests with nothing in any diff. Every Ubuntu job (the gates and the
+`main`-health runs) names the image `ci.yml`'s `build-test` names, the one it is
 defined by, so a signal tests on the driver the gate proves; a cache key that names an
 image names that one too, so no `target/` built on another image's glibc restores. A
 `runs-on` the check cannot read fails rather than passes (`make scripts`,
@@ -2465,46 +2465,6 @@ on the rows it wrote.
 ## Example (unit, in-module)
 See `tools/lint/src/size/` — `mod.rs` mounts a `#[cfg(test)] mod tests` (`tests.rs`)
 testing the size-cap selection and path normalization.
-
-## Coverage
-Coverage is measured with [`cargo-llvm-cov`](https://github.com/taiki-e/cargo-llvm-cov),
-accumulated over **both feature sets** (default + `dev`) so it matches what CI
-actually runs. It is an **informational signal, never a merge blocker** (CLAUDE.md's
-gates-vs-signals rule), surfaced where the agent acts on it.
-
-Targets are deliberately differentiated:
-
-- **A per-module floor on the core sim modules** (`app`, `physics`, `navigation`;
-  a deliberate subset of the layer table's sim rows) — pure logic, no GPU, the part that must be right and where
-  property testing is aimed — **and on `script`**, the Lua runtime and its
-  `api` surface (#350), which every game script drives: the doc drift gate proves a binding *exists*, only a
-  behavioral test proves it *works* (`tests/<namespace>_api.rs`, one file per
-  namespace). The floors live in `coverage-baseline.txt` at the repo root (one
-  `module floor` line each) and **ratchet**: raise them as coverage improves,
-  never lower them silently.
-- **No floor on the platform layer** (the layer table's non-sim rows) — headless
-  coverage there is low-value.
-
-It runs **on request** (`coverage.yml`, a `workflow_dispatch`), never on
-a pull request and not after every merge (#750): one job re-measures each floored
-module and ratchets it against `coverage-baseline.txt`, landing as a job-summary
-table that flags any module below its floor. A drop never fails the run; a red
-run means the instrument broke, and `main-health` files it on `main`. To measure a branch
-(or `main`), dispatch it there: `gh workflow run coverage.yml --ref <branch>`.
-
-Why only then: the ratchet moves slowly, and a batch merging ~40 pull requests a day
-paid for ~40 tables nobody read in between. The per-PR diff-cover comment went
-with the per-PR job; the honest question "did my new code get tested?" is
-answered locally, below.
-
-It measures under nextest (`cargo llvm-cov nextest`, #484), so the `gpu`
-group caps them like `build-test`. Checked when it was adopted: on the default
-feature set it produced the same totals as `cargo llvm-cov` to the line
-(70.48% regions / 70.97% lines), from ~850 small per-process profiles (~280 MB).
-
-Run it locally: `cargo llvm-cov nextest --summary-only` (add `--features dev` for the
-dev-only surface); for the lines a branch changed, `cargo llvm-cov report --cobertura
---output-path cov.xml` then `diff-cover cov.xml --compare-branch origin/main`.
 
 ## Fuzzing (local-first)
 Two parsers eat untrusted input, so each gets a

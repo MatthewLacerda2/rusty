@@ -180,8 +180,8 @@ manifest, the row, then the compiler names every path left to fix.
 `tools/lint` (`tools/lint/src/modules.rs`) and the scripts (`.github/scripts/modules.py`)
 read a crate's file at its **module path**, `src/<m>/…` (`lib.rs` read as
 `mod.rs`): the one spelling the rules' scopes, the layer table's sim and platform
-sets, the determinism gate, `make review-level`'s table, the `stored-format`
-markers and coverage isolation share. Write a scope
+sets, the determinism gate, `make review-level`'s table and the `stored-format`
+markers share. Write a scope
 there as a module path; a finding still names the real `crates/<m>/src/…` path.
 **A string path in code does not** go through it: it names the file where it lies.
 Keep the two mirrors in step.

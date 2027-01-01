@@ -43,7 +43,7 @@ not authoring tooling that calls an external service.
 
 **Three skills carry the working protocols**: `issue-batch` (issues from board to
 merged: coders, worktrees, briefs, filing a bug), `ci-merge` (the gates, CI, the merge
-queue and trains, the coverage signal) and `independent-review` (an
+queue and trains) and `independent-review` (an
 unbiased read of a PR before it queues). This file holds the rules, the skills the
 steps: invoke them, name them in a brief; where they disagree, this file wins.
 
@@ -126,7 +126,7 @@ steps: invoke them, name them in a brief; where they disagree, this file wins.
   or a doc**, which cloud coders read. **What the repository keeps is in English**, whatever the chat's.
 - **Gates vs. signals — block on correctness, inform on quality.** A check proving
   **correctness** (build, test, clippy, the determinism guard, the size gate) is a
-  **hard gate**, green-to-merge. One *auditing quality* (coverage) is an
+  **hard gate**, green-to-merge. One *auditing quality* is an
   **informational signal**, run **only on request**; **nothing runs on a schedule** (`main`'s full run, `make full-run`, ends a batch). It never runs on a pull
   request or **blocks a merge**, and is **surfaced where the agent acts on it** (terminal, job summary); no hard gate where a signal does.
 

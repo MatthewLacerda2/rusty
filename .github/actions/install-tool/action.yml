@@ -42,8 +42,7 @@ runs:
       run: |
         set -euo pipefail
         # PINNED: one line per tool, `name version`.
-        PINNED="cargo-llvm-cov 0.9.1
-        cargo-nextest 0.9.151"
+        PINNED="cargo-nextest 0.9.151"
         specs=() names=()
         IFS=',' read -ra wanted <<< "$TOOLS"
         for tool in "${wanted[@]}"; do

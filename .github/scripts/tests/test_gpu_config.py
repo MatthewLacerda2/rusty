@@ -37,7 +37,7 @@ BUDGET = REPO / "crates" / "render" / "src" / "setup" / "budget.rs"
 
 #: A command that runs the engine's tests. `cargo test --doc` renders nothing, and
 #: `tools/lint` is its own crate with no renderer.
-SUITE = re.compile(r"cargo (nextest run|llvm-cov|test)\b")
+SUITE = re.compile(r"cargo (nextest run|test)\b")
 NOT_SUITE = re.compile(r"--doc\b|tools/lint/")
 
 
@@ -119,9 +119,9 @@ class RequireGpu(unittest.TestCase):
                 self.assertEqual(unguarded(path.read_text()), [])
 
     def test_flags_a_suite_job_without_it(self):
-        bare = "on: push\njobs:\n  cov:\n    steps:\n      - run: cargo llvm-cov nextest --no-report\n"
-        self.assertEqual(unguarded(bare), ["cov"])
-        self.assertEqual(unguarded(bare.replace("llvm-cov nextest", "test --locked")), ["cov"])
+        bare = "on: push\njobs:\n  t:\n    steps:\n      - run: cargo nextest run --locked\n"
+        self.assertEqual(unguarded(bare), ["t"])
+        self.assertEqual(unguarded(bare.replace("nextest run", "test")), ["t"])
 
     def test_passes_a_guarded_job_and_jobs_that_render_nothing(self):
         guarded = ('on: push\njobs:\n  t:\n    env:\n      RUSTY_REQUIRE_GPU: "1"\n'

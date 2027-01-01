@@ -1,6 +1,6 @@
 ---
 name: ci-merge
-description: Take a finished branch through to merged — the gates, CI, verifying a run happened on the head commit, updating a branch from `main` and its conflicts, and reading the coverage signal. Use when a branch is ready, when a pull request has gone red, or when merging anything into `main`.
+description: Take a finished branch through to merged — the gates, CI, verifying a run happened on the head commit, and updating a branch from `main` and its conflicts. Use when a branch is ready, when a pull request has gone red, or when merging anything into `main`.
 ---
 
 # Getting a branch merged
@@ -201,8 +201,8 @@ linker killed): the rest are named *not taken*. Run it from a worktree under
 `.claude/worktrees/`, never the tmpfs scratchpad; it refuses a target dir on tmpfs.
 
 **What it leaves to you.** Its local check only refuses a push, never grants a
-merge (`make gates` before readying is the author's job); it never reads the
-coverage signal; it removes no worktree and deletes no branch. The
+merge (`make gates` before readying is the author's job); it never reads a
+signal; it removes no worktree and deletes no branch. The
 summary lists the merged ones: `make reclaim` removes each worktree (several GB
 of `target/`) and branch, and keeps one something is still using.
 
@@ -327,7 +327,7 @@ What `make mergeable` asks:
 - **A Markdown-only change to a `CODE_DOCS` file** needs `build-test`'s dev test
   step to have really run, and passed in each `dev` shard that ran it.
 
-It ignores what is not a gate: `main-health` and coverage,
+It ignores what is not a gate: `main-health`,
 and jobs outside a gate's `needs:` (a `ci` run counts as settled once `ci-gate`
 concluded). Its tests run in `make scripts`. A `lint` run that skipped those tests is refused
 for another diff, or one that changes the tooling.
@@ -384,8 +384,7 @@ this branch moves>` (never a blanket `cargo update`), then `cargo check --locked
 --all-targets` and `make deny` before pushing. Under `--no-check` such an update
 goes back to a coder, never a quick orchestrator fix.
 
-After an update, re-check any claim **about the base** the branch measured (the Gates line, a
-coverage number, a byte-identical proof): a measurement against an older `main`
+After an update, re-check any claim **about the base** the branch measured (the Gates line, a byte-identical proof): a measurement against an older `main`
 is stale. The queue dates the Gates line on each update it pushes (`updated by the queue to main at
 <main>; local gates not re-run; CI judged <head>`). A performance PR's **measured row**, owed before
 it queues, is `make bench-ab PR=<n> PROJECT=<dir>`'s table (`docs/testing.md`, *A pull request's measured rows*; `BUILD=1` compiles its two trees ahead); CPU-only work's is the container's own table (`issue-batch`, *Where a branch runs*).
@@ -404,30 +403,14 @@ Each backed by a gate that otherwise fails at merge time:
 - **An inspector card routes through `edit::authoring`**: `--parity` fails on a
   direct field write.
 
-A new crate owes the coverage ratchet nothing:
-`.github/scripts/coverage-ignore.py` derives its lists from `crates/` and
-`coverage-baseline.txt`. A new *floor* is one line in the baseline.
-
 There is no format or bake version to bump. The only version stamps are the
 import cache's (a converter's `version`, held by `asset::convert::fingerprint`,
 and `asset::texture_import::ENCODER_VERSION`), bumped when output changes. Replay
 is guarded by the determinism gate instead.
 
-## The signals
+## What CI does not prove
 
-Coverage is a **signal, never a gate**: it fails no build, holds no merge and never
-runs on a pull request or a schedule. On request, `gh workflow run coverage.yml --ref
-<branch>` (or `main`) puts a ratchet table in the run's summary.
-
-### The coverage floors
-
-`coverage-baseline.txt` holds line floors for `app`, `physics`, `navigation`
-and the two halves of the `script` crate, `script/scripting` and `script/api`,
-each floored on its own. It is a **ratchet, not a gate**: `coverage.yml` runs
-on request and flags a drop without failing. Raise a floor as coverage improves;
-lowering one needs an inline `# reason:` (`make scripts` fails otherwise).
-
-The platform layer (`shell`, `render`, `dev`) is unfloored. CI runs on Linux only,
+CI runs on Linux only,
 and its GPU tests run on lavapipe with `RUSTY_REQUIRE_GPU=1`, so a green run means
 they rendered. Lavapipe is a software adapter, so CI proves no real-GPU behaviour:
 that check is `make test-gpu` on the operator's desktop, which the orchestrator runs

@@ -15,7 +15,7 @@ set -euo pipefail
 
 # Kept equal to main-health.yml's `workflow_run.workflows` (`watch_faults` in
 # `tests/health/test_watched.py`).
-WATCHED='ci lint coverage'
+WATCHED='ci lint'
 LABEL=bug
 
 run=$(gh api "repos/$REPO/actions/runs/$RUN_ID")
@@ -24,7 +24,7 @@ wf=$(field name); event=$(field event); branch=$(field head_branch)
 sha=$(field head_sha); url=$(field html_url); run_concl=$(field conclusion)
 
 # The full run (`make full-run`) is a `workflow_dispatch` on `main`, and so is a
-# hand run of a signal; a hand proof run, dispatched on its branch, fails the
+# hand run of either; a hand proof run, dispatched on its branch, fails the
 # branch test. A dry run evaluates a dispatched run off `main` as well, so a
 # branch that changes this script can replay its own runs (nothing is written).
 if [[ $branch != main && $event == workflow_dispatch && ${DRY_RUN:-} == true ]]; then
@@ -55,9 +55,7 @@ for ((attempt = 1; attempt < ${JOBS_RETRY_ATTEMPTS:-12}; attempt++)); do
   job_lines=$(read_jobs) || job_lines=$prev
 done
 
-# Every non-success job files. The `coverage` signal never fails on a
-# finding — it flags a floor drop without exiting non-zero — so its failure is
-# always infrastructural.
+# Every non-success job files.
 failed=()
 while IFS=$'\t' read -r name concl; do
   [[ -z $name ]] && continue
@@ -120,9 +118,7 @@ if [[ $state == red && -z $issue ]]; then
     echo ''
     details
     echo ''
-    echo 'The coverage signal files here only when it fails to *run* — a crash, a'
-    echo 'timeout. Its findings (a coverage drop) stay in its own report. Later red runs comment'
-    echo 'here when the set of failing jobs changes. A green run leaves a note but does not close'
+    echo 'Later red runs comment here when the set of failing jobs changes. A green run leaves a note but does not close'
     echo 'this: green can be vacuous (a docs-only merge skips the build steps, and so does a push'
     echo 'whose tree its PR run already built, #1784), so close it from the PR that fixes it.'
     echo ''

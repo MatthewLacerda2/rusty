@@ -4,9 +4,7 @@ name: main-health
 # email. The logic — which failures count, the dedupe marker, when to comment —
 # lives in .github/scripts/main-health.sh.
 #
-# Watched: `ci` and `lint`, the two workflows whose gates guard `main`; and the
-# `coverage` signal (#750), which files only when it fails to *run*,
-# since a coverage drop never fails the run (it stays in its own report). Each is read
+# Watched: `ci` and `lint`, the two workflows whose gates guard `main`. Each is read
 # for its `push` runs and for a dispatch on `main` made with a person's login
 # (`make full-run`, a hand run), which fires `workflow_run`; one a workflow's
 # `GITHUB_TOKEN` dispatched fires none (#2778). There is no `docs` workflow: the rustdoc build is
@@ -23,7 +21,7 @@ name: main-health
 # cancelled run. An informational signal: it never fails this job.
 on:
   workflow_run:
-    workflows: [ci, lint, coverage]
+    workflows: [ci, lint]
     types: [completed]
     branches: [main]
   # Replay any past run to see what this would file. Dry-run by default, so a

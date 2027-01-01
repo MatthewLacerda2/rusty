@@ -69,7 +69,7 @@ class OneDeadline(unittest.TestCase):
 
 
 class WorkflowBumps(unittest.TestCase):
-    BUMP = (".github/workflows/ci.yml", ".github/workflows/coverage.yml")
+    BUMP = (".github/workflows/ci.yml", ".github/workflows/main-health.yml")
 
     def test_a_bot_editing_workflows_is_held_and_names_them(self):
         self.assertEqual(board.held(pr(1, bot=True, files=self.BUMP[::-1]), BOTS), list(self.BUMP))
