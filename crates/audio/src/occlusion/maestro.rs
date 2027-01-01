@@ -1,10 +1,15 @@
+use std::collections::BTreeMap;
+
 use glam::Vec3;
 
-use super::{cast, Occluder, OcclusionSettings, VoiceOcclusion};
+use super::routes::{Muffled, Routes, VoiceRoute, Walls};
+use super::{cast, effect, Occluder, OcclusionSettings, VoiceOcclusion};
 use crate::backend::{VoiceId, VoiceMix};
-use crate::maestro::AudioMaestro;
+use crate::maestro::{AudioMaestro, LiveVoice, OneShot};
 use crate::mix::resolve_voice;
+use crate::spatial::distance_rolloff;
 use rusty_components::AudioSourceComponent;
+use rusty_core::collections::Map;
 
 /// Whether `source` is occluded at all: spatialized and not opted out.
 pub fn eligible(source: &AudioSourceComponent) -> bool {
@@ -13,6 +18,48 @@ pub fn eligible(source: &AudioSourceComponent) -> bool {
 
 /// Voice, owning entity, position, and whether it is `eligible`.
 type Candidate = (VoiceId, Option<u32>, Vec3, bool);
+
+pub(crate) struct Started {
+    pub occluded: f32,
+    pub route: Option<VoiceRoute>,
+    pub mix: VoiceMix,
+}
+
+fn muffled(
+    source: &AudioSourceComponent,
+    entity: Option<u32>,
+    at: Vec3,
+    listener: Vec3,
+    occlusion: f32,
+) -> Muffled<'_> {
+    let rolloff = distance_rolloff(
+        at.distance(listener),
+        source.initial_distance,
+        source.final_distance,
+    );
+    Muffled {
+        at,
+        entity,
+        source,
+        through: rolloff * effect(occlusion).0,
+        occlusion,
+    }
+}
+
+type Heard<'a> = (VoiceId, Option<u32>, &'a AudioSourceComponent, Vec3);
+
+fn heard<'a>(
+    entities: &'a Map<u32, LiveVoice>,
+    shots: &'a BTreeMap<VoiceId, OneShot>,
+) -> impl Iterator<Item = Heard<'a>> {
+    let entities =
+        (entities.iter()).map(|(&id, live)| (live.voice, Some(id), &live.source, live.position));
+    entities.chain(
+        shots
+            .iter()
+            .map(|(&id, s)| (id, None, &s.source, s.position)),
+    )
+}
 
 impl AudioMaestro {
     pub fn set_occluder(&mut self, occluder: Occluder) {
@@ -54,22 +101,54 @@ impl AudioMaestro {
     }
 
     pub(crate) fn resolve_start(
-        &self,
+        &mut self,
         source: &AudioSourceComponent,
         entity: Option<u32>,
         volume: f32,
         at: Vec3,
-    ) -> (f32, VoiceMix) {
+    ) -> Started {
         let occluded = self.cast_voice(source, entity, at);
         let applied = occluded * self.occlusion.settings.strength;
-        let mix = resolve_voice(&self.env, source, volume, at, applied);
-        (occluded, mix)
+        let ear = self.occlusion.listener;
+        let voice = muffled(source, entity, at, ear, applied);
+        let routes = &mut self.occlusion.routes;
+        let route = routes.start(ear, &voice);
+        let listener = self.env.listener.position;
+        let around = route.as_ref();
+        let around = around.and_then(|r| routes.around_of(r, listener, &voice));
+        Started {
+            mix: resolve_voice(&self.env, source, volume, at, applied, around),
+            occluded,
+            route,
+        }
     }
 
-    pub(crate) fn track_occlusion(&mut self, voice: VoiceId, value: f32) {
-        self.occlusion
-            .voices
-            .insert(voice, VoiceOcclusion::at(value));
+    pub(crate) fn track_occlusion(&mut self, voice: VoiceId, started: Started) {
+        let at = VoiceOcclusion::at(started.occluded);
+        self.occlusion.voices.insert(voice, at);
+        self.occlusion.routes.track(voice, started.route);
+    }
+
+    pub fn set_walls(&mut self, walls: Walls) {
+        self.occlusion.routes.set_walls(walls);
+    }
+
+    pub fn routes_mut(&mut self) -> &mut Routes {
+        &mut self.occlusion.routes
+    }
+
+    pub fn listen_from(&mut self, listener: Vec3) {
+        self.occlusion.listener = listener;
+    }
+
+    /// Listener to voice, in authored places.
+    pub fn live_routes(&self) -> Vec<Vec<Vec3>> {
+        let lives = self.entity_voices.values();
+        let at = |id| {
+            let live = lives.clone().find(|l| l.voice == id).map(|l| l.position);
+            live.or_else(|| self.oneshots.get(&id).map(|s| s.position))
+        };
+        self.occlusion.routes.live(self.occlusion.listener, at)
     }
 
     fn cast_at(&self, entity: Option<u32>, at: Vec3) -> f32 {
@@ -120,6 +199,21 @@ impl AudioMaestro {
         for v in occlusion.voices.values_mut() {
             v.step(dt);
         }
+        let strength = occlusion.settings.strength;
+        let voices = &occlusion.voices;
+        let heard = heard(&self.entity_voices, &self.oneshots);
+        let muffled = heard.filter_map(|(id, entity, source, at)| {
+            let v = voices.get(&id).filter(|v| v.value.max(v.target) > 0.0)?;
+            Some((
+                id,
+                muffled(source, entity, at, listener, v.value * strength),
+            ))
+        });
+        let muffled = match occlusion.routes.is_idle() {
+            true => BTreeMap::new(),
+            false => muffled.collect(),
+        };
+        occlusion.routes.tick(listener, dt, &muffled);
     }
 
     fn candidates(

@@ -134,3 +134,13 @@ fn refit(scene: &Scene, id: u32, dynamic: bool) -> Option<Collider> {
     let mesh = (inp.mesh_geom.as_ref()).map(|(p, i)| (p.as_slice(), i.as_slice()));
     build_shape_for(id, &inp.shape, pose.scale, mesh, dynamic)
 }
+
+impl PhysicsWorld {
+    pub fn note_joined(&mut self) {
+        self.tracked.behind = true;
+    }
+
+    pub fn casts_miss_joined(&self) -> bool {
+        self.tracked.behind
+    }
+}

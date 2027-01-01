@@ -17,7 +17,7 @@ case, aliases too), plus `Transform`. Each answers to one name first:
 `Transform`, `Mesh`, `Light`, `Animator`, `Collider`, `RigidBody`, `Material`,
 `NavMeshAgent`, `NavMeshObstacle`, `OffMeshLink`, `NavMeshModifierVolume`, `NavMeshModifier`,
 `AIPerception`, `Camera`, `Particles`, `PostProcessing`, `AudioSource`, `AudioReverbZone`,
-`SoundZone`, `Canvas`, `RectTransform`, `Image`, `CanvasGroup`, `RectMask`, `Mask`,
+`AudioPortal`, `SoundZone`, `Canvas`, `RectTransform`, `Image`, `CanvasGroup`, `RectMask`, `Mask`,
 `BackdropFilter`, `Text`, `Selectable`, `LayoutGroup`, `LayoutElement`, `Joint`,
 `Breakable`, `CharacterController`, `LODGroup`, `GrassRenderer`, `LightProbeProxyVolume`, `Trail`, `Line`, `Shape`. Scripts are not a
 component here: they attach by path ([`Scene.AddScript`](Scene.md)) and are read

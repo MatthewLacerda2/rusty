@@ -139,6 +139,7 @@ pub(crate) struct Tracked {
     pub stepped: BTreeSet<u32>,
     pub static_poses: Map<RigidBodyHandle, Pose>,
     pub matrix: Option<CollisionMatrix>,
+    pub behind: bool,
     pub material_assets: Option<u64>,
     pub mesh_keys: mesh_keys::MeshKeys,
     pub follow: Option<crate::follow::Kept>,

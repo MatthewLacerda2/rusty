@@ -48,7 +48,7 @@ pub fn direction(listener: &Listener, source_pos: Vec3) -> Vec3 {
 }
 
 /// Flat to `initial`, linear down to `0` at `final`; a hard cutoff if `final <= initial`.
-fn distance_rolloff(distance: f32, initial: f32, final_dist: f32) -> f32 {
+pub(crate) fn distance_rolloff(distance: f32, initial: f32, final_dist: f32) -> f32 {
     if distance <= initial {
         return 1.0;
     }

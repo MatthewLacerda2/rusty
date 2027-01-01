@@ -396,6 +396,7 @@ where it reads best. -->
 - [`Line`](Line.md)
 - [`Audio`](Audio.md)
 - [`AudioReverbZone`](AudioReverbZone.md)
+- [`AudioPortal`](AudioPortal.md)
 - [`SoundZone`](SoundZone.md)
 - [`Decals`](Decals.md)
 - [`Layers`](Layers.md)

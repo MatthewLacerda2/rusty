@@ -29,6 +29,7 @@ pub use animator::{
     StateTracker, Step, SyncSource, SyncState, WarpTarget, WarpTargets, MONTAGE_BLEND_OUT,
     MONTAGE_END,
 };
+pub use audio::portal::AudioPortalComponent;
 pub use audio::reverb_zone::{ReverbParams, ReverbPreset, ReverbZoneComponent};
 pub use audio::sound_zone::SoundZoneComponent;
 pub use audio::source::AudioSourceComponent;
