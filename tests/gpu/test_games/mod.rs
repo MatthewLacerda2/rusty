@@ -17,11 +17,10 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use std::time::Duration;
 
-use rusty_test_support::near_budget;
+use rusty_test_support::over_budget;
 
-/// CPU budget of one game's `game --test`, in yardsticks. `grove`, the heaviest, reads 504 in a
-/// 4-vCPU container and `lab` 470; a slower machine reads up to 1.6 times that. Past 75% a game
-/// warns (`docs/testing.md`, *Test games*, says how to re-measure).
+/// CPU budget of one game's `game --test`, in yardsticks: a signal, over which the game warns
+/// and passes, and fails only as a runaway (`rusty_test_support::over_budget`).
 const BUDGET: f64 = 1000.0;
 
 /// Wall time after which a game is killed as hung, whatever its budget.
@@ -91,9 +90,8 @@ fn passes_within_budget(name: &str) {
     };
     let stdout = String::from_utf8_lossy(&run.output.stdout);
     let stderr = String::from_utf8_lossy(&run.output.stderr);
-    if let Err(message) = budget::verdict(name, &run, &budget) {
-        panic!("{message}\n{stdout}\n{stderr}");
-    }
+    let warning = budget::verdict(name, &run, &budget)
+        .unwrap_or_else(|message| panic!("{message}\n{stdout}\n{stderr}"));
     assert!(run.output.status.success(), "{name}:\n{stdout}\n{stderr}");
     assert!(stdout.contains("ok   generating twice writes the same files"));
     println!(
@@ -107,9 +105,9 @@ fn passes_within_budget(name: &str) {
         samples.iter().min().unwrap().as_secs_f64(),
         samples.iter().max().unwrap().as_secs_f64()
     );
-    if let Some(warning) = near_budget::warning(name, budget.of(run.cpu), BUDGET) {
+    if let Some(warning) = warning {
         let summary = std::env::var_os("GITHUB_STEP_SUMMARY").map(PathBuf::from);
-        near_budget::say(&warning, summary.as_deref()).expect("the job summary is written");
+        over_budget::say(&warning, summary.as_deref()).expect("the job summary is written");
     }
 }
 

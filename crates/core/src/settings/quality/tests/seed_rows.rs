@@ -13,6 +13,7 @@ fn rows(values: &QualityValues) -> [(&'static str, bool); 8] {
         ssao,
         ssil,
         surface_cache,
+        ray_traced_refraction: _,
         ssr,
         bloom_resolution_divisor,
         depth_of_field_resolution_divisor,

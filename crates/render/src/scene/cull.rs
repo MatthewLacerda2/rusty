@@ -89,7 +89,7 @@ impl Renderer {
         object.shown && !static_only && rusty_scene::layer_in_mask(object.layer, mask)
     }
 
-    pub(super) fn object_bounds(&self, scene: &Scene, id: u32, object: &RenderObject) -> Bounds {
+    pub(crate) fn object_bounds(&self, scene: &Scene, id: u32, object: &RenderObject) -> Bounds {
         if !object.palette {
             return object.bounds;
         }

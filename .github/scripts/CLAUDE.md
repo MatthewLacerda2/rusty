@@ -134,7 +134,7 @@ coder *changing* it must know.
 - **A ready pull request enters the line by its review verdict or a label**
   (`watch.board.queued`): the newest record's `Verdict: queue|round|hold on
   <sha>` line (`merging/verdict/standing.py`, held for that head or one only
-  merges followed; a newest record with no line is no verdict), the `queue`
+  merges followed, each the merge git makes again, `merging/queue/merges.py`; a newest record with no line is no verdict), the `queue`
   label as the override, taking it whatever its verdict, and `hold` as the
   keep-out. Only the `hold` label and something owed (a `Needs:` of the newest
   record without a later `Done:`) keep out a labelled one. The listing attaches each ready pull

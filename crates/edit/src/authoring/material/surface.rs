@@ -8,6 +8,13 @@ fn transparent(m: &MaterialAsset) -> bool {
     m.is_transparent()
 }
 
+fn bends(m: &MaterialAsset) -> bool {
+    matches!(
+        m.refraction_model,
+        RefractionModel::Planar | RefractionModel::Sphere
+    )
+}
+
 pub(super) fn always(_: &MaterialAsset) -> bool {
     true
 }
@@ -96,6 +103,16 @@ pub static SURFACE_FIELDS: &[SurfaceField] = &[
         put: |m, v| m.refraction_model = choice(v, RefractionModel::parse),
     },
     SurfaceField {
+        key: "ray_traced_refraction",
+        api: "RayTracedRefraction",
+        label: "Ray-Traced Refraction",
+        kind: SurfaceKind::Toggle,
+        shown: |m| m.is_transparent() && bends(m),
+        get: |m| SurfaceValue::Bool(m.ray_traced_refraction),
+        hint: no_hint,
+        put: |m, v| m.ray_traced_refraction = boolean(v),
+    },
+    SurfaceField {
         key: "ior",
         api: "IndexOfRefraction",
         label: "Index of Refraction",
@@ -154,13 +171,7 @@ pub static SURFACE_FIELDS: &[SurfaceField] = &[
         kind: SurfaceKind::Number(0.0..=10.0),
         // A Planar slab's depth, a Sphere's width, and the depth an absorbing surface absorbs over
         // against the sky.
-        shown: |m| {
-            m.is_transparent()
-                && (matches!(
-                    m.refraction_model,
-                    RefractionModel::Planar | RefractionModel::Sphere
-                ) || m.transmittance_color != [1.0; 3])
-        },
+        shown: |m| m.is_transparent() && (bends(m) || m.transmittance_color != [1.0; 3]),
         get: |m| SurfaceValue::Number(m.thickness),
         hint: no_hint,
         put: |m, v| m.thickness = number(v),

@@ -71,7 +71,7 @@ class Where(unittest.TestCase):
         self.assertIn("review cap", found.why)
 
     def test_an_unread_compare_stops(self):
-        self.assertIn("did not show", stage.where(pull(), [verdict("round")], None).why)
+        self.assertIn("could not be read", stage.where(pull(), [verdict("round")], None).why)
 
     def test_a_newest_record_without_a_verdict_stops(self):
         found = stage.where(pull(), [verdict("queue"), note("Independent review\nlooked by hand",
