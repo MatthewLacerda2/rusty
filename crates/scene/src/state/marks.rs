@@ -104,6 +104,7 @@ pub const MARKS: &[Mark] = marks! {
     "sound_paths" => |s, _| s.sound_paths = Some(Default::default()), s.sound_paths.is_some();
     "lighting_settings" => |s, _| s.lighting_settings.reflections.budget_mb = 77,
         s.lighting_settings.reflections.budget_mb == 77;
+    "room_reverb" => |s, _| s.room_reverb = false, !s.room_reverb;
     "pending_destroy" => |s, b| s.pending_destroy.push(b), s.pending_destroy.contains(&b);
     "playing" => |s, _| s.playing = true, s.is_playing();
     "loads" => |s, _| s.loads.request("marked.scene".into()), s.loads.has_pending();
@@ -145,7 +146,6 @@ pub const MARKS: &[Mark] = marks! {
 #[cfg(feature = "dev")]
 pub const DEV_MARKS: &[Mark] = marks! {
     "screen_exposure" => |s, _| s.screen_exposure = Some(7.5), s.screen_exposure == Some(7.5);
-    "lighting_bake_running" => |s, _| s.lighting_bake_running = true, s.lighting_bake_running;
     "lighting_bake_requested" => |s, _| s.lighting_bake_requested = Some(BakeAsk::default()),
         s.lighting_bake_requested.is_some();
     "lighting_bake_status" => |s, _| s.lighting_bake_status = BakeStatus::Done("x".into()),

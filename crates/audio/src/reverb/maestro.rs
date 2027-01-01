@@ -8,7 +8,7 @@ impl AudioMaestro {
     }
 
     pub fn resolve_reverb(&mut self, listener: Vec3, zones: &[ZoneAt]) {
-        self.set_reverb(blend(listener, zones));
+        self.set_reverb(blend(listener, zones, self.room.heard));
     }
 
     pub(crate) fn set_reverb(&mut self, state: ReverbState) {

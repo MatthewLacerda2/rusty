@@ -47,6 +47,7 @@ pub struct AudioMaestro {
     pub(super) doppler: DopplerState,
     pub(super) occlusion: Occlusion,
     pub(super) reverb: ReverbState,
+    pub(super) room: super::reverb::RoomLook,
     pub(super) log: AudioEventLog,
     pub(super) enabled_sources: BTreeSet<u32>,
     /// Monotone id source for backend voices (deterministic — never a clock/RNG).
@@ -73,6 +74,7 @@ impl AudioMaestro {
             doppler: DopplerState::default(),
             occlusion: Occlusion::default(),
             reverb: ReverbState::DRY,
+            room: Default::default(),
             log: AudioEventLog::new(DEFAULT_EVENT_CAP),
             enabled_sources: BTreeSet::new(),
             next_voice: 1,

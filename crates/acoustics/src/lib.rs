@@ -6,10 +6,12 @@ mod compare;
 mod file;
 pub mod net;
 mod paths;
+mod rooms;
 
 pub use compare::{compare, Difference, Input};
 pub use file::{decode, encode};
-pub use paths::{BakedFrom, Gate, Link, Opening, Point, Settings, SoundPaths, Zone};
+pub use paths::{BakedFrom, Echo, Face, Gate, Link, Opening, Point, Settings, SoundPaths, Zone};
+pub use rooms::Place;
 
 /// The layers that muffle a sound, and so close a route, unless a game says otherwise.
 pub const OCCLUDER_LAYERS: u32 = u32::MAX;

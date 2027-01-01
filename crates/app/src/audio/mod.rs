@@ -8,6 +8,7 @@ use super::registry::App;
 use super::resources::Resources;
 use super::stage::Stage;
 use super::world::World;
+use glam::Vec3;
 use rusty_audio::Occluder;
 use rusty_physics::{is_hittable, PhysicsWorld};
 use rusty_scene::{game_camera_from_scene, layer_in_mask, Scene};
@@ -44,8 +45,24 @@ fn resolve_reverb(world: &mut World, res: &mut Resources) {
             Some((scene.world.world_position(id), zone))
         })
         .collect();
+    hear_room(&scene, res, listener);
     let refs: Vec<_> = zones.iter().map(|(at, zone)| (*at, zone)).collect();
     res.audio.borrow_mut().resolve_reverb(listener, &refs);
+}
+
+/// Rays meet what the bake read, the static colliders.
+fn hear_room(scene: &Scene, res: &Resources, listener: Vec3) {
+    let physics = res.physics.borrow();
+    let world = physics.as_ref().filter(|_| scene.room_reverb);
+    let sets = match world {
+        Some(_) => scene.sound_paths_sets(),
+        None => Vec::new(),
+    };
+    let sets: Vec<_> = sets.into_iter().filter_map(|(_, p)| p.as_ref()).collect();
+    let shift = scene.loaded.origin.offset_f32();
+    let solid = |id| is_hittable(scene, id) && scene.world.is_static(id);
+    let sees = |p| world.is_some_and(|w| w.segment_hit(listener, p - shift, solid).is_none());
+    (res.audio.borrow_mut()).hear_rooms(listener + shift, &sets, sees);
 }
 
 fn occlude_voices(world: &mut World, res: &mut Resources) {
@@ -162,3 +179,7 @@ mod audio_push_tests;
 #[cfg(test)]
 #[path = "doppler_tests.rs"]
 mod audio_doppler_tests;
+
+#[cfg(test)]
+#[path = "rooms_tests.rs"]
+mod audio_rooms_tests;

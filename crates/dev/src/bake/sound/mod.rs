@@ -2,6 +2,7 @@
 //! them and which see each other.
 
 mod cover;
+mod echo;
 mod gather;
 mod heard;
 mod links;
@@ -13,8 +14,9 @@ use std::sync::Mutex;
 pub use gather::SoundInput;
 pub use run::{bake_sound_paths, last_asked, rebake, stale, SoundBakeJob, SoundReport};
 
+use echo::{Room, Surfaces};
 use mouths::Spot;
-use rusty_acoustics::{Gate, Opening, Point, SoundPaths, Zone};
+use rusty_acoustics::{Echo, Gate, Opening, Point, SoundPaths, Zone};
 use rusty_lighting::placement::spaces::{Cut, Space, Spaces, CELL};
 
 /// What was found, for the report and the console.
@@ -45,10 +47,20 @@ impl SoundInput {
         let (openings, gates) = join(&spaces, &number, (kept.len(), least));
         let work = kept.iter().zip(&gates).map(|(&s, gates)| {
             let cells = &heard.cells[s][..];
-            (&spaces.spaces[s], cells, &gates[..])
+            (s, cells, &gates[..])
         });
+        let surfaces = Surfaces::of(&self.solids, self.absorbs);
+        let starts = echo::starts(&spaces);
         let mut zones = each(work.collect(), |(space, cells, gates)| {
-            zone(&spaces, space, cells, gates)
+            let room = Room {
+                spaces: &spaces,
+                space,
+                zones: &number,
+            };
+            Zone {
+                echo: room.echo(&surfaces, &starts[space]),
+                ..zone(&spaces, &spaces.spaces[space], cells, gates)
+            }
         });
         for p in zones.iter_mut().flat_map(|z| &mut z.points) {
             if let Some(g) = p.gate {
@@ -99,6 +111,7 @@ fn join(
         openings.push(Opening {
             zones: [a, b],
             width: opening.width,
+            faces: mouths::faces(spaces, o),
             spots: (spots.iter().map(|s| mouths::between(spaces, s))).collect(),
         });
     }
@@ -123,6 +136,7 @@ fn zone(spaces: &Spaces, space: &Space, cells: &[u32], gates: &[(usize, Gate)]) 
         volume: space.volume,
         open: space.open,
         by_hand: space.by_hand.is_some(),
+        echo: Echo::default(),
         points: points.iter().enumerate().map(point).collect(),
         links: Vec::new(),
     };

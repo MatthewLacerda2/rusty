@@ -4,6 +4,7 @@ use rusty_components::ColliderShape;
 use rusty_core::hash::{content, Content};
 
 use crate::nav_settings::NavMeshSettings;
+use crate::physics_material::effective;
 use crate::Scene;
 
 /// Whether a sound route goes round it: a static collider that would muffle it, never a trigger
@@ -44,6 +45,7 @@ pub fn collider_inputs(scene: &Scene) -> (Vec<u32>, Vec<Input>) {
             Input {
                 shape: short(shape.finish()),
                 pose: short(content(at.as_bytes())),
+                surface: effective(&collider).sound_absorption.to_bits(),
             },
         ))
     };
@@ -99,6 +101,7 @@ pub fn hand_zones(scene: &Scene) -> Vec<HandZone> {
             input: Input {
                 shape: short(shape),
                 pose: short(pose),
+                surface: 0,
             },
         })
     };

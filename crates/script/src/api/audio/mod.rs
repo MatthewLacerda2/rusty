@@ -39,7 +39,7 @@ pub fn register(lua: &Lua, ctx: &ApiCtx) -> Reg {
     occlusion::register_occlusion(lua, &table, scene, audio)?;
     doppler::register_doppler(lua, &table, scene, audio)?;
     doppler::register_default_speed(lua, &table, ctx.application)?;
-    reverb::register_reverb(lua, &table, audio)?;
+    reverb::register_reverb(lua, &table, scene, audio)?;
 
     lua.globals().set("Audio", table).map_err(|e| e.to_string())
 }

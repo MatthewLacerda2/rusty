@@ -50,6 +50,7 @@ pub struct Scene {
     pub occlusion: crate::lighting::occlusion::SceneOcclusion,
     pub navmesh: crate::nav_settings::SavedNavmesh,
     pub sound_paths: crate::sound_paths::SceneSoundPaths,
+    pub room_reverb: bool,
     pub lighting_settings: crate::lighting::LightingSettings,
     pub pending_destroy: Vec<u32>,
     pub(crate) playing: bool,
@@ -64,8 +65,6 @@ pub struct Scene {
     #[cfg(feature = "dev")]
     /// GPU-metered, so it differs per GPU: never a sim input, only display and `Debug`.
     pub screen_exposure: Option<f32>,
-    #[cfg(feature = "dev")]
-    pub lighting_bake_running: bool,
     #[cfg(feature = "dev")]
     /// `Lighting.GenerateAsync()` waiting for the editor's next frame; Play refuses meanwhile.
     pub lighting_bake_requested: Option<crate::lighting::bake_status::BakeAsk>,
@@ -107,6 +106,7 @@ impl Default for Scene {
             occlusion: Default::default(),
             navmesh: Default::default(),
             sound_paths: Default::default(),
+            room_reverb: true,
             lighting_settings: Default::default(),
             pending_destroy: Vec::new(),
             playing: false,
@@ -118,8 +118,6 @@ impl Default for Scene {
             inspected_reflection_probe: None,
             #[cfg(feature = "dev")]
             screen_exposure: None,
-            #[cfg(feature = "dev")]
-            lighting_bake_running: false,
             #[cfg(feature = "dev")]
             lighting_bake_requested: None,
             #[cfg(feature = "dev")]

@@ -54,7 +54,7 @@ pub(super) fn paced(
     super::take_request(editor, scene, log);
     let until = budget.map(|b| Instant::now() + b);
     drive(editor, ctx, scene, log, nav, until);
-    scene.lighting_bake_running = editor.dev.lightmap_bake.is_some();
+    scene.lighting_queue.running = editor.dev.lightmap_bake.is_some();
     if let Some(active) = &editor.dev.lightmap_bake {
         scene.lighting_bake_status = BakeStatus::Running(active.progress());
     }

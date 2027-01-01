@@ -4,6 +4,7 @@
 //! sections.
 
 use super::{count_row, knob, knob_row, quality_row, toggle, Section};
+use crate::widgets::edit_rgb;
 use rusty_components::VolumetricFog;
 use rusty_core::settings::quality::EffectQuality;
 use rusty_edit::authoring::rendering::post_processing::volumetric_fog as fog;
@@ -68,7 +69,7 @@ fn draw_albedo(
     let changed = ui
         .horizontal(|ui| {
             ui.label("    Albedo:");
-            ui.color_edit_button_rgb(&mut albedo).changed()
+            edit_rgb(ui, &mut albedo)
         })
         .inner;
     if changed {

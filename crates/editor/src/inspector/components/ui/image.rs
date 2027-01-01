@@ -4,6 +4,7 @@
 //! edit a snapshot; every write routes through `edit::authoring::ui::image`.
 
 use crate::inspector::components::card::remove_component;
+use crate::widgets::edit_rgba;
 use egui_phosphor::regular as icon;
 use rusty_edit::authoring::ComponentKind;
 
@@ -58,7 +59,7 @@ fn draw_common(ui: &mut egui::Ui, edit: &mut ImageComponent) -> bool {
     let mut changed = ui
         .horizontal(|ui| {
             ui.label("Color:");
-            ui.color_edit_button_rgba_unmultiplied(&mut color).changed()
+            edit_rgba(ui, &mut color)
         })
         .inner;
     edit.color = glam::Vec4::from_array(color);
