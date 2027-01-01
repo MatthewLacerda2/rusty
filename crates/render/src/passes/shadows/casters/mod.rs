@@ -13,6 +13,7 @@ use std::ops::Range;
 use super::clips::Clip;
 use super::ShadowRenderer;
 use crate::draw::batch::IndexRun;
+use crate::gpu::draw_buffers::JointMatrix;
 use crate::gpu::groups;
 use crate::gpu::material_cache::MaterialCache;
 use crate::gpu::pipelines::surface::SurfaceShaders;
@@ -95,6 +96,39 @@ impl ShadowRenderer {
     ) -> Vec<Vec<CasterBatch>> {
         frame.timer.lap("shadows");
         let start = std::time::Instant::now();
+        let (mut per_volume, matrices, joints) = self.batch_volumes(frame, gather, volumes);
+        let clips = per_volume.iter().flatten().map(|b| b.key.clip.as_ref());
+        let records = CasterRecords::new(clips, frame.records.table());
+        for batch in per_volume.iter_mut().flatten() {
+            batch.record = records.index(batch.key.clip.as_ref());
+        }
+        self.culls.gather_us += start.elapsed().as_micros() as u64;
+        frame.timer.lap("shadow_gather");
+        let buffer = match gather.sweep {
+            Sweep::Static => &mut self.static_casters,
+            Sweep::Dynamic => &mut self.dynamic_casters,
+            Sweep::AtlasStatic => &mut self.atlas.static_casters,
+            Sweep::AtlasDynamic => &mut self.atlas.dynamic_casters,
+        };
+        let layout = &self.entity_layout;
+        let sweep = CasterUpload {
+            casters: &matrices,
+            joints: &joints,
+            records: &records,
+            draws: &records.draws(),
+            clumps: None,
+        };
+        buffer.upload(frame.device, frame.queue, layout, sweep);
+        per_volume
+    }
+
+    /// Each volume's draws, and the instances and joints they index.
+    fn batch_volumes(
+        &mut self,
+        frame: &CasterFrame,
+        gather: Gather,
+        volumes: &[LightVolume],
+    ) -> (Vec<Vec<CasterBatch>>, Vec<CasterData>, Vec<JointMatrix>) {
         let views: Vec<Mat4> = volumes.iter().map(|v| v.view_proj).collect();
         let keeps = self.index_casters && gather.sweep.baked();
         let mut statics = std::mem::take(self.statics_of(gather.sweep));
@@ -129,29 +163,7 @@ impl ShadowRenderer {
             per_volume.push(batches);
         }
         *self.statics_of(gather.sweep) = statics;
-        let clips = per_volume.iter().flatten().map(|b| b.key.clip.as_ref());
-        let records = CasterRecords::new(clips, frame.records.table());
-        for batch in per_volume.iter_mut().flatten() {
-            batch.record = records.index(batch.key.clip.as_ref());
-        }
-        self.culls.gather_us += start.elapsed().as_micros() as u64;
-        frame.timer.lap("shadow_gather");
-        let buffer = match gather.sweep {
-            Sweep::Static => &mut self.static_casters,
-            Sweep::Dynamic => &mut self.dynamic_casters,
-            Sweep::AtlasStatic => &mut self.atlas.static_casters,
-            Sweep::AtlasDynamic => &mut self.atlas.dynamic_casters,
-        };
-        let layout = &self.entity_layout;
-        let sweep = CasterUpload {
-            casters: &matrices,
-            joints: &joints,
-            records: &records,
-            draws: &records.draws(),
-            clumps: None,
-        };
-        buffer.upload(frame.device, frame.queue, layout, sweep);
-        per_volume
+        (per_volume, matrices, joints)
     }
 
     fn statics_of(&mut self, sweep: Sweep) -> &mut KeptStatics {
