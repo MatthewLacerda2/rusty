@@ -16,5 +16,12 @@ pub use rooms::Place;
 /// The layers that muffle a sound, and so close a route, unless a game says otherwise.
 pub const OCCLUDER_LAYERS: u32 = u32::MAX;
 
+/// Of a sound, what a wall lets through.
+pub const OCCLUDED_GAIN: f32 = 0.35;
+
+/// Decibels a full turn back takes: 6 at a right angle, what a wall's edge leaves of a sound at
+/// the brink of its shadow.
+pub const BEND_LOSS: f32 = 12.0;
+
 /// Metres rays to a sound stop short: an impact lies on the face it struck.
 pub const SURFACE_CLEARANCE: f32 = 0.03;

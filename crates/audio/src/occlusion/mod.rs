@@ -8,15 +8,13 @@ use glam::Vec3;
 use super::backend::VoiceId;
 use super::mixer::settings::LOW_PASS_OFF;
 use routes::{Around, Muffled};
-pub use rusty_acoustics::SURFACE_CLEARANCE;
+pub use rusty_acoustics::{OCCLUDED_GAIN, SURFACE_CLEARANCE};
 use rusty_components::AudioSourceComponent;
 
 /// Metres to what first blocks `from → to`, past entity `ignore`, its ancestors and
 /// layers outside `mask`.
 pub type Occluder = Box<dyn Fn(Vec3, Vec3, Option<u32>, u32) -> Option<f32>>;
 
-/// Gain at full occlusion.
-pub const OCCLUDED_GAIN: f32 = 0.35;
 /// Low-pass Hz at full occlusion.
 pub const OCCLUDED_CUTOFF: f32 = 800.0;
 /// Unscaled seconds for `0 ↔ 1`.

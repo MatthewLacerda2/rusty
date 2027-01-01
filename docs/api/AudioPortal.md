@@ -15,8 +15,12 @@ not follow the leaf as it swings. `SetCenter` and `SetSize` move it from that pl
 The game says when it is shut: nothing reads the leaf's angle. The change is heard over 0.25 s.
 A portal whose entity is inactive or gone shuts nothing; of two in one doorway, either shuts it.
 One over no opening changes nothing, and one console line says so. Only routes go round a
-portal, and routes are heard under [`Paths`](Audio.md#propagation-off-simple-or-paths) alone: whether
-the leaf muffles is its collider's affair ([Occlusion](Audio.md#occlusion)).
+portal, and the player hears them under [`Paths`](Audio.md#propagation-off-simple-or-paths) alone:
+whether the leaf muffles is its collider's affair ([Occlusion](Audio.md#occlusion)).
+
+It shuts the doorway to enemies too, whatever the player's audio setting: to an
+[`AIPerception`](AIPerception.md#hearing-radius-or-paths) whose `hearing_mode` is `"Paths"`, a shut
+portal is a wall.
 
 `open` is saved with the scene, and Stop undoes what a script set in Play. Getters return a
 neutral default (`false`, zeros) without an `AudioPortal`; setters are then no-ops. Add one with

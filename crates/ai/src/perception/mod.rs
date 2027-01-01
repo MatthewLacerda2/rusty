@@ -1,3 +1,4 @@
+pub mod hearing;
 mod sight;
 pub mod stimulus;
 
@@ -26,6 +27,7 @@ use std::collections::BTreeMap;
 
 use glam::Vec3;
 
+pub use hearing::{Air, Noise, Noises};
 pub use stimulus::{forget, perceiver_of, report_damage, report_noise};
 
 use rusty_components::{AIPerceptionComponent, Known, PerceptionUpdate as Update, Sense};

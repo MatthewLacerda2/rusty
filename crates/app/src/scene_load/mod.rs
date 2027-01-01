@@ -169,6 +169,7 @@ fn activate(
         });
     }
     *res.script_manager.scene_path_cell().borrow_mut() = Some(path.clone());
+    super::sound_net::follow(world, res);
     timed(probe, "sources", || {
         super::audio::start_sources(world, res, |id| !survivors.contains(&id));
     });
@@ -189,7 +190,7 @@ fn stop_voices(world: &World, res: &Resources, ids: &[u32]) {
     let tick = res.play_frame();
     let mut audio = res.audio.borrow_mut();
     audio.stop_sources(ids.iter().map(at), tick);
-    audio.routes_mut().net_mut().forget_doors();
+    res.sound_net.borrow_mut().forget_doors();
     audio.forget_motion(); // the camera may land anywhere: no doppler chirp
 }
 

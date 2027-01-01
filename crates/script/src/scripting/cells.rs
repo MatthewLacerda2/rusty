@@ -1,6 +1,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use rusty_ai::perception::Noises;
 use rusty_audio::AudioMaestro;
 use rusty_core::application::Application;
 use rusty_core::frame_stats::FrameStats;
@@ -23,6 +24,10 @@ impl ScriptManager {
     /// reads the same cell, so [`ScriptManager::api_cells`] can clone it once.
     pub fn physics_cell(&self) -> Rc<RefCell<Option<PhysicsWorld>>> {
         Rc::clone(&self.cells.physics)
+    }
+
+    pub fn noises_cell(&self) -> Rc<RefCell<Noises>> {
+        Rc::clone(&self.cells.noises)
     }
 
     pub fn set_screen_cell(&mut self, screen: Rc<RefCell<ScreenSize>>) {

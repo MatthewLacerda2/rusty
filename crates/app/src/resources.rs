@@ -1,6 +1,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use rusty_acoustics::net::Net;
 use rusty_audio::AudioMaestro;
 use rusty_components::MontageEvent;
 use rusty_core::application::Application;
@@ -25,6 +26,7 @@ pub struct Resources {
     pub camera: Rc<RefCell<Camera>>,
     pub time: Rc<RefCell<Time>>,
     pub audio: Rc<RefCell<AudioMaestro>>,
+    pub(super) sound_net: Rc<RefCell<Net>>,
     pub script_manager: ScriptManager,
     pub physics: Rc<RefCell<Option<PhysicsWorld>>>,
     /// Empty and pathless in the harness, so headless runs never read a real save.
@@ -78,6 +80,7 @@ fn shared_cells(script_manager: &mut ScriptManager) -> SharedCells {
 fn audio_cell(
     scene: Rc<RefCell<Scene>>,
     physics: &Rc<RefCell<Option<PhysicsWorld>>>,
+    net: &Rc<RefCell<Net>>,
     script_manager: &mut ScriptManager,
 ) -> Rc<RefCell<AudioMaestro>> {
     let audio = Rc::new(RefCell::new(AudioMaestro::default()));
@@ -85,6 +88,7 @@ fn audio_cell(
     let occluder = super::audio::occluder(scene, Rc::clone(physics));
     audio.borrow_mut().set_occluder(occluder);
     audio.borrow_mut().set_walls(walls);
+    audio.borrow_mut().routes_mut().set_net(Rc::clone(net));
     script_manager.set_audio_cell(Rc::clone(&audio));
     audio
 }
@@ -108,7 +112,8 @@ impl Resources {
         );
         let physics = script_manager.physics_cell();
         let (storage, screen, application) = shared_cells(&mut script_manager);
-        let audio = audio_cell(scene, &physics, &mut script_manager);
+        let sound_net = Rc::default();
+        let audio = audio_cell(scene, &physics, &sound_net, &mut script_manager);
         let event_system = script_manager.event_system_cell();
         Self {
             input,
@@ -117,6 +122,7 @@ impl Resources {
             camera,
             time,
             audio,
+            sound_net,
             script_manager,
             storage,
             screen,

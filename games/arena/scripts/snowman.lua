@@ -61,6 +61,16 @@ local function roam(id)
     NavMeshAgent.SetTarget(id, x, y, z)
 end
 
+-- The opening first.
+local function search(id, known)
+    local to = known.via or known
+    if known.via then
+        local x, _, z = Transform.GetPosition(id)
+        if (to.x - x) ^ 2 + (to.z - z) ^ 2 < 1 then to = known end
+    end
+    NavMeshAgent.SetTarget(id, to.x, to.y, to.z)
+end
+
 local function drop_query()
     if Snowman.query ~= nil then
         EnvironmentQuery.Cancel(Snowman.query)
@@ -110,7 +120,7 @@ function Snowman.Update(id, dt)
     if sees then
         fight(id, known, Time.time())
     elseif known ~= nil then
-        NavMeshAgent.SetTarget(id, known.x, known.y, known.z)
+        search(id, known)
     else
         roam(id)
     end

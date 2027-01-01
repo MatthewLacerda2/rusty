@@ -138,14 +138,14 @@ impl Opening {
         far.fold(f32::INFINITY, f32::min)
     }
 
-    fn side(&self, at: Vec3) -> usize {
+    pub(crate) fn side(&self, at: Vec3) -> usize {
         let most = self.far(at) + AS_NEAR;
         let near = self.faces.iter().filter(|f| f.far(at) <= most);
         let past: f32 = near.map(|f| f.past(at)).sum();
         self.zones[usize::from(past > 0.0)] as usize
     }
 
-    fn parts(&self, a: Vec3, b: Vec3, edge: f32) -> bool {
+    pub(crate) fn parts(&self, a: Vec3, b: Vec3, edge: f32) -> bool {
         self.faces.iter().any(|f| f.parts(a, b, edge))
     }
 

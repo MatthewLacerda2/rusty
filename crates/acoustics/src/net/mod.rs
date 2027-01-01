@@ -3,6 +3,7 @@
 
 mod doors;
 mod joins;
+mod opening;
 mod piece;
 mod place;
 mod route;

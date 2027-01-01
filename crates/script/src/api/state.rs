@@ -5,6 +5,7 @@ use std::rc::Rc;
 use mlua::Lua;
 
 use crate::scripting::{ConsoleLogs, TimerScheduler};
+use rusty_ai::perception::Noises;
 use rusty_ai::query::QueryQueue;
 use rusty_audio::AudioMaestro;
 use rusty_core::application::Application;
@@ -90,6 +91,7 @@ pub struct ApiCtx {
     pub timers: ApiCell<TimerScheduler>,
     pub event_system: ApiCell<EventSystem>,
     pub queries: ApiCell<QueryQueue>,
+    pub noises: ApiCell<Noises>,
 }
 
 #[cfg(test)]

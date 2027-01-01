@@ -111,5 +111,5 @@ fn stopping_every_voice_forgets_their_routes() {
     level.tick();
     level.maestro.stop_all();
     let routes = level.maestro.routes_mut();
-    assert!(routes.is_idle() && routes.ear.searches() == 0);
+    assert!(routes.is_idle(false) && routes.ear.searches() == 0);
 }

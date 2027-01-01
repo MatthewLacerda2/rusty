@@ -31,6 +31,8 @@ pub struct Known {
     pub tag: String,
     /// The damage dealt by a damage stimulus; 0 otherwise.
     pub amount: f64,
+    /// The last opening a noise came by, when it came round a wall.
+    pub via: Option<Vec3>,
     /// Reported since the last step, so that step keeps it sensed instead of ageing it.
     pub fresh: bool,
 }
@@ -44,7 +46,15 @@ impl Known {
             sensed: true,
             tag: String::new(),
             amount: 0.0,
+            via: None,
             fresh: false,
+        }
+    }
+
+    pub fn shift_origin(&mut self, by: Vec3) {
+        self.position += by;
+        if let Some(via) = &mut self.via {
+            *via += by;
         }
     }
 }

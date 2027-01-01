@@ -1,6 +1,7 @@
 //! A sound heard through a baked level's doorways, in Play: doors, scenes, lifecycle.
 
 mod doors;
+mod enemies;
 mod modes;
 mod scenes;
 

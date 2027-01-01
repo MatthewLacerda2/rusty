@@ -117,8 +117,13 @@ impl Search {
     }
 
     /// Does about `work`, a link looked along being 1; whether it is done. A scene that came or
-    /// went since ends it early, never to hold.
+    /// went ends it, never to hold.
     pub fn go_on(&mut self, net: &Net, mut work: usize) -> bool {
+        self.spend(net, &mut work)
+    }
+
+    /// `go_on`, off `work`.
+    pub fn spend(&mut self, net: &Net, work: &mut usize) -> bool {
         if !self.heap.is_empty() && self.is_cut(net) {
             self.heap.clear();
             self.cut = true;
@@ -130,8 +135,8 @@ impl Search {
             } else {
                 QUEUE
             };
-            work = work.saturating_sub(took);
-            if work == 0 {
+            *work = work.saturating_sub(took);
+            if *work == 0 {
                 break;
             }
         }

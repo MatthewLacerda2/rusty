@@ -37,7 +37,6 @@ fn off_casts_no_ray_and_no_wall_does_anything() {
     assert_eq!((casts.get(), level.rays.get()), (0, 0));
     assert_eq!(level.maestro.source_occlusion(1), 0.0);
     assert_eq!(held(&mut level), (0, 0));
-    assert!(level.maestro.routes_mut().net.is_empty());
     assert!(mix.low_pass >= 22_000.0, "{mix:?}");
 }
 
@@ -50,7 +49,6 @@ fn simple_muffles_and_keeps_no_search() {
     assert!(level.maestro.source_occlusion(1) > 0.9);
     assert_eq!(held(&mut level), (0, 0));
     assert_eq!(level.rays.get(), 0);
-    assert!(level.maestro.routes_mut().net.is_empty());
 }
 
 #[test]
@@ -65,12 +63,9 @@ fn leaving_paths_glides_and_frees_and_coming_back_finds_the_route_again() {
         assert!(step < 0.06, "{mode}: a step of {step}");
         assert_ne!(gliding[39], paths_mix, "{mode}");
         assert_eq!(held(&mut level).1, 0, "{mode}");
-        let routes = level.maestro.routes_mut();
-        assert!(routes.net.is_empty() && routes.ear.searches() == 0);
+        assert_eq!(level.maestro.routes_mut().ear.searches(), 0);
 
         level.maestro.set_propagation(Propagation::Paths);
-        let (here, net) = (paths(0.0, &[2.0]), level.maestro.routes_mut().net_mut());
-        net.follow(&[&here]);
         let back = level.ticks(40)[39];
         assert!((back.gain - paths_mix.gain).abs() < 1e-4, "{mode} {back:?}");
         assert_eq!(held(&mut level).1, 1, "{mode}");
