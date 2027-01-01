@@ -81,8 +81,8 @@ scripts` fails when they drift), and `make help` names each gate.
 A batch runs `make queue ARGS=--watch` under its supervisor, `make queue-daemon`
 on this machine (a second supervisor is refused), or bare, typically `ARGS="--watch --no-check --for 70"` when run bare. The
 watch takes each **ready** PR with its **go-ahead**: a review record's `Verdict:
-queue on <sha>` on that head or one only merges followed (`independent-review`,
-step 2), or the `queue` label, whatever the verdict; only the `hold` label or an
+queue on <sha>` on that head or one only merges followed, none with a change outside
+the files it conflicted in (`independent-review`, step 2), or the `queue` label, whatever the verdict; only the `hold` label or an
 unanswered `Needs:` keeps a labelled PR out, re-read before each merge. Dependabot's cargo
 bumps label themselves. `make queue PRS="a b c"` takes those, go-ahead or not.
 
@@ -366,6 +366,11 @@ pushes, and CI judges it. One file outside that rule hands the whole merge back.
 recorded in `merge-queue/conflicts.jsonl` under the git directory; the watch
 prints totals in its summary and `make conflicts SINCE=24h` on demand. Read them
 before building more conflict automation.
+
+**A merge commit holds the merge and nothing else:** a resolution touches the
+conflicted files alone, and a fix elsewhere (a caller of what `main` renamed) is a
+commit of its own. A merge with any other change voids the review's verdict
+(`merging/queue/merges.py`).
 
 **Both authors being right is the common case:** keep both sides, ordered
 deliberately. `app/registry.rs`'s `build()` is the **only** place per-frame

@@ -15,7 +15,10 @@ says the decision in one machine line, and the watch reads it:
   and the pull request is left to its label, as before #2628.
 - **It holds for that head only** ([`merges_only`]): commits after it that are
   all merges (of `main`, the queue's own update) keep it; any other commit is
-  unreviewed code, so a `queue` there reads `round` ([`effective`]).
+  unreviewed code, so a `queue` there reads `round` ([`effective`]). A merge is
+  one git would have made from the same parents, its conflicts' files aside
+  ([`queue.merges`] asks git): PR #3395's carried a round's fixes, and its
+  `queue` stood on code nobody had read (#3406).
 - **`Needs: <what>`** lines of the newest record are owed until a later trusted
   comment says **`Done: <what>`**, the same words ([`owed`]; case, spacing and a
   closing full stop aside). A newer record replaces an older one's lines, as it
@@ -27,11 +30,7 @@ says the decision in one machine line, and the watch reads it:
 
 The lines accept a `\r` at their end (a comment written from Windows).
 
-**A limit, left unchecked:** [`merges_only`] takes any two-parent commit for a
-merge of `main` without reading what it brought in. A merge commit that also
-carries a hand-made change (an evil merge) keeps a `queue` verdict; the queue's
-own updates and `merge-fixer`'s are plain merges, and the reviewer of the next
-round reads the whole diff.
+**A limit:** a change hidden in a file that did conflict passes for its resolution.
 
 A bare `No review: <why>` carries no head, so it is not a `queue` here (the
 issue recommended it be): read as one, it would admit every later push
@@ -44,6 +43,7 @@ Pure; [`queue.verdicts`] reads GitHub for it.
 from __future__ import annotations
 
 import re
+from typing import Callable
 
 import ghrest
 from merging.verdict import reviewed
@@ -100,7 +100,8 @@ def owed(comments: list[dict]) -> list[str]:
     return list(asked.values())
 
 
-def merges_only(commits: list[dict], ahead: int, since: str, head: str) -> bool:
+def merges_only(commits: list[dict], ahead: int, since: str, head: str,
+                plain: Callable[[str], bool | None]) -> bool | None:
     """Whether every commit between `since` (a prefix) and `head` is a merge.
 
     `commits` and `ahead` are GitHub's compare of `main...head`: the commits on
@@ -108,13 +109,18 @@ def merges_only(commits: list[dict], ahead: int, since: str, head: str) -> bool:
     through those parents, stopping at `since`, each commit met must have two
     parents; a parent on `main` is outside the list and ends that path. `since`
     never met (a force-push dropped it) or a list GitHub cut short is `False`:
-    a doubt reads unreviewed."""
+    a doubt reads unreviewed. So is a commit of three parents, which the one
+    merge git is asked to make again cannot be held to.
+
+    `plain(sha)` says whether the merge `sha` is the one git makes
+    ([`queue.merges.Merges.plain`]), asked only when every commit met is a merge:
+    one that is not is `False`, and failing that one it could not say of is `None`."""
     if head.startswith(since):
         return True
     if ahead > len(commits):
         return False
     branch = {c.get("sha", ""): [p.get("sha", "") for p in c.get("parents") or []] for c in commits}
-    seen, stack, met = set(), [head], False
+    seen, stack, merges, met = set(), [head], [], False
     while stack:
         sha = stack.pop()
         if sha in seen or sha not in branch:
@@ -124,10 +130,14 @@ def merges_only(commits: list[dict], ahead: int, since: str, head: str) -> bool:
             met = True
             continue
         parents = branch[sha]
-        if len(parents) < 2:
+        if len(parents) != 2:
             return False
+        merges.append(sha)
         stack.extend(parents)
-    return met
+    if not met:
+        return False
+    answers = [plain(sha) for sha in merges]
+    return False if False in answers else None if None in answers else True
 
 
 def effective(verdict: tuple[str, str] | None, current: bool | None) -> str | None:

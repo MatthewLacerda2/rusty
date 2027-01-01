@@ -10,7 +10,7 @@ no harm. The answer is one of:
   first pass, a fresh review or a `No review: <why>`;
 - [`REREAD`]: the newest record's verdict (`merging/verdict/standing.said`)
   was given on an older head, and commits of its own followed it (`current`
-  `False`, `standing.merges_only`): a round came back, or code was pushed past
+  `False`, `standing.merges_only`; a merge that carries a change is one): a round came back, or code was pushed past
   a `queue`; the pass asks only whether it delivered what the record asked and
   made a new problem. [`Stage.rounds`] counts the `round` verdicts already
   given, since a third round is never sent (`Verdict: hold` instead);
@@ -130,7 +130,7 @@ def where(pull: dict, comments: list[dict], current: bool | None) -> Stage:
     if word == standing.HOLD and current is not False:
         return Stage(STOP, f"its verdict is `hold` on {on[:7]}: a decision for the user", sent)
     if current is None:
-        return Stage(STOP, f"GitHub did not show what followed its verdict on {on[:7]}; start again later", sent)
+        return Stage(STOP, f"what followed its verdict on {on[:7]} could not be read; start again later", sent)
     if current:
         return Stage(STOP, f"its `{word}` verdict on {on[:7]} holds for {head}: nothing to do", sent)
     return Stage(REREAD, f"commits of its own followed its `{word}` verdict on {on[:7]}: read {head}", sent)

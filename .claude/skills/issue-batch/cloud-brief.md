@@ -182,6 +182,8 @@ What cloud coders' run logs taught; each one cost a coder real time.
   *For a human* heading for the operator to delete.
 - **`git status --short --ignored` lists nothing you wrote** before readying: a
   `.gitignore` pattern can silently keep a source file out of a commit.
+- **A fix is a commit of its own, never part of a merge of `main`**: a conflict's resolution touches the
+  conflicted files alone, or the merge voids the review's verdict (`merging/queue/merges.py`).
 - **Merge `main` in, never rebase a pushed branch.** A rebase rewrites commits,
   so its push must be forced, and the container's permission check refuses that
   force-push. `git merge origin/main` rewrites nothing, pushes as a plain
