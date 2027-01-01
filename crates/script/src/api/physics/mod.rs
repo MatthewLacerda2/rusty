@@ -1,6 +1,7 @@
 mod body;
 mod cast;
 mod collider;
+mod constraints;
 mod hitbox;
 pub(in crate::api) mod impulse;
 mod material;
@@ -30,6 +31,7 @@ pub fn register(lua: &Lua, scene: ApiCell<Scene>) -> Reg {
     register_collision_detection(lua, &table, scene)?;
     body::register(lua, &table, scene)?;
     collider::register(lua, &table, scene)?;
+    constraints::register(lua, &table, scene)?;
     hitbox::register(lua, &table, scene)?;
     matrix::register(lua, &table, scene)?;
     material::register(lua, &table, scene)?;

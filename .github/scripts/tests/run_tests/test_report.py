@@ -84,6 +84,7 @@ class Dealt(unittest.TestCase):
         self.assertTrue(all(n.startswith(run_tests.TOGETHER[0]) for n in lots[0]) and len(lots[0]) > 5)
         self.assertEqual(run_tests.repo_path(run_tests.ROOT / "Makefile"), "Makefile")
         self.assertIsNone(run_tests.repo_path(run_tests.ROOT / "target/x"))
+        self.assertIsNone(run_tests.repo_path(run_tests.ROOT / ".git"))
         self.assertIsNone(run_tests.repo_path("/tmp/x"))
 
     def test_a_suite_with_no_test_is_red_beside_green_ones(self):
