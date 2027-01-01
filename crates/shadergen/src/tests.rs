@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 
 use super::assemble::assemble;
 use super::bake::{bake_recipe, BakeError};
+use super::custom::tests::runnable;
 use super::recipe::{BlockSel, ParamValue, PassKind, ShaderRecipe};
 use super::validate::validate;
 use crate::engine_shader_dir;
@@ -126,7 +127,7 @@ fn every_catalogued_block_bakes_into_a_composing_module() {
             let recipe = ShaderRecipe {
                 pass,
                 name: format!("only_{}", b.id),
-                blocks: vec![block(b.id, BTreeMap::new())],
+                blocks: vec![runnable(b.id)],
             };
             let path = bake_recipe(&recipe, engine_shader_dir(), out.to_str().unwrap())
                 .unwrap_or_else(|e| panic!("block {} ({}) failed to bake: {e}", b.id, pass.name()));

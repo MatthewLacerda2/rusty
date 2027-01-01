@@ -8,7 +8,7 @@ use from_lua::parse_recipe;
 use rusty_shadergen::assemble::assemble;
 use rusty_shadergen::bake::base_source;
 use rusty_shadergen::recipe::PassKind;
-use rusty_shadergen::validate::validate;
+use rusty_shadergen::validate::validate_recipe;
 use rusty_shadergen::{bake_recipe, engine_shader_dir, ShaderRecipe, DEFAULT_OUT_DIR};
 
 pub fn register(lua: &Lua) -> Reg {
@@ -65,7 +65,7 @@ fn bake(recipe: &ShaderRecipe, out_dir: Option<String>) -> mlua::Result<String> 
 fn dry_run(recipe: &ShaderRecipe) -> Result<Vec<String>, String> {
     let base = base_source(recipe.pass, engine_shader_dir())?;
     let module = assemble(recipe, &base)?;
-    validate(engine_shader_dir(), &module)
+    validate_recipe(engine_shader_dir(), recipe, &module)
 }
 
 fn parse_pass(name: &str) -> Result<PassKind, String> {
@@ -198,6 +198,36 @@ mod tests {
             .unwrap();
         assert_eq!((slot.as_str(), runtime, none), ("mask", true, 0));
         assert_eq!(stages, "coloruv");
+    }
+
+    #[test]
+    fn a_custom_block_is_listed_and_runs_the_code_a_script_gives_it() {
+        let lua = Lua::new();
+        register(&lua).unwrap();
+        let (params, entries, refused): (usize, usize, String) = lua
+            .load(
+                r#"local listed
+                   for _, b in ipairs(Shader.Blocks("surface")) do
+                     if b.id == "custom" then listed = b end
+                   end
+                   local function own(bend)
+                     return { pass = "surface", name = "own", blocks = { { id = "custom",
+                       params = { bend = bend }, code = [[
+                         fn custom(c: vec4<f32>, in: VertexOutput, bend: f32) -> vec4<f32> {
+                             return c * bend;
+                         }
+                       ]] } } }
+                   end
+                   local ok, why = pcall(Shader.Validate, own(1e39))
+                   return #listed.params, #Shader.Validate(own(2)), tostring(why)"#,
+            )
+            .eval()
+            .unwrap();
+        assert!(params == 0 && entries > 0);
+        assert!(
+            refused.contains("\"bend\" is not a finite number"),
+            "{refused}"
+        );
     }
 
     #[test]
