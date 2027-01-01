@@ -17,7 +17,7 @@ pub(crate) use plan::{plan, AtlasPlan, Tile, MAX_TILES};
 pub(crate) use slots::ShadowSlots;
 pub(crate) use view::{Frame, Reach};
 
-use super::casters::CasterBuffer;
+use super::casters::{CasterBuffer, KeptStatics};
 use super::LIGHT_SPACE_STRIDE;
 use blit::TileBlit;
 use cache::StaticTiles;
@@ -67,6 +67,7 @@ pub(crate) struct ShadowAtlas {
     pub tiles: wgpu::Buffer,
     light_space: wgpu::Buffer,
     pub(super) global: wgpu::BindGroup,
+    pub(super) statics: KeptStatics,
     pub(super) static_casters: CasterBuffer,
     pub(super) dynamic_casters: CasterBuffer,
     frame_tiles: Vec<Tile>,
@@ -122,6 +123,7 @@ impl ShadowAtlas {
             tiles,
             light_space,
             global,
+            statics: KeptStatics::default(),
             static_casters: CasterBuffer::new(device, entity_layout),
             dynamic_casters: CasterBuffer::new(device, entity_layout),
             frame_tiles: Vec::new(),
