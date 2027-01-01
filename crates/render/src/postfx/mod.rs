@@ -74,4 +74,4 @@ pub struct PostFx {
 }
 
 /// Float, so bright pixels survive for bloom and the tonemap.
-pub const HDR_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
+pub use rusty_gpu::HDR_FORMAT;

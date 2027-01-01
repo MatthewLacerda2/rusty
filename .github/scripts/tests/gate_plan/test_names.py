@@ -122,7 +122,8 @@ class Aliased(unittest.TestCase):
     def test_todays_gpu_base_runs_the_renderers_tests_that_go_through_it(self):
         plan = today("crates/gpu/src/kept.rs")
         self.assertIn("rusty-gpu", plan.crates)
-        self.assertIn("ui::effects::tests", plan.modules["rusty-render"])  # `crate::gpu::kept::Kept`
+        self.assertIn("passes::hiz::pyramid", plan.modules["rusty-render"])  # `crate::gpu::kept::Kept`
+        self.assertIn("effects::tests", plan.modules["rusty-uidraw"])
 
 
 class Left(unittest.TestCase):
@@ -154,6 +155,11 @@ class Left(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertLessEqual(runs, set(today(path).modules["rusty-render"]))
         self.assertIn("textures::mips", today("engine/shaders/mips.wgsl").modules["rusty-gpu"])
+
+    def test_todays_ui_drawing_runs_the_tests_it_left_in_the_renderer(self):
+        for path in ("crates/uidraw/src/effects/outline/gpu.rs", "crates/uidraw/src/draw.rs", "engine/shaders/ui.wgsl"):
+            with self.subTest(path=path):
+                self.assertIn("ui", today(path).modules["rusty-render"])
 
 
 class Reached(unittest.TestCase):

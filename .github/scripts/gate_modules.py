@@ -59,7 +59,7 @@ NARROWED = ("rusty", "rusty-dev", "rusty-render")
 #: What says a file builds a pipeline, and the test that counts them all: a pass added to one
 #: folder turned it red twice (#1847, #2228), and it names no pass.
 BUILDS = re.compile(r"\bcreate_\w*pipeline\w*\b|\bLazyPipeline\b")
-BUILDERS = ("rusty-gpu", "rusty-render")
+BUILDERS = ("rusty-gpu", "rusty-render", "rusty-uidraw")
 COUNTED = next(row for row in SMOKE if row[1].endswith("::lazy_tests"))[:2]
 #: What says a file defines a stored shape, and the test that reads every kept scene.
 STORES = re.compile(r"\b(?:Des|S)erialize\b")
@@ -70,6 +70,7 @@ BUDGETS = [(re.compile(said), under, next(row for row in SMOKE if row[1] == f"gp
     (r"\bcount_tick_work\b", "crates/", "tick"),
     (r"\bCounted(?:Encoder|Queue)\b", "crates/render/src/postfx/effects/surface_cache/", "rays"),
     (r"\bCounted(?:Encoder|Queue)\b", "crates/gpu/src/", "scene"),
+    (r"\bCounted(?:Encoder|Queue)\b", "crates/uidraw/src/", "scene"),
     (r"\bCounted(?:Encoder|Queue)\b", "crates/render/src/", "scene"))]
 # The test modules a file declares, inline or in a file of their own.
 TEST_MODULES = re.compile(r"#\[cfg\((?:all\(\s*)?test\b[^\]]*\]\s*(?:#\[[^\]]*\]\s*)*(?:pub(?:\([^)]*\))?\s+)?mod\s+(\w+)\s*([{;])")

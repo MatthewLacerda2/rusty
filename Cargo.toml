@@ -188,6 +188,7 @@ rusty-physics = { path = "crates/physics" }
 rusty-navigation = { path = "crates/navigation" }
 rusty-ai = { path = "crates/ai" }
 rusty-gpu = { path = "crates/gpu" }
+rusty-uidraw = { path = "crates/uidraw" }
 rusty-render = { path = "crates/render" }
 rusty-zimmer = { path = "crates/zimmer" }
 rusty-script = { path = "crates/script" }
@@ -324,6 +325,7 @@ rusty-ai = { workspace = true }
 rusty-navigation = { workspace = true }
 rusty-physics = { workspace = true }
 rusty-ui = { workspace = true }
+rusty-uidraw = { workspace = true }
 rusty-audio = { workspace = true }
 rusty-lighting = { workspace = true }
 rusty-edit = { workspace = true }

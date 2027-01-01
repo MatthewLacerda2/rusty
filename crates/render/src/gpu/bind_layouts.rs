@@ -79,34 +79,6 @@ pub(crate) fn entity_bones_entries() -> Vec<wgpu::BindGroupLayoutEntry> {
     ]
 }
 
-pub(crate) fn create_texture_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
-    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-        label: Some("Texture Layout"),
-        entries: &texture_entries(),
-    })
-}
-
-pub(crate) fn texture_entries() -> [wgpu::BindGroupLayoutEntry; 2] {
-    [
-        wgpu::BindGroupLayoutEntry {
-            binding: 0,
-            visibility: wgpu::ShaderStages::FRAGMENT,
-            ty: wgpu::BindingType::Texture {
-                sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                view_dimension: wgpu::TextureViewDimension::D2,
-                multisampled: false,
-            },
-            count: None,
-        },
-        wgpu::BindGroupLayoutEntry {
-            binding: 1,
-            visibility: wgpu::ShaderStages::FRAGMENT,
-            ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-            count: None,
-        },
-    ]
-}
-
 /// Bytes: a material's runtime shader-param uniform.
 pub(crate) const PARAMS_SIZE: u64 =
     std::mem::size_of::<rusty_shadergen::params::PackedParams>() as u64;
