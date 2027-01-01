@@ -49,7 +49,8 @@ class Fallbacks(unittest.TestCase):
         for name, var in (("Test (engine, default)", "TESTS_DEFAULT"), ("Test (engine, dev features)", "TESTS_DEV")):
             narrowed, whole = script(BUILD, name).split("elif", 1)
             self.assertIn(f'[ -n "${var}" ]; then', narrowed)
-            self.assertIn(f'-E "${var}" --partition', narrowed)
+            self.assertIn(f'-E "${var}"', narrowed)
+            self.assertIn('--partition "count:${{ matrix.shard }}"', narrowed)
             self.assertNotIn(var, whole)
             self.assertIn("cargo nextest run --profile ci", whole)
 

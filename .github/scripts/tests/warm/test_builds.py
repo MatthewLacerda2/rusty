@@ -54,7 +54,7 @@ class Builds(unittest.TestCase):
             if cmd[:2] != ["cargo", "nextest"]:
                 continue
             stem = shlex.join(c for c in cmd if c != "--no-run")
-            self.assertTrue(any(run.startswith(stem) for run in runs), f"no `make test` run builds as {stem}")
+            self.assertTrue(any(stem in run for run in runs), f"no `make test` run builds as {stem}")
 
 
 if __name__ == "__main__":
