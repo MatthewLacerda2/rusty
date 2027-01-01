@@ -60,7 +60,7 @@ impl Ask<'_> {
         self.search.spend(net, self.work)
     }
 
-    /// The shortest way as it sounds, its bends stretching it, and the last opening on it.
+    /// The shortest way, as far as it sounds, and the last opening on it.
     fn round(
         &self,
         rays: &mut Rays,
@@ -68,28 +68,21 @@ impl Ask<'_> {
         to: &mut Place,
     ) -> Option<(f32, Option<Vec3>)> {
         let net = rays.air.net;
-        let ends = to.nearest(rays, ENDS);
-        let mut best: Option<(f32, Option<Vec3>)> = None;
-        for &end in &ends {
-            let Some(way) = self.search.way_to(end) else {
-                continue;
-            };
-            // By way of another of them, it is that one's.
-            if way[..way.len() - 1].iter().any(|n| ends.contains(n)) {
-                continue;
-            }
-            let mut nodes = way.clone();
-            cut_start(&mut nodes, |n| from.sees(rays, n));
-            cut_end(&mut nodes, |n| to.sees(rays, n));
-            // A door may have shut since the search passed it.
-            let begins = from.sees(rays, nodes[0]);
-            let route = Route::new(net, nodes).filter(|r| begins && r.is_open(net));
-            let Some(route) = route else { continue };
-            let far = route.between(from.at, to.at).heard_as();
-            if best.is_none_or(|b| far < b.0) {
-                best = Some((far, net.last_opening(from.at, &way, to.at)));
-            }
-        }
-        best
+        let ends = to.nearest(rays, ENDS).into_iter();
+        let ways = ends.filter_map(|end| Route::new(net, self.search.way_to(end)?));
+        // A door may have shut since the search passed it.
+        let open = ways.filter(|way| way.is_open(net) && !is_shut(rays, from, way));
+        let length = |way: &Route| way.between(from.at, to.at).length;
+        // Before it is tightened: that casts rays.
+        let way = open.min_by(|a, b| length(a).total_cmp(&length(b)))?;
+        let mut nodes = way.nodes().to_vec();
+        cut_start(&mut nodes, |n| from.sees(rays, n));
+        cut_end(&mut nodes, |n| to.sees(rays, n));
+        let far = Route::new(net, nodes)?.between(from.at, to.at).heard_as();
+        Some((far, net.last_opening(from.at, way.nodes(), to.at)))
     }
+}
+
+fn is_shut(rays: &Rays, from: &Place, way: &Route) -> bool {
+    rays.air.net.is_shut_between(from.at, way.points()[0])
 }

@@ -23,7 +23,7 @@ pub type Walls<'a> = &'a dyn Fn(Vec3, Vec3, &[u32]) -> bool;
 /// Rays a tick, past which no perceiver is asked.
 const RAYS: usize = 512;
 /// A tick's, as `Search::go_on` counts it.
-const WORK: usize = 30_000;
+const WORK: usize = 60_000;
 /// Past it a noise is dropped: heard seconds late is worse than never.
 const WAITING: usize = 64;
 
