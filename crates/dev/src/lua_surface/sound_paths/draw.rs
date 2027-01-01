@@ -2,7 +2,7 @@ use super::label::label;
 use glam::Vec3;
 use mlua::Lua;
 
-use rusty_acoustics::{SoundPaths, Zone};
+use rusty_acoustics::{Point, SoundPaths, Zone};
 use rusty_components::ReverbParams;
 use rusty_scene::runtime::debug_lines::{duration_ticks, MAX_DEBUG_LINES};
 use rusty_scene::Scene;
@@ -65,12 +65,15 @@ fn draw(paths: &SoundPaths, eye: Vec3, lines: &mut Vec<Line>) {
     spots.for_each(|&at| cross(at, GATE, WHITE, lines));
 }
 
-/// Its decay in seconds, and its wet under it, by the point nearest its middle.
+/// Its decay in seconds, and its wet under it, by the point nearest its middle, clear of its doors.
 fn ring(zone: &Zone, eye: Vec3, color: [f32; 4], lines: &mut Vec<Line>) {
     let middle = (zone.min + zone.max) * 0.5;
-    let far = |p: &Vec3| p.distance_squared(middle);
-    let points = zone.points.iter().map(|p| p.at);
-    let Some(at) = points.min_by(|a, b| far(a).total_cmp(&far(b))) else {
+    let far = |p: &Point| (p.gate.is_some(), p.at.distance_squared(middle));
+    let nearer = |a: &&Point, b: &&Point| {
+        let (a, b) = (far(a), far(b));
+        a.0.cmp(&b.0).then(a.1.total_cmp(&b.1))
+    };
+    let Some(Point { at, .. }) = zone.points.iter().min_by(nearer) else {
         return;
     };
     let echo = ReverbParams::of_room(zone.echo.length, zone.echo.absorption);
@@ -78,7 +81,7 @@ fn ring(zone: &Zone, eye: Vec3, color: [f32; 4], lines: &mut Vec<Line>) {
         format!("{:.1}", echo.decay_time),
         format!("{:.2}", echo.wet),
     ];
-    label(at, eye, &rows, |a, b| lines.push((a, b, color)));
+    label(*at, eye, &rows, |a, b| lines.push((a, b, color)));
 }
 
 fn cross(at: Vec3, half: f32, color: [f32; 4], lines: &mut Vec<Line>) {

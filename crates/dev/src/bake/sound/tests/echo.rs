@@ -62,29 +62,53 @@ fn open_air_a_courtyard_and_a_room_of_one_floor_ring_in_that_order() {
 fn a_zone_nothing_absorbs_in_and_one_nothing_comes_back_in_are_in_range() {
     let dead = rings(inside(&of(&shell([6.0, 3.0, 4.0]), 0.0)));
     assert_eq!((dead.decay_time, dead.wet), (20.0, 0.55));
-    let field = paths(&[([0.0, -0.5, 0.0], [20.0, 0.0, 20.0])]);
-    let field = field.zones[0].echo;
+    // The wall 60 m off is no wall of its own.
+    let field = paths(&[
+        ([0.0, -0.5, 0.0], [20.0, 0.0, 20.0]),
+        ([80.0, -0.5, -40.0], [81.0, 40.0, 60.0]),
+    ]);
+    let field = field.zones[zone_at(&field, Vec3::new(10.0, 1.7, 10.0))].echo;
     assert_eq!(field.length, 0.0, "no ray hits twice");
     assert!(field.absorption > 0.5 && field.absorption < 1.0);
     let all = rings(inside(&of(&shell([6.0, 3.0, 4.0]), 1.0)));
     assert_eq!(all.wet, 0.0);
 }
 
-#[test]
-fn a_tunnel_under_a_catwalk_has_its_own_reverb() {
-    // A street 30 m long, and across its middle a low tunnel with a walkway on top.
+/// A street 30 m long, and across its middle a low tunnel with a walkway on top: the two zones.
+fn tunnel_and_street(roof: bool) -> [Zone; 2] {
     let mut all = shell([30.0, 8.0, 6.0]);
-    all.remove(1);
+    if !roof {
+        all.remove(1);
+    }
     all.push(([8.0, 0.0, 0.0], [22.0, 3.0, 1.5]));
     all.push(([8.0, 0.0, 4.5], [22.0, 3.0, 6.0]));
     all.push(([8.0, 3.0, 0.0], [22.0, 3.3, 6.0]));
     let p = paths(&all);
-    let tunnel = |z: &&Zone| z.max.y < 3.5;
-    let under = p.zones.iter().find(tunnel).expect("the tunnel");
-    let over = p.zones.iter().find(|z| !tunnel(z)).expect("the street");
-    let [low, high] = [under, over].map(rings);
+    let tunnel = |z: &&Zone| !z.open && z.max.y < 3.5;
+    let street = |z: &&Zone| !z.open && z.max.y > 7.0;
+    let zones = [p.zones.iter().find(tunnel), p.zones.iter().find(street)];
+    zones.map(|z| z.expect("a zone").clone())
+}
+
+#[test]
+fn a_tunnel_under_a_catwalk_has_its_own_reverb() {
+    let [under, over] = tunnel_and_street(false);
+    let [low, high] = [rings(&under), rings(&over)];
     assert!(low.wet > high.wet * 1.2, "{low:?} {high:?}");
     assert!(under.echo.length < over.echo.length);
+}
+
+#[test]
+fn an_opening_takes_all_that_meets_it_in_either_zone() {
+    // Two mouths of 9 square metres, of all the surface each zone has. The tunnel lies within
+    // the street's box.
+    let zones = tunnel_and_street(true);
+    // Rays gone by a mouth meet none again: a little under, where the mouths are much of it.
+    for (zone, (surface, off)) in zones.iter().zip([(186.0, 0.015), (883.0, 0.007)]) {
+        let want = 0.25 + 0.75 * 18.0 / surface;
+        let got = zone.echo.absorption;
+        assert!((got - want).abs() < off, "{got} for {want}");
+    }
 }
 
 #[test]

@@ -117,8 +117,6 @@ fn a_loaded_piece_rings_in_play_and_no_more_once_it_leaves() {
         rusty_edit::scenes::load_additive(&mut scene, None, &piece).unwrap();
         scene.loaded.handle_of(&piece).unwrap()
     };
-    // Its floor is solid a tick after it came, and nobody moved.
-    hear_at(&mut world, under());
     assert_eq!(hear_at(&mut world, under()).params, ring(LOW));
     (world.scene().borrow_mut()).unload_scene(handle).unwrap();
     assert_eq!(hear_at(&mut world, under()), ReverbState::DRY);
