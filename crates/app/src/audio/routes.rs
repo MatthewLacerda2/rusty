@@ -6,6 +6,7 @@ use std::rc::Rc;
 use crate::resources::Resources;
 use crate::world::World;
 use rusty_audio::occlusion::routes::Walls;
+use rusty_audio::Propagation;
 use rusty_physics::PhysicsWorld;
 use rusty_scene::sound_paths::blocks_routes;
 use rusty_scene::{game_camera_from_scene, Scene};
@@ -40,8 +41,20 @@ pub(super) fn follow(world: &World, res: &Resources) {
         .filter_map(|(handle, paths)| Some((*handle, paths.as_ref()?)))
         .collect();
     let mut audio = res.audio.borrow_mut();
+    audio.set_level_propagation(scene.sound_propagation);
+    if scene.is_playing() && audio.tell_unbaked(!loaded.is_empty()) {
+        log::warn!(
+            "[Audio] sound is set to travel by Paths and this level has none baked: it plays \
+             Simple. Run Audio.BakePaths()."
+        );
+    }
+    let paths = audio.propagation() == Propagation::Paths;
     let routes = audio.routes_mut();
     routes.set_offset(scene.loaded.origin.offset_f32());
+    // The tick lets go of the net and the search.
+    if !paths {
+        return;
+    }
     let net = routes.net_mut();
     // A ray would go through the walls of a scene physics has not taken in yet.
     let behind = (res.physics.borrow().as_ref()).is_some_and(PhysicsWorld::casts_miss_joined);

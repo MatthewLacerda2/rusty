@@ -231,6 +231,7 @@ local SCENE = "assets/scenes/arena.scene"
 -- The bakes write their files beside the saved scene.
 Scene.Save(SCENE)
 Navigation.Bake()
+Audio.SetDefaultPropagation("Paths")
 Audio.BakePaths()
 if p.bake then
     Lighting.SetSettings({ texelsPerUnit = 1, samples = 8, bounces = 1,

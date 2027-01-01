@@ -100,19 +100,24 @@ impl Routes {
         Some(route)
     }
 
-    pub(crate) fn tick(&mut self, listener: Vec3, dt: f32, muffled: &BTreeMap<VoiceId, Muffled>) {
+    pub(crate) fn tick(
+        &mut self,
+        listener: Vec3,
+        dt: f32,
+        muffled: &BTreeMap<VoiceId, Muffled>,
+        paths: bool,
+    ) {
         self.voices.retain(|id, _| muffled.contains_key(id));
+        if !paths {
+            self.forget(listener, muffled);
+        }
         self.join();
         let reach = muffled.values().map(|m| m.source.final_distance);
         let Some(reach) = reach.max_by(f32::total_cmp) else {
             return;
         };
-        self.listen(listener, reach);
-        for id in self.due(muffled) {
-            let mut route = self.voices.remove(&id).unwrap_or_default();
-            self.choose(&mut route, &muffled[&id], listener);
-            self.voices.insert(id, route);
-            self.cursor = Some(id);
+        if paths {
+            self.choose_due(listener, reach, muffled);
         }
         let mut voices = std::mem::take(&mut self.voices);
         for (id, route) in &mut voices {
@@ -123,6 +128,25 @@ impl Routes {
             voices.retain(|_, route| !route.is_over());
         }
         self.voices = voices;
+    }
+
+    fn choose_due(&mut self, listener: Vec3, reach: f32, muffled: &BTreeMap<VoiceId, Muffled>) {
+        self.listen(listener, reach);
+        for id in self.due(muffled) {
+            let mut route = self.voices.remove(&id).unwrap_or_default();
+            self.choose(&mut route, &muffled[&id], listener);
+            self.voices.insert(id, route);
+            self.cursor = Some(id);
+        }
+    }
+
+    fn forget(&mut self, listener: Vec3, muffled: &BTreeMap<VoiceId, Muffled>) {
+        let from = listener + self.offset;
+        for (id, route) in &mut self.voices {
+            let voice = &muffled[id];
+            route.fade_out(from, voice.at + self.offset, voice.source);
+        }
+        (self.net, self.ear, self.cursor) = (Net::default(), Ear::default(), None);
     }
 
     fn due(&self, muffled: &BTreeMap<VoiceId, Muffled>) -> Vec<VoiceId> {

@@ -137,6 +137,7 @@ fn carried(data: &SceneData) -> SceneData {
         lightmaps: data.lightmaps.clone(),
         lighting_settings: data.lighting_settings,
         room_reverb: data.room_reverb,
+        sound_propagation: data.sound_propagation,
     }
 }
 

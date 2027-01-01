@@ -1,5 +1,6 @@
 //! stored-format: the scene document (`SceneData`), its serde shape and defaults
 
+use rusty_core::settings::audio::Propagation;
 use std::collections::BTreeMap;
 
 use glam::Vec3;
@@ -70,4 +71,6 @@ pub struct SceneData {
     pub lighting_settings: LightingSettings,
     #[serde(default = "on", skip_serializing_if = "is_on")]
     pub room_reverb: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sound_propagation: Option<Propagation>,
 }

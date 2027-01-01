@@ -1,6 +1,7 @@
 //! A sound heard through a baked level's doorways, in Play: doors, scenes, lifecycle.
 
 mod doors;
+mod modes;
 mod scenes;
 
 use rusty::dev::session::Session;
@@ -14,6 +15,7 @@ fn rooms(x0: f32, name: &str) -> String {
            Transform.SetPosition(id, {x0} + x, y, z) Transform.SetLocalScale(id, sx, sy, sz)
            Scene.SetStatic(id, true)
          end
+         Audio.SetScenePropagation('Paths')
          box(5, -0.25, 3, 11, 0.5, 7) box(5, 3.25, 3, 11, 0.5, 7)
          box(-0.25, 1.5, 3, 0.5, 3, 7) box(10.25, 1.5, 3, 0.5, 3, 7)
          box(5, 1.5, -0.25, 10, 3, 0.5) box(5, 1.5, 6.25, 10, 3, 0.5)

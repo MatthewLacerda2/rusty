@@ -115,6 +115,7 @@ pub struct Occlusion {
     pub(super) voices: BTreeMap<VoiceId, VoiceOcclusion>,
     pub(super) cursor: Option<VoiceId>,
     pub(super) routes: routes::Routes,
+    pub(crate) modes: crate::propagation::Modes,
 }
 
 impl Occlusion {

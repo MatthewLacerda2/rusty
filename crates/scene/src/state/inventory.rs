@@ -26,6 +26,7 @@ macro_rules! authored_fields {
                     => same_reflections;
                 lighting_settings: crate::lighting::LightingSettings => eq_or_bytes;
                 room_reverb: bool => eq;
+                sound_propagation: Option<rusty_core::settings::audio::Propagation> => eq;
             }
             $($rest)*
         }
