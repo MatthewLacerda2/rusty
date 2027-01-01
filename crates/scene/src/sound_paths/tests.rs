@@ -82,7 +82,7 @@ fn another_sound_absorption_is_named_an_assets_too() {
 
 #[test]
 fn what_blocks_no_route_is_not_read() {
-    let (mut scene, [wall, ..], _) = baked();
+    let (mut scene, [wall, crate_, _], _) = baked();
     let lamp = create_entity(&mut scene, "Lamp", Some(Primitive::Box));
     let zone = create_entity(&mut scene, "Trigger", Some(Primitive::Box));
     scene.world.set_static(zone, true);
@@ -95,6 +95,14 @@ fn what_blocks_no_route_is_not_read() {
         None,
         "one moves, one is a trigger"
     );
+    if let Some(mut c) = scene.world.collider_mut(crate_) {
+        c.material.sound_blocking = 0.0;
+    }
+    let said = scene.sound_paths_out_of_date().unwrap();
+    assert_eq!(said, "1 static collider removed", "it passes sound");
+    if let Some(mut c) = scene.world.collider_mut(crate_) {
+        c.material.sound_blocking = 1.0;
+    }
     if let Some(mut c) = scene.world.collider_mut(wall) {
         c.active = false;
     }

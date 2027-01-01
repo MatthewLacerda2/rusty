@@ -30,8 +30,9 @@ Harness.Expect(metres > 9.5 and metres < 11.5, "by the way through it")
 local door = Scene.FindEntityByName("Door_AC")
 AudioPortal.SetOpen(door, false)
 local shut, _, round, left = shot("shut")
--- The arena has no roof, so some of it still comes over the wall, a little to the right.
-Harness.Expect(shut < open * 0.6 and left < 0.35, "with the door shut, mostly from the wall ahead")
+-- The arena has no roof, so some of it still comes over the wall, a little to the right, and the
+-- 40 cm of concrete ahead lets little through.
+Harness.Expect(shut < open * 0.6 and left < 0.45, "with the door shut, mostly from the wall ahead")
 Harness.Expect(round > 2 * metres, "and no longer by the doorway")
 
 AudioPortal.SetOpen(door, true)

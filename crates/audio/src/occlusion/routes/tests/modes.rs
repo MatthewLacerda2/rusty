@@ -11,7 +11,8 @@ fn counted(level: &mut Level) -> Rc<Cell<usize>> {
     level.maestro.set_occluder(Box::new(move |a, b, _, _| {
         count.set(count.get() + 1);
         let part = (10.0 - a.x) / (b.x - a.x);
-        (part > 0.0 && part < 1.0).then(|| part * a.distance(b))
+        let hit = (part > 0.0 && part < 1.0).then(|| sheet(part * a.distance(b)));
+        hit.into_iter().collect()
     }));
     casts
 }

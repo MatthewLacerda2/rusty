@@ -55,7 +55,7 @@ pub use joints::JointBreak;
 #[doc(hidden)]
 pub use query::convex_fixture::turned_hull;
 pub use query::sweep::Sweep;
-pub use query::through::RayCrossing;
+pub use query::through::{RayCrossing, Solid};
 pub use query::RayHit;
 pub use shape::triangles::{collider_world_triangles, ColliderTriangles};
 pub use wire::{

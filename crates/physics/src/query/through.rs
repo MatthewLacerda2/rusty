@@ -4,6 +4,9 @@ use rapier3d::prelude::*;
 use super::RayHit;
 use crate::world::PhysicsWorld;
 
+mod solids;
+pub use solids::Solid;
+
 /// Faces a mesh walk visits at most: a bound on one query's cost.
 const MAX_FACES: usize = 256;
 
@@ -73,30 +76,44 @@ fn compound_spans(compound: &Compound, pose: &Pose, ray: &Ray, max_toi: f32) -> 
     spans
 }
 
-/// The exit is a reverse cast from past the far side (no chord beats the bounding box diagonal).
 fn convex_span(shape: &dyn Shape, pose: &Pose, ray: &Ray, max_toi: f32) -> Option<Span> {
     let enter = shape.cast_ray_and_get_normal(pose, ray, max_toi, true)?;
     let t_in = enter.time_of_impact;
-    let enter_normal = if t_in <= 0.0 { -ray.dir } else { enter.normal };
-    let reach = shape.compute_aabb(pose).extents().length() * 1.01 + 0.01;
-    let far = max_toi.min(t_in + reach);
-    let back = Ray::new(ray.point_at(far), -ray.dir);
-    let exit = shape
-        .cast_ray_and_get_normal(pose, &back, far - t_in, true)
-        .filter(|hit| hit.time_of_impact > 0.0)
-        .map(|hit| (far - hit.time_of_impact, hit.normal));
     Some(Span {
         enter: t_in,
-        enter_normal,
-        exit,
+        enter_normal: if t_in <= 0.0 { -ray.dir } else { enter.normal },
+        exit: convex_exit(shape, pose, ray, t_in, max_toi),
     })
+}
+
+/// A reverse cast from past the far side (no chord beats the bounding box diagonal).
+fn convex_exit(
+    shape: &dyn Shape,
+    pose: &Pose,
+    ray: &Ray,
+    enter: f32,
+    max_toi: f32,
+) -> Option<(f32, Vec3)> {
+    let far = max_toi.min(enter + longest_chord(shape, pose));
+    let back = Ray::new(ray.point_at(far), -ray.dir);
+    shape
+        .cast_ray_and_get_normal(pose, &back, far - enter, true)
+        .filter(|hit| hit.time_of_impact > 0.0)
+        .map(|hit| (far - hit.time_of_impact, hit.normal))
+}
+
+fn longest_chord(shape: &dyn Shape, pose: &Pose) -> f32 {
+    shape.compute_aabb(pose).extents().length() * 1.01 + 0.01
 }
 
 /// Faces are paired by winding; one contradicting it (open or inside-out mesh) is skipped.
 fn mesh_spans(mesh: &TriMesh, pose: &Pose, ray: &Ray, max_toi: f32) -> Vec<Span> {
     let mut spans = Vec::new();
     let mut open: Option<(f32, Vec3)> = None;
-    for (i, (t, outward)) in mesh_faces(mesh, pose, ray, max_toi).into_iter().enumerate() {
+    for (i, (t, outward)) in mesh_faces(mesh, pose, ray, max_toi, MAX_FACES)
+        .into_iter()
+        .enumerate()
+    {
         let entering = outward.dot(ray.dir) < 0.0;
         match (entering, open) {
             (true, None) => open = Some((t, outward)),
@@ -126,10 +143,16 @@ fn mesh_spans(mesh: &TriMesh, pose: &Pose, ray: &Ray, max_toi: f32) -> Vec<Span>
     spans
 }
 
-fn mesh_faces(mesh: &TriMesh, pose: &Pose, ray: &Ray, max_toi: f32) -> Vec<(f32, Vec3)> {
+fn mesh_faces(
+    mesh: &TriMesh,
+    pose: &Pose,
+    ray: &Ray,
+    max_toi: f32,
+    most: usize,
+) -> Vec<(f32, Vec3)> {
     let mut faces = Vec::new();
     let mut t = 0.0;
-    while faces.len() < MAX_FACES && t <= max_toi {
+    while faces.len() < most && t <= max_toi {
         let probe = Ray::new(ray.point_at(t), ray.dir);
         let Some(hit) = mesh.cast_ray_and_get_normal(pose, &probe, max_toi - t, false) else {
             break;

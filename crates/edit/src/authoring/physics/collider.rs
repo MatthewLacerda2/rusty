@@ -23,6 +23,7 @@ pub fn set_material(c: &mut ColliderComponent, material: PhysicsMaterial) {
         friction_combine: material.friction_combine,
         bounce_combine: material.bounce_combine,
         sound_absorption: unit(material.sound_absorption),
+        sound_blocking: unit(material.sound_blocking),
         ..PhysicsMaterial::new(non_negative(material.friction), unit(material.bounciness))
     };
 }
@@ -78,6 +79,7 @@ mod tests {
             friction_combine: CombineMode::Minimum,
             bounce_combine: CombineMode::Maximum,
             sound_absorption: 3.0,
+            sound_blocking: 4.0,
         };
         set_material(&mut e, wanted);
         assert_eq!(
@@ -86,6 +88,7 @@ mod tests {
                 friction: 0.0,
                 bounciness: 1.0,
                 sound_absorption: 1.0,
+                sound_blocking: 1.0,
                 ..wanted
             }
         );
