@@ -62,13 +62,18 @@ impl RayShade {
 }
 
 impl Renderer {
-    /// Before any pass records. `movers`: a mask.
-    pub(crate) fn begin_ray_shade(&mut self, scene: &Scene, wanted: bool, movers: Option<u32>) {
+    /// Before any pass records. `movers`: a mask; `kept`: not freed.
+    pub(crate) fn begin_ray_shade(
+        &mut self,
+        scene: &Scene,
+        (wanted, kept): (bool, bool),
+        movers: Option<u32>,
+    ) {
         self.ray_shade.tree = None;
         let owner = self.ray_shade.owner;
         let owner_gone = owner.is_some_and(|id| self.retained.scene(id).is_none());
         if !wanted {
-            if owner == Some(scene.id()) || owner_gone {
+            if (owner == Some(scene.id()) && !kept) || owner_gone {
                 self.ray_shade.free();
             }
             return;

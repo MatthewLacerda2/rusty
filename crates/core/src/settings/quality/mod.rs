@@ -2,11 +2,13 @@ use serde::{Deserialize, Serialize};
 
 mod partial;
 mod presets;
+mod refraction;
 mod seeds;
 mod shadows;
 mod surface_cache;
 
 pub use presets::{QualityPreset, QualityPresets};
+pub use refraction::RefractionQuality;
 pub use shadows::{LampAtlas, ShadowQuality};
 pub use surface_cache::{Span, SurfaceCacheQuality};
 
@@ -102,6 +104,8 @@ pub struct QualityValues {
     pub ssil: Levels<SsilQuality>,
     #[serde(deserialize_with = "partial::surface_cache")]
     pub surface_cache: Levels<SurfaceCacheQuality>,
+    #[serde(deserialize_with = "partial::ray_traced_refraction")]
+    pub ray_traced_refraction: RefractionQuality,
     #[serde(deserialize_with = "partial::ssr")]
     pub ssr: Levels<SsrQuality>,
     #[serde(deserialize_with = "partial::bloom")]

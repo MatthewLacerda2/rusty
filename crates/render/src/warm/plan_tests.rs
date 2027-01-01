@@ -202,6 +202,30 @@ fn a_volume_tracing_rays_lists_its_static_and_rigid_moving_meshes_trees() {
 }
 
 #[test]
+fn a_glass_that_traces_lists_what_its_rays_can_hit() {
+    let trees = |ray_traced_refraction: bool| {
+        let mut scene = scene();
+        let glass = MaterialAsset {
+            render_mode: rusty_components::RenderMode::Transparent,
+            refraction_model: rusty_components::RefractionModel::Sphere,
+            ray_traced_refraction,
+            ..MaterialAsset::default()
+        };
+        scene.materials.insert("glass".into(), glass);
+        let listed = |scene: &Scene| {
+            let items = Warming::plan(&document(scene)).items.into_iter();
+            items.filter(|i| matches!(i, Item::RayMesh(_))).count()
+        };
+        assert_eq!(listed(&scene), 0, "nothing wears it");
+        let id = scene.world.ids_with_mesh()[0];
+        let worn = MaterialComponent::new("glass");
+        scene.world.set_material(id, Some(worn));
+        listed(&scene)
+    };
+    assert_eq!((trees(false), trees(true)), (0, 2), "each geometry once");
+}
+
+#[test]
 fn a_clump_of_grass_has_its_maps_and_shader_made_ahead() {
     let mut scene = scene();
     let ground = scene.add_entity("Ground".into());

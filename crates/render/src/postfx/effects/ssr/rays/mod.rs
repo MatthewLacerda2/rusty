@@ -34,7 +34,7 @@ impl crate::postfx::PostFx {
     pub(crate) fn holds_transparent_rays(&self) -> bool {
         let groups = self.targets.get::<cached::CachedGroups>();
         self.targets.get::<transparent::TransparentRays>().is_some()
-            || groups.is_some_and(|g| g.transparent.is_held())
+            || groups.is_some_and(|g| g.transparent.is_held() || g.bent.is_held())
     }
 
     pub(crate) fn holds_cached_rays(&self) -> bool {

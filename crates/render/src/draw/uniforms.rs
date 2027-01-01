@@ -87,11 +87,19 @@ pub(crate) fn surface_uniform(lit: bool, material: Option<&MaterialAsset>) -> Su
         RefractionModel::Thin => (2, REFRACTION_THIN_DISTANCE),
         RefractionModel::Sphere => (REFRACTION_SPHERE, sphere_width(m.thickness)),
     };
+    let traced = match m.traces_refraction() {
+        true => REFRACTION_TRACED,
+        false => 0,
+    };
     SurfaceUniform {
         blend_mode: if glass { m.blend_mode as u32 } else { 0 },
         premultiply_diffuse: u32::from(lit && glass && m.preserves_specular()),
         receive_shadows: u32::from(m.receive_shadows),
-        refraction_model: if reads_opaque { refraction_model } else { 0 },
+        refraction_model: if reads_opaque {
+            refraction_model | traced
+        } else {
+            0
+        },
         ior: m.ior.max(1.0),
         thickness,
         uses_opaque: u32::from(reads_opaque),
@@ -123,8 +131,11 @@ fn sphere_width(thickness: f32) -> f32 {
     }
 }
 
-/// `forward/refraction.wgsl`'s `SPHERE`.
+/// `lighting/bend.wgsl`'s `SPHERE`.
 pub(crate) const REFRACTION_SPHERE: u32 = 3;
+
+/// Beside the model's own bits (`lighting/bend.wgsl`'s `TRACED`).
+pub(crate) const REFRACTION_TRACED: u32 = 4;
 
 /// Metres: HDRP's thin refraction slab (`Lit.hlsl`'s `REFRACTION_THIN_DISTANCE`, 5 mm).
 const REFRACTION_THIN_DISTANCE: f32 = 0.005;
