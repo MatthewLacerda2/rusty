@@ -8,6 +8,7 @@ mod reflection;
 pub mod spaces;
 #[doc(hidden)]
 pub mod test_level;
+mod walls;
 
 pub use self::fit::{FitScene, LightFit, Reach, ReflectionFit, Spread};
 pub use self::grid::static_scene_aabb;
@@ -19,6 +20,7 @@ pub use self::reflection::{
     plan_reflection_probes, ReflectionPlacement, ReflectionPlan, OPEN_AIR_IMPORTANCE,
 };
 use self::spaces::Spaces;
+pub use self::walls::{Met, Walls};
 use crate::lightmap::{Rays, Tri};
 use glam::Vec2;
 use rusty_scene::lighting::floor::FloorGrid;

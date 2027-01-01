@@ -7,6 +7,7 @@ use rusty_lighting::placement::Solid;
 use rusty_navigation::NavigationGraph;
 use rusty_physics::collider_world_triangles;
 use rusty_scene::lighting::occlusion::FloorSource;
+use rusty_scene::physics_material::effective;
 use rusty_scene::sound_paths::{collider_inputs, floor_hash, hand_zones};
 use rusty_scene::Scene;
 
@@ -14,6 +15,8 @@ use rusty_scene::Scene;
 pub struct SoundInput {
     pub(super) from: BakedFrom,
     pub(super) solids: Vec<Solid>,
+    /// Of each solid, the part of a sound that meets it, `0..1`.
+    pub(super) absorbs: Vec<f32>,
     pub(super) by_hand: Vec<Volume>,
     /// Where a head can be, a box over each walkable place; `None` with no navmesh to say.
     pub(super) floor: Option<Floor>,
@@ -30,18 +33,22 @@ impl SoundInput {
         let (ids, colliders) = collider_inputs(scene);
         let solid = |id: u32| {
             let t = collider_world_triangles(scene, id)?;
-            Some(Solid {
+            let solid = Solid {
                 vertices: t.vertices,
                 triangles: t.triangles,
                 convex: t.convex,
                 collider: true,
-            })
+            };
+            let material = effective(&*scene.world.collider(id)?);
+            Some((solid, material.sound_absorption))
         };
+        let (solids, absorbs) = ids.into_iter().filter_map(solid).unzip();
         let zones = hand_zones(scene);
         let reach = crate::bake::occlusion::reach(scene, nav);
         let told = reach.source == FloorSource::Navmesh;
         Self {
-            solids: ids.into_iter().filter_map(solid).collect(),
+            solids,
+            absorbs,
             by_hand: (zones.iter())
                 .filter_map(|z| Volume::new(z.to_world))
                 .collect(),

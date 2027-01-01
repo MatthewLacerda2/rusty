@@ -16,6 +16,7 @@ pub struct SceneSettings {
     pub fog: crate::FogSettings,
     pub sky: crate::SkySettings,
     pub lighting_settings: crate::lighting::LightingSettings,
+    pub room_reverb: bool,
 }
 
 impl Scene {
@@ -30,6 +31,7 @@ impl Scene {
             fog: self.fog,
             sky: self.sky,
             lighting_settings: self.lighting_settings,
+            room_reverb: self.room_reverb,
         }
     }
 
@@ -44,5 +46,6 @@ impl Scene {
         self.fog = settings.fog;
         self.sky = settings.sky;
         self.lighting_settings = settings.lighting_settings;
+        self.room_reverb = settings.room_reverb;
     }
 }

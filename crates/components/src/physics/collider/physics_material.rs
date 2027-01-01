@@ -18,11 +18,14 @@ pub struct PhysicsMaterial {
     pub bounciness: f32,
     pub friction_combine: CombineMode,
     pub bounce_combine: CombineMode,
+    /// `0..1` of the sound that meets it: concrete 0.05, a curtain 0.6. Read by the reverb's bake.
+    pub sound_absorption: f32,
 }
 
 impl PhysicsMaterial {
     /// rapier's own default, kept over Unity's 0.6: the physics tests and tuned scenes rest on it.
     const DEFAULT_FRICTION: f32 = 0.5;
+    pub const DEFAULT_ABSORPTION: f32 = 0.25;
 
     pub fn new(friction: f32, bounciness: f32) -> Self {
         Self {
@@ -40,6 +43,7 @@ impl Default for PhysicsMaterial {
             bounciness: 0.0,
             friction_combine: CombineMode::Average,
             bounce_combine: CombineMode::Average,
+            sound_absorption: Self::DEFAULT_ABSORPTION,
         }
     }
 }
@@ -74,5 +78,6 @@ mod tests {
         assert_eq!(m.bounciness, 0.7);
         assert_eq!(m.friction, 0.5);
         assert_eq!(m.bounce_combine, CombineMode::Average);
+        assert_eq!(m.sound_absorption, 0.25);
     }
 }

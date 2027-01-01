@@ -2,6 +2,7 @@
 //! `authoring::environment` op, the one `Lighting.Set*` calls. Shown while a panorama is set: the
 //! procedural sky reads none of them.
 
+use crate::widgets::edit_rgb;
 use glam::Vec3;
 
 use rusty_edit::authoring::environment as env_ops;
@@ -35,7 +36,7 @@ pub(super) fn draw(ui: &mut egui::Ui, scene: &mut Scene) {
     ui.horizontal(|ui| {
         ui.label("Tint:");
         let mut rgb = before.tint.to_array();
-        if ui.color_edit_button_rgb(&mut rgb).changed() {
+        if edit_rgb(ui, &mut rgb) {
             env_ops::set_skybox_tint(skybox, Vec3::from_array(rgb));
         }
     });

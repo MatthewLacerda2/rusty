@@ -4,9 +4,11 @@ Read and tune an entity's `ReverbZoneComponent` (#469, `crates/script/src/api/re
 Unity's `AudioReverbZone`. A zone is a **sphere** around the entity's world
 position that sets the reverb of the world mix while the listener (the main
 view, see [`Camera`](Camera.md)) is in it: full effect within `min_distance`, fading linearly to nothing at
-`max_distance` (a fresh zone: 10 m and 15 m, the `Room` preset). Use one for every
-space that should sound different — a concrete tunnel, a small room, a hall — and
-overlap them through doorways: where zones overlap, the listener hears their
+`max_distance` (a fresh zone: 10 m and 15 m, the `Room` preset). After
+`Audio.BakePaths()` every room already rings by its size and surfaces
+([Rooms that ring by themselves](Audio.md#rooms-that-ring-by-themselves)): place a zone
+where one should sound otherwise, or in a scene with no bake, and
+overlap them through doorways. A zone wins over the room by its weight. Where zones overlap, the listener hears their
 **weighted blend** (see [Reverb zones](Audio.md#reverb-zones) for the rule and
 `Audio.GetReverbState` for the result).
 
