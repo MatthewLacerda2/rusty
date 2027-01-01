@@ -100,6 +100,7 @@ fn settle(c: &mut AIPerceptionComponent, visible: &BTreeMap<u32, Vec3>, dt: f32)
             m.updates.push(update(target, &entry, false));
         }
         m.known.insert(target, entry);
+        m.outdate(target);
     }
     let lost: Vec<u32> = m
         .in_sight

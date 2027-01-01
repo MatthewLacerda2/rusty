@@ -1,5 +1,5 @@
--- A bot hears the player's shot by the doorway to the next room and goes to it, though the door
--- shut and the player left; no shot comes by a shut door.
+-- A bot hears the player's shot by the doorway to the next room and goes to it, then on to where
+-- the shot was made, though the door shut and the player left; no shot comes by a shut door.
 
 local Combat = require("combat")
 
@@ -37,11 +37,18 @@ Harness.Expect(math.abs(known.x - 10) < 0.1 and math.abs(known.z - 9) < 0.1, "ma
 
 AudioPortal.SetOpen(door, false)
 Transform.SetPosition(player, 22, 0, 2)
-local nearest = math.huge
-for _ = 1, 150 do
-    Harness.Step(1)
-    local x, _, z = Transform.GetPosition(bot)
-    nearest = math.min(nearest, math.sqrt((x - via.x) ^ 2 + (z - via.z) ^ 2))
+AIPerception.SetHearingMaxAge(bot, 20)
+-- The nearest the bot comes to a place.
+local function walk_to(at, ticks)
+    local nearest = math.huge
+    for _ = 1, ticks do
+        Harness.Step(1)
+        local x, _, z = Transform.GetPosition(bot)
+        nearest = math.min(nearest, math.sqrt((x - at.x) ^ 2 + (z - at.z) ^ 2))
+        if nearest < 0.9 then break end
+    end
+    Harness.Log(string.format("the bot came within %.2f m", nearest))
+    return nearest
 end
-Harness.Log(string.format("the bot came within %.2f m of it", nearest))
-Harness.Expect(nearest < 1.2, "the bot goes to the doorway it heard the shot by")
+Harness.Expect(walk_to(via, 150) < 1, "the bot goes to the doorway it heard the shot by")
+Harness.Expect(walk_to(known, 240) < 1, "then on to where the shot was made")

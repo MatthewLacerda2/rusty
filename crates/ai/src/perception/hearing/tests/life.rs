@@ -89,6 +89,25 @@ fn a_replaced_bake_starts_its_search_again() {
 }
 
 #[test]
+fn a_door_that_swings_while_it_is_answered_starts_its_search_again() {
+    for open in [true, false] {
+        let (mut level, _, _) = waiting();
+        level.door(10.0, !open);
+        let from = Vec3::new(5.0, 1.5, 8.0);
+        let net = &level.net;
+        let clear = |a, b| !is_walled(a, b) && !net.is_shut_between(a, b);
+        let seen = net.seen_from(from, 8, &clear);
+        let first = &mut level.noises;
+        first.waiting[0].searching = true;
+        first.search.begin(&level.net, from, &seen, 60.0);
+        assert!(first.search.go_on(&level.net, usize::MAX));
+        level.door(10.0, open);
+        let heard = level.tick();
+        assert_eq!(heard[0].1.info.via.is_some(), open);
+    }
+}
+
+#[test]
 fn the_state_follows_what_waits_and_clearing_drops_it() {
     let (mut level, _, _) = waiting();
     let one = state(&level);

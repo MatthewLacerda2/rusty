@@ -14,7 +14,7 @@ use rusty_acoustics::OCCLUDED_GAIN;
 use rusty_components::{HearingMode, Known, Sense};
 use rusty_scene::Scene;
 
-use super::stimulus::{alive, remember};
+use super::stimulus::{alive, remember_late};
 use place::{Place, Rays};
 
 /// Whether anything static but these entities is between two places.
@@ -35,10 +35,28 @@ pub struct Noise {
     pub tag: String,
 }
 
+#[derive(Clone, Copy)]
+pub(super) struct Ear {
+    id: u32,
+    /// `Memory::ask`'s.
+    asked: u64,
+}
+
+impl Ear {
+    pub fn ask(scene: &mut Scene, id: u32, instigator: Option<u32>) -> Self {
+        let asked = instigator.and_then(|by| {
+            let mut perceiver = scene.world.ai_perception_mut(id)?;
+            Some(perceiver.memory.ask(by))
+        });
+        let asked = asked.unwrap_or(0);
+        Self { id, asked }
+    }
+}
+
 struct Waiting {
     noise: Noise,
     /// By id.
-    ears: Vec<u32>,
+    ears: Vec<Ear>,
     asked: usize,
     searching: bool,
 }
@@ -60,7 +78,7 @@ pub struct Air<'a> {
 }
 
 pub struct Heard {
-    ear: u32,
+    ear: Ear,
     target: Option<u32>,
     known: Known,
 }
@@ -114,7 +132,7 @@ impl Noises {
             out.extend(n.tag.as_bytes());
             out.extend([u8::from(w.searching)]);
             let left = w.ears[w.asked..].iter();
-            left.for_each(|ear| out.extend(ear.to_le_bytes()));
+            left.for_each(|ear| out.extend(ear.id.to_le_bytes()));
         }
     }
 
@@ -127,7 +145,7 @@ impl Noises {
         }
     }
 
-    pub(super) fn wait(&mut self, noise: Noise, ears: Vec<u32>) {
+    pub(super) fn wait(&mut self, noise: Noise, ears: Vec<Ear>) {
         if self.waiting.len() < WAITING {
             self.waiting.push_back(Waiting {
                 noise,
@@ -143,7 +161,7 @@ impl Noises {
         }
     }
 
-    /// A tick's part, for `tell`.
+    /// A tick's part.
     pub fn serve(&mut self, scene: &Scene, air: Air) -> Vec<Heard> {
         let mut tick = Tick {
             rays: Rays::new(air),
@@ -176,7 +194,8 @@ impl Waiting {
         let target = alive(scene, noise.instigator);
         let mut from = Place::new(offset + noise.point, own(scene, target));
         let on = |id: u32| scene.world.is_active_in_hierarchy(id);
-        while let Some(&id) = self.ears.get(self.asked) {
+        while let Some(&listener) = self.ears.get(self.asked) {
+            let id = listener.id;
             if tick.rays.cast >= RAYS || tick.work == 0 {
                 return false;
             }
@@ -188,7 +207,7 @@ impl Waiting {
             let place = || Place::new(offset + at, own(scene, Some(id)));
             let to = tick.ears.entry(id).or_insert_with(place);
             let furthest = || {
-                let reaches = (self.ears.iter()).filter_map(|&e| ear(scene, e, noise.loudness));
+                let reaches = (self.ears.iter()).filter_map(|e| ear(scene, e.id, noise.loudness));
                 reaches.map(|e| e.1).fold(0.0, f32::max)
             };
             let mut ask = route::Ask {
@@ -204,7 +223,7 @@ impl Waiting {
                     known.tag.clone_from(&noise.tag);
                     known.via = via;
                     tick.heard.push(Heard {
-                        ear: id,
+                        ear: listener,
                         target,
                         known,
                     });
@@ -226,8 +245,8 @@ fn own(scene: &Scene, id: Option<u32>) -> Vec<u32> {
 
 pub fn tell(scene: &mut Scene, heard: Vec<Heard>) {
     for h in heard {
-        if let Some(mut c) = scene.world.ai_perception_mut(h.ear) {
-            remember(&mut c, h.target, h.known);
+        if let Some(mut c) = scene.world.ai_perception_mut(h.ear.id) {
+            remember_late(&mut c, h.target, h.known, h.ear.asked);
         }
     }
 }

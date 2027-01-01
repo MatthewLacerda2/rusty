@@ -1,13 +1,31 @@
 use glam::Vec3;
 
-use super::hearing::{self, Noise, Noises};
+use super::hearing::{self, Ear, Noise, Noises};
 use super::perceivers;
 use crate::stand;
 use rusty_components::{AIPerceptionComponent, Known, PerceptionUpdate, Sense};
 use rusty_scene::Scene;
 
-/// Remember `stimulus` from `target` on `c`, and raise its update.
-pub(super) fn remember(c: &mut AIPerceptionComponent, target: Option<u32>, mut stimulus: Known) {
+/// Keeps `stimulus` from `target`, and raises its update.
+fn remember(c: &mut AIPerceptionComponent, target: Option<u32>, stimulus: Known) {
+    if let Some(t) = target {
+        c.memory.outdate(t);
+    }
+    sense(c, target, stimulus, true);
+}
+
+/// What was learnt of `target` since `asked` stands.
+pub(super) fn remember_late(
+    c: &mut AIPerceptionComponent,
+    target: Option<u32>,
+    stimulus: Known,
+    asked: u64,
+) {
+    let latest = target.is_some_and(|t| c.memory.is_latest(t, asked));
+    sense(c, target, stimulus, latest);
+}
+
+fn sense(c: &mut AIPerceptionComponent, target: Option<u32>, mut stimulus: Known, latest: bool) {
     stimulus.sensed = true;
     stimulus.age = 0.0;
     stimulus.fresh = true;
@@ -17,7 +35,7 @@ pub(super) fn remember(c: &mut AIPerceptionComponent, target: Option<u32>, mut s
         info: stimulus.clone(),
         forgotten: false,
     });
-    if let Some(t) = target.filter(|t| !m.in_sight.contains(t)) {
+    if let Some(t) = target.filter(|t| latest && !m.in_sight.contains(t)) {
         m.known.insert(t, stimulus);
     }
 }
@@ -55,7 +73,9 @@ pub fn report_noise(scene: &mut Scene, noises: &mut Noises, noise: Noise) -> usi
         if hearing::by_paths(scene, id) {
             if baked {
                 let ear = hearing::ear(scene, id, loudness);
-                later.extend(ear.filter(|e| e.0.distance(point) <= e.1).map(|_| id));
+                if ear.is_some_and(|e| e.0.distance(point) <= e.1) {
+                    later.push(Ear::ask(scene, id, instigator));
+                }
                 continue;
             }
             noises.tell_unbaked();
@@ -115,15 +135,8 @@ pub fn forget(scene: &mut Scene, id: u32, target: Option<u32>) {
     let Some(mut c) = scene.world.ai_perception_mut(id) else {
         return;
     };
-    let m = &mut c.memory;
     match target {
-        Some(t) => {
-            m.known.remove(&t);
-            m.in_sight.remove(&t);
-        }
-        None => {
-            m.known.clear();
-            m.in_sight.clear();
-        }
+        Some(t) => c.memory.forget(t),
+        None => c.memory.forget_all(),
     }
 }

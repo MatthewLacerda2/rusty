@@ -29,11 +29,11 @@ pub struct Known {
     pub sensed: bool,
     /// The noise's tag, or the damage type; empty for sight.
     pub tag: String,
-    /// The damage dealt by a damage stimulus; 0 otherwise.
+    /// Dealt; 0 for another sense.
     pub amount: f64,
-    /// The last opening a noise came by, when it came round a wall.
+    /// The last opening a noise came round a wall by.
     pub via: Option<Vec3>,
-    /// Reported since the last step, so that step keeps it sensed instead of ageing it.
+    /// Reported since the last step, which then does not age it.
     pub fresh: bool,
 }
 
@@ -69,15 +69,49 @@ pub struct Update {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Memory {
     pub known: BTreeMap<u32, Known>,
-    /// The targets seen at the last sight step; a target the ray budget skips
-    /// keeps its entry here.
+    /// One the ray budget skips stays.
     pub in_sight: BTreeSet<u32>,
-    /// Updates raised since the last dispatch, in the order they were raised.
+    /// Since the last dispatch, in the order raised.
     pub updates: Vec<Update>,
+    /// Noises to be answered later, counted.
+    asked: u64,
+    /// The first since the target was last sensed or forgotten.
+    awaited: BTreeMap<u32, u64>,
 }
 
 impl Memory {
     pub fn is_empty(&self) -> bool {
-        self.known.is_empty() && self.in_sight.is_empty() && self.updates.is_empty()
+        self.known.is_empty()
+            && self.in_sight.is_empty()
+            && self.updates.is_empty()
+            && self.awaited.is_empty()
+    }
+
+    /// The noise's number, for `is_latest`.
+    pub fn ask(&mut self, target: u32) -> u64 {
+        self.asked += 1;
+        self.awaited.entry(target).or_insert(self.asked);
+        self.asked
+    }
+
+    /// Whether `target` was neither sensed nor forgotten since noise `asked`.
+    pub fn is_latest(&self, target: u32, asked: u64) -> bool {
+        self.awaited.get(&target).is_some_and(|&a| a <= asked)
+    }
+
+    pub fn outdate(&mut self, target: u32) {
+        self.awaited.remove(&target);
+    }
+
+    pub fn forget(&mut self, target: u32) {
+        self.known.remove(&target);
+        self.in_sight.remove(&target);
+        self.outdate(target);
+    }
+
+    pub fn forget_all(&mut self) {
+        self.known.clear();
+        self.in_sight.clear();
+        self.awaited.clear();
     }
 }

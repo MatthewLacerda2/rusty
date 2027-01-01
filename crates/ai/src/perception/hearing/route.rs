@@ -44,7 +44,7 @@ impl Ask<'_> {
         }
     }
 
-    /// Whether it is done. One whose scenes changed since begins again.
+    /// Whether it is done. One whose scenes or doors changed since begins again.
     fn search(
         &mut self,
         rays: &mut Rays,
@@ -52,11 +52,17 @@ impl Ask<'_> {
         furthest: impl FnOnce() -> f32,
     ) -> bool {
         let net = rays.air.net;
-        if !*self.searching || self.search.is_cut(net) {
-            let starts = from.nearest(rays, STARTS);
-            self.search.begin(net, from.at, &starts, furthest());
-            *self.searching = true;
+        if *self.searching && !self.search.is_cut(net) {
+            if !self.search.spend(net, self.work) {
+                return false;
+            }
+            if self.search.holds(net) {
+                return true;
+            }
         }
+        let starts = from.nearest(rays, STARTS);
+        self.search.begin(net, from.at, &starts, furthest());
+        *self.searching = true;
         self.search.spend(net, self.work)
     }
 
@@ -70,8 +76,8 @@ impl Ask<'_> {
         let net = rays.air.net;
         let ends = to.nearest(rays, ENDS).into_iter();
         let ways = ends.filter_map(|end| Route::new(net, self.search.way_to(end)?));
-        // A door may have shut since the search passed it.
-        let open = ways.filter(|way| way.is_open(net) && !is_shut(rays, from, way));
+        // No link of the net: the search does not know a door shut there.
+        let open = ways.filter(|way| !is_shut(rays, from, way));
         let length = |way: &Route| way.between(from.at, to.at).length;
         // Before it is tightened: that casts rays.
         let way = open.min_by(|a, b| length(a).total_cmp(&length(b)))?;

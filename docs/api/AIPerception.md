@@ -82,8 +82,11 @@ line says so.
 not count them, and `OnPerceptionUpdated` still fires that tick. The work is bounded: one search
 a noise, shared by its perceivers, about 512 rays and a fixed amount of searching a tick. What
 is left goes on next tick, in the order reported, with the point, loudness and instigator it was
-made with; past 64 waiting noises the newest are dropped, and one console line says so. A noise
-no `"Paths"` perceiver is in reach of costs no ray. A `"Single"` load and Stop drop what waits.
+made with. A noise answered later than something newer about its target (a hit, a sighting, a
+`Forget`) still fires its update but does not replace what is known. A door that swings
+meanwhile counts for the perceivers still to be asked. Past 64 waiting noises the newest are
+dropped, and one console line says so. A noise no `"Paths"` perceiver is in reach of costs no
+ray. A `"Single"` load and Stop drop what waits.
 
 ```lua with=bot
 AIPerception.SetHearingMode(bot, "Paths")
