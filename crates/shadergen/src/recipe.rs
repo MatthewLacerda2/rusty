@@ -19,12 +19,64 @@ pub enum ParamValue {
     Name(String),
 }
 
+/// Where a block's `code` is kept among its `params`: no param can be named so.
+const CODE: &str = "<code>";
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[serde(from = "StoredBlock", into = "StoredBlock")]
 pub struct BlockSel {
     pub id: String,
-    #[serde(default)]
+    /// Holds a `custom` block's code too: read it with [`Self::code`].
     pub params: BTreeMap<String, ParamValue>,
+}
+
+impl BlockSel {
+    pub fn with_code(mut self, code: &str) -> Self {
+        (self.params).insert(CODE.to_owned(), ParamValue::Name(code.to_owned()));
+        self
+    }
+
+    /// The WGSL a `custom` block runs.
+    pub fn code(&self) -> Option<&str> {
+        match self.params.get(CODE)? {
+            ParamValue::Name(code) => Some(code),
+            _ => None,
+        }
+    }
+
+    /// Its params, without its code.
+    pub fn block_params(&self) -> impl Iterator<Item = (&String, &ParamValue)> {
+        self.params.iter().filter(|(name, _)| *name != CODE)
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields, rename = "BlockSel")]
+struct StoredBlock {
+    id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    code: Option<String>,
+    #[serde(default)]
+    params: BTreeMap<String, ParamValue>,
+}
+
+impl From<StoredBlock> for BlockSel {
+    fn from(StoredBlock { id, code, params }: StoredBlock) -> Self {
+        let block = Self { id, params };
+        match code {
+            Some(code) => block.with_code(&code),
+            None => block,
+        }
+    }
+}
+
+impl From<BlockSel> for StoredBlock {
+    fn from(block: BlockSel) -> Self {
+        let code = block.code().map(str::to_owned);
+        let BlockSel { id, mut params } = block;
+        params.remove(CODE);
+        Self { id, code, params }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

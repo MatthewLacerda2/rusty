@@ -4,7 +4,7 @@ use super::assemble::assemble_with_params;
 use super::params::sidecar_path;
 use super::rebake::{engine_hash, fingerprint, recipe_path, stamp};
 use super::recipe::{PassKind, ShaderRecipe};
-use super::validate::validate;
+use super::validate::validate_recipe;
 use rusty_core::fs::written;
 
 #[derive(Debug)]
@@ -35,7 +35,7 @@ pub fn bake_recipe(
 ) -> Result<String, BakeError> {
     let base = base_source(recipe.pass, engine_shaders).map_err(BakeError::BaseRead)?;
     let (module, params) = assemble_with_params(recipe, &base).map_err(BakeError::Assemble)?;
-    validate(engine_shaders, &module).map_err(BakeError::Validate)?;
+    validate_recipe(engine_shaders, recipe, &module).map_err(BakeError::Validate)?;
     let json =
         serde_json::to_string_pretty(&params).map_err(|e| BakeError::Write(e.to_string()))?;
     let engine = engine_hash(engine_shaders).map_err(BakeError::BaseRead)?;

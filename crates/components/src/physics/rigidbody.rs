@@ -1,4 +1,4 @@
-use glam::Vec3;
+use glam::{BVec3, Vec3};
 use serde::{Deserialize, Serialize};
 
 rusty_core::named_enum! {
@@ -25,6 +25,12 @@ pub struct RigidBodyComponent {
     pub drag: f32,
     #[serde(default = "default_angular_drag")]
     pub angular_drag: f32,
+    /// The world axes the body's centre of mass cannot move along.
+    #[serde(default)]
+    pub freeze_position: BVec3,
+    /// The world axes the body cannot turn about.
+    #[serde(default)]
+    pub freeze_rotation: BVec3,
 }
 
 /// Unity's `Rigidbody.angularDrag` default, a damping rate per second.

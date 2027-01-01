@@ -21,6 +21,8 @@ inspect! {
         op!("collision_detection", rb::set_collision_detection),
         op!("drag", rb::set_drag),
         op!("angular_drag", rb::set_angular_drag),
+        op!("freeze_position", rb::set_freeze_position),
+        op!("freeze_rotation", rb::set_freeze_rotation),
     ];
     ColliderComponent => collider, collider_mut, &[
         op!("active", collider::set_active),

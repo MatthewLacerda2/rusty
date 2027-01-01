@@ -5,6 +5,7 @@ The ratchet's ignore regex is derived from `crates/` and the baseline; these tes
 build a throwaway tree and match real-looking paths against what it prints.
 """
 
+# reads: coverage-baseline.txt
 from __future__ import annotations
 
 import importlib.util

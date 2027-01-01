@@ -4,6 +4,7 @@
 Canned `cargo tree -f '{p} [{f}]' --prefix none` output, so these run offline.
 """
 
+# reads: docs/testing.md
 from __future__ import annotations
 
 import unittest
