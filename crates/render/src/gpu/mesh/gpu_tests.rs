@@ -125,15 +125,10 @@ fn gpu_a_pool_that_grows_keeps_every_mesh_posed() {
     stand(&mut scene, "Rig", rig("Rig", bent()), 0.0);
     let before = shot(&mut r, &scene);
     let small = r.draw_buffers.skins().size();
-    let (vertices, indices) = post();
-    let many: Vec<Vertex> = vertices.iter().copied().cycle().take(40 * 192).collect();
-    let crowd = MeshComponent {
-        bind_palette: vec![Mat4::IDENTITY; 2],
-        ..MeshComponent::new("Crowd", many, indices)
-    };
-    stand(&mut scene, "Crowd", crowd, 400.0);
+    // Where the first stands: one that lost its rows would show beside it.
+    stand(&mut scene, "Late", rig("Late", bent()), 0.0);
     let after = shot(&mut r, &scene);
     let grown = r.draw_buffers.skins().size();
     assert!(grown > small, "control: {small} -> {grown}");
-    assert_eq!(apart(&before, &after), 0, "the rig lost its rows");
+    assert_eq!(apart(&before, &after), 0, "a mesh lost its rows");
 }
