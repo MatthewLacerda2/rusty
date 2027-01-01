@@ -191,7 +191,8 @@ transmission, cut down).
 - **Material and thickness.** A blocked ray loses 9.12 dB times the
   [`sound_blocking`](Physics.md) of the most blocking collider on it, once, and 12 dB
   (`loss_per_metre`) times `sound_blocking` for each metre of solid it crosses. A collider at
-  `0` is not there for sound: it does not count as blocking. Thickness is the wall's own,
+  `0` is not there for sound: it does not count as blocking, and closes no
+  [sound path](#sound-paths). A `CharacterController` with no `Collider` blocks as `1`. Thickness is the wall's own,
   whatever the angle it is crossed at; colliders that touch or overlap count as one wall, the
   metres they share once, at the higher value. A mesh with no back (a plane) has no
   thickness, and neither has one the ray starts inside.
@@ -242,7 +243,7 @@ Debug.DrawSoundPaths(60)          -- look at them, for a minute of play
 ```
 
 - **What closes a way:** the colliders of **static** entities, on the layers
-  [occlusion](#occlusion) looks at by default (all), triggers left out. A mesh without a
+  [occlusion](#occlusion) looks at by default (all), triggers and a `sound_blocking` of `0` left out. A mesh without a
   collider closes nothing, and neither does anything that moves: a door that is not static
   leaves its doorway open, and an [`AudioPortal`](AudioPortal.md) shuts it.
 - **Which air counts:** a zone is kept when the navmesh lets someone stand in it, under the

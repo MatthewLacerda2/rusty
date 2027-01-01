@@ -390,7 +390,8 @@ and bounces:
 - **`sound_blocking`** (`0`–`1`, default `1`) — how much of a sound behind it a wall holds
   back: concrete `1`, wood about `0.5`, glass about `0.25`, `0` lets every sound through.
   With the wall's thickness it sets the [muffle](Audio.md#occlusion), heard at the next cast
-  with no bake. Absorption is what does not echo, blocking what does not pass; neither sets
+  with no bake. A static collider set to `0`, or back from it, does ask for a new one: at `0`
+  the bake does not read it, its absorption neither. Absorption is what does not echo, blocking what does not pass; neither sets
   the other, so a curtain is `0.6` and nearly `0`, bare concrete `0.05` and `1`. A collider
   has one material, so a building that is one mesh has one value for all its walls, each
   still by its own thickness.

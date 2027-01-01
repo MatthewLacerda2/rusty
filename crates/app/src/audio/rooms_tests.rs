@@ -71,7 +71,7 @@ fn under() -> Vec3 {
 }
 
 #[test]
-fn a_static_floor_hides_the_zone_above_and_what_moves_hides_nothing() {
+fn a_static_floor_hides_the_zone_above_and_what_moves_or_passes_sound_does_not() {
     let (scene, _) = level();
     let mut world = play(scene);
     // The point over the floor is the nearer.
@@ -79,9 +79,11 @@ fn a_static_floor_hides_the_zone_above_and_what_moves_hides_nothing() {
     let over = hear_at(&mut world, Vec3::new(0.0, 4.0, 0.5));
     assert_eq!((over.params, over.room, over.zones), (ring(HIGH), 1.0, 0));
     assert_eq!(hear_at(&mut world, Vec3::Y * 30.0), ReverbState::DRY);
-
     let (mut scene, floor) = level();
     scene.world.set_static(floor, false);
+    assert_eq!(hear_at(&mut play(scene), under()).params, ring(HIGH));
+    let (mut scene, floor) = level();
+    (scene.world.collider_mut(floor).unwrap().material).sound_blocking = 0.0;
     assert_eq!(hear_at(&mut play(scene), under()).params, ring(HIGH));
 }
 

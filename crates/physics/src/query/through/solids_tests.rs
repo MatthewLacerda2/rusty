@@ -109,6 +109,17 @@ fn a_box_leaves_where_any_convex_shape_would() {
 }
 
 #[test]
+fn a_grazed_shape_the_cast_back_misses_has_no_metres() {
+    let ball = Ball::new(1.0);
+    let exit = |x: f32, length: f32| {
+        let ray = Ray::new(Vec3::new(x, 0.0, -5.0), Vec3::Z);
+        exit_of(&ball, &Pose::IDENTITY, &ray, 4.5, length)
+    };
+    assert_eq!(exit(1.01, 20.0), 4.5);
+    assert_eq!(exit(0.0, 5.0), 5.0, "the ray ends inside");
+}
+
+#[test]
 fn a_wall_crossed_at_a_slant_is_as_thick_as_head_on() {
     let world = boxed(Vec3::new(40.0, 4.0, 0.2), 1.3, false);
     let [s] = all(&world, Vec3::ZERO)[..] else {

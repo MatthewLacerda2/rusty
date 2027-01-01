@@ -43,14 +43,18 @@ fn closes_later(mesh: &TriMesh, pose: &Pose, ray: &Ray, length: f32) -> bool {
         .is_some_and(|&(_, outward)| outward.dot(ray.dir) > 0.0)
 }
 
-/// As [`convex_exit`], with no second cast for a box.
+/// As [`convex_exit`], a box without the cast; `enter` where that misses.
 fn exit_of(shape: &dyn Shape, pose: &Pose, ray: &Ray, enter: f32, length: f32) -> f32 {
     if let Some(cuboid) = shape.as_cuboid() {
         let local = ray.inverse_transform_by(pose);
         let through = cuboid.local_aabb().clip_ray_parameters(&local);
         return through.map_or(enter, |(_, exit)| exit.clamp(enter, length));
     }
-    convex_exit(shape, pose, ray, enter, length).map_or(length, |(t, _)| t)
+    match convex_exit(shape, pose, ray, enter, length) {
+        Some((exit, _)) => exit,
+        None if shape.contains_point(pose, ray.point_at(length)) => length,
+        None => enter,
+    }
 }
 
 /// `hit` is the ray's first on `shape`; none when it starts inside.

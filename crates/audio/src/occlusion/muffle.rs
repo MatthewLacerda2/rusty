@@ -40,8 +40,9 @@ pub fn loss(solids: &mut [Solid], per_metre: f32) -> f32 {
             touches
         };
         let (piece, after) = rest.split_at(rest.iter().take_while(touching).count());
-        // A wall in pieces is met at the first one's face.
-        thick += first.slant * blocked_metres(piece);
+        // A wall in pieces is met at the first solid face.
+        let face = piece.iter().find(|s| s.exit > s.enter).unwrap_or(first);
+        thick += face.slant * blocked_metres(piece);
         rest = after;
     }
     WALL_LOSS * most + per_metre * thick

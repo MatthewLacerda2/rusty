@@ -101,6 +101,16 @@ fn a_wall_in_touching_pieces_sounds_as_one() {
 }
 
 #[test]
+fn a_sheet_on_a_wall_leaves_it_the_walls_own_thickness() {
+    let wall = Solid {
+        slant: 0.5,
+        ..wall(1.0, 3.0, 1.0)
+    };
+    let sheet = self::wall(1.0, 1.0, 1.0);
+    assert!(near(of(&[sheet, wall]), 9.119 + 12.0));
+}
+
+#[test]
 fn a_sheet_takes_the_old_gain_and_cutoff() {
     use crate::occlusion::{OCCLUDED_CUTOFF, OCCLUDED_GAIN};
     assert!((WALL_LOSS + 20.0 * OCCLUDED_GAIN.log10()).abs() < 1e-4);

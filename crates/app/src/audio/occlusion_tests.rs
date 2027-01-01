@@ -4,7 +4,8 @@ use std::rc::Rc;
 use glam::Vec3;
 
 use crate::GameWorld;
-use rusty_components::{AudioSourceComponent, ColliderComponent, ColliderShape};
+use rusty_components::{AudioSourceComponent, CharacterControllerComponent};
+use rusty_components::{ColliderComponent, ColliderShape};
 use rusty_core::input::InputState;
 use rusty_navigation::NavigationGraph;
 use rusty_scene::Scene;
@@ -74,6 +75,25 @@ fn a_wall_occludes_and_removing_it_clears_after_smoothing() {
     let clearing = run(&mut world, 30);
     assert!(clearing[2] > 0.0, "smoothed, not snapped: {clearing:?}");
     assert_eq!(*clearing.last().unwrap(), 0.0, "{clearing:?}");
+}
+
+#[test]
+fn a_character_with_no_collider_muffles_as_a_wall_does() {
+    let (mut world, wall) = walled();
+    {
+        let scene = world.scene();
+        let mut scene = scene.borrow_mut();
+        scene.world.set_collider(wall, None);
+        let body = CharacterControllerComponent {
+            radius: 0.4,
+            height: 1.8,
+            ..Default::default()
+        };
+        scene.world.set_character_controller(wall, Some(body));
+    }
+    assert_eq!(run(&mut world, 30).last(), Some(&1.0));
+    let heard = world.resources.audio.borrow().voice_mix(2).unwrap();
+    assert!(heard.low_pass < 700.0, "its metres count too: {heard:?}");
 }
 
 #[test]
