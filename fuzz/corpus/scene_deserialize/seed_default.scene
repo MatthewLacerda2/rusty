@@ -783,6 +783,7 @@
       "preserve_specular": true,
       "receive_shadows": true,
       "refraction_model": "None",
+      "ray_traced_refraction": false,
       "sorting_priority": 0,
       "ior": 1.5,
       "specular": 1.0,

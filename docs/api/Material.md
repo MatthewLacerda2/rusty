@@ -257,7 +257,9 @@ leaves the march alone. Only the screen rectangle that holds
 the surfaces in view is drawn and traced, so a small one costs little. With no such surface in view nothing is traced or drawn for it and no target
 is held; the ray tree is kept for when one comes back. Its texels are `Debug.Stats()`
 `refraction_ray_texels`, its GPU time `gpu_passes` `refraction_rays` (the march's is in
-`transparent`).
+`transparent`). On an RTX 2060 at 1920×1080, a drinking glass a sixth of the screen wide and nearly all
+of it high took 0.67 ms of `refraction_rays` at divisor 1, 0.22 at 2 and 0.09 at 4, and about 0.07 ms more of
+`transparent` than the same `"Sphere"` without the flag.
 
 ### Material slots
 
