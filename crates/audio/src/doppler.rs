@@ -63,6 +63,8 @@ impl AudioMaestro {
             *was += by;
         }
         self.env.listener.position += by;
+        self.occlusion.listener += by;
+        self.occlusion.routes.shift_origin(by);
         for live in self.entity_voices.values_mut() {
             (live.position, live.heard_at) = (live.position + by, live.heard_at + by);
         }

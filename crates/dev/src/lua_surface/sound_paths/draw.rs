@@ -5,9 +5,7 @@ use mlua::Lua;
 use rusty_acoustics::{Point, SoundPaths, Zone};
 use rusty_components::ReverbParams;
 use rusty_scene::runtime::debug_lines::{duration_ticks, MAX_DEBUG_LINES};
-use rusty_scene::Scene;
-use rusty_script::api::{global_table, put, ApiCell, Reg};
-use rusty_script::scripting::ConsoleLogs;
+use rusty_script::api::{global_table, put, ApiCtx, Reg};
 
 pub(super) type Line = (Vec3, Vec3, [f32; 4]);
 
@@ -16,7 +14,8 @@ const CROSS: f32 = 0.15;
 const GATE: f32 = 0.4;
 const WHITE: [f32; 4] = [1.0; 4];
 
-pub(super) fn register(lua: &Lua, scene: ApiCell<Scene>, console: ApiCell<ConsoleLogs>) -> Reg {
+pub(super) fn register(lua: &Lua, ctx: &ApiCtx) -> Reg {
+    let (scene, console, audio) = (ctx.scene, ctx.console, ctx.audio);
     put(
         &global_table(lua, "Debug")?,
         "DrawSoundPaths",
@@ -30,6 +29,7 @@ pub(super) fn register(lua: &Lua, scene: ApiCell<Scene>, console: ApiCell<Consol
             for (_, paths) in scene.sound_paths_sets() {
                 paths.iter().for_each(|p| draw(p, eye, &mut lines));
             }
+            super::live::draw(&audio.get(lua)?.borrow().live_routes(), &mut lines);
             let all = lines.len();
             if all > MAX_DEBUG_LINES {
                 let far = |l: &Line| ((l.0 + l.1) * 0.5).distance_squared(eye);

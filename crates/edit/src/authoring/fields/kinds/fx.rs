@@ -3,11 +3,11 @@ use glam::Vec3;
 use super::super::table::{effect, inspect, op, ro, with};
 use crate::authoring::particles as fx;
 use crate::authoring::{
-    animator, audio::reverb_zone as reverb, audio::sound_zone, audio::source as audio, ribbon,
-    ribbon::line, ribbon::trail,
+    animator, audio::portal, audio::reverb_zone as reverb, audio::sound_zone,
+    audio::source as audio, ribbon, ribbon::line, ribbon::trail,
 };
 use rusty_components::{
-    AnimatorComponent, AudioSourceComponent, DepthCollision, LineComponent,
+    AnimatorComponent, AudioPortalComponent, AudioSourceComponent, DepthCollision, LineComponent,
     ParticleEmitterComponent, ParticleForces, ParticleLights, ParticleRender, ParticleTrails,
     ReverbZoneComponent, RibbonStyle, SoundZoneComponent, SubEmitTrigger, SubEmitters,
     TrailComponent,
@@ -100,6 +100,11 @@ inspect! {
         op!("output_group", audio::set_output_group),
         op!("occlusion_enabled", audio::set_occlusion_enabled),
         op!("doppler_level", audio::set_doppler_level),
+    ];
+    AudioPortalComponent => audio_portal, audio_portal_mut, &[
+        op!("open", portal::set_open),
+        op!("center", portal::set_center),
+        op!("size", portal::set_size),
     ];
     ReverbZoneComponent => reverb_zone, reverb_zone_mut, &[
         op!("min_distance", reverb::set_min_distance),

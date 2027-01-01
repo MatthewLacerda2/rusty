@@ -81,8 +81,10 @@ fn audio_cell(
     script_manager: &mut ScriptManager,
 ) -> Rc<RefCell<AudioMaestro>> {
     let audio = Rc::new(RefCell::new(AudioMaestro::default()));
+    let walls = super::audio::walls(Rc::clone(&scene), Rc::clone(physics));
     let occluder = super::audio::occluder(scene, Rc::clone(physics));
     audio.borrow_mut().set_occluder(occluder);
+    audio.borrow_mut().set_walls(walls);
     script_manager.set_audio_cell(Rc::clone(&audio));
     audio
 }

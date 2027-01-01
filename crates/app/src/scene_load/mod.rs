@@ -189,6 +189,7 @@ fn stop_voices(world: &World, res: &Resources, ids: &[u32]) {
     let tick = res.play_frame();
     let mut audio = res.audio.borrow_mut();
     audio.stop_sources(ids.iter().map(at), tick);
+    audio.routes_mut().net_mut().forget_doors();
     audio.forget_motion(); // the camera may land anywhere: no doppler chirp
 }
 

@@ -7,17 +7,20 @@ use crate::nav_settings::NavMeshSettings;
 use crate::physics_material::effective;
 use crate::Scene;
 
-/// The active scene's colliders a sound route goes round: static ones that would muffle it,
-/// never a trigger nor what moves.
+/// Whether a sound route goes round it: a static collider that would muffle it, never a trigger
+/// nor what moves.
+pub fn blocks_routes(scene: &Scene, id: u32) -> bool {
+    let world = &scene.world;
+    world.is_static(id)
+        && world.is_active_in_hierarchy(id)
+        && crate::layer_in_mask(world.layer(id), OCCLUDER_LAYERS)
+        && (world.collider(id)).is_some_and(|c| c.active && !c.is_trigger)
+}
+
+/// The active scene's that do.
 pub fn occluders(scene: &Scene) -> Vec<u32> {
     let world = &scene.world;
-    let blocks = |&id: &u32| {
-        world.is_static(id)
-            && world.is_active_in_hierarchy(id)
-            && scene.in_active_scene(id)
-            && crate::layer_in_mask(world.layer(id), OCCLUDER_LAYERS)
-            && (world.collider(id)).is_some_and(|c| c.active && !c.is_trigger)
-    };
+    let blocks = |&id: &u32| scene.in_active_scene(id) && blocks_routes(scene, id);
     let mut ids: Vec<u32> = (world.ids_with_collider().into_iter())
         .filter(blocks)
         .collect();

@@ -4,6 +4,7 @@
 
 mod compare;
 mod file;
+pub mod net;
 mod paths;
 mod rooms;
 
@@ -14,3 +15,6 @@ pub use rooms::Place;
 
 /// The layers that muffle a sound, and so close a route, unless a game says otherwise.
 pub const OCCLUDER_LAYERS: u32 = u32::MAX;
+
+/// Metres rays to a sound stop short: an impact lies on the face it struck.
+pub const SURFACE_CLEARANCE: f32 = 0.03;
