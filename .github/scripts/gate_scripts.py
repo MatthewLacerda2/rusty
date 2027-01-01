@@ -8,9 +8,7 @@ they read. So they are placed like any test, by what the diff touches ([`why`]):
 - **a file a test says it reads**, in its own source, as the engine's tests say what they
   guard: `# reads: engine/icon/, Cargo.toml` (files, or folders by their closing slash);
 - **an engine source a test of today's repository names** ([`named`]): a test that plans
-  over the checkout (it loads the sources, [`TODAY`]) asserts on the files it spells out;
-- **a `#[serde(default = "...")]` that came, went or moved** ([`defaults_moved`]):
-  `.cargo/mutants.toml` lists those functions, and a test holds it to every crate's sources.
+  over the checkout (it loads the sources, [`TODAY`]) asserts on the files it spells out.
 
 **The list is held, not trusted**: `run_tests.py` watches every file a test opens, and fails
 the run when one is a file this module would not place ([`unplaced`]). The sweeps over the
@@ -27,7 +25,6 @@ from functools import lru_cache
 from pathlib import Path
 
 import fuzz_gate
-import gate_config
 from merging.verdict.planned import TOOLING
 
 ROOT = fuzz_gate.ROOT
@@ -44,11 +41,7 @@ SWEEPS = {
     ("gate_shaders.py", "load"): "the same, of the shaders",
     ("gate_manifest.py", "workspace"): "every manifest: a changed one runs its crate, or every gate",
     ("test_workspace.py", "<module>"): "the crates' names, from their manifests",
-    ("mutants_serde_defaults.py", "defaults"): "a default that moves is placed by `defaults_moved`",
 }
-DEFAULT = re.compile(r'#\[serde\((?:[^\]]*?\W)?default\s*=\s*"([A-Za-z_][\w:]*)"', re.S)
-MUTANTS = ".cargo/mutants.toml"
-SKIPPED = re.compile(r"'\^(\S+?):\\d\+:\\d\+: replace \(([\w|]+)\)")
 
 
 @lru_cache(maxsize=None)
@@ -90,28 +83,9 @@ class Placing:
         return f"{path}, which {self.named[path]} names" if path in self.named else None
 
 
-def why(paths: list[str], tests: dict[str, str], moved: set[str] | None = None) -> str | None:
-    """Why `paths` run the tooling's tests, or `None`. `moved`: the sources [`changes`] found."""
-    placing = Placing(tests)
-    found = [f"{p} moves a serde default, which {MUTANTS} lists" for p in sorted(moved or ())]
-    return next((w for w in map(placing.why, sorted(paths)) if w), None) or next(iter(found), None)
-
-
-def defaults_moved(path: str, old: str | None, new: str | None, mutants: str) -> bool:
-    """Whether a source's two sides name other serde default functions, or the new one lacks a
-    function `.cargo/mutants.toml` says it holds."""
-    if sorted(DEFAULT.findall(old or "")) != sorted(DEFAULT.findall(new or "")):
-        return True
-    listed = {file.replace("\\", ""): names.split("|") for file, names in SKIPPED.findall(mutants)}
-    return any(f"fn {name}()" not in (new or "") for name in listed.get(path, []))
-
-
-def changes(paths: list[str], against: str | None = None, root: Path = ROOT) -> set[str]:
-    """The changed sources of `paths` whose serde defaults moved (`gate_config.sides`)."""
-    sources = [p for p in paths if p.startswith("crates/") and p.endswith(".rs")]
-    config = root / MUTANTS
-    mutants = config.read_text(encoding="utf-8") if sources and config.is_file() else ""
-    return {p for p in sources if defaults_moved(p, *gate_config.sides(p, against, root), mutants)}
+def why(paths: list[str], tests: dict[str, str]) -> str | None:
+    """Why `paths` run the tooling's tests, or `None`."""
+    return next((w for w in map(Placing(tests).why, sorted(paths)) if w), None)
 
 
 def unplaced(opened: set[str], tests: dict[str, str]) -> list[str]:

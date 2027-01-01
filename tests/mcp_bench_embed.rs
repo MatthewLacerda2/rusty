@@ -1,7 +1,7 @@
 //! `bench_open` in embed mode, end to end.
 //! Gated on `dev`. Opening a project moves the process's working directory
 //! (`core::project::open`), so the real `Embedded::switch` runs in a `session-mcp`
-//! child: under `cargo test` (and cargo-mutants) every test of this binary shares one
+//! child: under `cargo test` every test of this binary shares one
 //! process, and a moved working directory sends every later relative path into the
 //! opened project.
 

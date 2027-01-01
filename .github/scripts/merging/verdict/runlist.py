@@ -22,8 +22,7 @@ whatever its age.
 ## A run is settled when its gate is, not when its signals are
 
 A job inside a gated run but outside its gate's `needs:` decides nothing. Until
-#750 those were `mutants-pr` and `coverage-pr`, informational signals inside
-the `ci` run; a mutation run could outlast the gates by far, so reading the
+#750 informational signals ran inside the `ci` run; one could outlast the gates by far, so reading the
 *run's* status held a green pull request, and the whole queue behind it, until
 it ended (#555). No signal runs on a pull request now, but the rule stands. An unfinished run is judged by its gate job instead ([`by_gate`]):
 once the gate concludes, its conclusion is the run's, and a signal still
@@ -58,8 +57,7 @@ from __future__ import annotations
 # is one the gate's `needs:` collapses, `changes` aside — `changes` succeeds on
 # a draft too, so it proves nothing ran. Matrix jobs report as
 # `build-test (dev, 1/2)`; [`base`] strips the suffix. Anything else
-# on the commit — `main-health` (a `workflow_run` on `main`, never a PR check),
-# the coverage, mutation and scheduled `cargo-test` signals — is not asked about, and counting it would be the same mistake in a new costume.
+# on the commit — `main-health` (a `workflow_run` on `main`, never a PR check) — is not asked about, and counting it would be the same mistake in a new costume.
 WORKFLOWS: dict[str, tuple[str, tuple[str, ...]]] = {
     "ci": ("ci-gate", ("build-test", "blender", "deny", "fuzz-check", "fix-proof")),
     "lint": ("lint-gate", ("lint",)),
@@ -111,8 +109,7 @@ def by_gate(run: dict, jobs: dict[int, list[dict]], workflow: str) -> dict:
     """`run`, settled by its gate job when the run itself has not (#555).
 
     A run stays `in_progress` while any of its jobs does, and a job outside
-    `ci-gate`'s `needs:` (until #750, the `mutants-pr` and `coverage-pr`
-    signals) shares the `ci` run. Such a job never blocks a merge
+    `ci-gate`'s `needs:` (until #750, the informational signals) shares the `ci` run. Such a job never blocks a merge
     (CLAUDE.md, *Gates vs. signals*), so an unfinished run is read as settled — status and conclusion
     both the gate's — the moment the gate concludes, and a signal still running
     or red changes nothing. The gate `needs:` every gated job, so a concluded

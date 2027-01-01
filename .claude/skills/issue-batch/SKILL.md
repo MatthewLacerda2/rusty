@@ -235,8 +235,7 @@ included**: `main` and the head in turn, three runs each, the table in the PR. I
 desktop row only where its issue names a limit in ms (a frame, say) and the container's
 figure is over two thirds of it. Local builds: check
 `free -g` and `df -h` first, and give each heavy build half the cores
-(`CARGO_BUILD_JOBS`) when another may overlap it. Never run `cargo mutants`
-locally during a batch. A local coder is briefed like a cloud one: post the
+(`CARGO_BUILD_JOBS`) when another may overlap it. A local coder is briefed like a cloud one: post the
 `Brief`, run `make coder ISSUE=N ARGS=--local`, and dispatch the `Agent` tool's
 `subagent_type` it prints (no `model` argument), its prompt the issue number and
 its `Brief` comment's URL: it follows the same `cloud-brief.md`.

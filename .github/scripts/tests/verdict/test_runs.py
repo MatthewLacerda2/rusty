@@ -10,19 +10,19 @@ from tests.verdict.fixtures import SHA, both, built, drafted, gate, gates_runnin
 
 
 class Signals(unittest.TestCase):
-    """#555: `mutants-pr` shares the `ci` run but is no gate's need."""
+    """#555: `signal` shares the `ci` run but is no gate's need."""
 
     def in_flight(self, jobs: list[dict], **ci: object):
         ci, lint = both(status="in_progress", conclusion=None, **ci)
         return verdict(ci, lint, jobs={1: jobs, 2: built("lint")})
 
-    def test_green_gates_beside_a_running_mutation_job_are_mergeable(self):
+    def test_green_gates_beside_a_running_signal_are_mergeable(self):
         ok, lines = self.in_flight(signalling(None))
         self.assertTrue(ok, lines)
-        self.assertIn("Still running, and not gating: mutants-pr", " ".join(lines))
+        self.assertIn("Still running, and not gating: signal", " ".join(lines))
 
     def test_gates_still_running_are_refused_whatever_the_signals_do(self):
-        ok, lines = self.in_flight([*gates_running(), job("mutants-pr", "success")])
+        ok, lines = self.in_flight([*gates_running(), job("signal", "success")])
         self.assertFalse(ok, lines)
         self.assertIn("in_progress", " ".join(lines))
 
@@ -37,13 +37,13 @@ class Signals(unittest.TestCase):
         self.assertFalse(ok)
 
     def test_a_red_gate_beside_a_running_signal_is_a_failure_now(self):
-        jobs = [*built("ci")[:-2], job("ci-gate", "failure"), job("mutants-pr", None)]
+        jobs = [*built("ci")[:-2], job("ci-gate", "failure"), job("signal", None)]
         ok, lines = self.in_flight(jobs)
         self.assertFalse(ok, lines)
         self.assertIn("concluded failure", " ".join(lines))
 
     def test_a_drafts_run_is_still_unbuilt_while_a_signal_runs(self):
-        ok, lines = self.in_flight([*drafted("ci"), job("mutants-pr", None)])
+        ok, lines = self.in_flight([*drafted("ci"), job("signal", None)])
         self.assertFalse(ok, lines)
         self.assertIn("ran a gated job", " ".join(lines))
 
@@ -51,7 +51,7 @@ class Signals(unittest.TestCase):
         skipped = [
             job("build-test", "success", [{"name": "Test (engine, dev features)", "conclusion": "skipped"}]),
             gate(),
-            job("mutants-pr", None),
+            job("signal", None),
         ]
         ok, lines = self.in_flight(skipped)
         self.assertTrue(ok, lines)  # code files: the drift rule does not apply
