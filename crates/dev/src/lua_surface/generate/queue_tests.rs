@@ -46,10 +46,10 @@ fn the_async_queue_needs_the_editor_and_names_the_blocking_verb() {
 #[test]
 fn the_queue_is_refused_in_play_and_while_a_bake_runs() {
     let s = session();
-    s.world().scene().borrow_mut().lighting_bake_running = true;
+    s.world().scene().borrow_mut().lighting_queue.running = true;
     let err = s.eval("Lighting.GenerateScenes('all')").unwrap_err();
     assert!(err.contains("already running"), "{err}");
-    s.world().scene().borrow_mut().lighting_bake_running = false;
+    s.world().scene().borrow_mut().lighting_queue.running = false;
     s.world().scene().borrow_mut().set_playing(true);
     let err = s.eval("Lighting.GenerateScenes('all')").unwrap_err();
     assert!(err.contains("during Play"), "{err}");

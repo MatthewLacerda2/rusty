@@ -11,6 +11,7 @@ pub(in crate::inspector) use library::apply as apply_action;
 pub use library::{MaterialAction, MaterialDelete};
 
 use crate::inspector::components::card::remove_component;
+use crate::widgets::edit_rgb;
 use rusty_edit::authoring::ComponentKind;
 use std::collections::BTreeMap;
 
@@ -134,7 +135,7 @@ fn draw_material_factors(
     let mut base_color = materials[key].base_color;
     ui.horizontal(|ui| {
         ui.label("Color Tint:");
-        if ui.color_edit_button_rgb(&mut base_color).changed() {
+        if edit_rgb(ui, &mut base_color) {
             mat_ops::set_base_color(materials, key, base_color);
         }
     });
@@ -150,7 +151,7 @@ fn draw_material_factors(
     let mut emissive = materials[key].emissive;
     ui.horizontal(|ui| {
         ui.label("Emissive:");
-        if ui.color_edit_button_rgb(&mut emissive).changed() {
+        if edit_rgb(ui, &mut emissive) {
             mat_ops::set_emissive(materials, key, emissive);
         }
     });

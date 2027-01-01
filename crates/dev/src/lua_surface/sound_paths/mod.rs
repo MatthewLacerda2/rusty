@@ -1,6 +1,7 @@
 //! `Audio.BakePaths` and `Debug.DrawSoundPaths`.
 
 mod draw;
+mod label;
 
 use mlua::{Lua, Table, Value};
 

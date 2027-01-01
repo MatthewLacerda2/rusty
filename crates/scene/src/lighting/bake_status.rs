@@ -43,6 +43,7 @@ pub struct BakeProgress {
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct BakeQueue {
+    pub running: bool,
     pub requested: bool,
     pub spot: Option<QueueSpot>,
 }
@@ -116,7 +117,7 @@ impl Scene {
     /// A bake runs or is asked for: the editor's Generate Lighting or Bake Occlusion, or
     /// its bake queue, between two scenes included.
     pub fn bake_busy(&self) -> bool {
-        self.lighting_bake_running
+        self.lighting_queue.running
             || self.lighting_bake_requested.is_some()
             || self.lighting_queue.requested
             || self.lighting_queue.spot.is_some()
@@ -168,7 +169,7 @@ mod tests {
             "Baking lighting — wait for the bake to finish to play"
         );
         scene.lighting_bake_requested = None;
-        scene.lighting_bake_running = true;
+        scene.lighting_queue.running = true;
         scene.lighting_bake_status = BakeStatus::Running(BakeProgress {
             percent: Some(42),
             ..BakeProgress::starting("lighting")
@@ -181,7 +182,7 @@ mod tests {
             line,
             "Baking occlusion — wait for the bake to finish to play"
         );
-        scene.lighting_bake_running = false;
+        scene.lighting_queue.running = false;
         for ended in [
             BakeStatus::Done("baked".into()),
             BakeStatus::Cancelled("cancelled".into()),

@@ -80,10 +80,10 @@ fn gpu_play_is_refused_while_the_job_runs_and_taken_after_a_cancel() {
 fn enter_play_follows_the_job_state() {
     let s = rusty_dev::session::Session::new("").expect("an empty session boots");
     let scene = s.world().scene().clone();
-    scene.borrow_mut().lighting_bake_running = true;
+    scene.borrow_mut().lighting_queue.running = true;
     let err = s.eval("Editor.EnterPlay()").unwrap_err();
     assert!(err.contains("Editor.EnterPlay: Baking lighting"), "{err}");
-    scene.borrow_mut().lighting_bake_running = false;
+    scene.borrow_mut().lighting_queue.running = false;
     assert_eq!(s.eval("Editor.EnterPlay()").unwrap(), "true");
 }
 

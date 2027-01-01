@@ -2,6 +2,7 @@
 //! ground colours and the cloud coverage and opacity, each written through its
 //! `authoring::environment` op, the one `Lighting.Set*` calls.
 
+use crate::widgets::edit_rgb;
 use egui_phosphor::regular as icon;
 
 use rusty_edit::authoring::environment as env_ops;
@@ -60,7 +61,7 @@ fn color_row(
         match current {
             Some(c) => {
                 let mut rgb = c.to_array();
-                if ui.color_edit_button_rgb(&mut rgb).changed() {
+                if edit_rgb(ui, &mut rgb) {
                     op(sky, Some(glam::Vec3::from_array(rgb)));
                     changed = true;
                 }

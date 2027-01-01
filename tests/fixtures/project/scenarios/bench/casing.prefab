@@ -50,7 +50,8 @@
           "friction": 0.5,
           "bounciness": 0.0,
           "friction_combine": "Average",
-          "bounce_combine": "Average"
+          "bounce_combine": "Average",
+          "sound_absorption": 0.25
         }
       },
       "image": null,

@@ -149,7 +149,7 @@ fn generate_is_refused_in_play() {
 #[test]
 fn a_script_bake_is_refused_while_the_editors_runs() {
     let (mut scene, path) = saved_floor("running");
-    scene.lighting_bake_running = true;
+    scene.lighting_queue.running = true;
     let refused = generate_lighting(
         &mut scene,
         Some(&path),

@@ -50,7 +50,8 @@
           "friction": 0.5,
           "bounciness": 0.0,
           "friction_combine": "Average",
-          "bounce_combine": "Average"
+          "bounce_combine": "Average",
+          "sound_absorption": 0.25
         }
       },
       "rigidbody": null,
@@ -146,7 +147,8 @@
           "friction": 0.5,
           "bounciness": 0.0,
           "friction_combine": "Average",
-          "bounce_combine": "Average"
+          "bounce_combine": "Average",
+          "sound_absorption": 0.25
         }
       },
       "rigidbody": {
@@ -264,7 +266,8 @@
           "friction": 0.5,
           "bounciness": 0.0,
           "friction_combine": "Average",
-          "bounce_combine": "Average"
+          "bounce_combine": "Average",
+          "sound_absorption": 0.25
         }
       },
       "rigidbody": null,
@@ -354,7 +357,8 @@
           "friction": 0.5,
           "bounciness": 0.0,
           "friction_combine": "Average",
-          "bounce_combine": "Average"
+          "bounce_combine": "Average",
+          "sound_absorption": 0.25
         }
       },
       "rigidbody": null,
@@ -545,7 +549,8 @@
           "friction": 0.5,
           "bounciness": 0.0,
           "friction_combine": "Average",
-          "bounce_combine": "Average"
+          "bounce_combine": "Average",
+          "sound_absorption": 0.25
         }
       },
       "rigidbody": {

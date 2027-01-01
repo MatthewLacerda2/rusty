@@ -25,6 +25,7 @@ macro_rules! authored_fields {
                 reflection_probes: crate::lighting::reflection_probe::ReflectionProbeSet
                     => same_reflections;
                 lighting_settings: crate::lighting::LightingSettings => eq_or_bytes;
+                room_reverb: bool => eq;
             }
             $($rest)*
         }
@@ -102,7 +103,6 @@ authored_fields!(scene_state {
     }
     dev {
         screen_exposure: Frame, No;
-        lighting_bake_running: Frame, No;
         lighting_bake_requested: Request, No;
         lighting_bake_status: Frame, No;
         lighting_queue: Frame, No;

@@ -1,5 +1,6 @@
 //! The card's labelled rows, which the Trail and Line cards reuse.
 
+use crate::widgets::edit_rgb;
 use crate::widgets::DragRange;
 use rusty_core::curve::{ColorKey, Curve, Gradient, Key, Range};
 
@@ -165,7 +166,7 @@ pub(in crate::inspector::components) fn gradient_editor(
                     .speed(0.01)
                     .ranged(0.0..=1.0);
                 changed |= ui.add(t).changed();
-                changed |= ui.color_edit_button_rgb(&mut key.color).changed();
+                changed |= edit_rgb(ui, &mut key.color);
                 if ui.small_button("x").clicked() {
                     remove = Some(i);
                 }

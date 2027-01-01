@@ -7,6 +7,12 @@ use serde::{Deserialize, Serialize};
 pub const DECAY_RANGE: (f32, f32) = (0.1, 20.0);
 pub const MAX_PRE_DELAY: f32 = 0.3;
 
+/// 0.161 s/m, over 4.
+const SABINE: f32 = 0.0403;
+const SPEED_OF_SOUND: f32 = 343.0; // m/s
+/// The `Tunnel` preset's.
+const MOST_WET: f32 = 0.55;
+
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ReverbParams {
     /// Seconds to fall 60 dB.
@@ -26,6 +32,18 @@ impl ReverbParams {
         damping: 0.5,
         wet: 0.0,
     };
+
+    /// By Sabine's formula. `length`: mean metres between two hits on its walls; `absorption`:
+    /// what a hit takes, `0..1`.
+    pub fn of_room(length: f32, absorption: f32) -> Self {
+        Self {
+            decay_time: SABINE * length / absorption,
+            pre_delay: length / SPEED_OF_SOUND,
+            damping: 2.0 * absorption,
+            wet: MOST_WET * (1.0 - absorption),
+        }
+        .clamped()
+    }
 
     /// These params clamped into range; a NaN reads as the range's floor.
     pub fn clamped(self) -> Self {
@@ -94,4 +112,35 @@ impl Default for ReverbZoneComponent {
 
 impl crate::FirstClass for ReverbZoneComponent {
     const NAME: &'static str = "AudioReverbZone";
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_room_rings_as_sabine_says_and_near_its_preset() {
+        let boxed = |[x, y, z]: [f32; 3], a: f32| {
+            let surface = 2.0 * (x * y + y * z + z * x);
+            ReverbParams::of_room(4.0 * x * y * z / surface, a).decay_time
+        };
+        let near = |v: f32, want: f32| assert!((v / want - 1.0).abs() < 0.01, "{v} for {want}");
+        near(boxed([6.0, 3.0, 4.0], 0.25), 0.43);
+        near(boxed([30.0, 10.0, 20.0], 0.25), 1.76);
+        near(boxed([60.0, 3.0, 4.0], 0.05), 2.68);
+        let room = ReverbParams::of_room(6.86, 0.2);
+        near(room.pre_delay, 0.02);
+        near(room.damping, 0.4);
+        near(room.wet, 0.44);
+    }
+
+    #[test]
+    fn a_room_of_no_size_or_no_absorption_is_in_range() {
+        for (length, absorption) in [(0.0, 1.0), (0.0, 0.0), (5.0, 0.0), (1e30, 1e-30)] {
+            let p = ReverbParams::of_room(length, absorption);
+            assert_eq!(p, p.clamped(), "{length} {absorption}");
+            assert!(p.decay_time.is_finite(), "{length} {absorption}");
+        }
+        assert_eq!(ReverbParams::of_room(0.0, 1.0).wet, 0.0);
+    }
 }

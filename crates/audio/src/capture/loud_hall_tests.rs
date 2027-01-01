@@ -23,6 +23,7 @@ pub(super) fn hall(maestro: &mut AudioMaestro, master: EffectChain) {
         params,
         weight,
         zones: 1,
+        room: 0.0,
     });
 }
 

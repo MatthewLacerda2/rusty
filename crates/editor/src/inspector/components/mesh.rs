@@ -1,3 +1,4 @@
+use crate::widgets::edit_rgb;
 use egui_phosphor::regular as icon;
 
 use super::card::{component_card, remove_component};
@@ -156,7 +157,7 @@ fn draw_ray_mesh(ui: &mut egui::Ui, mesh: &MeshComponent) -> Option<(String, [f3
              primitive, a scene mesh or a model's path::sub_object; empty for none",
         );
         let named = ui.text_edit_singleline(&mut name).changed();
-        let colored = !name.is_empty() && ui.color_edit_button_rgb(&mut color).changed();
+        let colored = !name.is_empty() && edit_rgb(ui, &mut color);
         named || colored
     });
     row.inner.then_some((name, color))

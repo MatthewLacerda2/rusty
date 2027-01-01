@@ -41,7 +41,7 @@ pub(super) fn start(
                 scene: scene.id(),
                 path: Some(path),
             });
-            scene.lighting_bake_running = true;
+            scene.lighting_queue.running = true;
             scene.lighting_bake_status = BakeStatus::Running(BakeProgress::starting("lighting"));
         }
         Err(e) => not_started(scene, console, format!("Generate Lighting failed: {e}")),
@@ -101,7 +101,7 @@ pub(super) fn start_occlusion(
                 scene: scene.id(),
                 path: Some(path),
             });
-            scene.lighting_bake_running = true;
+            scene.lighting_queue.running = true;
             scene.lighting_bake_status = BakeStatus::Running(BakeProgress::starting("occlusion"));
         }
         Err(e) => not_started(scene, console, format!("Bake Occlusion failed: {e}")),
