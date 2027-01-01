@@ -5,6 +5,7 @@ pub mod animator;
 pub mod application;
 pub mod assets;
 pub mod audio;
+pub mod audio_portal;
 pub mod backdrop_filter;
 pub mod breakable;
 pub mod camera;
@@ -124,6 +125,14 @@ fn register_scene(lua: &Lua, ctx: &ApiCtx) -> Reg {
     streaming::register(lua, ctx.scene, ctx.scene_path)
 }
 
+fn register_audio(lua: &Lua, ctx: &ApiCtx) -> Reg {
+    // sorted: each registrar makes its own global table
+    audio::register(lua, ctx)?;
+    audio_portal::register(lua, ctx.scene)?;
+    reverb_zone::register(lua, ctx.scene)?;
+    sound_zone::register(lua, ctx.scene)
+}
+
 pub fn register(lua: &Lua, ctx: &ApiCtx) -> Reg {
     // sorted: each registrar makes its own global table; the ones extending a table
     // (`register_hitscan`, `register_reimport`, `register_events`)
@@ -132,7 +141,6 @@ pub fn register(lua: &Lua, ctx: &ApiCtx) -> Reg {
     application::register(lua, ctx.application)?;
     assets::register(lua)?;
     assets::register_reimport(lua, ctx.scene)?;
-    audio::register(lua, ctx)?;
     camera::register(lua, ctx)?;
     canvas::register(lua, ctx.scene, ctx.screen, ctx.video)?;
     damage::register(lua, ctx.scene, ctx.physics)?;
@@ -152,17 +160,16 @@ pub fn register(lua: &Lua, ctx: &ApiCtx) -> Reg {
     random::register(lua, ctx.random)?;
     rect_transform::register(lua, ctx.scene, (ctx.screen, ctx.video))?;
     reflection::register(lua, ctx.scene)?;
+    register_audio(lua, ctx)?;
     register_bodies(lua, ctx)?;
     register_navigation(lua, ctx)?;
     register_renderers(lua, ctx.scene)?;
     register_scene(lua, ctx)?;
     register_ui_components(lua, ctx.scene)?;
-    reverb_zone::register(lua, ctx.scene)?;
     selectable::register(lua, ctx.scene, ctx.event_system)?;
     shader::register(lua)?;
     shape::register(lua, ctx.scene)?;
     sound::register(lua)?;
-    sound_zone::register(lua, ctx.scene)?;
     storage::register(lua, ctx.storage)?;
     text::register(lua, ctx.scene, ctx.screen, ctx.video)?;
     texture::register(lua)?;

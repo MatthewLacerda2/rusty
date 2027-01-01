@@ -1,4 +1,5 @@
 mod activity;
+mod routes;
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -65,6 +66,7 @@ fn hear_room(scene: &Scene, res: &Resources, listener: Vec3) {
 }
 
 fn occlude_voices(world: &mut World, res: &mut Resources) {
+    routes::follow(world, res);
     let dt = res.time.borrow().unscaled_delta_time;
     let scene = world.scene.borrow();
     let listener = game_camera_from_scene(&res.camera.borrow(), &scene).position;
@@ -73,6 +75,14 @@ fn occlude_voices(world: &mut World, res: &mut Resources) {
         Some((source, scene.world.world_position(id)))
     };
     res.audio.borrow_mut().occlude(listener, dt, lookup);
+}
+
+pub(super) use routes::walls;
+
+/// A source and its ancestors: a voice on a character's child is not hidden by its body.
+fn own(scene: &Scene, source: Option<u32>) -> Vec<u32> {
+    let up = std::iter::successors(source, |&id| scene.world.parent_id(id));
+    up.take(64).collect()
 }
 
 pub(super) fn occluder(
@@ -84,10 +94,7 @@ pub(super) fn occluder(
             return None;
         };
         let physics = physics.as_ref()?;
-        // The source and its ancestors: a voice on a character's child is not hidden by its body.
-        let skip: Vec<u32> = std::iter::successors(ignore, |&id| scene.world.parent_id(id))
-            .take(64)
-            .collect();
+        let skip = own(&scene, ignore);
         physics.segment_hit(from, to, |id| {
             !skip.contains(&id)
                 && is_hittable(&scene, id)
@@ -126,6 +133,9 @@ pub(super) fn start_sources(world: &World, res: &Resources, admit: impl Fn(u32) 
             })
             .collect()
     };
+    if !rows.is_empty() {
+        routes::before_start(world, res);
+    }
     let tick = res.play_frame();
     let mut audio = res.audio.borrow_mut();
     for (id, src, pos) in rows {
@@ -149,6 +159,14 @@ mod audio_occlusion_tests;
 #[cfg(test)]
 #[path = "reverb_tests.rs"]
 mod audio_reverb_tests;
+
+#[cfg(test)]
+#[path = "routes_tests.rs"]
+mod audio_routes_tests;
+
+#[cfg(test)]
+#[path = "routes_portal_tests.rs"]
+mod audio_routes_portal_tests;
 
 #[cfg(test)]
 #[path = "activity_tests.rs"]

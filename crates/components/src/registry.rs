@@ -21,6 +21,7 @@ macro_rules! first_class {
             ai_perception: ai::perception::AIPerceptionComponent => AIPerception [ai_perception_mut has_ai_perception set_ai_perception take_ai_perception ids_with_ai_perception];
             animator: animator::AnimatorComponent => Animator [animator_mut has_animator set_animator take_animator ids_with_animator];
             audio: audio::source::AudioSourceComponent => Audio [audio_mut has_audio set_audio take_audio ids_with_audio];
+            audio_portal: audio::portal::AudioPortalComponent => AudioPortal [audio_portal_mut has_audio_portal set_audio_portal take_audio_portal ids_with_audio_portal];
             backdrop_filter: ui::backdrop::BackdropFilterComponent => BackdropFilter [backdrop_filter_mut has_backdrop_filter set_backdrop_filter take_backdrop_filter ids_with_backdrop_filter];
             breakable: physics::breakable::BreakableComponent => Breakable [breakable_mut has_breakable set_breakable take_breakable ids_with_breakable];
             camera: rendering::camera::CameraComponent => Camera [camera_mut has_camera set_camera take_camera ids_with_camera];

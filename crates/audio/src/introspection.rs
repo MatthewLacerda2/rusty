@@ -18,6 +18,9 @@ pub struct VoiceInfo {
     pub playing: bool,
     pub spatial: SpatialResult,
     pub occlusion: f32,
+    /// Metres; 0 with none.
+    pub route_length: f32,
+    pub route_share: f32,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

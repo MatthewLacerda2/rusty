@@ -139,11 +139,12 @@ impl AudioMaestro {
         self.stop_source(id, position, tick, /*log_stop=*/ false);
         let source_volume = source.volume.max(0.0);
         let at = Vec3::from(position);
-        let (occluded, mix) = self.resolve_start(source, Some(id), source_volume, at);
+        let begun = self.resolve_start(source, Some(id), source_volume, at);
+        let mix = begun.mix;
         let group = self.route(&source.output_group);
         let (voice, started) = self.start(&source.clip, source.looping, mix, group);
         if started {
-            self.track_occlusion(voice, occluded);
+            self.track_occlusion(voice, begun);
             self.entity_voices.insert(
                 id,
                 LiveVoice {
@@ -201,11 +202,12 @@ impl AudioMaestro {
         let volume = volume.max(0.0);
         let source = mix::oneshot_source(clip, rolloff);
         let at = Vec3::from(position);
-        let (occluded, mix) = self.resolve_start(&source, None, volume, at);
+        let begun = self.resolve_start(&source, None, volume, at);
+        let mix = begun.mix;
         let group = self.route(group);
         let (voice, started) = self.start(clip, false, mix, group);
         if started {
-            self.track_occlusion(voice, occluded);
+            self.track_occlusion(voice, begun);
             let position = at;
             self.oneshots.insert(
                 voice,
@@ -235,6 +237,7 @@ impl AudioMaestro {
         self.oneshots.clear();
         self.enabled_sources.clear();
         self.doppler.forget();
+        self.occlusion.routes.reset();
         self.backend.stop_all();
     }
 }

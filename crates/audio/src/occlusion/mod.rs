@@ -1,4 +1,5 @@
 mod maestro;
+pub mod routes;
 
 use std::collections::BTreeMap;
 
@@ -6,6 +7,9 @@ use glam::Vec3;
 
 use super::backend::VoiceId;
 use super::mixer::settings::LOW_PASS_OFF;
+use routes::{Around, Muffled};
+pub use rusty_acoustics::SURFACE_CLEARANCE;
+use rusty_components::AudioSourceComponent;
 
 /// Metres to what first blocks `from → to`, past entity `ignore`, its ancestors and
 /// layers outside `mask`.
@@ -19,8 +23,6 @@ pub const OCCLUDED_CUTOFF: f32 = 800.0;
 pub const FADE_SECONDS: f32 = 0.25;
 /// Metres to each side ray's target.
 pub const SOURCE_SPREAD: f32 = 0.5;
-/// Metres rays stop short: an impact lies on the face it struck.
-pub const SURFACE_CLEARANCE: f32 = 0.03;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct OcclusionSettings {
@@ -112,6 +114,7 @@ pub struct Occlusion {
     pub(super) listener: Vec3,
     pub(super) voices: BTreeMap<VoiceId, VoiceOcclusion>,
     pub(super) cursor: Option<VoiceId>,
+    pub(super) routes: routes::Routes,
 }
 
 impl Occlusion {
@@ -121,6 +124,25 @@ impl Occlusion {
 
     pub fn applied(&self, id: VoiceId) -> f32 {
         self.factor(id) * self.settings.strength
+    }
+
+    /// What a voice is heard by beside its wall; `None` with no wall or no route.
+    pub(super) fn around(
+        &self,
+        id: VoiceId,
+        source: &AudioSourceComponent,
+        at: Vec3,
+        listener: Vec3,
+    ) -> Option<Around> {
+        let route = self.routes.route(id)?;
+        let voice = Muffled {
+            at,
+            entity: None,
+            source,
+            through: 0.0,
+            occlusion: self.applied(id),
+        };
+        self.routes.around_of(route, listener, &voice)
     }
 }
 

@@ -2,6 +2,7 @@
 
 mod draw;
 mod label;
+mod live;
 
 use mlua::{Lua, Table, Value};
 
@@ -10,7 +11,7 @@ use rusty_acoustics::Settings;
 use rusty_script::api::{global_table, put, ApiCtx, Reg};
 
 pub(super) fn register(lua: &Lua, ctx: &ApiCtx) -> Reg {
-    draw::register(lua, ctx.scene, ctx.console)?;
+    draw::register(lua, ctx)?;
     let (scene, scene_path, nav, console) = (ctx.scene, ctx.scene_path, ctx.nav, ctx.console);
     put(
         &global_table(lua, "Audio")?,

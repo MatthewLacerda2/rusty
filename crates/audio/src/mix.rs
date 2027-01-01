@@ -4,7 +4,7 @@ use super::backend::VoiceMix;
 use super::doppler;
 use super::introspection::{SpatialResult, VoiceInfo};
 use super::maestro::AudioMaestro;
-use super::occlusion;
+use super::occlusion::{self, routes::Around};
 use super::spatial::{self, Listener};
 use rusty_components::AudioSourceComponent;
 
@@ -35,6 +35,7 @@ pub fn resolve_voice(
     volume: f32,
     position: Vec3,
     occlusion: f32,
+    around: Option<Around>,
 ) -> VoiceMix {
     let SpatialResult { gain, pan } = spatial::resolve(
         &env.listener,
@@ -46,10 +47,11 @@ pub fn resolve_voice(
     );
     let scaled = source.is_time_scaled;
     let (muffle, low_pass) = occlusion::effect(occlusion);
-    VoiceMix {
+    let blend = source.spatial_blend.clamp(0.0, 1.0);
+    let wall = VoiceMix {
         gain: gain * muffle,
         pan,
-        spatial_blend: source.spatial_blend.clamp(0.0, 1.0),
+        spatial_blend: blend,
         // Zero for a 2D voice: a turning listener changes nothing of it.
         direction: if source.spatial_blend > 0.0 {
             spatial::direction(&env.listener, position)
@@ -60,6 +62,10 @@ pub fn resolve_voice(
         doppler: 1.0,
         paused: scaled && (env.paused || env.time_scale <= 0.0),
         low_pass,
+    };
+    match around {
+        Some(a) => a.beside(wall, volume, gain, &env.listener),
+        None => wall,
     }
 }
 
@@ -140,7 +146,8 @@ impl AudioMaestro {
             let (at, occluded) = (live.position, occlusion.applied(live.voice));
             let was = std::mem::replace(&mut live.heard_at, at);
             let rate = doppler::source_rate(env, ear, (was, at), &live.source, c, live.mix);
-            let mix = resolve_voice(env, &live.source, live.source_volume, at, occluded)
+            let around = occlusion.around(live.voice, &live.source, at, env.listener.position);
+            let mix = resolve_voice(env, &live.source, live.source_volume, at, occluded, around)
                 .with_doppler(rate);
             if mix != live.mix {
                 live.mix = mix;
@@ -155,9 +162,10 @@ impl AudioMaestro {
                 return false;
             }
             let (at, occluded) = (shot.position, occlusion.applied(voice));
+            let around = occlusion.around(voice, &shot.source, at, env.listener.position);
             let rate = doppler::source_rate(env, ear, (at, at), &shot.source, c, shot.mix);
-            let mix =
-                resolve_voice(env, &shot.source, shot.volume, at, occluded).with_doppler(rate);
+            let mix = resolve_voice(env, &shot.source, shot.volume, at, occluded, around)
+                .with_doppler(rate);
             if mix != shot.mix {
                 shot.mix = mix;
                 backend.set_mix(voice, &mix.for_output(master, mode));
@@ -180,7 +188,11 @@ impl AudioMaestro {
             listener: *listener,
             ..self.env
         };
-        let mix = resolve_voice(&env, source, volume, position, occluded);
+        let around = live.and_then(|live| {
+            let ear = listener.position;
+            self.occlusion.around(live.voice, source, position, ear)
+        });
+        let mix = resolve_voice(&env, source, volume, position, occluded, around);
         let spatial = SpatialResult {
             gain: mix.gain,
             pan: mix.pan,
@@ -194,6 +206,11 @@ impl AudioMaestro {
             playing: self.is_source_playing(id),
             spatial,
             occlusion: self.source_occlusion(id),
+            route_length: around.map_or(0.0, |a| a.length),
+            route_share: around.map_or(0.0, |a| {
+                let wall = resolve_voice(&env, source, volume, position, occluded, None);
+                a.share(wall, volume)
+            }),
         }
     }
 
@@ -203,7 +220,9 @@ impl AudioMaestro {
             live.source_volume = volume.max(0.0);
             let occluded = self.occlusion.applied(live.voice);
             let (source, at) = (&live.source, live.position);
-            live.mix = resolve_voice(&self.env, source, live.source_volume, at, occluded)
+            let ear = self.env.listener.position;
+            let around = self.occlusion.around(live.voice, source, at, ear);
+            live.mix = resolve_voice(&self.env, source, live.source_volume, at, occluded, around)
                 .with_doppler(live.mix.doppler);
             self.backend
                 .set_mix(live.voice, &live.mix.for_output(master, mode));

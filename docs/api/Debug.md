@@ -30,7 +30,7 @@ if Debug then Debug.Log("only in a dev build") end
 | `Debug.SetHardwareRays` | `(on)` | — : for comparing the two in a running scene, whether SSR's `"Mixed"` rays, the surface cache's and a `"Static"` particle collision's may use the GPU's ray tracing hardware (`true`) or are walked in the shader (`false`), from the next frame drawn; the first frame on a path not used yet compiles its pipelines, so it hitches. `true` on a GPU without ray queries still walks in the shader. Kept through scene loads, Play and Stop until the program ends; never saved, and not a quality setting. Anything but a boolean raises (`Graphics.md`, *Screen-space reflections*) |
 | `Debug.AudioVoices` | `()` | an **array**: one roster row per entity carrying an `AudioSource` (below) |
 | `Debug.DrawLine` | `(fx, fy, fz, tx, ty, tz [, r, g, b, a [, duration]])` | — : a line from `f` to `t` in the colour (default white), held `duration` seconds of sim time (default `0`: one frame). See *Debug lines* (#1882) |
-| `Debug.DrawSoundPaths` | `([duration])` | `number` : draws every loaded scene's [sound paths](Audio.md#sound-paths) as debug lines held `duration` seconds, and returns how many. Each zone has a colour: its box, its links, and a small cross at each point inside; a larger white cross is a place in an opening. Two numbers in each zone, turned to the camera, are how it [rings](Audio.md#rooms-that-ring-by-themselves): its decay in seconds, and its `wet` below. Past the store's 16,384 lines the ones nearest the camera are drawn, with a console warning |
+| `Debug.DrawSoundPaths` | `([duration])` | `number` : draws every loaded scene's [sound paths](Audio.md#sound-paths) as debug lines held `duration` seconds, and returns how many. Each zone has a colour: its box, its links, and a small cross at each point inside; a larger white cross is a place in an opening, and a yellow line is the [route](Audio.md#heard-along-a-route) a voice is heard along now, from the listener to it. Two numbers in each zone, turned to the camera, are how it [rings](Audio.md#rooms-that-ring-by-themselves): its decay in seconds, and its `wet` below. Past the store's 16,384 lines the ones nearest the camera are drawn, with a console warning |
 | `Debug.DrawRay` | `(ox, oy, oz, dx, dy, dz [, r, g, b, a [, duration]])` | — : the line from `o` to `o + d` (the direction's length is the ray's), as `DrawLine` |
 
 ### Debug lines (#1882)
@@ -533,8 +533,9 @@ camera (the listener). A one-shot has no row; read it from the log.
 | `entity` | the owning entity |
 | `clip` / `volume` / `looping` / `is_time_scaled` | the `AudioSource`'s own fields |
 | `playing` | whether the maestro has its voice live |
-| `spatial` | `{ gain, pan }` as `Audio.GetSpatial` resolves it: gain after rolloff, the 2D↔3D blend and the occlusion muffle; pan in `[-1, 1]` |
+| `spatial` | `{ gain, pan }` as `Audio.GetSpatial` resolves it: gain after rolloff, the 2D↔3D blend, the occlusion muffle and the route round the wall; pan in `[-1, 1]` |
 | `occlusion` | the smoothed occlusion factor in `[0, 1]`, `0` when not playing |
+| `route_length` / `route_share` | the metres of the open route it is heard along, and that route's part of its gain; `0` with none ([`Audio`](Audio.md#heard-along-a-route)) |
 
 ### The snapshot — the structured scene-read (#180)
 
