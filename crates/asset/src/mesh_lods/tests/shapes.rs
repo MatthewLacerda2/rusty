@@ -70,7 +70,7 @@ pub fn sphere() -> SubMesh {
         } else {
             lat.sin()
         };
-        let n = Vec3::new(lon.cos() * ring, -lat.cos(), lon.sin() * ring);
+        let n = Vec3::new(lon.cos() * ring, -lat.cos(), -lon.sin() * ring);
         (n, n, p)
     };
     Shape::default().grid((48, 24), point).sub_mesh()
@@ -85,7 +85,7 @@ pub fn seamed_plane() -> SubMesh {
     let half = |x: f32, u: f32| {
         move |p: Vec2| {
             (
-                Vec3::new(x + p.x, 0.0, p.y),
+                Vec3::new(x + p.x, 0.0, 1.0 - p.y),
                 Vec3::Y,
                 Vec2::new(u + p.x, p.y),
             )

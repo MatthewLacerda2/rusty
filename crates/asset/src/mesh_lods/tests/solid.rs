@@ -9,7 +9,7 @@ fn each_level_has_about_half_the_triangles_of_the_last_and_strays_no_less() {
     let wanted: [(_, &[usize]); 4] = [
         (sphere(), &[1152, 576, 288, 144, 72]),
         (cube(), &[1536, 768, 384, 192, 96]),
-        (seamed_plane(), &[512, 256, 128]),
+        (seamed_plane(), &[512, 256, 128, 64]),
         (row_of_boxes(), &[1920, 960, 480, 240]),
     ];
     for (sub, wanted) in wanted {

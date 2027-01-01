@@ -102,13 +102,13 @@ fn build(source: &Source) -> Vec<MeshLod> {
         if triangles < MIN_LEVEL_TRIANGLES || triangles * 5 > last * 4 {
             break;
         }
-        let strayed = deviation::of(source, &next.concat());
         let before = levels.last().map_or(0.0, |l| l.error);
+        let error = deviation::of(source, &next.concat(), before);
         let (indices, runs) = source.ordered(&next);
         levels.push(MeshLod {
             indices,
             runs,
-            error: strayed.max(before),
+            error,
         });
         (finer, last) = (next, triangles);
     }

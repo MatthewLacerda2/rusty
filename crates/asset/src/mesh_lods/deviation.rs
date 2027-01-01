@@ -7,8 +7,9 @@ use super::source::Source;
 
 const LEAF: usize = 4;
 
-/// The farthest any vertex of the full mesh lies from the surface of `level`.
-pub(super) fn of(source: &Source, level: &[u32]) -> f32 {
+/// The farthest any vertex of the full mesh lies from the surface of `level`, or `least`
+/// where that is more, which spares most walks.
+pub(super) fn of(source: &Source, level: &[u32], least: f32) -> f32 {
     let at = |i: u32| Vec3::from(source.positions[i as usize]);
     let mut todo = vec![false; source.welded.len()];
     for &i in source.indices {
@@ -21,11 +22,11 @@ pub(super) fn of(source: &Source, level: &[u32]) -> f32 {
         .chunks_exact(3)
         .map(|t| [at(t[0]), at(t[1]), at(t[2])]);
     let tree = Tree::of(triangles.collect());
-    let mut worst = 0.0;
+    let mut worst = least * least;
     for (i, _) in todo.iter().enumerate().filter(|(_, &t)| t) {
         worst = tree.farther(at(i as u32), worst);
     }
-    worst.sqrt()
+    worst.sqrt().max(least)
 }
 
 struct Node {
