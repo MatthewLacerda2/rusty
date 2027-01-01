@@ -46,7 +46,7 @@ Dev builds read it back with `Debug.AudioEvents` and the live per-source roster 
 | `Audio.SetMasterVolume` | `(v)` | — (clamped to `[0, 1]`; re-folds every live voice) |
 | `Audio.GetSpeakerMode` | `()` | `string` — `"headphones"`, `"headphones_3d"`, `"tv"` or `"home_theater"` (the default) |
 | `Audio.SetSpeakerMode` | `(mode)` | — (one of the names above, case-insensitive; anything else is an error). Persisted; see [Speaker mode](#speaker-mode) |
-| `Audio.GetSpatial` | `(id)` | `(gain, pan, playing, occlusion)` — the source's resolved 3D state against the listener (the main view): `gain` linear pre-master (occlusion muffle included), `pan` `[-1, 1]` (left→right), `playing` bool, `occlusion` the smoothed [occlusion](#occlusion) factor `[0, 1]` (`0` when not playing) |
+| `Audio.GetSpatial` | `(id)` | `(gain, pan, playing, occlusion, route_length, route_share)` — the source's resolved 3D state against the listener (the main view): `gain` linear pre-master (the occlusion muffle and the [route round the wall](#heard-along-a-route) included), `pan` `[-1, 1]` (left→right), `playing` bool, `occlusion` the smoothed [occlusion](#occlusion) factor `[0, 1]` (`0` when not playing), `route_length` the metres of the open route it is heard along and `route_share` that route's part of its gain `[0, 1]`, both `0` with no route |
 | `Audio.SetOcclusionSettings` | `({ strength, layer_mask, voices_per_tick })` | — changes the fields the table names: `strength` `[0, 1]` (default 1; 0 turns occlusion off), `layer_mask` (bit per layer, default all), `voices_per_tick` (≥ 1, default 16). An unknown key is an error |
 | `Audio.GetOcclusionSettings` | `()` | table — `strength`, `layer_mask`, `voices_per_tick` |
 | `Audio.SetOcclusionEnabled` | `(id, bool)` | — sets the entity's `AudioSource.occlusion_enabled` (default `true`); an entity with no `AudioSource` is an error |
@@ -166,7 +166,8 @@ unlike one in line of sight (Steam Audio's occlusion, cut down).
 
 All of it is resolved in the sim (deterministic, same on the headless harness as in
 the editor); the device only applies the result. **Stop** resets the settings.
-Material transmission, diffraction and portals are not modelled.
+Material transmission is not modelled. In a scene with baked [sound paths](#sound-paths) the
+voice is also heard [round the wall](#heard-along-a-route).
 
 ```lua with=radio:AudioSource
 Audio.SetOcclusionSettings({ layer_mask = ~(1 << 8) })  -- all but layer 8 (characters)
@@ -176,8 +177,8 @@ Audio.SetOcclusionEnabled(radio, false)   -- this one carries through walls
 ### Sound paths
 
 They give each room its [reverb](#rooms-that-ring-by-themselves), with nothing placed by
-hand. **No sound goes round a wall by them yet**: they are the map its way will be found on,
-through the doorway and not through the wall.
+hand. The map a sound's way round a wall is found on, through the doorway and not through the
+wall. How a voice is then heard is [below](#heard-along-a-route).
 
 `Audio.BakePaths()` splits the level's open air into **zones** (a room, a corridor, a
 stretch of street) at the places where it narrows. An **opening** joins two zones: a door,
@@ -197,7 +198,7 @@ Debug.DrawSoundPaths(60)          -- look at them, for a minute of play
 - **What closes a way:** the colliders of **static** entities, on the layers
   [occlusion](#occlusion) looks at by default (all), triggers left out. A mesh without a
   collider closes nothing, and neither does anything that moves: a door that is not static
-  leaves its doorway open.
+  leaves its doorway open, and an [`AudioPortal`](AudioPortal.md) shuts it.
 - **Which air counts:** a zone is kept when the navmesh lets someone stand in it, under the
   play height ([`Lighting`](Lighting.md), *Which cells are sampled*), a walkable roof too,
   and so is air that only joins two openings of such zones, as a shaft does. **Bake the
@@ -232,6 +233,51 @@ returns: the fields every bake report has ([`Lighting`](Lighting.md), *Bake repo
 settings, `zones`, `openings`, `points`, `links`, `sealedZones` (no opening leads to them),
 `navmesh` (whether one said where to stand), `cellSize` in metres, and `mostPoints`, the 20
 zones with the most points, each with its box, volume, counts, `decayTime` and `wet`.
+
+#### Heard along a route
+
+In a scene with sound paths, a voice that is occluded is heard twice over: muffled through
+the wall, as [above](#occlusion), and along its shortest open route, as Steam Audio's
+*Pathing* does it. Unity has nothing like it. Nothing is to be switched on but the bake. A
+voice in clear sight, and every voice of a scene with no paths, sounds as it does without.
+
+- **Distance:** the rolloff is taken over the route's length, so a route longer than the
+  source's `final_distance` is silent.
+- **Direction:** the pan is towards the first point of the route from the listener: the
+  doorway.
+- **Bends:** each takes gain and lowers the cutoff by its angle. A right angle takes 6 dB and
+  two octaves, a full turn back 12 dB and four, going straight on nothing.
+- **Of several routes** the loudest is heard. Another takes over only once it is a tenth
+  louder, so two as good never take turns.
+- **With the wall's sound:** the gains add, the route's scaled by the occlusion factor, and
+  are never louder together than the voice with no wall. The pan is their mean by gain, the
+  cutoff that of the louder. So a thin wall beside you is heard from the wall, and a far door
+  from the door. Doppler and the reverb send are unchanged.
+- **No jumps:** a new route, a lost one and a door take 0.25 s to be heard. A voice is right
+  from its first sample, but for one that starts before physics holds the walls about it: one a
+  script plays in a `Start` as Play begins, and a `play_on_start` source of a scene loaded
+  `"Additive"`, on the tick it joins. Those take the 0.25 s too.
+- **No route** for a listener or a voice inside a wall, above the baked air or outside every
+  zone: the wall's muffle alone. A source's own collider, and its parents', hides nothing, as
+  for [occlusion](#occlusion), and a sound on a wall's face is heard on that side of it.
+- **Static objects only.** A crate or a character muffles what it stands before and never
+  closes a route. A static wall removed in play opens none until the next bake.
+- **Cost:** one search serves every voice. It is made again when the listener has moved a
+  metre, or when a door or a scene that it reached changed; standing still costs none. In a
+  large level it is made over several ticks, the last one serving until it is done, and at most
+  three voices a tick choose their route again, so a route can change some ticks late.
+- **Several loaded scenes:** where the zones of two touch, rays join them, eight a tick from
+  the tick after the second one loads, once physics holds its walls, so a route across the
+  border can take a moment to be found. Two zones are joined only where a point of one sees a
+  point of the other. There is no route through a scene that is not loaded.
+
+`Audio.GetSpatial` gives the route's length and share, and `Debug.DrawSoundPaths()` draws the
+live routes in yellow.
+
+```lua with=radio:AudioSource
+local gain, pan, playing, occlusion, metres, share = Audio.GetSpatial(radio)
+if share > 0.5 then print("heard round the corner, over " .. metres .. " m") end
+```
 
 ### Time scale and pause
 

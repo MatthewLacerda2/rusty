@@ -153,6 +153,12 @@ scene.entities[].audio.play_on_start: bool
 scene.entities[].audio.spatial_blend: f32
 scene.entities[].audio.volume: f32
 scene.entities[].audio: option
+scene.entities[].audio_portal.center: tuple(3)
+scene.entities[].audio_portal.center[]: f32
+scene.entities[].audio_portal.open: bool
+scene.entities[].audio_portal.size: tuple(3)
+scene.entities[].audio_portal.size[]: f32
+scene.entities[].audio_portal: option
 scene.entities[].backdrop_filter.blur_radius: f32
 scene.entities[].backdrop_filter.brightness: f32
 scene.entities[].backdrop_filter.saturation: f32

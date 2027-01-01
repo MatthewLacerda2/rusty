@@ -227,14 +227,21 @@ fn register_spatial(
             let id = id.read();
             let scene = &scene.borrow();
             let Some((src, pos)) = emitter(scene, id) else {
-                return Ok((0.0_f32, 0.0_f32, false, 0.0_f32));
+                return Ok((0.0_f32, 0.0_f32, false, 0.0_f32, 0.0_f32, 0.0_f32));
             };
             let info =
                 audio
                     .borrow()
                     .voice_info(id, &src, pos, &listener(&*camera.get(lua)?, scene));
             let spatial = info.spatial;
-            Ok((spatial.gain, spatial.pan, info.playing, info.occlusion))
+            Ok((
+                spatial.gain,
+                spatial.pan,
+                info.playing,
+                info.occlusion,
+                info.route_length,
+                info.route_share,
+            ))
         }),
     )
 }

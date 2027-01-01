@@ -127,6 +127,8 @@ mod scenario_api;
 #[cfg(feature = "dev")]
 mod script_timers;
 #[cfg(feature = "dev")]
+mod sound_routes;
+#[cfg(feature = "dev")]
 mod step_budget;
 #[cfg(feature = "dev")]
 mod streaming;

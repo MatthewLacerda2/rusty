@@ -1,6 +1,7 @@
 //! Audio authoring ops (Unity's *Add Component › Audio*): the audio source, the
-//! reverb zone and the sound zone, and the scene's own setting.
+//! portal, the reverb zone and the sound zone, and the scene's own setting.
 
+pub mod portal;
 pub mod reverb_zone;
 pub mod sound_zone;
 pub mod source;

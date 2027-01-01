@@ -31,7 +31,12 @@ const KINDS: &[(Has, &str, Tint)] = &[
     ),
     (|w, id| w.has_particles(id), icon::SPARKLE, Tint::Warning),
     (
-        |w, id| w.has_audio(id) || w.has_reverb_zone(id) || w.has_sound_zone(id),
+        |w, id| {
+            w.has_audio(id)
+                || w.has_reverb_zone(id)
+                || w.has_sound_zone(id)
+                || w.has_audio_portal(id)
+        },
         icon::SPEAKER_HIGH,
         Tint::Teal,
     ),
