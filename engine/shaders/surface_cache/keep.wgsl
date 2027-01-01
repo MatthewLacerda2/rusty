@@ -6,6 +6,7 @@
 #import lighting::sh::sh1_irradiance
 #import surface_cache::cache::cache
 #import surface_cache::patch::{offered, Patch}
+#import surface_cache::fit::wander
 
 @group(1) @binding(0) var<storage, read_write> patches: array<Patch>;
 
@@ -17,6 +18,12 @@ const SAME: f32 = 0.02;
 const FORGOTTEN: f32 = 0.5;
 // Frames the short mean stands for once the long takes it.
 const RESTART: f32 = 5.0;
+
+fn rested(slot: u32) {
+    // Told once.
+    patches[slot].moved = vec3<f32>(0.0);
+    patches[slot].stirred = 0.0;
+}
 
 fn keep(slot: u32, was: Patch, light: array<vec4<f32>, 3>, carried: vec4<f32>, glowed: f32, changed: f32, read_before: vec3<f32>) {
     var p = was;
@@ -40,7 +47,7 @@ fn keep(slot: u32, was: Patch, light: array<vec4<f32>, 3>, carried: vec4<f32>, g
     let recent = sh1_irradiance(p.recent, p.normal);
     let settled = sh1_irradiance(p.light, p.normal);
     let variance = mix(p.variance.rgb, off * (now - recent), max(even, cache.blend * 0.25));
-    let mean = sqrt(max(variance, vec3<f32>(0.0)) * cache.blend / (2.0 - cache.blend));
+    let mean = wander(variance);
     held = min(held + 1.0, 1.0 / cache.screen.z);
     if (any(abs(recent - settled) > mean * NOISE + settled * SAME + 1e-4)) {
         p.light = p.recent;

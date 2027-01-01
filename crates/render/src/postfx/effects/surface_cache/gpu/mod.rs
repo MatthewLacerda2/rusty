@@ -12,6 +12,7 @@ mod pairing;
 mod pool;
 mod rings;
 mod screen;
+mod still;
 mod switch;
 mod trees;
 mod uneven;
@@ -22,7 +23,7 @@ mod view;
 use glam::{Quat, Vec3};
 
 use super::targets::{Patch, SurfaceCache};
-use super::uniform::BOUNCES;
+use super::uniform::{BOUNCES, RESTS};
 use crate::test_gpu::ssil;
 use crate::{RenderView, Renderer};
 use rusty_components::Ssil;

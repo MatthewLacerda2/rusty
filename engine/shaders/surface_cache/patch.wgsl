@@ -85,6 +85,10 @@ fn untraced(p: Patch) -> bool {
     return p.walls.x == UNTRACED;
 }
 
+fn skips(p: Patch) -> bool {
+    return idles(p) && turn_of(p) % IDLE != 0u && !untraced(p);
+}
+
 fn pause(p: Patch) -> u32 {
     return select(IDLE, 2u, kept(p.seen));
 }
@@ -95,9 +99,6 @@ fn turn_of(p: Patch) -> u32 {
 
 // Of new directions.
 fn rays_of(p: Patch) -> u32 {
-    if (idles(p) && turn_of(p) % IDLE != 0u && !untraced(p)) {
-        return 0u;
-    }
     return select(max(cache.rays / 2u, 1u), cache.rays, kept(p.seen) && p.side < SIDES);
 }
 

@@ -53,14 +53,14 @@ fn left(ring: u32, [was, now, end]: [&[Patch]; 3]) -> [f32; 2] {
     [left[left.len() / 2], left[left.len() * 19 / 20]]
 }
 
-fn followed(swap: bool) {
+fn followed(swap: bool, settle: u32) {
     let Some(mut r) = renderer() else {
         return;
     };
     let (mut scene, lamps) = hall();
     let cam = Camera::new(Vec3::new(0.0, 4.0, 0.0), -90.0, 5.0);
     let mut view = wide(&r);
-    frames(&mut r, &mut view, &scene, &cam, 2 * SETTLED);
+    frames(&mut r, &mut view, &scene, &cam, settle);
     let was = slots(&r, &view);
     for id in lamps {
         if swap {
@@ -75,7 +75,9 @@ fn followed(swap: bool) {
     });
     frames(&mut r, &mut view, &scene, &cam, 2 * SETTLED);
     let end = slots(&r, &view);
-    for ring in 0..3 {
+    // Settled for long, the third ring's hold what no camera sees, whose rays take turns anyway.
+    let rings = if settle > 2 * SETTLED { 2 } else { 3 };
+    for ring in 0..rings {
         let [at_10, at_30] = [0, 1].map(|i| left(ring, [&was, &looks[i], &end]));
         eprintln!(
             "[surface cache] swapped {swap}, ring {ring}: {at_10:?} left at 10, {at_30:?} at 30"
@@ -87,10 +89,16 @@ fn followed(swap: bool) {
 
 #[test]
 fn gpu_a_hall_whose_lamps_go_out_darkens_evenly_in_every_ring() {
-    followed(false);
+    followed(false, 2 * SETTLED);
 }
 
 #[test]
 fn gpu_a_hall_whose_lamps_change_colour_loses_the_old_one_evenly_in_every_ring() {
-    followed(true);
+    followed(true, 2 * SETTLED);
+}
+
+/// Its patches at rest: what they still trace tells them as soon.
+#[test]
+fn gpu_a_hall_settled_for_long_loses_the_old_colour_as_fast() {
+    followed(true, 384);
 }

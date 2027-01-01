@@ -3,9 +3,9 @@
 // Where a surface that asks for a patch gets one: a cell's side holds one for each surface there.
 
 #import surface_cache::cache::cache
-#import surface_cache::fit::{fits, suits}
+#import surface_cache::fit::{fits, suits, woken}
 #import surface_cache::inherit::{entries, inherited}
-#import surface_cache::patch::{alive, belongs, CHAIN, Landed, Patch}
+#import surface_cache::patch::{alive, belongs, CHAIN, kept, Landed, Patch}
 #import surface_cache::rings::{Key, key_in, NONE, ring_of}
 #import surface_cache::walls::UNTRACED
 
@@ -88,6 +88,14 @@ fn joined(entry: u32, key: Key) -> u32 {
     return head;
 }
 
+// Seen at `frame`: one no camera saw of late starts at the full rate.
+fn into_view(slot: u32, frame: u32) {
+    if (kept(frame) && !kept(patches[slot].seen)) {
+        patches[slot].variance.w = woken(patches[slot].variance.w);
+    }
+    patches[slot].seen = max(patches[slot].seen, frame);
+}
+
 // The winner's: whether it takes a slot of its own.
 fn placed(c: Candidate, ray: bool) -> bool {
     let key = key_of(c);
@@ -113,8 +121,12 @@ fn placed(c: Candidate, ray: bool) -> bool {
                     patches[slot].position = c.position;
                     patches[slot].normal = c.normal;
                     patches[slot].walls = vec4<u32>(UNTRACED);
+                    // From here its old rays land elsewhere: no change of light.
+                    patches[slot].brought = vec4<u32>(0u);
+                    patches[slot].carried = vec4<f32>(0.0);
+                    patches[slot].dimmer = vec2<u32>(0u);
                 }
-                patches[slot].seen = cache.frame;
+                into_view(slot, cache.frame);
                 return false;
             }
         }

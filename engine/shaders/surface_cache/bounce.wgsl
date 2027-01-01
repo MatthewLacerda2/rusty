@@ -9,6 +9,7 @@
 #import surface_cache::held::{before, held_at}
 #import surface_cache::patch::{Landed, offered, Patch, trust}
 #import surface_cache::rings::ring_at
+#import surface_cache::tint::sum_of
 
 @group(1) @binding(1) var<storage, read_write> landed: array<Landed>;
 
@@ -23,14 +24,21 @@ struct Bounced {
     stirred: f32,
 };
 
+const NO_BOUNCE: Bounced = Bounced(vec3<f32>(0.0), vec3<f32>(0.0), 0.0);
+
+const PASSED: f32 = 0.03;
+
+fn passed(b: Bounced) -> bool {
+    return b.stirred > PASSED || sum_of(abs(b.moved)) > PASSED * sum_of(b.light);
+}
+
 // Nothing where no patch answers. `slot`: the ray's own patch, which asks for one there: past the
 // innermost ring in the next one's larger cells, or what no camera sees would fill the pool.
 fn bounced(slot: u32, hit: Lit) -> Bounced {
-    let none = Bounced(vec3<f32>(0.0), vec3<f32>(0.0), 0.0);
     let at = hit.p - cache.origin.xyz;
     let ring = ring_at(at);
     if (hit.paged || all(hit.albedo <= vec3<f32>(0.0)) || cache.screen.w < 2.0) {
-        return none;
+        return NO_BOUNCE;
     }
     var held = held_at(ring, at, hit.n);
     if (held.slot == 0u) {
@@ -43,7 +51,7 @@ fn bounced(slot: u32, hit: Lit) -> Bounced {
         }
     }
     if (held.slot == 0u) {
-        return none;
+        return NO_BOUNCE;
     }
     atomicStore(&landed[held.slot - 1u].met, cache.frame);
     let p = before[held.slot - 1u];

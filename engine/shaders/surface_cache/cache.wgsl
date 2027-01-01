@@ -31,7 +31,8 @@ struct CacheParams {
     // `walls::passes`: of the way to a wall, what is still this side of it, and what is past it.
     hard_by: f32,
     past: f32,
-    spare: u32,
+    // Frames from one turn of a settled patch to the next.
+    rest: u32,
 };
 
 #ifdef CACHE_LIT

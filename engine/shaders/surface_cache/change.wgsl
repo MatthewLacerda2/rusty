@@ -4,6 +4,7 @@
 // than those, for the rest.
 
 #import surface_cache::patch::Patch
+#import surface_cache::fit::woken
 #import surface_cache::tint::{pack_tint, sum_of, unpack_tint}
 
 // A share of a watched ray's light, never a change.
@@ -42,6 +43,29 @@ fn change(p: ptr<function, Patch>, quarter: u32, now: vec3<f32>) -> Change {
     (*p).carried[quarter] = carried * sum_of(now);
     // As if in all four quarters.
     return Change(share, 4.0 * abs(carried) * sum_of(abs(now - was)), carried * (sum_of(now) - sum_of(was)));
+}
+
+// Of a watched ray's light: past what a tint in a word rounds off, a change to wake for.
+const TOLD: f32 = 0.03;
+
+// Whether the watched ray tells a patch at rest of a change. One too small for `change` is taken in
+// here, or it would be told of for ever.
+fn told(p: ptr<function, Patch>, quarter: u32, now: vec3<f32>) -> bool {
+    let was = unpack_tint((*p).brought[quarter]);
+    let share = turned(was, now);
+    if (share <= TOLD) {
+        return false;
+    }
+    (*p).variance.w = woken((*p).variance.w);
+    if (share <= ALIKE) {
+        (*p).brought[quarter] = pack_tint(now);
+        (*p).carried[quarter] *= sum_of(now) / sum_of(was);
+    }
+    return true;
+}
+
+fn glows_changed(p: Patch, now: f32) -> bool {
+    return parted(p.glows, now) > ALIKE;
 }
 
 // A glow lit, moved or put out is known at once, whatever hides it.

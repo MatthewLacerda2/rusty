@@ -48,6 +48,8 @@ const KEEP: u32 = 240;
 const BLEND: f32 = 0.1;
 /// Its least share of the settled light.
 const SETTLED: f32 = 1.0 / 256.0;
+/// Frames between a settled patch's turns. At 8, small sources light up slower.
+const REST: u32 = 4;
 
 fn draws(mode: ViewMode) -> bool {
     mode.name() == VIEW_MODE

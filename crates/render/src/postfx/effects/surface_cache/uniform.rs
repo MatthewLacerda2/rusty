@@ -1,7 +1,7 @@
 use glam::{IVec3, Mat4, Vec3};
 
 use super::level::Grid;
-use super::{Plan, BLEND, CELLS, KEEP, SETTLED, TILE};
+use super::{Plan, BLEND, CELLS, KEEP, REST, SETTLED, TILE};
 use rusty_core::settings::quality::SurfaceCacheQuality;
 
 /// Mirrors `CacheParams` in `surface_cache/cache.wgsl`.
@@ -23,7 +23,7 @@ pub(crate) struct CacheUniform {
     pub rings: u32,
     pub hard_by: f32,
     pub past: f32,
-    pub spare: u32,
+    pub rest: u32,
 }
 
 /// What a camera sees the cache by.
@@ -58,6 +58,20 @@ fn bounces() -> f32 {
     // lint: allow(gpu-default-only) what the switch holds unless a test sets it
     #[cfg(not(any(test, feature = "dev")))]
     ALL
+}
+
+#[cfg(test)]
+thread_local! {
+    /// 1: none rests.
+    pub(crate) static RESTS: std::cell::Cell<u32> = const { std::cell::Cell::new(REST) };
+}
+
+fn rest() -> u32 {
+    #[cfg(test)]
+    return RESTS.get();
+    // lint: allow(gpu-default-only) as above
+    #[cfg(not(test))]
+    REST
 }
 
 /// The candidates across and down a `size` depth.
@@ -100,7 +114,7 @@ impl CacheUniform {
             rings: rings.rings,
             hard_by,
             past,
-            spare: 0,
+            rest: rest(),
         }
     }
 }

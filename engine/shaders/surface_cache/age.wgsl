@@ -4,7 +4,8 @@
 
 #import surface_cache::cache::cache
 #import surface_cache::inherit::entries
-#import surface_cache::patch::{alive, belongs, CHAIN, kept, looks, Patch, rays_of}
+#import surface_cache::patch::{alive, belongs, CHAIN, kept, looks, Patch, rays_of, skips}
+#import surface_cache::fit::rests
 #import surface_cache::rings::{entry_of, Key, NONE}
 #import surface_cache::seat::patches
 
@@ -43,8 +44,11 @@ fn class_of(slot: u32) -> u32 {
     return age;
 }
 
-// The ray it traces again and the two of each look for a wall are its too.
+// The ray it traces again and the two of each look for a wall are its too. Not counted: what
+// a waking patch's first frame adds.
 fn traced(p: Patch) -> u32 {
-    let rays = rays_of(p);
-    return select(rays + 1u + 2u * looks(p), 0u, rays == 0u);
+    if (skips(p)) {
+        return 0u;
+    }
+    return select(rays_of(p), 0u, rests(p)) + 1u + 2u * looks(p);
 }

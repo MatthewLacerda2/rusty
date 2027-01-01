@@ -38,7 +38,7 @@ fn the_uniform_and_a_patch_match_the_shaders() {
         ("rings", offset_of!(CacheUniform, rings)),
         ("hard_by", offset_of!(CacheUniform, hard_by)),
         ("past", offset_of!(CacheUniform, past)),
-        ("spare", offset_of!(CacheUniform, spare)),
+        ("rest", offset_of!(CacheUniform, rest)),
     ];
     let found = wgsl_struct_in(PROBE, "CacheParams");
     assert_members(found, "CacheParams", &pairs, size_of::<CacheUniform>());

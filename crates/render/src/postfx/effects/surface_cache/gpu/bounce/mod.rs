@@ -26,7 +26,7 @@ fn dark() -> Scene {
 }
 
 /// A closed room inside `size`, its floor at 0 and its middle at `x`, `z` 0.
-fn closed(x: f32, size: Vec3, colour: [f32; 3]) -> Scene {
+pub(super) fn closed(x: f32, size: Vec3, colour: [f32; 3]) -> Scene {
     let mut scene = dark();
     let half = size / 2.0;
     let middle = Vec3::new(x, half.y, 0.0);

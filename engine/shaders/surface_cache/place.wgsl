@@ -10,7 +10,7 @@
 #import surface_cache::age::{class_of, FREE, traced}
 #import surface_cache::inherit::entries
 #import surface_cache::rings::{entry_of, key_in, NONE, ring_at, share_of}
-#import surface_cache::seat::{Candidate, GIVEN, joined, key_of, landed, made, patches, placed, suited}
+#import surface_cache::seat::{Candidate, GIVEN, into_view, joined, key_of, landed, made, patches, placed, suited}
 #import surface_cache::steady::steady_normal
 
 struct Counts {
@@ -105,7 +105,7 @@ fn cs_land(@builtin(global_invocation_id) id: vec3<u32>) {
         return;
     }
     patches[id.x].met = max(patches[id.x].met, atomicLoad(&landed[id.x].met));
-    patches[id.x].seen = max(patches[id.x].seen, atomicLoad(&landed[id.x].seen));
+    into_view(id.x, atomicLoad(&landed[id.x].seen));
     let i = pixel_chunks() * CHUNK + id.x;
     candidates[i].entry = NONE;
     let at = landed[id.x].position;
