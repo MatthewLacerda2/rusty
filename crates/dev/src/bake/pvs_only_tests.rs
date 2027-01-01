@@ -51,7 +51,7 @@ fn it_is_refused_unsaved_and_while_the_editor_bakes() {
     let mut scene = corridors();
     let unsaved = bake_occlusion_only(&mut scene, None, None, &mut BakeLog::off());
     assert_eq!(unsaved.unwrap_err(), UNSAVED_OCCLUSION);
-    scene.lighting_bake_running = true;
+    scene.lighting_queue.running = true;
     let path = saved("refused");
     let busy = bake_occlusion_only(&mut scene, Some(&path), None, &mut BakeLog::off());
     assert!(busy.is_err() && scene.occlusion.is_none());

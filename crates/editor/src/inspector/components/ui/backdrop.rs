@@ -2,6 +2,7 @@
 //! brightness. Every write routes through `edit::authoring::ui::backdrop`.
 
 use crate::inspector::components::card::remove_component;
+use crate::widgets::edit_rgba;
 use egui_phosphor::regular as icon;
 use rusty_edit::authoring::ComponentKind;
 
@@ -29,7 +30,7 @@ pub fn draw(ui: &mut egui::Ui, world: &mut rusty_ecs::World, id: u32) {
                     let t = ui
                         .horizontal(|ui| {
                             ui.label("Tint:");
-                            ui.color_edit_button_rgba_unmultiplied(&mut tint).changed()
+                            edit_rgba(ui, &mut tint)
                         })
                         .inner;
                     let s = drag(ui, "Saturation:", &mut b.saturation, 0.0..=2.0);

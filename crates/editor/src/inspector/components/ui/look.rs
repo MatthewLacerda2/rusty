@@ -2,6 +2,7 @@
 //! mode picker, the shadow and glow rows and the gradient editor (kind, direction or
 //! centre/radius, 2–4 stops). They edit a snapshot; the card writes it back through its ops.
 
+use crate::widgets::edit_rgba;
 use crate::widgets::DragRange;
 use glam::{Vec2, Vec4};
 
@@ -16,7 +17,7 @@ pub(super) fn color_row(ui: &mut egui::Ui, label: &str, color: &mut Vec4) -> boo
     let changed = ui
         .horizontal(|ui| {
             ui.label(label);
-            ui.color_edit_button_rgba_unmultiplied(&mut c).changed()
+            edit_rgba(ui, &mut c)
         })
         .inner;
     *color = Vec4::from_array(c);
@@ -87,7 +88,7 @@ fn draw_stops(ui: &mut egui::Ui, stops: &mut Vec<GradientStop>) -> bool {
                 .add(egui::DragValue::new(&mut s.t).speed(0.01).ranged(0.0..=1.0))
                 .changed();
             let mut c = s.color.to_array();
-            changed |= ui.color_edit_button_rgba_unmultiplied(&mut c).changed();
+            changed |= edit_rgba(ui, &mut c);
             s.color = Vec4::from_array(c);
             if ui.small_button("−").clicked() {
                 remove = Some(i);

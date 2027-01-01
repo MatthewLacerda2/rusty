@@ -91,6 +91,7 @@ fn merged(mut m: PhysicsMaterial, t: &Table, verb: &str) -> mlua::Result<Physics
     for (key, slot) in [
         ("friction", &mut m.friction),
         ("bounciness", &mut m.bounciness),
+        ("sound_absorption", &mut m.sound_absorption),
     ] {
         if let Some(v) = t.get::<Option<f32>>(key)? {
             if !v.is_finite() {
@@ -114,5 +115,6 @@ fn fields_table(lua: &Lua, m: &PhysicsMaterial) -> mlua::Result<Table> {
     t.set("bounciness", m.bounciness)?;
     t.set("friction_combine", m.friction_combine.name())?;
     t.set("bounce_combine", m.bounce_combine.name())?;
+    t.set("sound_absorption", m.sound_absorption)?;
     Ok(t)
 }

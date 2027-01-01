@@ -1,4 +1,5 @@
 use crate::inspector::components::card::remove_component;
+use crate::widgets::edit_rgb;
 use egui_phosphor::regular as icon;
 use glam::Vec3;
 use rusty_edit::authoring::ComponentKind;
@@ -22,7 +23,7 @@ pub fn draw_light(ui: &mut egui::Ui, world: &mut rusty_ecs::World, id: u32) {
         let mut color_arr = [light.color.x, light.color.y, light.color.z];
         ui.horizontal(|ui| {
             ui.label("Color:");
-            if ui.color_edit_button_rgb(&mut color_arr).changed() {
+            if edit_rgb(ui, &mut color_arr) {
                 if let Some(mut l) = world.light_mut(id) {
                     light_ops::set_color(&mut l, Vec3::from_array(color_arr));
                 }

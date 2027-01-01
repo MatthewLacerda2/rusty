@@ -1,3 +1,4 @@
+use crate::widgets::edit_rgb;
 use glam::Vec3;
 
 use rusty_edit::authoring::environment as env_ops;
@@ -31,7 +32,7 @@ pub(super) fn draw(ui: &mut egui::Ui, scene: &mut Scene) {
     ui.horizontal(|ui| {
         ui.label(label);
         let mut rgb = scene.ambient_color.to_array();
-        if ui.color_edit_button_rgb(&mut rgb).changed() {
+        if edit_rgb(ui, &mut rgb) {
             env_ops::set_ambient_color(scene, Vec3::from_array(rgb));
         }
     });
@@ -64,7 +65,7 @@ fn gradient_rows(
         ui.horizontal(|ui| {
             ui.label(label);
             let mut rgb = value.to_array();
-            if ui.color_edit_button_rgb(&mut rgb).changed() {
+            if edit_rgb(ui, &mut rgb) {
                 op(ambient, Vec3::from_array(rgb));
                 changed = true;
             }

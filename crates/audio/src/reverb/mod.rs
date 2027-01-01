@@ -1,4 +1,7 @@
 mod maestro;
+mod rooms;
+
+pub(crate) use rooms::RoomLook;
 
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
@@ -10,6 +13,8 @@ pub struct ReverbState {
     pub params: ReverbParams,
     pub weight: f32,
     pub zones: usize,
+    /// The baked zones' part, what the placed ones leave of 1; 0 where there is none.
+    pub room: f32,
 }
 
 impl ReverbState {
@@ -17,6 +22,7 @@ impl ReverbState {
         params: ReverbParams::DRY,
         weight: 0.0,
         zones: 0,
+        room: 0.0,
     };
 }
 
@@ -39,8 +45,8 @@ pub fn weight(distance: f32, min: f32, max: f32) -> f32 {
 }
 
 /// Sums `zones` in the order given, and a float sum depends on it: pass a stable order
-/// (`app` sorts by entity id).
-pub fn blend(listener: Vec3, zones: &[ZoneAt]) -> ReverbState {
+/// (`app` sorts by entity id). `room` fills what they leave of 1.
+pub fn blend(listener: Vec3, zones: &[ZoneAt], room: Option<ReverbParams>) -> ReverbState {
     let mut total = 0.0;
     let mut count = 0;
     let mut sum = [0.0_f32; 4];
@@ -53,15 +59,19 @@ pub fn blend(listener: Vec3, zones: &[ZoneAt]) -> ReverbState {
         if w <= 0.0 {
             continue;
         }
-        let p = zone.params;
         total += w;
         count += 1;
-        for (s, v) in sum
-            .iter_mut()
-            .zip([p.decay_time, p.pre_delay, p.damping, p.wet])
-        {
-            *s += w * v;
-        }
+        rooms::add(&mut sum, &zone.params, w);
+    }
+    let left = if room.is_some() { 1.0 - total } else { 0.0 };
+    if let Some(room) = room.filter(|_| left > 0.0) {
+        rooms::add(&mut sum, &room, left);
+        return ReverbState {
+            params: rooms::params(sum).clamped(),
+            weight: total,
+            zones: count,
+            room: left,
+        };
     }
     if count == 0 {
         return ReverbState::DRY;
@@ -77,6 +87,7 @@ pub fn blend(listener: Vec3, zones: &[ZoneAt]) -> ReverbState {
         params: params.clamped(),
         weight: total.min(1.0),
         zones: count,
+        room: 0.0,
     }
 }
 
