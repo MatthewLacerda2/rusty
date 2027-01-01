@@ -20,8 +20,6 @@ const SLACK: usize = 4;
 
 const UNREAD: u32 = u32::MAX;
 const NOTHING: u32 = u32::MAX - 1;
-/// Each sweep uploads its palette.
-const PALETTE: u32 = u32::MAX - 2;
 
 fn outgrown(rows: usize, picked: usize) -> bool {
     rows > MANY.max(SLACK * picked)
@@ -48,11 +46,8 @@ pub(in crate::passes::shadows) struct KeptStatics {
     picked: usize,
 }
 
-#[derive(Default)]
-pub(super) struct Picked {
-    volumes: Vec<Vec<u32>>,
-    pub palettes: Vec<u32>,
-}
+/// Each volume's rows.
+pub(super) type Picked = Vec<Vec<u32>>;
 
 impl KeptStatics {
     /// The statics the index answers for; the rest are `Near::Statics` of no view.
@@ -67,25 +62,21 @@ impl KeptStatics {
                 if self.by_entry[e as usize] == UNREAD {
                     self.by_entry[e as usize] = self.read(frame, e);
                 }
-                match self.by_entry[e as usize] {
-                    NOTHING => {}
-                    PALETTE => picked.palettes.push(index.id(e)),
-                    _ => met.push(e),
+                if self.by_entry[e as usize] != NOTHING {
+                    met.push(e);
                 }
             });
-            picked.volumes.push(met);
+            picked.push(met);
         }
-        picked.palettes.sort_unstable();
-        picked.palettes.dedup();
         if self.rows.len() > held {
             remade(KeptList::CasterIndex);
         }
         if self.rows.len() - self.sorted > self.sorted / FEW {
             self.sort();
         }
-        self.picked = picked.volumes.iter().map(Vec::len).sum();
+        self.picked = picked.iter().map(Vec::len).sum();
         let finest = LodSelection::finest(&frame.objects.lod_groups);
-        for volume in &mut picked.volumes {
+        for volume in &mut picked {
             volume
                 .iter_mut()
                 .for_each(|e| *e = self.by_entry[*e as usize]);
@@ -100,7 +91,7 @@ impl KeptStatics {
         picked: &'a Picked,
         volume: usize,
     ) -> impl Iterator<Item = &'a Candidate> {
-        let rows = picked.volumes.get(volume).into_iter().flatten();
+        let rows = picked.get(volume).into_iter().flatten();
         rows.flat_map(|&row| &self.candidates[self.rows[row as usize].runs.clone()])
     }
 
@@ -123,11 +114,11 @@ impl KeptStatics {
             return NOTHING;
         };
         let casts = frame.objects.casts(id, object);
-        match casts {
-            Casts::EachFrame | Casts::Posed => return NOTHING,
-            Casts::Baked | Casts::ByView if object.palette => return PALETTE,
-            Casts::Baked | Casts::ByView => {}
+        if matches!(casts, Casts::EachFrame | Casts::Posed) {
+            return NOTHING;
         }
+        // It has no bounds to index.
+        debug_assert!(!object.palette);
         let records = object.shadow_runs.iter().filter_map(|(_, (clip, _))| {
             let record = clip.as_ref()?.clip.record?;
             Some((record, frame.records.rep(record)))

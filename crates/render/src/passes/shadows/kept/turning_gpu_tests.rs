@@ -48,6 +48,21 @@ fn gpu_a_turning_sun_reads_each_static_once_and_its_shadows_do_not_lag() {
     assert!(moved, "control: the sun's turn moves every cascade");
 }
 
+/// The far level's box is drawn until it is too small.
+#[test]
+fn gpu_a_kept_static_is_left_out_while_the_camera_finds_it_small() {
+    let Some(pair) = Pair::new() else {
+        return;
+    };
+    let mut pair = pair.beside_a_walk();
+    let mut wood = wood(4, LodFadeMode::None);
+    for (z, small) in [(30.0, false), (75.0, true), (30.0, false)] {
+        turn(&mut wood);
+        let [kept, _] = pair.frame(&format!("from {z}"), &wood.scene, &eye(z));
+        assert_eq!(kept.shadow_size_culled > 0, small, "from {z}: {kept:?}");
+    }
+}
+
 #[test]
 fn gpu_every_event_under_a_turning_sun_shows_on_its_frame() {
     let Some(pair) = Pair::new() else {

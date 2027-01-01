@@ -109,9 +109,7 @@ impl ShadowRenderer {
                 // A static sweep draws the baked of a level the camera may hide.
                 let hides = |id| !keeps && gather.lod.hides(id);
                 let near = frame.objects.casters_near(views, gather.near(), hides);
-                let palettes = kept.palettes.iter();
-                let palettes = palettes.filter_map(|&id| Some((id, frame.objects.object(id)?)));
-                self.collect_casters(frame, &gather, near.into_iter().chain(palettes))
+                self.collect_casters(frame, &gather, near)
             }
             false => self.collect_casters(frame, &gather, frame.objects.objects()),
         };
