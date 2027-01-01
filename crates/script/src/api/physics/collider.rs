@@ -169,6 +169,7 @@ fn register_material(lua: &mlua::Lua, table: &Table, scene: ApiCell<Scene>) -> R
                 m.friction_combine.name(),
                 m.bounce_combine.name(),
                 m.sound_absorption,
+                m.sound_blocking,
             ))
         }),
     )?;
@@ -183,18 +184,24 @@ fn register_set_material(lua: &mlua::Lua, table: &Table, scene: ApiCell<Scene>) 
         Option<String>,
         Option<String>,
         Option<f32>,
+        Option<f32>,
     );
     put(
         table,
         "SetPhysicsMaterial",
         lua.create_function(
-            move |lua, (id, friction, bounciness, fc, bc, absorption): MaterialArgs| {
+            move |lua, (id, friction, bounciness, fc, bc, absorption, blocking): MaterialArgs| {
                 let scene = &*scene.get(lua)?;
                 let id = id.live("Physics", "SetPhysicsMaterial")?;
-                let numbers = [friction, bounciness, absorption.unwrap_or(0.0)];
-                if !numbers.iter().all(|v| v.is_finite()) {
+                let sound = [absorption.unwrap_or(0.0), blocking.unwrap_or(0.0)];
+                if ![friction, bounciness]
+                    .iter()
+                    .chain(&sound)
+                    .all(|v| v.is_finite())
+                {
                     return Err(err(
-                        "SetPhysicsMaterial: friction, bounciness and sound_absorption must be finite"
+                        "SetPhysicsMaterial: friction, bounciness, sound_absorption and \
+                         sound_blocking must be finite"
                             .into(),
                     ));
                 }
@@ -205,8 +212,9 @@ fn register_set_material(lua: &mlua::Lua, table: &Table, scene: ApiCell<Scene>) 
                 };
                 let mut scene = scene.borrow_mut();
                 if let Some(mut c) = scene.world.collider_mut(id) {
-                    let held = rusty_scene::physics_material::effective(&c).sound_absorption;
-                    material.sound_absorption = absorption.unwrap_or(held);
+                    let held = rusty_scene::physics_material::effective(&c);
+                    material.sound_absorption = absorption.unwrap_or(held.sound_absorption);
+                    material.sound_blocking = blocking.unwrap_or(held.sound_blocking);
                     collider_ops::set_material(&mut c, material);
                     c.material_asset = None;
                 }

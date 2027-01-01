@@ -9,25 +9,23 @@ use crate::AudioMaestro;
 use rusty_components::AudioSourceComponent;
 
 #[test]
-fn the_effect_is_untouched_at_zero_and_full_muffle_at_one() {
-    assert_eq!(effect(0.0), (1.0, LOW_PASS_OFF));
-    let (gain, cutoff) = effect(1.0);
-    assert!((gain - OCCLUDED_GAIN).abs() < 1e-6);
-    assert!((cutoff - OCCLUDED_CUTOFF).abs() < 0.5, "{cutoff}");
-    let (half_gain, half_cut) = effect(0.5);
-    assert!(half_gain < 1.0 && half_gain > OCCLUDED_GAIN);
-    let octave_mid = (LOW_PASS_OFF * OCCLUDED_CUTOFF).sqrt();
-    assert!((half_cut - octave_mid).abs() < 1.0, "octaves: {half_cut}");
+fn smoothing_is_linear_over_the_fade() {
+    let mut v = VoiceOcclusion::at(Muffle::by(WALL_LOSS));
+    v.target = Muffle::default();
+    v.step(FADE_SECONDS / 2.0);
+    assert!((v.value.blocked - 0.5).abs() < 1e-6);
+    assert!((v.value.gain() - 0.675).abs() < 1e-6, "the gain with it");
+    v.step(FADE_SECONDS);
+    assert_eq!(v.value, Muffle::default(), "lands, never overshoots");
 }
 
-#[test]
-fn smoothing_is_linear_over_the_fade() {
-    let mut v = VoiceOcclusion::at(1.0);
-    v.target = 0.0;
-    v.step(FADE_SECONDS / 2.0);
-    assert!((v.value - 0.5).abs() < 1e-6);
-    v.step(FADE_SECONDS);
-    assert_eq!(v.value, 0.0, "lands, never overshoots");
+fn sheet(at: f32) -> Solid {
+    Solid {
+        enter: at,
+        exit: at,
+        slant: 1.0,
+        blocking: 1.0,
+    }
 }
 
 fn rig(wall: Rc<Cell<bool>>, half_width: f32, rays: Rc<Cell<u32>>) -> AudioMaestro {
@@ -37,7 +35,7 @@ fn rig(wall: Rc<Cell<bool>>, half_width: f32, rays: Rc<Cell<u32>>) -> AudioMaest
         let t = (5.0 - from.z) / (to.z - from.z);
         let x = from.x + (to.x - from.x) * t;
         let crosses = wall.get() && (0.0..=1.0).contains(&t) && x.abs() < half_width;
-        crosses.then(|| t * from.distance(to))
+        Vec::from_iter(crosses.then(|| sheet(t * from.distance(to))))
     }));
     m
 }
@@ -129,6 +127,6 @@ fn the_budget_round_robins_every_voice() {
 impl AudioMaestro {
     fn voice_target(&self, id: u32) -> f32 {
         let voice = self.entity_voices[&id].voice;
-        self.occlusion.voices[&voice].target
+        self.occlusion.voices[&voice].target.blocked
     }
 }
