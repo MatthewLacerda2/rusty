@@ -157,7 +157,7 @@ class Left(unittest.TestCase):
         self.assertIn("textures::mips", today("engine/shaders/mips.wgsl").modules["rusty-gpu"])
 
     def test_todays_ui_drawing_runs_the_tests_it_left_in_the_renderer(self):
-        for path in ("crates/uidraw/src/effects/outline/gpu.rs", "crates/uidraw/src/draw.rs", "engine/shaders/ui.wgsl"):
+        for path in ("crates/uidraw/src/text/atlas.rs", "crates/uidraw/src/custom/uniforms.rs", "crates/uidraw/src/kept/meshes.rs"):
             with self.subTest(path=path):
                 self.assertIn("ui", today(path).modules["rusty-render"])
 
