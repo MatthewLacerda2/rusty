@@ -5,7 +5,8 @@ scene has, in order, with the scene's own settings, and the result **written** â
 separate save. It bakes the lightmaps (`Lighting.BakeLightmaps`, below), then the light
 and reflection probes (`Lighting.Bake`; a realtime reflection probe is left as it is,
 `Reflection.md`, *Realtime probes*), so walls and actors are always lit by the same
-bake, then the occlusion culling's PVS (*Occlusion culling*, below). The editor's **"Generate Lighting"** button (the scene inspector) is this exact
+bake, then the occlusion culling's PVS (*Occlusion culling*, below), and last the
+[sound paths](Audio.md#sound-paths) of a scene that has some and has changed since. The editor's **"Generate Lighting"** button (the scene inspector) is this exact
 path. The call returns when the bake is done (Unity's `Lightmapping.Bake`); the button
 traces the light probes on worker threads, then bakes one reflection probe a frame,
 so the editor and the MCP keep answering (Unity's `BakeAsync`, #1602). Both say the
@@ -341,8 +342,9 @@ unfinished scene after a crash, an out-of-memory kill or a reboot. It is not Uni
 
 ### Bake files and the scene save
 
-A scene's bakes sit beside it in files of their own: `<scene>.occlusion` and
-`<scene>.navmesh` ([`Navigation`](Navigation.md)). As Unity's lighting data is an asset a
+A scene's bakes sit beside it in files of their own: `<scene>.occlusion`,
+`<scene>.navmesh` ([`Navigation`](Navigation.md)) and `<scene>.soundpaths`
+([`Audio`](Audio.md#sound-paths)). As Unity's lighting data is an asset a
 scene save never rewrites, `Scene.Save()` writes one only when this scene baked since it
 last read or wrote that path, or holds other bytes than it did then. So when another
 process (a headless `session-mcp`, a second editor) re-bakes a scene while it is open,
@@ -1420,7 +1422,8 @@ is wholly behind depth the camera drew this frame.
 
 Every bake writes what it measured and what it found **beside the scene** (#1980), one
 JSON file per kind: `<scene>.bake/lightmaps.json`, `probes.json`, `reflections.json`,
-`occlusion.json` and `navmesh.json` ([`Navigation.md`](Navigation.md)). The next bake of
+`occlusion.json`, `navmesh.json` ([`Navigation.md`](Navigation.md)) and `soundpaths.json`
+([`Audio.md`](Audio.md#sound-paths)). The next bake of
 that kind overwrites it, so two bakes compare by copying the file between them;
 Generate Lighting writes the ones for the steps it ran. Only a bake writes one, never a
 scene save; nothing reads them at runtime, and an export leaves the `.bake` folder

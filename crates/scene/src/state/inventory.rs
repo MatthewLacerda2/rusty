@@ -82,6 +82,7 @@ authored_fields!(scene_state {
         // Files beside the scene, not document fields: each saves with the field it names.
         occlusion: BakeOutput, Checked as ["lightmaps"];
         navmesh: BakeOutput, No as ["nav_settings"];
+        sound_paths: BakeOutput, No as ["entities"];
         pending_destroy: Runtime, Dropped;
         playing: Runtime, No;
         loads: Runtime, No;
@@ -97,7 +98,6 @@ authored_fields!(scene_state {
         inspected_reflection_probe: EditRuntime, No;
         mesh_reads: Follow, No;
         disk_text: DiskRecord, No;
-        bake_files: DiskRecord, No;
         edits: Edits, No;
     }
     dev {

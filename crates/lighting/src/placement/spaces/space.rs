@@ -19,10 +19,12 @@ pub struct Space {
     pub volume: f32,
     /// Air near a surface with no walls around it: over a roof, a plain.
     pub open: bool,
+    /// Its place in `Cut::by_hand`, when one marked it.
+    pub by_hand: Option<usize>,
 }
 
-/// Numbers the spaces as they are met.
-pub(super) fn describe(air: &Air, label: &mut [u32]) -> Vec<Space> {
+/// Numbers the spaces as they are met; `hand`: the first label of one marked by hand.
+pub(super) fn describe(air: &Air, label: &mut [u32], hand: u32) -> Vec<Space> {
     let mut number = vec![NONE; label.len().min(1 + highest(label))];
     let (mut out, mut cells): (Vec<Space>, Vec<u64>) = (Vec::new(), Vec::new());
     let cell = air.columns.frame.cell;
@@ -39,6 +41,7 @@ pub(super) fn describe(air: &Air, label: &mut [u32]) -> Vec<Space> {
                 max: at,
                 volume: 0.0,
                 open: air.is_open(c),
+                by_hand: l.checked_sub(hand).map(|k| k as usize),
             });
         }
         *l = *to;

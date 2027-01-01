@@ -8,6 +8,7 @@ use std::sync::Arc;
 
 use glam::{UVec3, Vec3};
 
+use rusty_acoustics::SoundPaths;
 use rusty_scene::lighting::occlusion::{occlusion_path, Grid, OcclusionData};
 use rusty_scene::Scene;
 
@@ -18,7 +19,7 @@ struct Kind {
     bake: fn(&mut Scene, u8),
 }
 
-const KINDS: [Kind; 2] = [
+const KINDS: [Kind; 3] = [
     Kind {
         name: "occlusion",
         path: occlusion_path,
@@ -36,6 +37,17 @@ const KINDS: [Kind; 2] = [
         name: "navmesh",
         path: rusty_scene::nav_settings::navmesh_path,
         bake: |s, n| s.navmesh.bytes = (n > 0).then(|| Arc::from(vec![n; 4])),
+    },
+    Kind {
+        name: "sound paths",
+        path: rusty_scene::sound_paths::path_of,
+        bake: |s, n| {
+            s.sound_paths = (n > 0).then(|| {
+                let mut paths = SoundPaths::default();
+                paths.from.floor = u32::from(n);
+                Arc::new(paths)
+            })
+        },
     },
 ];
 

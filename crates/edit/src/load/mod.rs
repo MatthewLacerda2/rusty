@@ -83,6 +83,7 @@ pub fn swap_in_prepared(
     scene.land_persistent_decals(decals);
     scene.renew_id();
     rusty_scene::nav_settings::apply_navmesh(scene, sidecars.navmesh);
+    rusty_scene::sound_paths::apply(scene, sidecars.sound);
     let loaded = rusty_scene::lighting::io::apply_lighting_sidecar(scene, sidecars.lighting);
     scene.renumber_sidecars(&moved);
     loaded
