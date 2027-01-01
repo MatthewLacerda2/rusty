@@ -135,7 +135,9 @@ pub const LAYERS: &[Layer] = &[
         "gpu",
         &["asset", "components", "core", "scene", "shadergen"],
     )
-    .uses(&["bytemuck", "image", "naga", "naga_oil", "pollster", "wgpu"]),
+    .uses(&[
+        "ash", "bytemuck", "image", "naga", "naga_oil", "pollster", "wgpu",
+    ]),
     platform(
         "uidraw",
         &[
@@ -157,6 +159,19 @@ pub const LAYERS: &[Layer] = &[
     )
     .uses(&["block_compression", "bytemuck", "wgpu"]),
     platform(
+        "rays",
+        &[
+            "asset",
+            "components",
+            "core",
+            "gpu",
+            "lighting",
+            "scene",
+            "shadergen",
+        ],
+    )
+    .uses(&["bytemuck", "pollster", "wgpu"]),
+    platform(
         "render",
         &[
             "asset",
@@ -167,15 +182,14 @@ pub const LAYERS: &[Layer] = &[
             "ibl",
             "lighting",
             "physics",
+            "rays",
             "scene",
             "shadergen",
             "ui",
             "uidraw",
         ],
     )
-    .uses(&[
-        "ash", "bytemuck", "image", "naga", "naga_oil", "pollster", "wgpu",
-    ]),
+    .uses(&["bytemuck", "image", "naga", "naga_oil", "pollster", "wgpu"]),
     platform(
         "dev",
         &[
@@ -191,6 +205,7 @@ pub const LAYERS: &[Layer] = &[
             "navigation",
             "physics",
             "preview",
+            "rays",
             "render",
             "scene",
             "script",

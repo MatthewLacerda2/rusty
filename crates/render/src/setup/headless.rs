@@ -42,25 +42,6 @@ pub(crate) async fn device_with(wanted: wgpu::Features) -> Option<(wgpu::Device,
 
 const WANTED: wgpu::Features = wgpu::Features::TIMESTAMP_QUERY.union(super::limits::OPTIONAL);
 
-/// The adapter every headless device is made on, for a lightmap bake.
-#[cfg(feature = "dev")]
-pub(crate) use rusty_gpu::headless::adapter as bake_adapter;
-
-/// A lightmap bake's own device, made on the bake's thread and dropped with the bake.
-#[cfg(feature = "dev")]
-pub(crate) async fn bake_device(
-    adapter: &wgpu::Adapter,
-) -> Result<(wgpu::Device, wgpu::Queue), wgpu::RequestDeviceError> {
-    // It walks in the shader.
-    let wanted = WANTED.difference(crate::rays::hardware::FEATURE);
-    let descriptor = wgpu::DeviceDescriptor {
-        memory_hints: wgpu::MemoryHints::MemoryUsage,
-        required_limits: super::limits::bake_limits(&adapter.limits()),
-        ..super::limits::descriptor(adapter, wanted, Some("Lightmap Bake Device"))
-    };
-    adapter.request_device(&descriptor).await
-}
-
 fn offscreen_config(width: u32, height: u32) -> wgpu::SurfaceConfiguration {
     wgpu::SurfaceConfiguration {
         usage: wgpu::TextureUsages::RENDER_ATTACHMENT,

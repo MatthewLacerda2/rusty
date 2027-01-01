@@ -4,12 +4,13 @@ use glam::Vec3;
 
 use super::gpu_tests::warmed;
 use super::Ready;
-use crate::rays::gpu::TRI_ROOM;
-use crate::rays::grow_gpu_tests::step;
+use crate::rays::fixtures::level;
 use crate::rays::mesh::{Tri, TriUv};
 use crate::rays::probe::{read, trace_tops};
-use crate::rays::trace_gpu_tests::{level, on_each_path};
+use crate::rays::step::on_each_path;
+use crate::rays::step::step;
 use crate::rays::Path;
+use crate::rays::TRI_ROOM;
 use crate::Renderer;
 use rusty_components::PostProcessingComponent;
 use rusty_scene::create::{create_entity, Primitive};
@@ -43,19 +44,15 @@ fn is_hit(r: &mut Renderer, scene: &Scene, id: u32) -> bool {
 
 fn all_placed(r: &Renderer, scene: &Scene) -> bool {
     let rays = &r.retained.scene(scene.id()).expect("extracted").rays;
-    rays.meshes.len() == 3 && rays.meshes.values().all(|k| k.is_placed())
+    rays.mesh_count() == 3 && rays.all_placed()
 }
 
 /// What the buffers of triangles and UVs hold, without their free end.
 fn geometry(r: &Renderer, scene: &Scene) -> [Vec<u8>; 2] {
     let rays = &r.retained.scene(scene.id()).expect("extracted").rays;
-    let gpu = rays.gpu.as_ref().expect("uploaded");
-    let roots = gpu.roots.values().flatten();
-    let held = roots.map(|root| root.tri + root.tris).max().unwrap() as usize;
-    let sized = [
-        (&gpu.tris, size_of::<Tri>()),
-        (&gpu.uvs, size_of::<TriUv>()),
-    ];
+    let [_, _, tris, uvs, _, _] = rays.buffers().expect("uploaded");
+    let held = rays.tris_end() as usize;
+    let sized = [(&tris, size_of::<Tri>()), (&uvs, size_of::<TriUv>())];
     sized.map(|(b, item)| read(r, b)[..held * item].to_vec())
 }
 

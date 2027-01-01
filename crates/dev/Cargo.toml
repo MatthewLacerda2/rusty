@@ -6,7 +6,7 @@ publish.workspace = true
 license.workspace = true
 
 [features]
-dev = ["dep:libloading", "rusty-ai/dev", "rusty-app/dev", "rusty-asset/dev", "rusty-core/dev", "rusty-lighting/dev", "rusty-navigation/dev", "rusty-physics/dev", "rusty-render/dev", "rusty-edit/dev", "rusty-scene/dev", "rusty-script/dev", "rusty-shadergen/dev"]
+dev = ["dep:libloading", "rusty-ai/dev", "rusty-app/dev", "rusty-asset/dev", "rusty-core/dev", "rusty-lighting/dev", "rusty-navigation/dev", "rusty-physics/dev", "rusty-rays/dev", "rusty-render/dev", "rusty-edit/dev", "rusty-scene/dev", "rusty-script/dev", "rusty-shadergen/dev"]
 
 [lints]
 workspace = true
@@ -23,6 +23,7 @@ rusty-navigation = { workspace = true }
 rusty-physics = { workspace = true }
 rusty-preview = { workspace = true }
 rusty-ibl = { workspace = true }
+rusty-rays = { workspace = true }
 rusty-render = { workspace = true }
 rusty-edit = { workspace = true }
 rusty-scene = { workspace = true }

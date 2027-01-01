@@ -1,8 +1,9 @@
 use glam::Vec3;
 
-use super::grow_gpu_tests::step;
+use super::fixtures::level_with;
 use super::probe::{trace, trace_tops};
-use super::trace_gpu_tests::{level_with, on_each_path};
+use super::step::on_each_path;
+use super::step::step;
 use crate::test_gpu::{sites_of, KeptList};
 use crate::Renderer;
 use rusty_scene::create::{create_entity, Primitive};
@@ -113,7 +114,7 @@ fn gpu_a_skinned_a_vertex_moving_or_a_static_object_is_no_moving_candidate() {
     r.extract_scene(&scene);
     let rs = r.retained.scene(scene.id()).unwrap();
     let (_, cube) = rs.dynamic_objects().next().expect("a moving cube");
-    let traced = |o: &_, layers| super::moving::moving_traced(o, layers, &rs.ray_meshes);
+    let traced = |o: &_, layers| super::moving_traced(o, layers, &rs.ray_meshes);
     assert!(traced(cube, u32::MAX));
     let flips: [fn(&mut crate::scene::RenderObject); 5] = [
         |o| o.palette = true,

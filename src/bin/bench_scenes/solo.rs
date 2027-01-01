@@ -6,8 +6,8 @@ use std::path::Path;
 use std::process::exit;
 
 use rusty::dev::bench::scenes::{self, import, profile};
+use rusty::rays::Path as RayPath;
 use rusty::render::rays::probe::{measure, Clock, Measure};
-use rusty::render::rays::Path as RayPath;
 use rusty::render::RenderSwitch;
 
 use super::{fail, open, Run};

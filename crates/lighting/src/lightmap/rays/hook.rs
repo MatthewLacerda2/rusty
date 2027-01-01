@@ -1,4 +1,4 @@
-//! Test hooks: `render::rays::bake`'s tests hold the GPU tree to these rays.
+//! Test hooks: `rays::bake`'s tests hold the GPU tree to these rays.
 
 use glam::Vec3;
 

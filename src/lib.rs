@@ -15,6 +15,7 @@ pub use rusty_logging as logging;
 pub use rusty_navigation as navigation;
 pub use rusty_physics as physics;
 pub use rusty_preview as preview;
+pub use rusty_rays as rays;
 pub use rusty_render as render;
 pub use rusty_scene as scene;
 pub use rusty_script as script;

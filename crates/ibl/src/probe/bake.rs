@@ -8,6 +8,8 @@ use rusty_scene::lighting::sh::Sh9;
 use rusty_scene::AmbientRadiance;
 
 /// A test hook: the bake and HDR tests project synthetic captures.
+/// A test hook: [`project_light_probe`] of a capture with no open texel.
+#[doc(hidden)]
 pub fn project_cubemap(capture: &CubemapCapture) -> Sh9 {
     project(capture, |_, _, _| Vec3::ZERO)
 }

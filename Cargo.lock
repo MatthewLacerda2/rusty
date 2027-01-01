@@ -2966,6 +2966,7 @@ dependencies = [
  "rusty-navigation",
  "rusty-physics",
  "rusty-preview",
+ "rusty-rays",
  "rusty-render",
  "rusty-scene",
  "rusty-script",
@@ -3117,6 +3118,7 @@ dependencies = [
  "rusty-navigation",
  "rusty-physics",
  "rusty-preview",
+ "rusty-rays",
  "rusty-render",
  "rusty-scene",
  "rusty-script",
@@ -3201,6 +3203,7 @@ dependencies = [
 name = "rusty-gpu"
 version = "0.1.0"
 dependencies = [
+ "ash",
  "bytemuck",
  "glam 0.33.12",
  "image",
@@ -3314,10 +3317,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "rusty-rays"
+version = "0.1.0"
+dependencies = [
+ "bytemuck",
+ "glam 0.33.12",
+ "log",
+ "pollster",
+ "proptest",
+ "rapier3d",
+ "rusty-asset",
+ "rusty-components",
+ "rusty-core",
+ "rusty-gpu",
+ "rusty-lighting",
+ "rusty-scene",
+ "rusty-shadergen",
+ "rusty-test-support",
+ "wgpu",
+]
+
+[[package]]
 name = "rusty-render"
 version = "0.1.0"
 dependencies = [
- "ash",
  "bytemuck",
  "glam 0.33.12",
  "image",
@@ -3336,6 +3359,7 @@ dependencies = [
  "rusty-ibl",
  "rusty-lighting",
  "rusty-physics",
+ "rusty-rays",
  "rusty-scene",
  "rusty-shadergen",
  "rusty-snyder",
