@@ -23,11 +23,11 @@ const KNOWS: &str = "local k = AIPerception.Get(Scene.FindEntityByName('Bot'),
     local via = k.via and string.format('%.0f %.0f', k.via.x - gx, k.via.z - k.z) or 'no door'
     return string.format('%.0f by %s', k.x - gx, via)";
 
-fn level() -> String {
+pub(super) fn level() -> String {
     rooms(0.0, "Radio") + CAMERA + DOOR + BOT
 }
 
-fn shot(s: &mut Session) -> String {
+pub(super) fn shot(s: &mut Session) -> String {
     s.eval("AIPerception.Forget(Scene.FindEntityByName('Bot'))")
         .unwrap();
     s.eval(SHOOT).unwrap();
@@ -35,7 +35,7 @@ fn shot(s: &mut Session) -> String {
     s.eval(KNOWS).unwrap()
 }
 
-fn set_door(s: &Session, open: bool) {
+pub(super) fn set_door(s: &Session, open: bool) {
     let line = format!("AudioPortal.SetOpen(Scene.FindEntityByName('Door'), {open})");
     s.eval(&line).unwrap();
 }
@@ -46,9 +46,14 @@ fn a_shot_in_the_next_room_is_heard_by_the_doorway_the_tick_it_is_made() {
     step(&mut s, 1);
     assert_eq!(shot(&mut s), "0 by 4 -2");
     set_door(&s, false);
-    assert_eq!(shot(&mut s), "nothing", "8 m through the wall sound as 23");
-    s.eval("AIPerception.SetHearingRange(Scene.FindEntityByName('Bot'), 24)")
-        .unwrap();
+    assert_eq!(shot(&mut s), "nothing", "8 m through the wall sound as 46");
+    let reach = |s: &Session, m: u32| {
+        let line = format!("AIPerception.SetHearingRange(Scene.FindEntityByName('Bot'), {m})");
+        s.eval(&line).unwrap();
+    };
+    reach(&s, 45);
+    assert_eq!(shot(&mut s), "nothing");
+    reach(&s, 47);
     assert_eq!(shot(&mut s), "0 by no door");
     set_door(&s, true);
     assert_eq!(shot(&mut s), "0 by 4 -2");

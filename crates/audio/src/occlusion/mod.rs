@@ -7,9 +7,9 @@ use std::collections::BTreeMap;
 use glam::Vec3;
 
 use super::backend::VoiceId;
-pub use muffle::{loss, Muffle, Solid, WALL_LOSS};
+pub use muffle::Muffle;
 use routes::{Around, Muffled};
-pub use rusty_acoustics::{OCCLUDED_GAIN, SURFACE_CLEARANCE};
+pub use rusty_acoustics::{loss, Solid, OCCLUDED_GAIN, SURFACE_CLEARANCE, WALL_LOSS};
 use rusty_components::AudioSourceComponent;
 
 /// What blocks `from → to`, past entity `ignore`, its ancestors and layers outside `mask`.
@@ -37,7 +37,7 @@ impl Default for OcclusionSettings {
             strength: 1.0,
             layer_mask: rusty_acoustics::OCCLUDER_LAYERS,
             voices_per_tick: 16,
-            loss_per_metre: 12.0,
+            loss_per_metre: rusty_acoustics::LOSS_PER_METRE,
         }
     }
 }

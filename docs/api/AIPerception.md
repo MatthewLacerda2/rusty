@@ -62,11 +62,15 @@ Each perceiver chooses, with `SetHearingMode`:
   1. a **clear straight line**, by its length;
   2. the **shortest way round**, by its length, stretched at each bend by what the bend takes
      of a sound: twice as long for each right angle;
-  3. **through the wall**, by the straight length over 0.35, the part of a sound a wall lets
-     through: 10 m sound as 29.
+  3. **through the wall**, by the straight length over the part of the sound its material and
+     thickness let through, as the [muffle](Audio.md#occlusion) has it: 9.12 dB times the
+     highest [`sound_blocking`](Physics.md) on the line, and 12 dB times `sound_blocking` for
+     each metre of solid. 10 m sound as 13 through thin glass (`0.25`), as 29 through a thin
+     sheet of concrete (`1`), as 114 through a metre of it.
 
   Walls are the **static** colliders, whatever their layer, as for the bake; what moves muffles
-  nothing. A shut [`AudioPortal`](AudioPortal.md) shuts its doorway to enemies too. A perceiver
+  nothing. A shut [`AudioPortal`](AudioPortal.md) shuts its doorway to enemies too, and straight
+  through it counts as a thin sheet of `1`, whatever the door is made of. A perceiver
   or a noise outside every baked zone has no way round: the line or the wall.
 
 Either way the noise is placed at its point. A perceiver that heard it by a way round also gets
@@ -74,9 +78,10 @@ Either way the noise is placed at its point. A perceiver that heard it by a way 
 scenes meet), about head-high in the opening: watch it, or go there first. `via` is `nil` for a
 noise heard straight, through a wall, or round a corner of one zone.
 
-**It reads the bake, never the audio setting**: with sound off, on `Simple` or headless, enemies
-hear the same. In a level with no bake a `"Paths"` perceiver hears by `"Radius"`, and one console
-line says so.
+**It reads the bake and the colliders, never the audio setting**: with sound off, on `Simple` or
+headless, enemies hear the same. The 12 dB a metre is fixed for them: the `loss_per_metre` of
+`Audio.SetOcclusionSettings` changes what the player hears alone. In a level with no bake a
+`"Paths"` perceiver hears by `"Radius"`, and one console line says so.
 
 **When.** `"Paths"` perceivers are asked at the tick's perception step, so `ReportNoise` does
 not count them, and `OnPerceptionUpdated` still fires that tick. The work is bounded: one search

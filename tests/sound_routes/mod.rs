@@ -2,6 +2,7 @@
 
 mod doors;
 mod enemies;
+mod enemy_walls;
 mod modes;
 mod scenes;
 

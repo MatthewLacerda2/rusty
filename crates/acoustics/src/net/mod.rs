@@ -20,7 +20,7 @@ use joins::{Join, Queue};
 use piece::Piece;
 
 pub use doors::DoorBox;
-pub use place::sees;
+pub use place::{sees, short_of};
 pub use route::{cut_end, cut_start, Route, Travelled};
 pub use search::Search;
 

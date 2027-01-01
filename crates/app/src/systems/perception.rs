@@ -36,10 +36,15 @@ fn hear(world: &mut World, res: &mut Resources) {
         let walls = |from, to, skip: &[u32]| {
             crate::sound_net::is_walled(&scene, physics.as_ref(), (from, to), skip)
         };
+        let solids = |from, to, skip: &[u32]| {
+            let blocks = crate::sound_net::blocks(&scene, skip);
+            crate::sound_net::solids(&scene, physics.as_ref(), (from, to), blocks)
+        };
         let air = Air {
             net: &res.sound_net.borrow(),
             offset: scene.loaded.origin.offset_f32(),
             walls: &walls,
+            solids: &solids,
         };
         noises.borrow_mut().serve(&scene, air)
     };

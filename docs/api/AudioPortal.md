@@ -20,7 +20,7 @@ whether the leaf muffles is its collider's affair ([Occlusion](Audio.md#occlusio
 
 It shuts the doorway to enemies too, whatever the player's audio setting: to an
 [`AIPerception`](AIPerception.md#hearing-radius-or-paths) whose `hearing_mode` is `"Paths"`, a shut
-portal is a wall.
+portal is a thin wall of `sound_blocking` `1`.
 
 `open` is saved with the scene, and Stop undoes what a script set in Play. Getters return a
 neutral default (`false`, zeros) without an `AudioPortal`; setters are then no-ops. Add one with

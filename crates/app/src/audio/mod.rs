@@ -9,11 +9,10 @@ use super::resources::Resources;
 use super::stage::Stage;
 use super::world::World;
 use glam::Vec3;
-use rusty_audio::{Occluder, Solid};
-use rusty_components::PhysicsMaterial;
+use rusty_audio::Occluder;
 use rusty_physics::{is_hittable, PhysicsWorld};
 use rusty_scene::sound_paths::blocks_routes;
-use rusty_scene::{game_camera_from_scene, layer_in_mask, physics_material, Scene};
+use rusty_scene::{game_camera_from_scene, layer_in_mask, Scene};
 
 pub(super) fn register(app: &mut App) {
     // `Startup` follows the scripts' `Start`, which may have changed a source's flags.
@@ -95,33 +94,13 @@ pub(super) fn occluder(
         let (Ok(scene), Ok(physics)) = (scene.try_borrow(), physics.try_borrow()) else {
             return Vec::new();
         };
-        let Some(physics) = physics.as_ref() else {
-            return Vec::new();
-        };
         let skip = own(&scene, ignore);
         let accept = |id| {
             !skip.contains(&id)
                 && is_hittable(&scene, id)
                 && layer_in_mask(scene.world.layer(id), mask)
         };
-        let mut solids = Vec::new();
-        physics.solids_between(from, to, accept, |s| {
-            // A `CharacterController`'s capsule is solid with no `Collider` to ask.
-            let material = (scene.world.collider(s.id))
-                .map_or_else(PhysicsMaterial::default, |c| {
-                    physics_material::effective(&c)
-                });
-            let blocking = material.sound_blocking;
-            if blocking > 0.0 {
-                solids.push(Solid {
-                    enter: s.enter,
-                    exit: s.exit,
-                    slant: s.slant,
-                    blocking,
-                });
-            }
-        });
-        solids
+        crate::sound_net::solids(&scene, physics.as_ref(), (from, to), accept)
     })
 }
 

@@ -10,7 +10,7 @@ use std::collections::{BTreeMap, VecDeque};
 
 use glam::Vec3;
 use rusty_acoustics::net::{Net, Search};
-use rusty_acoustics::OCCLUDED_GAIN;
+use rusty_acoustics::Solid;
 use rusty_components::{HearingMode, Known, Sense};
 use rusty_scene::Scene;
 
@@ -19,6 +19,9 @@ use place::{Place, Rays};
 
 /// Whether anything static but these entities is between two places.
 pub type Walls<'a> = &'a dyn Fn(Vec3, Vec3, &[u32]) -> bool;
+
+/// What that is, in no order.
+pub type Solids<'a> = &'a dyn Fn(Vec3, Vec3, &[u32]) -> Vec<Solid>;
 
 /// Rays a tick, past which no perceiver is asked.
 const RAYS: usize = 512;
@@ -75,6 +78,7 @@ pub struct Air<'a> {
     /// What an authored place is ahead of the World's.
     pub offset: Vec3,
     pub walls: Walls<'a>,
+    pub solids: Solids<'a>,
 }
 
 pub struct Heard {
@@ -87,11 +91,6 @@ pub(super) enum Answer {
     Later,
     Unheard,
     Heard(Option<Vec3>),
-}
-
-/// Of a sound, what a wall lets through.
-fn lets_through() -> f32 {
-    OCCLUDED_GAIN
 }
 
 pub(super) fn by_paths(scene: &Scene, id: u32) -> bool {

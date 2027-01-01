@@ -2,8 +2,17 @@ use std::collections::BTreeMap;
 
 use glam::Vec3;
 use rusty_acoustics::net::{self, Node};
+use rusty_acoustics::{gain, loss, Solid, LOSS_PER_METRE};
 
 use super::Air;
+
+/// A shut door muffles as a wall of no thickness, whatever it is made of: what moves is no wall.
+const SHUT_DOOR: Solid = Solid {
+    enter: 0.0,
+    exit: 0.0,
+    slant: 1.0,
+    blocking: 1.0,
+};
 
 /// Points looked for when a shut door hides some of the nearest.
 const PAST_DOOR: usize = 32;
@@ -20,7 +29,9 @@ impl<'a> Rays<'a> {
 
     /// Whether neither a wall nor a shut door is between; `at` is in the open.
     pub fn is_clear(&mut self, at: Vec3, place: Vec3, own: &[u32]) -> bool {
-        let Air { net, offset, walls } = self.air;
+        let Air {
+            net, offset, walls, ..
+        } = self.air;
         if net.is_shut_between(at, place) {
             return false;
         }
@@ -28,8 +39,23 @@ impl<'a> Rays<'a> {
         net::sees(at, place, &|a, b| !walls(a - offset, b - offset, own))
     }
 
+    /// Of a sound, what reaches `at` straight through what [`Self::is_clear`] met. Never by the
+    /// audio's settings, which a player may change.
+    pub fn lets_through(&mut self, at: Vec3, place: Vec3, own: &[u32]) -> f32 {
+        let Air { net, offset, .. } = self.air;
+        self.cast += 1;
+        let end = net::short_of(at, place);
+        let mut solids = (self.air.solids)(at - offset, end - offset, own);
+        if net.is_shut_between(at, place) {
+            solids.push(SHUT_DOOR);
+        }
+        gain(loss(&mut solids, LOSS_PER_METRE))
+    }
+
     fn seen_from(&mut self, place: &Place, most: usize) -> Vec<Node> {
-        let Air { net, offset, walls } = self.air;
+        let Air {
+            net, offset, walls, ..
+        } = self.air;
         let cast = std::cell::Cell::new(0);
         let clear = |a: Vec3, b: Vec3| {
             cast.set(cast.get() + 1);

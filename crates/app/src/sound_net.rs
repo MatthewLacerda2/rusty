@@ -3,9 +3,11 @@
 
 use glam::Vec3;
 use rusty_acoustics::net::Net;
+use rusty_acoustics::Solid;
+use rusty_components::PhysicsMaterial;
 use rusty_physics::PhysicsWorld;
 use rusty_scene::sound_paths::blocks_routes;
-use rusty_scene::Scene;
+use rusty_scene::{physics_material, Scene};
 
 use crate::resources::Resources;
 use crate::world::World;
@@ -20,8 +22,41 @@ pub(crate) fn is_walled(
     (from, to): (Vec3, Vec3),
     skip: &[u32],
 ) -> bool {
-    let blocks = |id| !skip.contains(&id) && blocks_routes(scene, id);
+    let blocks = blocks(scene, skip);
     physics.is_some_and(|p| p.segment_hit(from, to, blocks).is_some())
+}
+
+pub(crate) fn blocks<'a>(scene: &'a Scene, skip: &'a [u32]) -> impl Fn(u32) -> bool + 'a {
+    move |id| !skip.contains(&id) && blocks_routes(scene, id)
+}
+
+/// In no order.
+pub(crate) fn solids(
+    scene: &Scene,
+    physics: Option<&PhysicsWorld>,
+    (from, to): (Vec3, Vec3),
+    accept: impl Fn(u32) -> bool,
+) -> Vec<Solid> {
+    let mut solids = Vec::new();
+    let Some(physics) = physics else {
+        return solids;
+    };
+    physics.solids_between(from, to, accept, |s| {
+        // A `CharacterController`'s capsule is solid with no `Collider` to ask.
+        let material = (scene.world.collider(s.id)).map_or_else(PhysicsMaterial::default, |c| {
+            physics_material::effective(&c)
+        });
+        let blocking = material.sound_blocking;
+        if blocking > 0.0 {
+            solids.push(Solid {
+                enter: s.enter,
+                exit: s.exit,
+                slant: s.slant,
+                blocking,
+            });
+        }
+    });
+    solids
 }
 
 /// After physics took in the scenes that joined.

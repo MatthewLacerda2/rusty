@@ -2,7 +2,7 @@ use glam::Vec3;
 use rusty_acoustics::net::{cut_end, cut_start, Route, Search};
 
 use super::place::{Place, Rays};
-use super::{lets_through, Answer};
+use super::Answer;
 
 /// Points a noise's routes may start from.
 const STARTS: usize = 8;
@@ -39,7 +39,7 @@ impl Ask<'_> {
         }
         match self.round(rays, from, to) {
             Some((round, via)) if round <= reach => Answer::Heard(via.map(|v| v - rays.air.offset)),
-            _ if straight / lets_through() <= reach => Answer::Heard(None),
+            _ if straight / rays.lets_through(to.at, from.at, &own) <= reach => Answer::Heard(None),
             _ => Answer::Unheard,
         }
     }
