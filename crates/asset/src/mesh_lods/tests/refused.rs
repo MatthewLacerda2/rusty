@@ -17,11 +17,10 @@ fn a_small_mesh_gets_no_level() {
 }
 
 #[test]
-fn the_switch_off_leaves_the_gpus_order_alone() {
-    let (mut off, on) = (sphere(), levelled(sphere()));
+fn the_switch_off_makes_none() {
+    let mut off = sphere();
     apply(&mut off, false);
-    assert!(levels(&off).is_empty() && !levels(&on).is_empty());
-    assert_eq!(off.lods.unwrap().full, on.lods.unwrap().full);
+    assert!(off.lods.is_none());
 }
 
 #[test]
@@ -70,11 +69,9 @@ fn a_files_levels_that_could_not_be_drawn_do_not_fit() {
         runs: vec![0..3, 3..6],
         error: 0.5,
     };
-    let fits = |levels: Vec<MeshLod>, full: Vec<u32>| MeshLods { full, levels }.fits(9, 4, 2);
-    assert!(fits(vec![good()], Vec::new()) && fits(Vec::new(), vec![3; 9]));
-    assert!(!fits(vec![good()], vec![0; 6]), "a full list cut short");
-    assert!(!fits(vec![good()], vec![4; 9]), "past the vertices");
-    assert!(!fits(vec![good(); 8], Vec::new()), "too many levels");
+    let fits = |levels: Vec<MeshLod>| MeshLods { levels }.fits(4, 2);
+    assert!(fits(vec![good()]));
+    assert!(!fits(vec![good(); 8]), "too many levels");
     let changes: [fn(&mut MeshLod); 6] = [
         |l| l.indices[0] = 4,
         |l| l.runs[1].end = 9,
@@ -86,14 +83,11 @@ fn a_files_levels_that_could_not_be_drawn_do_not_fit() {
     for change in changes {
         let mut bad = good();
         change(&mut bad);
-        assert!(!fits(vec![bad.clone()], Vec::new()), "{bad:?}");
+        assert!(!fits(vec![bad.clone()]), "{bad:?}");
     }
     let finer = MeshLod {
         error: 0.1,
         ..good()
     };
-    assert!(
-        !fits(vec![good(), finer], Vec::new()),
-        "an error that falls"
-    );
+    assert!(!fits(vec![good(), finer]), "an error that falls");
 }

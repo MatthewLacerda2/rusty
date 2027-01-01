@@ -117,7 +117,6 @@ pub fn lods() -> MeshLods {
         error: 1.0e-30,
     };
     MeshLods {
-        full: vec![1, 3, 0],
         levels: vec![level],
     }
 }

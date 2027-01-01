@@ -1,8 +1,7 @@
 # A level baked before levels of detail
 
-`tests/bakes_before_lods.rs` loads it to hold that an import's levels of detail, and the order it
-gives the GPU, put no bake out of date. Its files were baked by the engine **before** either
-existed, so **never bake them again to turn the test green**: a game's bakes would be as stale.
+`tests/bakes_before_lods.rs` loads it to hold that an import's levels of detail put no bake out of
+date. Its files were baked by the engine **before** those existed, so **never bake them again to turn the test green**: a game's bakes would be as stale.
 A change that means to move a fingerprint (a new input, a new format) does bake it again, from a
 build that holds that change, and says so in its pull request.
 

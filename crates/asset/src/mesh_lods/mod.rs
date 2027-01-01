@@ -1,5 +1,5 @@
-//! Simpler triangle lists over a sub-mesh's vertices (Unity's *Mesh LOD*), and the full list as a
-//! GPU draws it fastest. Never in `SubMesh::indices`: bakes hash its order.
+//! Simpler triangle lists over a sub-mesh's vertices (Unity's *Mesh LOD*), each in the order a GPU
+//! draws fastest. Never in `SubMesh::indices`: bakes hash it.
 
 mod deviation;
 mod pieces;
@@ -29,14 +29,12 @@ pub struct MeshLod {
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct MeshLods {
-    /// Each run in its own range; empty where `SubMesh::indices` is already as good.
-    pub full: Vec<u32>,
     /// Finest first; `error` never falls.
     pub levels: Vec<MeshLod>,
 }
 
 impl MeshLods {
-    pub fn fits(&self, indices: usize, vertices: usize, runs: usize) -> bool {
+    pub fn fits(&self, vertices: usize, runs: usize) -> bool {
         let inside = |list: &[u32]| list.iter().all(|&i| (i as usize) < vertices);
         let level = |l: &MeshLod| {
             inside(&l.indices)
@@ -45,46 +43,29 @@ impl MeshLods {
                 && l.error.is_finite()
                 && l.error >= 0.0
         };
-        (self.full.is_empty() || self.full.len() == indices)
-            && inside(&self.full)
-            && self.levels.len() <= MAX_LEVELS
+        self.levels.len() <= MAX_LEVELS
             && self.levels.iter().all(level)
             && self.levels.windows(2).all(|w| w[0].error <= w[1].error)
     }
 
     pub fn bytes(&self) -> usize {
-        let levels = self.levels.iter().map(|l| l.indices.len()).sum::<usize>();
-        (self.full.len() + levels) * size_of::<u32>()
+        let indices = self.levels.iter().map(|l| l.indices.len());
+        indices.sum::<usize>() * size_of::<u32>()
     }
 }
 
-/// After `clusters::apply`, whose order the GPU keeps.
-pub fn apply(sub: &mut SubMesh, levels: bool) {
-    sub.lods = Source::of(sub).and_then(|source| {
-        let full = match sub.clusters {
-            Some(_) => Vec::new(),
-            None => source.ordered(&source.full()).0,
-        };
-        let full = if sub.indices == full {
-            Vec::new()
-        } else {
-            full
-        };
-        let levels = if levels { build(&source) } else { Vec::new() };
-        let lods = MeshLods { full, levels };
-        (lods != MeshLods::default()).then(|| Arc::new(lods))
-    });
+/// After `clusters::apply`, which reorders the triangles a level is made from.
+pub fn apply(sub: &mut SubMesh, generate: bool) {
+    let source = (generate && sub.indices.len() / 3 >= MIN_TRIANGLES).then(|| Source::of(sub));
+    let levels = source.flatten().map(|s| build(&s)).unwrap_or_default();
+    sub.lods = (!levels.is_empty()).then(|| Arc::new(MeshLods { levels }));
 }
 
 fn build(source: &Source) -> Vec<MeshLod> {
     let mut levels: Vec<MeshLod> = Vec::new();
-    let total = source.indices.len() / 3;
-    if total < MIN_TRIANGLES {
-        return levels;
-    }
     let pieces = pieces::Pieces::of(source);
     let mut finer = source.full();
-    let mut last = total;
+    let mut last = source.indices.len() / 3;
     for step in 1..=MAX_LEVELS {
         let simpler = |(run, finer): (Range<u32>, &Vec<u32>)| {
             let full = source.run(run);

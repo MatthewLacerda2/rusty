@@ -358,10 +358,6 @@ stored in the `<file>.meta` sidecar.
 - Physics, navigation, sound, rays, light bakes and picking read the full mesh, so the box
   puts no bake out of date.
 
-The import also puts each mesh's triangles in the order a GPU draws fastest, for the GPU
-alone, whatever this box says (Unity's *Optimize Mesh*). So a see-through mesh that overlaps
-itself may blend its own triangles in another order than the file lists them.
-
 ### Generate Lightmap UVs
 
 Unity's model-import checkbox of the same name (#831), and the model inspector's

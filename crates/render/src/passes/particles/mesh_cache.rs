@@ -84,9 +84,10 @@ impl Renderer {
                 let mesh = super::mesh::mesh_for_spec(spec);
                 let id = MeshId::from_mesh(&mesh);
                 if cached == Some(CachedMesh::Stale) || !self.gpu_meshes.contains_key(&id) {
-                    // Scene meshes may share this upload: one without clusters would end
+                    self.update_gpu_mesh(id.clone(), mesh.revision, &mesh.vertices, &mesh.indices);
+                    // Scene meshes may share this upload; one without clusters would end
                     // their cluster cull.
-                    self.upload_geometry(id.clone(), mesh.revision, &mesh);
+                    self.attach_clusters(&id, (mesh.clusters(), &mesh.indices));
                 }
                 let loaded = !mesh.indices.is_empty() && self.gpu_meshes.contains_key(&id);
                 let entry = match loaded {

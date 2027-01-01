@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use super::shapes::{cube, sphere};
+use super::shapes::sphere;
 use super::{at, levelled, levels};
 use crate::mesh_data::SubMesh;
 use crate::MaterialRange;
@@ -48,35 +48,27 @@ fn two_materials_still_meet_at_every_level() {
 }
 
 #[test]
-fn the_gpus_order_holds_each_runs_own_triangles() {
-    let sub = levelled(two_materials(cube(), 700));
-    let full = &sub.lods.as_ref().unwrap().full;
-    assert_ne!(full[..], sub.indices[..], "reordered");
-    let sorted = |list: &[u32]| {
-        let turned = |t: &[u32]| {
-            let first = (0..3).min_by_key(|&k| t[k]).unwrap();
-            [0, 1, 2].map(|k| t[(first + k) % 3])
-        };
-        let mut all: Vec<[u32; 3]> = list.chunks_exact(3).map(turned).collect();
-        all.sort_unstable();
-        all
-    };
-    for run in [0..2100, 2100..full.len()] {
-        assert_eq!(sorted(&full[run.clone()]), sorted(&sub.indices[run]));
-    }
-    let misses = |list: &[u32]| {
+fn a_level_is_in_an_order_that_shades_fewer_vertices() {
+    let sub = levelled(sphere());
+    let shaded = |list: &[u32]| {
         meshopt::analyze_vertex_cache(list, sub.vertices.len(), 16, 0, 0).vertices_transformed
     };
-    assert!(misses(full) < misses(&sub.indices), "fewer vertices shaded");
+    for level in levels(&sub) {
+        // The simplifier keeps the full mesh's order: sorting puts one like it back.
+        let mut plain: Vec<&[u32]> = level.indices.chunks_exact(3).collect();
+        plain.sort_unstable();
+        assert!(shaded(&level.indices) < shaded(&plain.concat()));
+    }
 }
 
 #[test]
-fn a_clustered_mesh_keeps_its_clusters_order_and_gets_levels() {
+fn a_clustered_mesh_gets_levels_and_keeps_its_clusters() {
     let big = super::shapes::Shape::default().cube(glam::Vec3::ZERO, 2.0, 32);
     let mut sub = big.sub_mesh();
     crate::clusters::apply(&mut sub);
     assert!(sub.clusters.is_some());
+    let clustered = sub.indices.clone();
     let sub = levelled(sub);
-    assert!(sub.lods.as_ref().unwrap().full.is_empty());
+    assert!(sub.indices == clustered);
     assert_eq!(levels(&sub).len(), 7);
 }

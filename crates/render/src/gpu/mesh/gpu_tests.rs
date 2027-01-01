@@ -7,7 +7,7 @@ use rusty_components::CameraComponent;
 use rusty_scene::create::{create_entity, create_live_light, default_post_processing, Primitive};
 use rusty_scene::{Camera, MeshComponent, Scene};
 
-pub(super) const RES: u32 = 96;
+const RES: u32 = 96;
 
 /// A 2 m post of stacked boxes, its weights sliding from joint 0 at its foot to joint 1.
 pub(super) fn post() -> (Vec<Vertex>, Vec<u32>) {
@@ -33,7 +33,7 @@ fn posed(v: &Vertex, palette: &[Mat4; 2]) -> Vertex {
 }
 
 /// Lit, shadowed, and under SSAO, whose prepass draws the post by its position alone.
-pub(super) fn stage() -> Scene {
+fn stage() -> Scene {
     let mut scene = Scene::new();
     scene.skybox_path = String::new();
     let sun = create_live_light(&mut scene, "Sun", Primitive::DirectionalLight);
@@ -49,14 +49,14 @@ pub(super) fn stage() -> Scene {
     scene
 }
 
-pub(super) fn stand(scene: &mut Scene, name: &str, mesh: MeshComponent, x: f32) -> u32 {
+fn stand(scene: &mut Scene, name: &str, mesh: MeshComponent, x: f32) -> u32 {
     let id = scene.add_entity(name.to_string());
     scene.world.set_mesh(id, Some(mesh));
     scene.world.transform_mut(id).unwrap().position = Vec3::X * x;
     id
 }
 
-pub(super) fn shot(r: &mut Renderer, scene: &Scene) -> Vec<u8> {
+fn shot(r: &mut Renderer, scene: &Scene) -> Vec<u8> {
     let mut view = RenderView::offscreen(&r.device, OFFSCREEN_FORMAT, RES, RES);
     let out = view.color_target_view().unwrap();
     let eye = Camera::new(Vec3::new(0.0, 2.0, 5.0), -90.0, -12.0);
@@ -66,7 +66,7 @@ pub(super) fn shot(r: &mut Renderer, scene: &Scene) -> Vec<u8> {
 }
 
 /// The pixels further apart than 2 levels (lavapipe: none).
-pub(super) fn apart(a: &[u8], b: &[u8]) -> usize {
+fn apart(a: &[u8], b: &[u8]) -> usize {
     let pixels = a.chunks_exact(4).zip(b.chunks_exact(4));
     let far = |(a, b): &(&[u8], &[u8])| a.iter().zip(*b).any(|(a, b)| a.abs_diff(*b) > 2);
     pixels.filter(far).count()

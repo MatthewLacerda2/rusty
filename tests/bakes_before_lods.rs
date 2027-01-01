@@ -1,5 +1,5 @@
-//! A level baked before imports made levels of detail or ordered a mesh for the GPU: every bake
-//! still matches it, with the levels and without (`fixtures/baked_before_lods/README.md`).
+//! A level baked before imports made levels of detail: every bake still matches it, with the
+//! levels and without (`fixtures/baked_before_lods/README.md`).
 
 use std::path::Path;
 
@@ -35,9 +35,7 @@ fn level(levels: bool) -> (Scene, String) {
 
     let ground = scene.find_entity_by_name("Ground").unwrap();
     let mesh = scene.world.mesh(ground).unwrap();
-    let lods = mesh.lods().expect("an imported mesh");
-    assert_eq!(lods.levels.is_empty(), !levels);
-    assert_ne!(mesh.gpu_indices(), &mesh.indices[..], "the GPU's order");
+    assert_eq!(mesh.lods().is_some(), levels);
     drop(mesh);
     (scene, path)
 }

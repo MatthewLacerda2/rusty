@@ -86,7 +86,7 @@ fn lods_of(lods: &MeshLods, bin: &mut Bin) -> Value {
         })
     };
     let levels: Vec<Value> = lods.levels.iter().map(level).collect();
-    json!({"full": bin.uints(&lods.full), "levels": levels})
+    Value::Array(levels)
 }
 
 fn bounds_of(c: &Cluster) -> [f32; BOUNDS] {
@@ -203,9 +203,8 @@ impl File<'_> {
                 error: f32::from_bits(bits.ok_or("a level with no error")?),
             })
         };
-        let levels = l["levels"].as_array().ok_or("no list of levels")?;
+        let levels = l.as_array().ok_or("no list of levels")?;
         Ok(MeshLods {
-            full: self.uints(&l["full"])?,
             levels: levels.iter().map(level).collect::<Result<_, String>>()?,
         })
     }
