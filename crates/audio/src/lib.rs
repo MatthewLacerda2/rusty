@@ -9,6 +9,7 @@ pub mod maestro;
 pub mod mix;
 pub mod mixer;
 pub mod occlusion;
+pub mod propagation;
 #[doc(hidden)]
 pub mod recording;
 pub mod reverb;
@@ -23,6 +24,7 @@ pub use maestro::AudioMaestro;
 pub use mix::{MixEnv, Rolloff, Shot};
 pub use mixer::{GroupPatch, GroupState, Mixer};
 pub use occlusion::{Occluder, OcclusionSettings};
+pub use propagation::{Propagation, PropagationSource};
 pub use reverb::ReverbState;
 pub use spatial::Listener;
 pub use speaker::SpeakerMode;

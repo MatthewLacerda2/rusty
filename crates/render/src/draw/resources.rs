@@ -176,7 +176,8 @@ impl Renderer {
         );
         draws.hold_grass(grass);
         draws.hold_debris(debris.opaque, debris.emitters);
-        let uniforms = draws.pack();
+        let uniforms =
+            draws.pack(|mesh| self.gpu_mesh_of(mesh).map_or(0, crate::GpuMesh::skin_base));
         self.lap("solids.batch");
         self.draw_buffers.upload(
             &self.device,

@@ -177,7 +177,9 @@ fn the_forward_wgsl_declares_each_binding_in_its_rust_group() {
         layouts::shadow_entries(),
     );
     let groups = four(&g[..], &s[..], &m[..], &d[..]).ordered();
-    let decls = declared(&engine_wgsl("forward/bindings.wgsl"));
+    let mut wgsl = engine_wgsl("forward/bindings.wgsl");
+    wgsl.push_str(&engine_wgsl("forward/skin.wgsl"));
+    let decls = declared(&wgsl);
     assert!(decls.len() > 40, "parsed {} bindings", decls.len());
     for decl in &decls {
         assert_in_layout(decl, &groups);
@@ -208,6 +210,7 @@ fn the_shadow_stage_declares_each_caster_binding_at_its_rust_group() {
     );
     let groups = caster(&light[..], &casters[..], Some(&material[..])).ordered();
     let mut wgsl = engine_wgsl("forward/bindings.wgsl");
+    wgsl.push_str(&engine_wgsl("forward/skin.wgsl"));
     wgsl.push_str(&engine_wgsl("forward/shadow_caster.wgsl"));
     wgsl.push_str(&authored());
     let decls = declared(&wgsl);
@@ -277,7 +280,9 @@ fn a_swapped_group_is_caught() {
         layouts::shadow_entries(),
     );
     let groups = four(&g[..], &d[..], &m[..], &s[..]).ordered();
-    let decls = declared(&engine_wgsl("forward/bindings.wgsl"));
+    let mut wgsl = engine_wgsl("forward/bindings.wgsl");
+    wgsl.push_str(&engine_wgsl("forward/skin.wgsl"));
+    let decls = declared(&wgsl);
     let caught = std::panic::catch_unwind(|| {
         for decl in &decls {
             assert_in_layout(decl, &groups);

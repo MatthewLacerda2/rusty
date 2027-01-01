@@ -17,7 +17,8 @@ fn faded_clip(object: &RenderObject, fade: u8) -> Option<CasterClip> {
 #[derive(Clone, Copy, Default)]
 pub(super) struct Worn {
     pub fade: u8,
-    pub bone_base: u32,
+    /// Its joints in the sweep's palette, and its mesh's rows (`gpu::mesh::skins`).
+    pub skin: [u32; 2],
     pub small: bool,
 }
 
@@ -32,7 +33,7 @@ pub(super) fn runs_of<'a>(
     let runs = object.shadow_runs.iter().cloned();
     runs.map(move |(indices, (clip, face))| {
         let clip = clip.or_else(|| faded_clip(object, worn.fade));
-        let mut caster = CasterData::new(object.world, worn.bone_base);
+        let mut caster = CasterData::new(object.world, worn.skin);
         caster.lod_fade = worn.fade.into();
         if let Some(cut) = clip.and_then(|c| c.cutout) {
             caster = caster.cutout(cut);
@@ -80,10 +81,11 @@ impl ShadowRenderer {
             let small = frame.culls_small(object, bounds);
             let palette = mesh.as_ref().map_or(&[][..], |m| m.active_palette());
             let bone_base = (!small).then(|| push_palette(&mut joints, palette));
-            let bone_base = bone_base.unwrap_or(0);
+            let gpu = frame.gpu_mesh(object.mesh).filter(|_| !palette.is_empty());
+            let skin_base = gpu.map_or(0, crate::GpuMesh::skin_base);
             let worn = Worn {
                 fade,
-                bone_base,
+                skin: [bone_base.unwrap_or(0), skin_base],
                 small,
             };
             casters.extend(runs_of(frame, (id, object), bounds, worn));

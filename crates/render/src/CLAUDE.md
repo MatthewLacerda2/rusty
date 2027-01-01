@@ -10,8 +10,7 @@ a `.wgsl` there too.** The root `CLAUDE.md` keeps the project-wide rules;
   `tools/lint/src/layers/table.rs` lists; no sim crate depends on `rusty-render`,
   `rusty-uidraw`, `rusty-gpu`, `wgpu` or `egui`, not even in its tests (`make layers`). What the sim needs from shaders (validating a
   bake, say) lives in a sim module render reads, as `shadergen` does, never in a call up into render.
-- The module root opts out of the clock ban because GPU timing is wall-clock;
-  the opt-out stays at the root, never in a file below it.
+- The module root opts out of the clock ban because GPU timing is wall-clock; the opt-out stays at the root, never in a file below it.
 
 ## The retained scene
 - **A camera's mesh solids come from `render::scene`, not a walk of the ECS**. The extract
@@ -150,6 +149,7 @@ a `.wgsl` there too.** The root `CLAUDE.md` keeps the project-wide rules;
   `textureLoad` and `textureDimensions` at such a level read the wrong level on lavapipe
   while NVIDIA and Metal read the right one. A level uniform across the draw may use either.
 - wgpu, naga and naga_oil upgrade as a unit (`Cargo.toml`).
+- **A mesh's vertex is packed at upload** (`gpu::mesh::pack`: positions, then surfaces) **and decoded in one place**, `forward/vertex.wgsl`'s `unpacked`: change a format in both. A pass that needs only where a vertex is binds `POSITIONS` (`GpuMesh::bind_positions`, `bare` in the shader), any other `VERTICES` (`bind`). Joints are rows of one storage buffer (`gpu/mesh/skins.rs`, read by `vertex_index` in `forward/skin.wgsl`), so a skinned and a static mesh share every pipeline; a group bound at `groups::DRAW` binds it, and is remade when it grows.
 
 ## Reuse `render::gpu` before building a layout or pipeline by hand
 What takes only a device, a queue and its settings lives in **`rusty-gpu`** (`crates/gpu/`), named again here beside the solid path's own; its tests take a `rusty_gpu::test_gpu::device_or_skip`. The in-game UI is drawn by **`rusty-uidraw`** (`crates/uidraw/`), between the two: `ui/` here hands it the textures, targets and settings it reads, and holds the tests that need a whole renderer. `layout_entries` has one uniform, texture, sampler, depth or storage entry.

@@ -7,6 +7,7 @@ mod effects;
 mod frame;
 mod groups;
 mod occlusion;
+mod propagation;
 mod reverb;
 mod snapshots;
 mod volume;
@@ -40,6 +41,8 @@ pub fn register(lua: &Lua, ctx: &ApiCtx) -> Reg {
     doppler::register_doppler(lua, &table, scene, audio)?;
     doppler::register_default_speed(lua, &table, ctx.application)?;
     reverb::register_reverb(lua, &table, scene, audio)?;
+    propagation::register_propagation(lua, &table, scene, audio)?;
+    propagation::register_default(lua, &table, ctx.application)?;
 
     lua.globals().set("Audio", table).map_err(|e| e.to_string())
 }

@@ -1,7 +1,7 @@
 // The procedural sky, drawn when no panorama is bound. A colour its settings leave unset
 // follows `ambient.color`, whatever the ambient mode: a `Gradient` ambient lights surfaces
 // only and never tints the sky, as Unity's skybox.
-#import common::{AmbientLight, CameraUniforms, ProceduralSky, VertexInput, procedural_sky, sky_fog}
+#import common::{AmbientLight, CameraUniforms, ProceduralSky, procedural_sky, sky_fog}
 #import sky::air::through_air
 #import sky::box::{SkyVertex, sky_vertex}
 #import sky::motion::{SkyTargets, sky_targets}
@@ -20,8 +20,8 @@ struct SkyLighting {
 var<uniform> lighting: SkyLighting;
 
 @vertex
-fn vs_main(model: VertexInput) -> SkyVertex {
-    return sky_vertex(camera, model.position);
+fn vs_main(@location(0) position: vec3<f32>) -> SkyVertex {
+    return sky_vertex(camera, position);
 }
 
 @fragment

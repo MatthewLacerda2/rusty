@@ -57,6 +57,8 @@ pub const MODULES: &[&str] = &[
     "forward/bake_bits.wgsl",
     "forward/grass.wgsl",
     "forward/particle_mesh.wgsl",
+    "forward/vertex.wgsl",
+    "forward/skin.wgsl",
     "forward/bindings.wgsl",
     "forward/view_inputs.wgsl",
     "forward/maps.wgsl",

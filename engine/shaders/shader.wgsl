@@ -1,5 +1,5 @@
-#import common::{DecalSurface, VertexInput, blend_joints, cluster_index, local_light_radiance}
-#import forward::bindings::{bones, camera, cluster_lights, cluster_ranges, decals, draw, instance_of, lighting, lod_fade_of, local_lights, material, objects, s_decal, s_diffuse, s_emissive, s_metallic, s_normal, s_roughness, s_shadow, shadow_tiles, stands_still, t_ao, t_decal_color, t_decal_data, t_diffuse, t_emissive, t_lightmap_dirs, t_lightmaps, t_metallic, t_normal, t_refl_cube, t_roughness, t_shadow, t_shadow_atlas, t_skybox, vertex_color, vertex_to_world, vertex_to_world_prev}
+#import common::{DecalSurface, cluster_index, local_light_radiance}
+#import forward::bindings::{camera, cluster_lights, cluster_ranges, decals, draw, instance_of, lighting, lod_fade_of, local_lights, material, objects, s_decal, s_diffuse, s_emissive, s_metallic, s_normal, s_roughness, s_shadow, shadow_tiles, stands_still, t_ao, t_decal_color, t_decal_data, t_diffuse, t_emissive, t_lightmap_dirs, t_lightmaps, t_metallic, t_normal, t_refl_cube, t_roughness, t_shadow, t_shadow_atlas, t_skybox, vertex_color, vertex_to_world, vertex_to_world_prev}
 #import lighting::ssr_surface
 #import forward::transparent
 #import forward::layers
@@ -15,6 +15,7 @@
 #import forward::lightmap::indirect_diffuse
 #import forward::motion::{DepthPostpassTargets, VelocitySsrTargets, VelocityTargets, motion_texel}
 #import forward::{clump_light, cutout, lod_fade}
+#import forward::vertex::{PackedVertex, VertexInput, bare, unpacked}
 #import forward::surface_vertex::{SurfaceVertex, world_vertex}
 #import forward::shadow_caster::{cast_of, caster_color, caster_of, casters, clip_caster, shadow_light, toward_light}
 
@@ -31,9 +32,14 @@ struct VertexOutput {
     @location(7) ground: vec4<f32>,
 };
 
-@vertex
-fn vs_main(model: VertexInput, @builtin(instance_index) instance: u32) -> VertexOutput {
-    return forward_vertex(model, instance);
+@vertex fn vs_main(packed: PackedVertex, @builtin(instance_index) instance: u32) -> VertexOutput {
+    return forward_vertex(unpacked(packed), instance);
+}
+
+// `vs_main`'s position, where nothing clips or moves it.
+@vertex fn vs_depth(@location(0) position: vec3<f32>, @builtin(vertex_index) index: u32, @builtin(instance_index) instance: u32) -> @invariant @builtin(position) vec4<f32> {
+    let world_pos = vertex_to_world(bare(position, index), instance) * vec4<f32>(position, 1.0);
+    return camera.view_proj * vec4<f32>(world_pos.xyz, world_pos.w);
 }
 
 fn forward_vertex(model: VertexInput, instance: u32) -> VertexOutput {
@@ -81,16 +87,11 @@ fn fs_prepass(in: VertexOutput) {
 
 // Fills only what a clip reads; the tangent stays zero.
 @vertex
-fn vs_shadow(model: VertexInput, @builtin(instance_index) instance: u32) -> VertexOutput {
-    let casting = cast_of(instance);
-    let joints = model.joint_indices + vec4<u32>(casting.bone_base);
-    let skin = blend_joints(
-        bones[joints.x], bones[joints.y], bones[joints.z], bones[joints.w],
-        model.joint_weights,
-    );
-    let to_world = casting.to_world * skin;
-    let world = to_world * vec4<f32>(model.position, 1.0);
-    let moved = surface_vertex(world_vertex(model, to_world, world), camera.time, toward_light(to_world[3].xyz));
+fn vs_shadow(packed: PackedVertex, @builtin(instance_index) instance: u32) -> VertexOutput {
+    let model = unpacked(packed);
+    let casting = cast_of(model, instance);
+    let world = casting.to_world * vec4<f32>(model.position, 1.0);
+    let moved = surface_vertex(world_vertex(model, casting.to_world, world), camera.time, toward_light(casting.to_world[3].xyz));
     var out: VertexOutput;
     out.clip_position = shadow_light.light_space * vec4<f32>(moved.position, world.w);
     out.world_position = moved.position;
@@ -99,6 +100,10 @@ fn vs_shadow(model: VertexInput, @builtin(instance_index) instance: u32) -> Vert
     out.instance = vec4<u32>(caster_of(instance), 0u, 0u, casting.fade);
     out.color = caster_color(casters[out.instance.x], model.color);
     return out;
+}
+
+@vertex fn vs_shadow_depth(@location(0) position: vec3<f32>, @builtin(vertex_index) index: u32, @builtin(instance_index) instance: u32) -> @builtin(position) vec4<f32> {
+    return shadow_light.light_space * (cast_of(bare(position, index), instance).to_world * vec4<f32>(position, 1.0));
 }
 
 fn shadow_clip(in: VertexOutput) {
@@ -116,15 +121,13 @@ fn fs_gizmo(in: VertexOutput) -> @location(0) vec4<f32> {
     return material().color_tint;
 }
 
-@vertex
-fn vs_gizmo_vertex(model: VertexInput, @builtin(instance_index) instance: u32) -> VertexOutput {
-    var out = forward_vertex(model, instance);
-    out.world_tangent = model.tangent;
+@vertex fn vs_gizmo(@location(0) position: vec3<f32>, @location(1) color: vec4<f32>, @builtin(instance_index) instance: u32) -> VertexOutput {
+    var out = forward_vertex(bare(position, 0u), instance);
+    out.world_tangent = color;
     return out;
 }
 
-@fragment
-fn fs_gizmo_vertex(in: VertexOutput) -> @location(0) vec4<f32> {
+@fragment fn fs_gizmo_vertex(in: VertexOutput) -> @location(0) vec4<f32> {
     return material().color_tint * in.world_tangent;
 }
 
@@ -169,8 +172,8 @@ struct VelocityVertex {
     @location(9) ground: vec4<f32>,
 };
 
-@vertex
-fn vs_velocity(model: VertexInput, @builtin(instance_index) instance: u32) -> VelocityVertex {
+@vertex fn vs_velocity(packed: PackedVertex, @builtin(instance_index) instance: u32) -> VelocityVertex {
+    let model = unpacked(packed);
     let v = forward_vertex(model, instance);
     let prev_to_world = vertex_to_world_prev(model, instance);
     let prev_world = prev_to_world * vec4<f32>(model.position, 1.0);

@@ -56,6 +56,7 @@ const TABLE: &[(&str, &str)] = &[
     ("Light Probes", LIGHTMAPS),
     ("Lightmap ", LIGHTMAPS),
     ("Mesh Indices", MESHES),
+    ("Mesh Skins", MESHES),
     ("Mesh Vertices", MESHES),
     ("Motion Blur", SCREEN),
     ("Opaque Copy", SCREEN),

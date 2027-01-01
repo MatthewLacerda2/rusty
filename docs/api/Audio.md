@@ -60,6 +60,12 @@ Dev builds read it back with `Debug.AudioEvents` and the live per-source roster 
 | `Audio.GetSpeedOfSound` | `()` | `number` — the speed of sound in force (default 343) |
 | `Audio.SetDefaultSpeedOfSound` | `(c)` | — the project's speed of sound, `project.rusty`'s `"audio"` (the Build Settings window's *Speed of sound*): written to the file in the editor and a session, in memory only in the player and `play`; entering Play and Stop apply it. Not finite and positive is an error |
 | `Audio.GetDefaultSpeedOfSound` | `()` | `number` — the project's speed of sound (default 343) |
+| `Audio.SetPropagation` | `(mode)` | — how sound [travels](#propagation-off-simple-or-paths), `"Off"`, `"Simple"` or `"Paths"` (any case), until Stop; another name is an error |
+| `Audio.GetPropagation` | `()` | `mode, who` — the mode in force and who set it: `"Play"`, `"Level"` or `"Game"` |
+| `Audio.SetScenePropagation` | `(mode?)` | — the active scene's own mode, saved with it (the Scene Settings' *Sound Propagation*); `nil` leaves it to the game |
+| `Audio.GetScenePropagation` | `()` | `string?` — the active scene's own mode, or `nil` |
+| `Audio.SetDefaultPropagation` | `(mode)` | — the project's mode, `project.rusty`'s `"audio"` (Build Settings' *Sound propagation*), written and applied as `SetDefaultSpeedOfSound` is |
+| `Audio.GetDefaultPropagation` | `()` | `string` — the project's mode (default `"Simple"`) |
 | `Audio.SetOutputGroup` | `(id, group)` | — sets the entity's `AudioSource.output_group` (`""` is Master); an unknown group, or an entity with no `AudioSource`, is an error. Takes effect at the voice's next `Play` |
 | `Audio.GetOutputGroup` | `(id)` | `string` — the source's `output_group` (`""` is Master), or `nil` with no `AudioSource` |
 | `Audio.GetGroups` | `()` | `{string}` — every mixer group's name, parents before children (`Master` first) |
@@ -135,6 +141,33 @@ the first sample after a pause. Rate and pause apply at once.
   rolloff, over the wider band. A gunshot 30 m away is silent by default and audible
   with `Audio.PlayAt(clip, x, y, z, 1.0, 2, 80)`; distant fire is where the fight is.
 
+### Propagation: Off, Simple or Paths
+
+The game picks how sound travels, and a level can pick otherwise.
+
+| Mode | What is heard |
+|---|---|
+| `Off` | distance, left and right, doppler: no wall does anything. No ray is cast |
+| `Simple` (the default) | walls [muffle](#occlusion) |
+| `Paths` | `Simple`, and [sound through openings](#heard-along-a-route), where the level has baked paths |
+
+- **Who wins:** `Audio.SetPropagation` until Stop, then the level's (the active scene's, for
+  every loaded scene), then the game's (`project.rusty`'s `"audio": { "propagation": "Paths" }`).
+- **It is the game's choice, not the player's.** It is no graphics option and no speaker mode:
+  it decides what the player can know.
+- `Paths` with no bake plays `Simple`, says so once in Play, and `GetPropagation` answers
+  `"Simple"`.
+- `Off` wins over `SetOcclusionSettings`: its `strength` scales `Simple`, and the muffled part
+  of `Paths`.
+- A switch in play glides, as a new route does.
+- The [rooms' own reverb](#rooms-that-ring-by-themselves) has its own setting: no mode, `Off`
+  among them, changes it.
+
+```lua
+Audio.SetPropagation("Off")   -- until Stop
+local mode, who = Audio.GetPropagation()   -- "Off", "Play"
+```
+
 ### Occlusion
 
 A spatialized source (`spatial_blend > 0`, `occlusion_enabled`) heard through a
@@ -166,8 +199,9 @@ unlike one in line of sight (Steam Audio's occlusion, cut down).
 
 All of it is resolved in the sim (deterministic, same on the headless harness as in
 the editor); the device only applies the result. **Stop** resets the settings.
-Material transmission is not modelled. In a scene with baked [sound paths](#sound-paths) the
-voice is also heard [round the wall](#heard-along-a-route).
+Material transmission is not modelled. Under [`Paths`](#propagation-off-simple-or-paths), in a
+scene with baked [sound paths](#sound-paths), the voice is also heard
+[round the wall](#heard-along-a-route).
 
 ```lua with=radio:AudioSource
 Audio.SetOcclusionSettings({ layer_mask = ~(1 << 8) })  -- all but layer 8 (characters)
@@ -236,10 +270,11 @@ zones with the most points, each with its box, volume, counts, `decayTime` and `
 
 #### Heard along a route
 
-In a scene with sound paths, a voice that is occluded is heard twice over: muffled through
+Under [`Paths`](#propagation-off-simple-or-paths), in a scene with sound paths, a voice that is
+occluded is heard twice over: muffled through
 the wall, as [above](#occlusion), and along its shortest open route, as Steam Audio's
-*Pathing* does it. Unity has nothing like it. Nothing is to be switched on but the bake. A
-voice in clear sight, and every voice of a scene with no paths, sounds as it does without.
+*Pathing* does it. Unity has nothing like it. It takes the mode and the bake. A voice in clear
+sight, and every voice of a scene with no paths, sounds as it does without.
 
 - **Distance:** the rolloff is taken over the route's length, so a route longer than the
   source's `final_distance` is silent.

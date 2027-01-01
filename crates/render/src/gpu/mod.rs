@@ -23,8 +23,4 @@ pub(crate) mod textures;
 pub(crate) mod uniforms;
 
 #[cfg(test)]
-#[path = "mesh_id_tests.rs"]
-mod mesh_id_tests;
-
-#[cfg(test)]
 pub(crate) mod uniform_layout_tests;
