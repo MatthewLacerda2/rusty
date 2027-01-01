@@ -5,7 +5,7 @@ own `[dependencies]`, `[dev-dependencies]` or `[features]` differ runs its tests
 crates that depend on it, by the workspace's manifests. In the root's, a member's own
 `[profile.<any>.package.<member>]` whose `opt-level` or `debug` differ runs that member's tests
 alone: the two change how fast it runs and what a backtrace shows, not what it computes. What
-the tables may say, `tests/test_dev_profile.py` holds, in `quick-gates`. Everything else runs
+the tables may say, `tests/test_dev_profile.py` holds, in `scripts`. Everything else runs
 everything, and so does `Cargo.lock` (`gate_plan.FALLBACK` holds that): the rest of the root's
 manifest (a profile's own keys, `"*"`, an outside crate's table, a spec that is not a member's
 plain name, any other key of a member's), a member added or

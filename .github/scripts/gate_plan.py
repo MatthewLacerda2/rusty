@@ -15,7 +15,7 @@ From the files the branch changes against its merge base with `origin/main`
 - **`quick-gates`, always.** Seconds, and the only gates a diff of prose gets.
 - **`scripts`**, the tooling's own tests, when the diff touches the tooling or a file one of
   them reads (`gate_scripts.py`).
-- **`quick-gates` alone** for a `Makefile` change that moves text only (comments, the
+- **`quick-gates` and `scripts`** for a `Makefile` change that moves text only (comments, the
   help after `##`). Any other `Makefile` change falls back.
 - **Nothing for `.config/nextest.toml`** when only the filter of its printed list
   (`success-output`) or a comment moved (`gate_config.py`); the plan says so.

@@ -36,7 +36,7 @@ class Printed(unittest.TestCase):
         p = plan(ADDED, RUST)
         rest = gate_plan.plan([RUST], MEMBERS, CI, sources=SOURCES)
         self.assertEqual(gate_run.steps(p, RECIPES), gate_run.steps(rest, RECIPES))
-        self.assertEqual([n for n, _ in gate_run.steps(plan(ADDED), RECIPES)], ["quick-gates"])
+        self.assertEqual([n for n, _ in gate_run.steps(plan(ADDED), RECIPES)], ["quick-gates", "scripts"])
         for said in (gate_run.summary(p, "abc"), gate_run.shown(p, RECIPES)):
             self.assertIn(gate_config.NEXTEST, said)
 

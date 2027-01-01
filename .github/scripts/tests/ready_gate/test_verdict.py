@@ -14,7 +14,7 @@ from ..gate_plan.fixtures import RECIPES, plan
 
 HEAD, OLD = "a" * 40, "b" * 40
 PARTS = [f"test-{p}" for p in RECIPES.parts]
-FULL = ["quick-gates", "clippy", "doc", *PARTS, "fuzz-check", "deny"]
+FULL = ["quick-gates", "scripts", "clippy", "doc", *PARTS, "fuzz-check", "deny"]
 
 
 def at_head(sha: str) -> set | None:
@@ -31,10 +31,11 @@ class Required(unittest.TestCase):
         self.assertEqual(required(plan("Makefile"), RECIPES), FULL)
 
     def test_markdown_no_code_reads_asks_quick_gates_alone(self):
-        self.assertEqual(required(plan("README.md", ".claude/skills/x/SKILL.md"), RECIPES), ["quick-gates"])
+        self.assertEqual(required(plan("README.md", "docs/ui.md"), RECIPES), ["quick-gates"])
+        self.assertEqual(required(plan("README.md", ".claude/skills/x/SKILL.md"), RECIPES), ["quick-gates", "scripts"])
 
     def test_a_crates_rust_asks_clippy_doc_and_the_test_parts(self):
-        needed = required(plan("crates/time/src/lib.rs"), RECIPES)
+        needed = required(plan("crates/time/src/pause.rs"), RECIPES)
         self.assertEqual(needed[:3 + len(PARTS)], ["quick-gates", "clippy", "doc", *PARTS])
         self.assertNotIn("deny", needed)
 

@@ -376,6 +376,13 @@ mergeable: ## Did CI really run on this PR's head? make mergeable PR=524
 full-run: ## Every test and lint on GitHub's main, waited for, each red run named; a batch's last step. REF=<branch> is a branch's proof run
 	@python3 .github/scripts/full_run.py $(or $(REF),main)
 
+# A branch's long test list, run once, on GitHub (#3372): dispatches `ci` and `lint` on the
+# pushed head unless something already built it, waits up to nine minutes, and says what is
+# still going, or which job and tests are red. Call it until it says green; then ready.
+.PHONY: ci-wait
+ci-wait: ## Run CI on this branch's pushed head and wait: still going, green, or what is red. Call again until it ends
+	@python3 .github/scripts/ci_wait.py $(ARGS)
+
 # `main`'s ruleset is code (#491): .github/rulesets/main.json requires `ci-gate`
 # and `lint-gate`. Read-only by default, exits 1 on drift; ARGS=--apply writes the
 # file to GitHub. Applying changes how the queue merges: do it between merges.

@@ -4,7 +4,7 @@
 They took 191 s of every branch's gates, and 40 of 60 merged pull requests changed nothing
 they read. So they are placed like any test, by what the diff touches ([`why`]):
 
-- **the tooling** ([`OWN`]): what they test, and the docs and settings they read;
+- **the tooling** ([`TOOLING`]): what they test, and the docs and settings they read;
 - **a file a test says it reads**, in its own source, as the engine's tests say what they
   guard: `# reads: engine/icon/, Cargo.toml` (files, or folders by their closing slash);
 - **an engine source a test of today's repository names** ([`named`]): a test that plans
@@ -28,14 +28,14 @@ from pathlib import Path
 
 import fuzz_gate
 import gate_config
+from merging.verdict.planned import TOOLING
 
 ROOT = fuzz_gate.ROOT
-OWN = (".github/", ".githooks/", ".claude/", "Makefile", "tools/", "docs/linting.md")
 #: Where the tests are, and the folder each suite's modules are imported from.
 SUITES = (".github/scripts", "tools/launcher", "tools/breaker")
 READS = re.compile(r"^[ \t]*# reads:(.*)$", re.M)
 #: What says a test plans over today's repository, and the engine's sources it may name.
-TODAY = re.compile(r"\btest_workspace\b|\bgate_(?:readers|content|shaders)\.load\(|\bgate_plan\.(?:metadata|here)\(|\bci_plan\.decide\(")
+TODAY = re.compile(r"""^from \S*test_workspace import|^[^"'#\n]*\b(?:gate_(?:readers|content|shaders)\.load|gate_plan\.(?:metadata|here)|ci_plan\.decide)\(""", re.M)
 SOURCE = re.compile(r"(?:crates|engine|games|src|tests)/[\w./-]+\.(?:rs|wgsl|lua|json)")
 #: The functions that read a whole tree of sources, and why no file they open is placed.
 SWEEPS = {
@@ -82,7 +82,7 @@ class Placing:
         self.declared, self.named = declared(tests), named(tests)
 
     def why(self, path: str) -> str | None:
-        if path.startswith(OWN):
+        if path.startswith(TOOLING):
             return path
         for read, file in self.declared.items():
             if path == read or read.endswith("/") and path.startswith(read):
