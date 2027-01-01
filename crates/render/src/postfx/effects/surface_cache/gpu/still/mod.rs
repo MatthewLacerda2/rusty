@@ -99,7 +99,7 @@ fn gpu_a_patch_at_rest_that_comes_into_view_wakes() {
     let back = Camera::new(Vec3::new(0.0, 1.5, -5.0), 90.0, 0.0);
     let whole = |p: &Patch| p.variance[3] >= 256.0;
     let was = slots(&r, &view);
-    frames(&mut r, &mut view, &scene, &back, 64);
+    frames(&mut r, &mut view, &scene, &back, 32);
     let now = slots(&r, &view);
     let both = was.iter().zip(&now);
     let came = both.filter(|(w, n)| {

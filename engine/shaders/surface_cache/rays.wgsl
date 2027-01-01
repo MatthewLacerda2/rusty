@@ -124,7 +124,9 @@ fn cs_ray(@builtin(global_invocation_id) id: vec3<u32>) {
     let calm = is_settled(p);
     var resting = rests(p);
     let slowed = select(cache.frame, cache.frame / IDLE, idles(p));
-    var frame = select(slowed, cache.frame / cache.rest, calm && turn_of(p) % cache.rest == 0u);
+    let since = turn_of(p) % cache.rest;
+    let in_turn = calm && since == 0u;
+    var frame = select(slowed, cache.frame / cache.rest, in_turn);
     let tb = tangents(p.normal);
     let off = RAY_OFFSET * max(cell_size(ring_of(p.side)) * 2.0, 1.0);
     let origin = p.position + cache.origin.xyz + p.normal * off;
@@ -200,7 +202,7 @@ fn cs_ray(@builtin(global_invocation_id) id: vec3<u32>) {
             }
             resting = false;
             frame = cache.frame;
-            // Wraps to 0: all of the frame's.
+            // Wraps to 0.
             k = 0xffffffffu;
             continue;
         }
@@ -231,12 +233,12 @@ fn cs_ray(@builtin(global_invocation_id) id: vec3<u32>) {
         let basis = sh1_light(d) / f32(rays);
         add(&light, c, basis);
         add(&bounce, found.bounce.light, basis);
-        add(&moved, found.bounce.moved, basis);
+        add(&moved, found.bounce.moved, basis * select(1.0, f32(cache.rest), in_turn));
         let read = sum_of(found.bounce.light);
         stirred += vec2<f32>(found.bounce.stirred * read, read);
     }
     if (resting) {
-        rested(id.x);
+        patches[id.x].stirred = 0.0;
         return;
     }
     let watched = sum_of(unpack_tint(p.brought[turn]));
@@ -261,5 +263,5 @@ fn cs_ray(@builtin(global_invocation_id) id: vec3<u32>) {
     p.stirred = max(part, SPREADS * stirred.x / max(stirred.y, 1e-6));
     let was = offered(p, p.normal);
     keep_bounce(&p, bounce, moved);
-    keep(id.x, p, light, carried, glowed, part, was);
+    keep(id.x, p, light, carried, glowed, part, was, select(1.0, f32(cache.rest - since), calm && is_settled(p)));
 }

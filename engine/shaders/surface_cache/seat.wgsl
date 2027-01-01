@@ -3,7 +3,7 @@
 // Where a surface that asks for a patch gets one: a cell's side holds one for each surface there.
 
 #import surface_cache::cache::cache
-#import surface_cache::fit::{fits, suits, woken}
+#import surface_cache::fit::{fits, suits}
 #import surface_cache::inherit::{entries, inherited}
 #import surface_cache::patch::{alive, belongs, CHAIN, kept, Landed, Patch}
 #import surface_cache::rings::{Key, key_in, NONE, ring_of}
@@ -88,10 +88,13 @@ fn joined(entry: u32, key: Key) -> u32 {
     return head;
 }
 
-// Seen at `frame`: one no camera saw of late starts at the full rate.
+// Frames its light stands for at most as it comes into view: short of rest, and no noisier.
+const IN_VIEW: f32 = 192.0;
+
+// Seen at `frame`.
 fn into_view(slot: u32, frame: u32) {
     if (kept(frame) && !kept(patches[slot].seen)) {
-        patches[slot].variance.w = woken(patches[slot].variance.w);
+        patches[slot].variance.w = min(patches[slot].variance.w, IN_VIEW);
     }
     patches[slot].seen = max(patches[slot].seen, frame);
 }

@@ -25,7 +25,8 @@ fn rested(slot: u32) {
     patches[slot].stirred = 0.0;
 }
 
-fn keep(slot: u32, was: Patch, light: array<vec4<f32>, 3>, carried: vec4<f32>, glowed: f32, changed: f32, read_before: vec3<f32>) {
+// `told_for`: the frames what it gained is told over, until the next turn of one at rest.
+fn keep(slot: u32, was: Patch, light: array<vec4<f32>, 3>, carried: vec4<f32>, glowed: f32, changed: f32, read_before: vec3<f32>, told_for: f32) {
     var p = was;
     var held = p.variance.w;
     if (held * changed * changed > FORGOTTEN) {
@@ -59,7 +60,7 @@ fn keep(slot: u32, was: Patch, light: array<vec4<f32>, 3>, carried: vec4<f32>, g
     }
     // Short of the wrap.
     p.blended = min(p.blended + 1u, 1u << 16u);
-    patches[slot].moved = offered(p, p.normal) - read_before;
+    patches[slot].moved = (offered(p, p.normal) - read_before) / told_for;
     patches[slot].blended = p.blended;
     patches[slot].light = p.light;
     patches[slot].recent = p.recent;

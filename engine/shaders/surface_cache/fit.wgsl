@@ -46,7 +46,7 @@ fn suits(p: Patch, at: vec3<f32>, n: vec3<f32>) -> bool {
 }
 
 // Frames a woken patch's light stands for at most: it rests again at the whole.
-const WOKEN: f32 = 64.0;
+const WOKEN: f32 = 32.0;
 // Of `bounce_frames`.
 const CALM: f32 = 256.0;
 // Of `stirred`.
@@ -73,7 +73,7 @@ fn wander(variance: vec3<f32>) -> vec3<f32> {
 }
 
 fn is_settled(p: Patch) -> bool {
-    if (idles(p) || untraced(p) || p.variance.w < 1.0 / cache.screen.z || p.bounce_frames < CALM || p.stirred > STILL) {
+    if (cache.rest == 1u || idles(p) || untraced(p) || p.variance.w < 1.0 / cache.screen.z || p.bounce_frames < CALM || p.stirred > STILL) {
         return false;
     }
     let long = sh1_irradiance(p.light, p.normal);

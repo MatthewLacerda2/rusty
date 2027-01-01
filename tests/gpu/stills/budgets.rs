@@ -62,7 +62,7 @@ pub const GROVE: Budget = Budget {
     surface_cache_rays: 0,
 };
 
-/// The surface cache on.
+/// The surface cache on, its patches at rest.
 pub const DOORWAY: Budget = Budget {
     render_passes: 37,
     compute_passes: 2,
@@ -73,5 +73,5 @@ pub const DOORWAY: Budget = Budget {
     lists_remade: 1,
     texture_copies: 2,
     texels_copied: 4_251_904,
-    surface_cache_rays: 7_140,
+    surface_cache_rays: 6_058,
 };

@@ -6,7 +6,7 @@ use rusty::render::RenderCounters;
 use super::budget::Budget;
 use super::budgets;
 
-/// The doorway's line of rays is 7,140, and 5% of it is 357.
+/// The doorway's line of rays is 6,058, and 5% of it is 302.
 const LINE: Budget = budgets::DOORWAY;
 
 /// A frame that did what `LINE` says, but traced `rays` and remade `lists` lists.
@@ -27,20 +27,20 @@ fn held(rays: u64, lists: u32) -> Result<(), String> {
 
 #[test]
 fn rays_inside_the_band_pass() {
-    for rays in [6_783, 7_133, 7_140, 7_324, 7_497] {
+    for rays in [5_756, 6_050, 6_058, 6_200, 6_360] {
         assert_eq!(held(rays, LINE.lists_remade), Ok(()), "{rays}");
     }
 }
 
 #[test]
 fn rays_just_past_either_side_of_the_band_fail() {
-    for (rays, side) in [(6_782, "under its budget"), (7_498, "over its budget")] {
+    for (rays, side) in [(5_755, "under its budget"), (6_361, "over its budget")] {
         let said = held(rays, LINE.lists_remade).expect_err("outside the band");
         assert!(said.contains(side), "{said}");
         assert!(said.contains("held within 5% of it, either way"), "{said}");
     }
-    let said = held(6_782, LINE.lists_remade).expect_err("under");
-    assert!(said.contains("Lower it to 6782"), "{said}");
+    let said = held(5_755, LINE.lists_remade).expect_err("under");
+    assert!(said.contains("Lower it to 5755"), "{said}");
 }
 
 #[test]
