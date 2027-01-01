@@ -24,6 +24,13 @@ fn default_ambient_intensity() -> f32 {
     crate::DEFAULT_AMBIENT_INTENSITY
 }
 
+fn on() -> bool {
+    true
+}
+fn is_on(v: &bool) -> bool {
+    *v
+}
+
 #[derive(Clone, Serialize, Deserialize)]
 pub struct SceneData {
     pub entities: Vec<Entity>,
@@ -61,4 +68,6 @@ pub struct SceneData {
     pub lightmaps: LightmapSet,
     #[serde(default, skip_serializing_if = "LightingSettings::is_default")]
     pub lighting_settings: LightingSettings,
+    #[serde(default = "on", skip_serializing_if = "is_on")]
+    pub room_reverb: bool,
 }

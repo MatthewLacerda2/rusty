@@ -152,7 +152,6 @@ fn shape_from_table(t: &Table) -> mlua::Result<ColliderShape> {
 }
 
 fn register_material(lua: &mlua::Lua, table: &Table, scene: ApiCell<Scene>) -> Reg {
-    type MaterialArgs = (EntityArg, f32, f32, Option<String>, Option<String>);
     put(
         table,
         "GetPhysicsMaterial",
@@ -169,28 +168,45 @@ fn register_material(lua: &mlua::Lua, table: &Table, scene: ApiCell<Scene>) -> R
                 m.bounciness,
                 m.friction_combine.name(),
                 m.bounce_combine.name(),
+                m.sound_absorption,
             ))
         }),
     )?;
+    register_set_material(lua, table, scene)
+}
+
+fn register_set_material(lua: &mlua::Lua, table: &Table, scene: ApiCell<Scene>) -> Reg {
+    type MaterialArgs = (
+        EntityArg,
+        f32,
+        f32,
+        Option<String>,
+        Option<String>,
+        Option<f32>,
+    );
     put(
         table,
         "SetPhysicsMaterial",
         lua.create_function(
-            move |lua, (id, friction, bounciness, fc, bc): MaterialArgs| {
+            move |lua, (id, friction, bounciness, fc, bc, absorption): MaterialArgs| {
                 let scene = &*scene.get(lua)?;
                 let id = id.live("Physics", "SetPhysicsMaterial")?;
-                if !friction.is_finite() || !bounciness.is_finite() {
+                let numbers = [friction, bounciness, absorption.unwrap_or(0.0)];
+                if !numbers.iter().all(|v| v.is_finite()) {
                     return Err(err(
-                        "SetPhysicsMaterial: friction and bounciness must be finite".into(),
+                        "SetPhysicsMaterial: friction, bounciness and sound_absorption must be finite"
+                            .into(),
                     ));
                 }
-                let material = PhysicsMaterial {
+                let mut material = PhysicsMaterial {
                     friction_combine: combine_mode(fc, "SetPhysicsMaterial")?,
                     bounce_combine: combine_mode(bc, "SetPhysicsMaterial")?,
                     ..PhysicsMaterial::new(friction, bounciness)
                 };
                 let mut scene = scene.borrow_mut();
                 if let Some(mut c) = scene.world.collider_mut(id) {
+                    let held = rusty_scene::physics_material::effective(&c).sound_absorption;
+                    material.sound_absorption = absorption.unwrap_or(held);
                     collider_ops::set_material(&mut c, material);
                     c.material_asset = None;
                 }

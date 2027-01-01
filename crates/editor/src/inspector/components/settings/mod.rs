@@ -6,6 +6,7 @@ use egui_phosphor::regular as icon;
 use glam::Vec3;
 
 use crate::theme;
+use rusty_edit::authoring::audio::set_room_reverb;
 use rusty_edit::authoring::environment as env_ops;
 use rusty_edit::authoring::fog as fog_ops;
 use rusty_scene::{FogMode, FogSettings, Scene, LAYER_COUNT};
@@ -22,6 +23,9 @@ pub fn draw(ui: &mut egui::Ui, scene: &mut Scene) {
     sky::draw(ui, scene);
 
     draw_fog(ui, scene);
+    ui.add_space(8.0);
+
+    draw_room_reverb(ui, scene);
     ui.add_space(8.0);
 
     draw_layers(ui, scene);
@@ -68,6 +72,16 @@ fn draw_environment(ui: &mut egui::Ui, scene: &mut Scene) {
         env_ops::set_ambient_intensity(scene, intensity);
     }
     ui.add_space(8.0);
+}
+
+fn draw_room_reverb(ui: &mut egui::Ui, scene: &mut Scene) {
+    let mut on = scene.room_reverb;
+    let response = ui
+        .checkbox(&mut on, "Room Reverb")
+        .on_hover_text("Each room rings by its size and surfaces, once Audio.BakePaths() has run");
+    if response.changed() {
+        set_room_reverb(scene, on);
+    }
 }
 
 /// The Tags & Layers surface: rename the project's 32 layer slots. Layer 0 is the

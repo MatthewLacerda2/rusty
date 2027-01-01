@@ -32,7 +32,7 @@ fn an_asset_is_created_named_and_retuned_from_lua() {
     ))
     .unwrap();
     let inline = m.eval(&format!("return Physics.GetPhysicsMaterial({id})"));
-    assert_eq!(inline.unwrap(), "0.75, 0, Average, Average");
+    assert_eq!(inline.unwrap(), "0.75, 0, Average, Average, 0.25");
 }
 
 #[test]

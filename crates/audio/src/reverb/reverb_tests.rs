@@ -36,7 +36,7 @@ fn weight_is_full_inside_linear_between_and_zero_outside() {
 #[test]
 fn one_zone_fades_its_level_but_keeps_its_character() {
     let hall = zone(ReverbPreset::Hall);
-    let at = |x: f32| blend(Vec3::new(x, 0.0, 0.0), &[(Vec3::ZERO, &hall)]);
+    let at = |x: f32| blend(Vec3::new(x, 0.0, 0.0), &[(Vec3::ZERO, &hall)], None);
     let inside = at(3.0);
     assert_eq!(inside.params, hall.params);
     assert_eq!((inside.weight, inside.zones), (1.0, 1));
@@ -52,7 +52,7 @@ fn overlapping_zones_blend_by_weight() {
     let (room, tunnel) = (zone(ReverbPreset::Room), zone(ReverbPreset::Tunnel));
     let (r, t) = (room.params, tunnel.params);
     // Inside both: an even average, not a doubled level.
-    let both = blend(Vec3::ZERO, &[(Vec3::ZERO, &room), (Vec3::X, &tunnel)]);
+    let both = blend(Vec3::ZERO, &[(Vec3::ZERO, &room), (Vec3::X, &tunnel)], None);
     assert!(close(
         both.params.decay_time,
         (r.decay_time + t.decay_time) / 2.0
@@ -61,7 +61,11 @@ fn overlapping_zones_blend_by_weight() {
     assert_eq!((both.weight, both.zones), (1.0, 2));
     // Full in the room, half-way out of the tunnel: weights 1 and ½.
     let tunnel_at = Vec3::new(12.5, 0.0, 0.0);
-    let mixed = blend(Vec3::ZERO, &[(Vec3::ZERO, &room), (tunnel_at, &tunnel)]);
+    let mixed = blend(
+        Vec3::ZERO,
+        &[(Vec3::ZERO, &room), (tunnel_at, &tunnel)],
+        None,
+    );
     assert!(close(
         mixed.params.damping,
         (r.damping + 0.5 * t.damping) / 1.5
@@ -72,7 +76,7 @@ fn overlapping_zones_blend_by_weight() {
 #[test]
 fn an_off_zone_dries_out_the_zone_it_sits_in() {
     let (hall, off) = (zone(ReverbPreset::Hall), zone(ReverbPreset::Off));
-    let state = blend(Vec3::ZERO, &[(Vec3::ZERO, &hall), (Vec3::ZERO, &off)]);
+    let state = blend(Vec3::ZERO, &[(Vec3::ZERO, &hall), (Vec3::ZERO, &off)], None);
     assert!(close(state.params.wet, hall.params.wet / 2.0));
 }
 

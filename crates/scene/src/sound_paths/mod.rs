@@ -38,7 +38,11 @@ impl Scene {
 
     fn tell(&self, parts: &mut Vec<String>, what: &str, changes: &Difference, ids: &[u32]) {
         let s = |n: usize| if n == 1 { "" } else { "s" };
-        for (how, of) in [("moved", &changes.moved), ("added", &changes.added)] {
+        for (how, of) in [
+            ("moved", &changes.moved),
+            ("changed sound_absorption", &changes.resurfaced),
+            ("added", &changes.added),
+        ] {
             if of.is_empty() {
                 continue;
             }

@@ -128,6 +128,7 @@ impl AudioMaestro {
         self.stop_all();
         self.reset_mixer();
         self.set_occlusion_settings(Default::default());
+        self.room = Default::default();
         self.set_reverb(ReverbState::DRY);
     }
 }

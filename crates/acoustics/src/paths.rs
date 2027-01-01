@@ -22,9 +22,9 @@ pub struct BakedFrom {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Settings {
-    /// Metres; a narrower gap joins nothing.
+    /// Metres.
     pub min_opening: f32,
-    /// Cubic metres; a smaller zone joins the neighbour it opens to most.
+    /// Cubic metres; a smaller one joins a neighbour.
     pub min_zone: f32,
 }
 
@@ -37,7 +37,7 @@ impl Default for Settings {
     }
 }
 
-/// A room, a corridor, a stretch of street; `SoundPaths::openings` joins them.
+/// A room, a corridor, a stretch of street.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Zone {
     pub min: Vec3,
@@ -48,14 +48,32 @@ pub struct Zone {
     pub open: bool,
     /// A `SoundZone`.
     pub by_hand: bool,
+    pub echo: Echo,
     pub points: Vec<Point>,
     pub links: Vec<Link>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Echo {
+    /// Mean metres between hits; a way out counts 0.
+    pub length: f32,
+    /// Of a hit, `0..1`; a way out takes 1.
+    pub absorption: f32,
+}
+
+impl Default for Echo {
+    fn default() -> Self {
+        Self {
+            length: 0.0,
+            absorption: 1.0,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Point {
     pub at: Vec3,
-    /// Set on a point in an opening; the zone across holds the same one.
+    /// In an opening; the zone across holds the same one.
     pub gate: Option<Gate>,
 }
 
@@ -65,7 +83,6 @@ pub struct Gate {
     pub spot: u32,
 }
 
-/// Two points of one zone that see each other.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Link {
     /// The lower first.
@@ -78,6 +95,10 @@ pub struct Opening {
     /// The lower first.
     pub zones: [u32; 2],
     pub width: f32,
+    pub min: Vec3,
+    pub max: Vec3,
+    /// From the first zone to the second.
+    pub way: Vec3,
     /// One in a doorway, several in a wide mouth.
     pub spots: Vec<Vec3>,
 }

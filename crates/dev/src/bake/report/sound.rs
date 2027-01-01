@@ -3,6 +3,7 @@ use serde_json::{json, Value};
 use super::{point, Kind, Report, Stages, TOP};
 use crate::bake::sound::SoundReport;
 use rusty_acoustics::{SoundPaths, Zone};
+use rusty_components::ReverbParams;
 use rusty_core::hash::Content;
 use rusty_scene::Scene;
 
@@ -20,6 +21,7 @@ pub fn report(scene: &Scene, r: &SoundReport, stages: &Stages) -> Report {
         .collect();
     zones.sort_by_key(|(k, z)| (std::cmp::Reverse(z.points.len()), *k));
     let zone = |(k, z): &(usize, &Zone)| {
+        let echo = ReverbParams::of_room(z.echo.length, z.echo.absorption);
         json!({
             "zone": k,
             "min": point(z.min),
@@ -27,6 +29,8 @@ pub fn report(scene: &Scene, r: &SoundReport, stages: &Stages) -> Report {
             "volume": z.volume.round(),
             "open": z.open,
             "byHand": z.by_hand,
+            "decayTime": echo.decay_time,
+            "wet": echo.wet,
             "points": z.points.len(),
             "links": z.links.len(),
         })
@@ -51,6 +55,7 @@ fn fingerprint(paths: &SoundPaths) -> u64 {
     for i in from.colliders.iter().chain(&from.hand_zones) {
         hash.write(&i.shape.to_le_bytes());
         hash.write(&i.pose.to_le_bytes());
+        hash.write(&i.surface.to_le_bytes());
     }
     hash.finish()
 }

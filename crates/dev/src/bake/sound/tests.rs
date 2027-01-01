@@ -7,6 +7,7 @@ use rusty_lighting::placement::test_level::block;
 use rusty_navigation::NavigationGraph;
 use rusty_scene::Scene;
 
+mod echo;
 mod edges;
 mod levels;
 mod zones;

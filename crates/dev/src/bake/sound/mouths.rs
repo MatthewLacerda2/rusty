@@ -39,6 +39,21 @@ pub(super) fn spots(spaces: &Spaces, opening: usize) -> Vec<Spot> {
     of.iter().filter_map(|some| middle(spaces, some)).collect()
 }
 
+/// The box it fills, and the way from its lower space to the one across.
+pub(super) fn extent(spaces: &Spaces, opening: usize) -> ([Vec3; 2], Vec3) {
+    let (mut lo, mut hi, mut way) = (Vec3::MAX, Vec3::MIN, Vec3::ZERO);
+    for face in spaces.faces(opening) {
+        let [a, b] = face.map(|c| spaces.centre(c));
+        let middle = (a + b) * 0.5;
+        // A face is as wide as a cell, and flat.
+        let half = (Vec3::splat(spaces.cell()) - (b - a).abs()).max(Vec3::ZERO) * 0.5;
+        lo = lo.min(middle - half);
+        hi = hi.max(middle + half);
+        way += b - a;
+    }
+    ([lo, hi], way.normalize_or_zero())
+}
+
 pub(super) fn between(spaces: &Spaces, &[a, b]: &Spot) -> Vec3 {
     (spaces.centre(a) + spaces.centre(b)) * 0.5
 }

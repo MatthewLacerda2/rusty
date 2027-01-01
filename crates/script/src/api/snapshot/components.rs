@@ -87,6 +87,7 @@ pub(crate) fn collider_value(c: &ColliderComponent) -> Value {
             "bounciness": m.bounciness,
             "friction_combine": m.friction_combine.name(),
             "bounce_combine": m.bounce_combine.name(),
+            "sound_absorption": m.sound_absorption,
         },
         "material_asset": c.material_asset,
         "collision_mesh": c.collision_mesh.as_ref().and_then(|m| m.asset_ref.as_deref()),
