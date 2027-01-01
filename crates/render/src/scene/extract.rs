@@ -108,6 +108,7 @@ impl Renderer {
             rs.rays.touch();
             rs.rays.touch_moving();
         }
+        rs.refresh_plants(scene, &self.retained.nursery);
         stats
     }
 

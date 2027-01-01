@@ -4,6 +4,7 @@
 mod check;
 mod limits;
 mod scan;
+mod scope;
 mod source;
 
 use std::collections::{BTreeMap, BTreeSet};

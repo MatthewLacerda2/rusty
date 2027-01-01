@@ -11,13 +11,13 @@ class and `MeshFilter.sharedMesh`), and the per-renderer settings of an entity's
 | `Mesh.GetAsset` | `(name)` | the mesh's data, in the table form `Create` takes; `nil` when there is none |
 | `Mesh.GetMaxDrawDistance` | `(id)` | the distance in metres past which a camera stops drawing it; `0` = unlimited |
 | `Mesh.GetMinScreenSize` | `(id)` | the screen-relative height (`0..1`) under which a camera stops drawing it; `0` = off |
-| `Mesh.GetRayMesh` | `(id)` | the name of the mesh rays hit in its place (*Ray mesh*, below); `nil` with none or without a Mesh |
+| `Mesh.GetRayMesh` | `(id)` | the name you gave of the mesh rays hit in its place (*Ray mesh*, below), or `"None"`; `nil` with none, as for a plant given its shape by the engine, and without a Mesh |
 | `Mesh.GetRayMeshColor` | `(id)` | its base colour, `r, g, b` (linear; `1, 1, 1` until set and without a Mesh) |
 | `Mesh.GetSharedMesh` | `(id)` | what the entity's Mesh draws: a primitive's name (`"Box"`), a scene mesh's name, or a model reference (`path::sub_object`); `nil` without a Mesh |
 | `Mesh.HasAsset` | `(name)` | whether the scene defines a mesh `name` |
 | `Mesh.SetMaxDrawDistance` | `(id, metres)` | — negative, NaN or infinite is `0` |
 | `Mesh.SetMinScreenSize` | `(id, height)` | — held to `[0, 1]`; NaN or infinite is `0` |
-| `Mesh.SetRayMesh` | `(id, name?)` | — rays hit `name` in its place: a primitive (`"Sphere"`), a scene mesh or a model's `path::sub_object`; `nil` or `""` for none |
+| `Mesh.SetRayMesh` | `(id, name?)` | — rays hit `name` in its place: a primitive (`"Sphere"`), a scene mesh or a model's `path::sub_object`; `"None"` keeps a plant out of the rays; `nil` or `""` sets nothing, and a plant takes the engine's shape |
 | `Mesh.SetRayMeshColor` | `(id, r, g, b)` | — linear, each channel held to `[0, 1]`; a NaN or infinite one changes nothing |
 | `Mesh.SetSharedMesh` | `(id, name)` | — the entity draws scene mesh `name` or the primitive `name` (adding a Mesh when it has none); a Lua error for an unknown name |
 
@@ -50,7 +50,8 @@ shadows ([`Light`](Light.md#cast-shadows)), culled like the rest.
   is allowed and draws nothing.
 - **Names.** A name is not empty, holds no `::` (a model reference's separator)
   and is not a primitive's (`Box`, `Sphere`, `Plane`, `Cylinder`, `Capsule`, the
-  lights), since `SetSharedMesh` reads that as the primitive.
+  lights), since `SetSharedMesh` reads that as the primitive, nor `None`, which
+  `SetRayMesh` reads as no mesh.
 - **Replacing is shared.** `Mesh.Create` on an existing name replaces it, and
   every entity drawing it redraws (Unity's shared mesh edited in place). The
   geometry is built once per change and they share one GPU upload, not one per
@@ -129,9 +130,29 @@ print(#freed, Mesh.HasAsset("gib")) --> 1 false
 ### Ray mesh
 
 Ray-traced light and reflections (the surface cache and SSR's *Mixed* tracing, [`Graphics`](Graphics.md))
-hit no `Cutout` or `Transparent` material, no skinned mesh and none whose vertices move, so a tree in
-the wind is invisible to them. A **ray mesh** is a simple shape they hit in the mesh's place: the tree
-then shades and tints what is near it. Unreal's *Fallback Mesh* is the nearest thing; Unity has none.
+hit no `Cutout` or `Transparent` material, no skinned mesh and none whose vertices move. A **ray mesh**
+is a simple shape they hit in the mesh's place. Unreal's *Fallback Mesh* is the nearest thing; Unity has none.
+
+**A plant has one with nothing set**, so a wood darkens and tints what is near it. A plant is a mesh most
+of whose area bends in the wind (a surface shader with `plant_sway`) or is leaves: a `Cutout` material that
+bends, or lets light through (`transmission` over 0). Ivy on a house is not most of it, and a chain-link fence
+is no leaf: neither gets a shape.
+
+- **The shape** is the one [`Editor.BakeRayMesh`](Editor.md#a-shape-for-rays-to-hit) makes, of the one mesh: a
+  round crown of 80 triangles at 0.85 of the leaves' size, with a 12-triangle trunk when the same mesh holds the
+  wood, in the leaves' average colour. Every copy of the mesh shares it, whatever it wears. It stands still, at
+  every distance, and a mesh's leaves and trunk drawn as two meshes have a shape each.
+- **Made by the engine**, when something first traces rays and again after the mesh or a material changes, on
+  a thread: until it is ready rays pass the plant. Scene files hold nothing of it, and a later start reads it
+  back (`cache/pipelines/plants/`).
+- **In an `LODGroup`** only the finest level's meshes have one, and none do once any of the group's meshes
+  names a ray mesh or `"None"`.
+- **Yours wins:** `Mesh.SetRayMesh(id, "oak_shape")` is hit in its place, and `Mesh.SetRayMesh(id, "None")`
+  leaves the plant out. Outside an `LODGroup` each mesh of a tree is its own: name one shape for the whole
+  tree on one of them and `"None"` on the others. On a mesh that is no plant `"None"` changes nothing.
+- Grass ([`GrassRenderer`](GrassRenderer.md)) has none, nor has a skinned mesh.
+
+What you name yourself:
 
 ```lua
 local tree = Scene.CreateEntity("Tree", "Sphere")
@@ -143,8 +164,8 @@ print(Mesh.GetRayMesh(tree)) --> Sphere
 - **Never drawn.** No camera, shadow map or bake sees it; only the rays above do. On screen the tree
   is as before, and a baked lightmap or probe still reads the mesh itself.
 - **It replaces the whole mesh for rays**, its opaque materials included. An object of several meshes
-  needs one on one of them only: the others are hit as before. Without one, or while its name
-  finds no triangles (a missing model is a console warning), rays treat the mesh as they always did.
+  needs one on one of them only: the others are hit as before. While its name
+  finds no triangles (a missing model is a console warning), rays treat the mesh as they always did, and a plant is not given the engine's shape.
 - **It stands in the entity's space**, follows its transform, layer, Static and active state, comes and
   goes with a streamed piece, and stands still while the wind bends the leaves. A skinned mesh's
   stays at the entity's origin, whatever the pose. A `ShadowsOnly` mesh's

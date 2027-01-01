@@ -85,6 +85,7 @@ pub(crate) fn surface_uniform(lit: bool, material: Option<&MaterialAsset>) -> Su
         RefractionModel::None => (0, 0.0),
         RefractionModel::Planar => (1, m.thickness),
         RefractionModel::Thin => (2, REFRACTION_THIN_DISTANCE),
+        RefractionModel::Sphere => (REFRACTION_SPHERE, sphere_width(m.thickness)),
     };
     SurfaceUniform {
         blend_mode: if glass { m.blend_mode as u32 } else { 0 },
@@ -113,6 +114,17 @@ pub(crate) fn surface_uniform(lit: bool, material: Option<&MaterialAsset>) -> Su
 fn transmission([r, g, b]: [f32; 3], amount: f32) -> [f32; 4] {
     [r * amount, g * amount, b * amount, amount]
 }
+
+/// A hand-written scene skips the setter's clamp; a NaN is no width.
+fn sphere_width(thickness: f32) -> f32 {
+    match thickness.is_nan() {
+        true => 0.0,
+        false => thickness.clamp(0.0, 10.0),
+    }
+}
+
+/// `forward/refraction.wgsl`'s `SPHERE`.
+pub(crate) const REFRACTION_SPHERE: u32 = 3;
 
 /// Metres: HDRP's thin refraction slab (`Lit.hlsl`'s `REFRACTION_THIN_DISTANCE`, 5 mm).
 const REFRACTION_THIN_DISTANCE: f32 = 0.005;
@@ -183,11 +195,25 @@ fn entity_probe_sh(
     let mesh = scene.world.mesh(id).filter(|_| !capture.static_only);
     match mesh {
         Some(m) if m.reads_probes() => probe_sh_at(scene, centre),
-        Some(m) if m.ray_mesh.is_some() => {
-            let (sampled, sh) = probe_sh_at(scene, centre);
-            (sampled * SH_FOR_RAY_MESH, sh)
-        }
+        Some(m) if m.named_ray_mesh().is_some() => sh_for_ray_mesh(scene, centre),
         _ => (0, [[0.0; 4]; 9]),
+    }
+}
+
+fn sh_for_ray_mesh(scene: &Scene, centre: Vec3) -> (u32, [[f32; 4]; 9]) {
+    let (sampled, sh) = probe_sh_at(scene, centre);
+    (sampled * SH_FOR_RAY_MESH, sh)
+}
+
+/// For one whose mesh names no ray mesh and is given one.
+pub(crate) fn light_stand_in(
+    scene: &Scene,
+    centre: Vec3,
+    capture: &crate::ibl::cubemap_capture::CaptureMode,
+    object: &mut ObjectData,
+) {
+    if object.use_sh == 0 && !capture.static_only {
+        (object.use_sh, object.sh) = sh_for_ray_mesh(scene, centre);
     }
 }
 

@@ -234,14 +234,11 @@ jobs:
   # the files that name them, planned once by `changes` (`ci_plan.py`). A
   # dispatch without `base`, the full run of `main` among them, runs everything.
   #
-  # Seven parallel jobs, not one (#2264): the default suite, and the `dev` suite
-  # split in six by nextest's `--partition` (two until #2817, four until #3288:
-  # each time the suite had grown until a shard ran 23 to 29.9 of its 30 minutes,
-  # the shards' times swinging widely on which heavy tests a split dealt one, so
-  # the split gets small shards instead of a longer limit). Run one after the other they took
-  # 23.5 minutes on a fast runner and passed 30 on a slow one (the same tests run
-  # about 30 % slower from runner to runner), so a green suite was cancelled
-  # before its doctests. Each entry reports as `build-test (<features>, <shard>)`,
+  # Seven parallel jobs, not one: the default suite, and the `dev` suite dealt into
+  # six by each test's time (`shard_run.py`, `shards/deal.py`), not by its place in
+  # the list, so a new test does not move the heavy ones between shards. Run one
+  # after the other they passed 30 minutes on a slow runner (the same tests run up to
+  # 70 % slower from runner to runner). Each entry reports as `build-test (<features>, <shard>)`,
   # which the scripts read by its base name `build-test`; `ci-gate` waits on all
   # seven, so any one failing or cancelled turns it red. A shard is a whole job,
   # not a step, so the timeout below bounds each one. The doctests run once per
@@ -272,10 +269,9 @@ jobs:
           - { features: dev, shard: 5/6 }
           - { features: dev, shard: 6/6 }
     # A guard against a hang, not a budget a shard must fit: the slowest shares
-    # are the `dev` shards, which run the gpu group (the last four, in run
-    # 52949427646, took 737 to 1401 s of nextest, the slowest on the slowest CPU
-    # and dealt the most minute-long tests); the default entry leaves that group to them. The `dev` count is
-    # `make test`'s: its every sixth `dev` part from `dev<k>` makes up shard k.
+    # are the `dev` shards, which run the gpu group; the default entry leaves that
+    # group to them. The `dev` count is `make test`'s: its every sixth `dev` part
+    # from `dev<k>` makes up shard k (`shards.deal.CI_SHARDS`).
     timeout-minutes: 30
     # The one Ubuntu image: every Ubuntu job in `.github/workflows/`, and every
     # cache key that names an image, names this one (`test_runner_image.py` in
@@ -414,7 +410,7 @@ jobs:
       # the GPU tests*; the `gpu-default-only` lint holds the premise). Each
       # test step builds first (`--no-run`), then runs the tests alone.
       # `TESTS_*` narrows the run to what the diff can break (#3007), still split by
-      # `--partition`; empty is the whole suite. The build is whole either way: a
+      # `--partition` (`dev`'s by time, through `shard_run.py`); empty is the whole suite. The build is whole either way: a
       # `-p` build unifies features differently, so it would test another binary.
       - name: Test (engine, default)
         if: needs.changes.outputs.engine != 'false' && matrix.features == 'default'
@@ -434,9 +430,9 @@ jobs:
           rc=0
           cargo nextest run --no-run --features dev --locked || rc=$?
           if [ "$rc" = 0 ] && [ -n "$TESTS_DEV" ]; then
-            cargo nextest run --profile ci --features dev --locked --no-tests=pass -E "$TESTS_DEV" --partition "count:${{ matrix.shard }}" || rc=$?
+            python3 .github/scripts/shard_run.py --partition "count:${{ matrix.shard }}" cargo nextest run --profile ci --features dev --locked --no-tests=pass -E "$TESTS_DEV" || rc=$?
           elif [ "$rc" = 0 ]; then
-            cargo nextest run --profile ci --features dev --locked --partition "count:${{ matrix.shard }}" || rc=$?
+            python3 .github/scripts/shard_run.py --partition "count:${{ matrix.shard }}" cargo nextest run --profile ci --features dev --locked || rc=$?
           fi
           cp target/nextest/ci/junit.xml junit-dev.xml || true
           exit "$rc"
@@ -459,13 +455,14 @@ jobs:
           cargo nextest run --locked ${{ matrix.features == 'dev' && '--features dev' || '' }}
           -E 'test(=test_gpu::tests::gpu_adapter_present_when_required)
           | test(=bake::denoise::tests::oidn_is_present_where_ci_requires_it)'
-      # The twenty slowest tests of this shard, in the log where an agent reads
-      # them (#1976, #2326): the job summary is not served by the REST API a
-      # cloud session reads, and nextest's log names only tests past a minute.
+      # The slowest tests of this shard, in the log where an agent reads them and
+      # `shard_times.py` takes the times the `dev` shards are dealt by: the job
+      # summary is not served by the REST API a cloud session reads, and nextest's
+      # log names only tests past a minute.
       - name: Slowest tests
         if: always() && needs.changes.outputs.engine != 'false'
         continue-on-error: true
-        run: python3 .github/scripts/slowest_tests.py junit-${{ matrix.features }}.xml 20
+        run: python3 .github/scripts/slowest_tests.py junit-${{ matrix.features }}.xml 400
       - name: Doctests (this feature set)
         if: needs.changes.outputs.engine != 'false' && startsWith(matrix.shard, '1/') && needs.changes.outputs.doctests != 'false'
         run: |

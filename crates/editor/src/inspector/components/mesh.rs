@@ -154,7 +154,8 @@ fn draw_ray_mesh(ui: &mut egui::Ui, mesh: &MeshComponent) -> Option<(String, [f3
     let row = ui.horizontal(|ui| {
         ui.label("Ray Mesh:").on_hover_text(
             "What ray-traced light and reflections hit in its place, never drawn: a \
-             primitive, a scene mesh or a model's path::sub_object; empty for none",
+             primitive, a scene mesh or a model's path::sub_object; \"None\" keeps a plant out, \
+             empty gives it the engine's own",
         );
         let named = ui.text_edit_singleline(&mut name).changed();
         let colored = !name.is_empty() && edit_rgb(ui, &mut color);

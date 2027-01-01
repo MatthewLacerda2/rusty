@@ -40,7 +40,9 @@ fn baked_again(coarser: Option<bool>) {
             named(&scene, trunk),
             Some(format!("{DIR}/{name}.glb::{name}"))
         );
-        assert_eq!(named(&scene, crown), None, "{coarser:?}: one shape a tree");
+        // A group's others are given none while one names its own.
+        let left = coarser.is_none().then(|| "None".to_string());
+        assert_eq!(named(&scene, crown), left, "{coarser:?}: one shape a tree");
         let color = scene.world.mesh(crown).unwrap().ray_mesh_color;
         assert_eq!(color, [1.0; 3]);
         let kept = named(&scene, modelled);

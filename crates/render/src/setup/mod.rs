@@ -84,6 +84,7 @@ impl Renderer {
 
     pub fn keep_pipelines_in(&mut self, folder: Option<PathBuf>) {
         let folder = cache::wanted_folder(folder);
+        self.retained.nursery.keep_by(folder.as_ref());
         let current = self.pipeline_keeper.as_ref().map(|k| k.folder());
         if folder.is_some() && current != folder.as_deref() {
             self.pipeline_keeper = None;
@@ -99,7 +100,8 @@ impl Renderer {
         gpu_permit: Option<budget::Permit>,
         pipelines: Option<PathBuf>,
     ) -> Self {
-        let pipeline_keeper = PipelineKeeper::open(&device, pipelines);
+        let pipelines = cache::wanted_folder(pipelines);
+        let pipeline_keeper = PipelineKeeper::open(&device, pipelines.clone());
         crate::gpu::device_errors::watch(&device);
         // Freed streaming decodes must not stay resident.
         crate::stats::return_large_frees();
@@ -115,11 +117,13 @@ impl Renderer {
             gpu_permit,
         );
         renderer.pipeline_keeper = pipeline_keeper;
+        renderer.retained.nursery.keep_by(pipelines.as_ref());
         // Headless reads lightmap pages and stand-ins in line (a whole first frame); a window
         // on a worker.
         let in_line = renderer.surface.is_none();
         renderer.lightmaps.read_in_line(in_line);
         renderer.stand_ins.read_in_line(in_line);
+        renderer.retained.nursery.in_line = in_line;
         renderer.generate_grid_mesh();
         renderer.generate_axis_arrows();
         renderer

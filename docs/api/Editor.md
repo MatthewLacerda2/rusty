@@ -424,6 +424,9 @@ Scene.SavePrefab(oak, "assets/prefabs/oak.prefab")               -- every copy s
 
 ## A shape for rays to hit
 
+The engine gives each mesh of a plant a shape by itself. Bake one for a tree that is no plant to it, for
+another `fill`, or to have one shape for a tree of several meshes: what you bake wins.
+
 `Editor.BakeRayMesh(id, name, options?)` makes a tree's *Ray mesh* ([`Mesh`](Mesh.md)) from the tree
 itself: a round crown and a six-sided trunk, 92 triangles, in the average colour of its leaves. It
 returns the entity it set it on.
@@ -444,7 +447,8 @@ Scene.SavePrefab(oak, "assets/prefabs/oak.prefab") -- every copy shares the one 
   surface shader does to it is not read. No GPU is needed.
 - **It is set on** the first mesh that draws wood, else the first there is, and a shape an earlier bake
   set on another of the object's meshes (those of its `LODGroup`, or all under `id`) is taken off. One
-  you named yourself stays. The object's other meshes are hit as before.
+  you named yourself stays. Outside an `LODGroup` the object's other meshes take `"None"`, so that the engine
+  gives none of them a second shape; those that rays hit as they are still are.
 - **It writes** `assets/ray_meshes/<name>.glb`, which `make export` ships. A copy placed by hand names it
   with `Mesh.SetRayMesh(id, "assets/ray_meshes/oak.glb::oak")` and takes `Mesh.SetRayMeshColor`.
 - Edit mode only. Bake again after any change to the object: nothing notices a stale shape.

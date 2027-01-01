@@ -23,6 +23,8 @@ pub use skeleton::{BoneBinding, BoneBody};
 
 pub use rusty_asset::MeshRevision;
 
+pub const NO_RAY_MESH: &str = "None";
+
 #[derive(Debug, Serialize, Deserialize)]
 pub struct MeshComponent {
     pub primitive_type: String,
@@ -41,7 +43,7 @@ pub struct MeshComponent {
     /// Unity's *Receive Global Illumination*.
     #[serde(default)]
     pub receive_gi: ReceiveGi,
-    /// What rays hit in its place, by a clump of grass's names.
+    /// What rays hit in its place, by a clump of grass's names, or `None`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ray_mesh: Option<String>,
     #[serde(default = "white", skip_serializing_if = "is_white")]
@@ -171,6 +173,10 @@ impl MeshComponent {
             .is_empty()
             .then_some(0..self.indices.len() as u32);
         whole.into_iter().chain(self.ranges.iter().cloned())
+    }
+
+    pub fn named_ray_mesh(&self) -> Option<&str> {
+        self.ray_mesh.as_deref().filter(|name| *name != NO_RAY_MESH)
     }
 
     pub fn active_palette(&self) -> &[glam::Mat4] {

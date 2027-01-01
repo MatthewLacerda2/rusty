@@ -46,8 +46,8 @@ Only objects marked Static (`Scene.SetStatic`) are in it, so mark the level befo
 **A wood of far trees is pictures.** `Editor.BakeImpostor(tree, "oak")` draws a tree from eight
 sides and adds the picture as its `LODGroup`'s last level, a few triangles that every copy
 shares: bake one of each kind, save it as a prefab, and place the prefab. Bake again after a
-change to the tree. Before that, `Editor.BakeRayMesh(tree, "oak")` gives it a simple hidden shape, so
-it shades and tints what is near it in ray-traced light and reflections, which pass through leaves.
+change to the tree. In ray-traced light and reflections a tree that
+sways or has leaves that let light through is a simple hidden shape the engine makes, with nothing to set.
 
 **Bounced light: bake it, or let the surface cache run.** Bake (`Lightmapping.Bake`) a level
 that fits a bake and whose lights and walls stay put: it costs almost nothing to draw. Use the

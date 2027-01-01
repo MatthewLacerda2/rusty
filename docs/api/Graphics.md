@@ -540,7 +540,7 @@ glow is softened, more so the farther the camera, whose cells are larger. A glow
 A ray that meets nothing brings the scene's ambient from that direction,
 so an open floor keeps the ambient it would take anyway. Opaque objects are
 hit, **moving ones where they are this frame** (those the base camera's `culling_mask` draws, so not a viewmodel's own), whether SSR's *Mixed* tracing hits those or not
-(`trace_dynamic_objects`), and a static tree by its *Ray mesh* ([`Mesh`](Mesh.md)). A door that shuts or a crate that
+(`trace_dynamic_objects`), and a tree as a still shape of it, its *Ray mesh* ([`Mesh`](Mesh.md)), which the engine makes unless you name one. A door that shuts or a crate that
 lands blocks at once, and the patches it covers light nothing about it from their next looks, within 16 frames. A moving
 thing carries its light with it into new cells. A **skinned** character takes the light and neither blocks nor
 bounces any, as in Unity. The rays go through the GPU's ray tracing hardware
@@ -784,7 +784,7 @@ out of room, rarely, as each growth leaves a quarter more (`ray_tree_growths`); 
 static objects' tree is never rebuilt or uploaded again for it. A skinned mesh,
 a material whose vertices move (wind, a vertex offset), a `Transparent` or `Cutout`
 material, a trail and particles are never hit, but a mesh that names a *Ray mesh*
-([`Mesh`](Mesh.md)) is hit as that shape, whatever its materials. A moving object's ray hit is shaded as a
+([`Mesh`](Mesh.md)), and a plant, which is given one, is hit as that shape, whatever its materials. A moving object's ray hit is shaded as a
 static one's, and also shadows a ray hit's directional light, unless its *Cast Shadows* is
 `"Off"` ([`Light`](Light.md#cast-shadows)); a `"ShadowsOnly"` one shadows it and is not hit. The resolve's history
 follows the reflecting surface, not what it reflects, so under `"PBRAccumulation"` a fast

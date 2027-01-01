@@ -1,9 +1,11 @@
+use std::sync::Arc;
+
 use glam::{Mat4, Vec3};
 
 use crate::draw::batch::sort::TransparentOrder;
 use crate::draw::batch::BatchKey;
 use crate::draw::map_slots::material_texture_paths;
-use crate::draw::uniforms::solid_object;
+use crate::draw::uniforms::{light_stand_in, solid_object};
 use crate::frustum::transform_aabb;
 use crate::gpu::pipelines::Facing;
 use crate::passes::shadows::{
@@ -18,6 +20,7 @@ use rusty_components::{
 use rusty_scene::Scene;
 
 use super::handles::MeshHandle;
+use super::ray_meshes::Plant;
 use super::{ray_mesh_id, RayMesh};
 
 #[derive(Clone, Debug, PartialEq)]
@@ -59,6 +62,8 @@ pub(crate) struct RenderObject {
     pub materials: Vec<String>,
     pub shadow_runs: Vec<ShadowRun>,
     pub ray_mesh: Option<RayMesh>,
+    pub names_ray_mesh: bool,
+    pub plant: Option<Arc<Plant>>,
 }
 
 impl SlotDraw {
@@ -161,6 +166,8 @@ impl Renderer {
             materials: library_names(material.as_deref()),
             shadow_runs: Vec::new(),
             ray_mesh: self.ray_mesh_of(&mesh),
+            names_ray_mesh: mesh.ray_mesh.is_some(),
+            plant: self.plant_of(scene, id, &mesh),
         };
         drop(mesh);
         for run in runs {
@@ -172,7 +179,7 @@ impl Renderer {
     }
 
     fn ray_mesh_of(&mut self, mesh: &MeshComponent) -> Option<RayMesh> {
-        let spec = mesh.ray_mesh.as_deref()?;
+        let spec = mesh.named_ray_mesh()?;
         Some(RayMesh {
             mesh: self.retained.meshes.intern(&ray_mesh_id(spec)),
             color: mesh.ray_mesh_color,
@@ -251,7 +258,7 @@ impl Renderer {
         let bounds = posed.then(|| transform_aabb(min, max, model));
         object.bounds = bounds.and_then(|b| leant(b, model.w_axis.y, object.lean));
         let at = (model, object.centre(object.bounds));
-        let data = solid_object(
+        let mut data = solid_object(
             scene,
             id,
             at,
@@ -259,6 +266,9 @@ impl Renderer {
             &self.lightmaps,
             self.density_view,
         );
+        if object.plant.is_some() {
+            light_stand_in(scene, at.1, &self.capture, &mut data);
+        }
         self.retained.objects.write(object.slot, data);
         for slot in &mut object.slots {
             slot.key.facing = Facing::of(model, slot.face);

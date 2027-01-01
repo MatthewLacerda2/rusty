@@ -213,6 +213,11 @@ fn gpu_a_refracting_pane_is_still_until_something_moves_behind_it() {
         still(&mut r, &bent, &aside),
         "a crate slid in view beside it"
     );
+    let ball = MaterialAsset {
+        refraction_model: RefractionModel::Sphere,
+        ..bent.clone()
+    };
+    assert!(!still(&mut r, &ball, &aside), "a sphere bends to beside it");
     let debris = |p: &mut Pane, i| {
         let mut e = ParticleEmitterComponent::default();
         e.render.mode = ParticleRenderMode::Mesh;

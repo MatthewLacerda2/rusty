@@ -1,7 +1,8 @@
 """`make test`'s parts add up to each whole suite, no test twice.
 
-nextest's `--partition count:k/n` deals a suite out in turn, so its parts cover it
-exactly once when they run `count:1/n` to `count:n/n`. The real recipe is run here,
+`--partition count:k/n`, nextest's own or `shard_run.py`'s, puts each test in one of
+`n` parts, so a suite's parts cover it exactly once when they run `count:1/n` to
+`count:n/n`. The real recipe is run here,
 `cargo` stubbed to log its arguments: once whole, and once a part at a time, by the
 names `make gates` and the ready hook read (`gate_mirror.test_parts`).
 """
@@ -24,7 +25,7 @@ def runs(makefile: str, part: str = "") -> list[str]:
     """The `cargo` calls `make test PART=<part>` makes, one line of arguments each."""
     with tempfile.TemporaryDirectory() as tmp:
         log = Path(tmp, "log")
-        for name in ("cargo", "cargo-nextest"):
+        for name in ("cargo", "cargo-nextest", "python3"):
             Path(tmp, name).write_text(f'#!/bin/sh\necho "$@" >> {log}\n')
             Path(tmp, name).chmod(0o755)
         Path(tmp, "Makefile").write_text(makefile)
