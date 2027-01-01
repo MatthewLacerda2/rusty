@@ -105,9 +105,9 @@ fn gpu_a_wall_out_of_view_shows_through_the_glass_only_by_its_ray_at_every_divis
             shown.draw(&mut r, &scene, &camera());
             let reds = shown.reds();
             assert!(reds.iter().all(|&n| n > 8), "over {divisor}: {reds:?}");
-            // The ball is under half of the view across.
+            // The ball is six tenths of the view across.
             let all = u64::from((SIDE / divisor).pow(2));
-            assert!((all / 16..all / 3).contains(&shown.texels), "{divisor}");
+            assert!((all / 8..all / 2).contains(&shown.texels), "{divisor}");
         }
         flag(&mut scene, false);
         shown.draw(&mut r, &scene, &camera());
