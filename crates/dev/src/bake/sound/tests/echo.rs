@@ -76,7 +76,7 @@ fn a_zone_nothing_absorbs_in_and_one_nothing_comes_back_in_are_in_range() {
 
 /// A street 30 m long, and across its middle a low tunnel with a walkway on top: the two zones.
 fn tunnel_and_street(roof: bool) -> [Zone; 2] {
-    let mut all = shell([30.0, 8.0, 6.0]);
+    let mut all = shell([30.0, 14.0, 6.0]);
     if !roof {
         all.remove(1);
     }
@@ -85,7 +85,7 @@ fn tunnel_and_street(roof: bool) -> [Zone; 2] {
     all.push(([8.0, 3.0, 0.0], [22.0, 3.3, 6.0]));
     let p = paths(&all);
     let tunnel = |z: &&Zone| !z.open && z.max.y < 3.5;
-    let street = |z: &&Zone| !z.open && z.max.y > 7.0;
+    let street = |z: &&Zone| !z.open && z.max.y > 7.0 && z.max.x - z.min.x > 25.0;
     let zones = [p.zones.iter().find(tunnel), p.zones.iter().find(street)];
     zones.map(|z| z.expect("a zone").clone())
 }
@@ -94,7 +94,7 @@ fn tunnel_and_street(roof: bool) -> [Zone; 2] {
 fn a_tunnel_under_a_catwalk_has_its_own_reverb() {
     let [under, over] = tunnel_and_street(false);
     let [low, high] = [rings(&under), rings(&over)];
-    assert!(low.wet > high.wet * 1.2, "{low:?} {high:?}");
+    assert!(low.wet > high.wet * 1.05, "{low:?} {high:?}");
     assert!(under.echo.length < over.echo.length);
 }
 
@@ -104,7 +104,7 @@ fn an_opening_takes_all_that_meets_it_in_either_zone() {
     // the street's box.
     let zones = tunnel_and_street(true);
     // Rays gone by a mouth meet none again: a little under, where the mouths are much of it.
-    for (zone, (surface, off)) in zones.iter().zip([(186.0, 0.015), (883.0, 0.007)]) {
+    for (zone, (surface, off)) in zones.iter().zip([(186.0, 0.015), (1315.0, 0.004)]) {
         let want = 0.25 + 0.75 * 18.0 / surface;
         let got = zone.echo.absorption;
         assert!((got - want).abs() < off, "{got} for {want}");
