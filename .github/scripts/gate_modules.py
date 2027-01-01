@@ -13,6 +13,10 @@ of its folders used to run them all. The unit is the **module folder**:
   dependent runs because it names what changed, not because it depends on it. A test helper
   that names it holds no test, so the tests that use the helper run (`of_namer`).
 
+- **the tests a module left behind** (`tied`): when another crate names it again as its own
+  (`pub use rusty_gpu::textures::*` in `rusty-render`'s `gpu/textures/`), those of that folder,
+  as if the file still sat there. The files of its own crate that name it bring theirs.
+
 **A small crate runs whole** (all but `NARROWED`): its tests take seconds, and it is flat enough
 that its files lean on each other. What names the change in other crates still runs by name.
 
@@ -140,6 +144,12 @@ def above(path: str, names: gate_names.Names) -> list[Reader]:
     return []
 
 
+def tied(path: str, names: gate_names.Names) -> list[Reader]:
+    """The tests `path`'s module left in a crate above its own: they draw through that crate,
+    and name nothing of the file."""
+    return [r for folder in names.folders(path) for r in unit(f"{folder}mod.rs", names)]
+
+
 def of_namer(file: str, names: gate_names.Names) -> list[Reader] | None:
     """The tests a file that names the change stands for: its own, or a test helper's users';
     `None`, a helper too widely used to follow."""
@@ -187,6 +197,9 @@ def select(path: str, names: gate_names.Names) -> Picked:
             silent += [file] if not tests and file.rsplit("/", 1)[0] != folder else []
             out += tests or []
             wide += [file] if tests is None else []
+        else:
+            out += tied(file, names)
+    out += tied(path, names)
     why = f"{path}: everything goes through {', '.join(wide[:3])}" if wide else None
     if not (out or small or wide):
         why = f"{path}: no test names it"

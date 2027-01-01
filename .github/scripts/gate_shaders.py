@@ -7,6 +7,7 @@ modules, as a change to them would (`gate_modules.unit`), and not all of `rusty-
 A file others `#import` is followed through them, up to the ones Rust loads: the shader
 composed is the text of all it imports.
 
+- **The tests its loader left behind** in the crate it moved out of run too (`gate_modules.tied`).
 - **`rusty-shadergen`** runs whole: it composes them all, in seconds.
 - **A test that reads the file** (a Rust mirror of a constant), or the shader folder, runs
   by its module; a shared test helper that does cannot be placed.
@@ -102,5 +103,6 @@ def select(path: str, names: gate_names.Names, shaders: dict[str, str]) -> Picke
         drawn += gate_modules.unit(f, names) or [r for user in sorted(names.namers(f)[0])
                                                  for r in gate_modules.of_namer(user, names) or []]
         out += [] if gate_modules.unit(f, names) else gate_modules.above(f, names)
+        out += gate_modules.tied(f, names)
     why = f"{file}: most pipelines are built from it" if wide else None if drawn else "no test of a pipeline built from it is found"
     return Picked(list(dict.fromkeys(out + drawn)), whole=COMPOSER, smoke=why)

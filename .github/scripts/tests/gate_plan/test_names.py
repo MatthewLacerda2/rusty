@@ -125,6 +125,37 @@ class Aliased(unittest.TestCase):
         self.assertIn("ui::effects::tests", plan.modules["rusty-render"])  # `crate::gpu::kept::Kept`
 
 
+class Left(unittest.TestCase):
+    """The tests a module left behind in the crate that names it again."""
+
+    AT = "crates/b/src/kit/mod.rs"
+
+    def folders(self, again: str, *more: str, at: str = AT, changed: str = CHANGED) -> list[str]:
+        return gate_names.Names(MEMBERS, {changed: "pub fn take() {}", at: again, **dict.fromkeys(more, "")}).folders(changed)
+
+    def test_the_folder_that_names_the_module_again_is_its_place_or_a_nearer_one_it_kept(self):
+        glob = "pub(crate) use rusty_a::live::*;"
+        self.assertEqual(self.folders(glob), ["crates/b/src/kit/"])
+        self.assertEqual(self.folders("pub use rusty_a::live;"), ["crates/b/src/kit/"])
+        self.assertEqual(self.folders("pub use rusty_a::*;", "crates/b/src/kit/live/left_tests.rs"), ["crates/b/src/kit/live/"])
+        self.assertEqual(self.folders(glob, changed="crates/a/src/live/mod.rs"), ["crates/b/src/kit/"])
+
+    def test_a_private_use_another_module_and_a_crates_root_are_no_place(self):
+        for again, at in (("use rusty_a::live::*;", self.AT), ("pub use rusty_a::sleep::*;", self.AT),
+                          ("pub use rusty_a::live;", "crates/b/src/lib.rs"), ("pub use rusty_a as a;", "src/lib.rs")):
+            with self.subTest(again=again, at=at):
+                self.assertEqual(self.folders(again, at=at), [])
+
+    def test_todays_gpu_base_runs_the_tests_it_left_in_the_renderer(self):
+        textures = {"gpu::textures::mips_gpu_tests", "gpu::textures::hdr_gpu_tests", "gpu::textures::compressed_gpu_tests"}
+        for path, runs in (("crates/gpu/src/textures/mips/blit.rs", textures), ("crates/gpu/src/textures/kind_watch.rs", textures),
+                           ("crates/gpu/src/textures/sampler.rs", textures), ("crates/gpu/src/staging.rs", textures),
+                           ("engine/shaders/mips.wgsl", textures), ("crates/gpu/src/timing/readback.rs", {"timing"})):
+            with self.subTest(path=path):
+                self.assertLessEqual(runs, set(today(path).modules["rusty-render"]))
+        self.assertIn("textures::mips", today("engine/shaders/mips.wgsl").modules["rusty-gpu"])
+
+
 class Reached(unittest.TestCase):
     def test_a_script_calling_a_function_the_api_registers_is_a_user(self):
         api, user = "crates/script/src/api/graphics/shadows.rs", "tests/graphics.rs"
