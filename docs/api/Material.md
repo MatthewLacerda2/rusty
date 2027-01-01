@@ -245,7 +245,7 @@ what any refracted ray does, the background or the reflection probes. What it fi
 scene's fog and volumetric fog, and absorbed by the glass.
 
 It needs no SSR, and a surface with `receive_ssr` too keeps its reflected ray and its refracted one
-apart. Only the base camera traces: on an overlay camera (a viewmodel) the surface marches the
+apart. Only a base camera traces, the screen's or a render texture's: on an overlay camera (a viewmodel) the surface marches the
 screen alone, as it does in a debug view and where the ray-traced tree does not fit the GPU. Where
 two such surfaces cover a pixel the nearest takes the ray. A `"Planar"` surface with it on steps
 through the copy too, so it no longer reads straight through where its ray lands on something in

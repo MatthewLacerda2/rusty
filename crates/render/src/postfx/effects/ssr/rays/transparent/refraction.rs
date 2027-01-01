@@ -90,7 +90,7 @@ pub(crate) fn divisor(quality: RefractionQuality, full: bool) -> Option<u32> {
     (quality.active && full).then_some(divisor.clamp(1, MAX_RESOLUTION_DIVISOR))
 }
 
-/// Whether the scene holds one that traces, and the camera may see it.
+/// Whether the scene holds one that traces, and a camera may see it.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(crate) struct Glass {
     pub held: bool,
@@ -108,16 +108,22 @@ fn reach(o: &RenderObject) -> Option<(Vec3, Vec3)> {
 }
 
 impl Renderer {
-    pub(crate) fn traced_glass(&self, scene: &Scene, camera: &Camera, aspect: f32) -> Glass {
+    /// `cameras`: each with its aspect.
+    pub(crate) fn traced_glass<'a>(
+        &self,
+        scene: &Scene,
+        mut cameras: impl Iterator<Item = (&'a Camera, f32)>,
+    ) -> Glass {
         let Some(rs) = self.retained.scene(scene.id()) else {
             return Glass::default();
         };
-        let mut bending = rs.bending().peekable();
-        if bending.peek().is_none() {
+        if rs.bending().next().is_none() {
             return Glass::default();
         }
-        let frustum = Frustum::from_view_proj(camera.build_view_projection(aspect));
-        let in_view = bending.any(|o| may_see(o, camera, &frustum));
+        let in_view = cameras.any(|(camera, aspect)| {
+            let frustum = Frustum::from_view_proj(camera.build_view_projection(aspect));
+            rs.bending().any(|o| may_see(o, camera, &frustum))
+        });
         Glass {
             held: true,
             in_view,

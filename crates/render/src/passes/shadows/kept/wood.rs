@@ -112,9 +112,10 @@ fn layers(r: &Renderer) -> Vec<Vec<u8>> {
     layers.collect()
 }
 
+/// Boxed: moved by value, two renderers overflow a test's stack.
 pub(super) struct Pair {
-    kept: (Renderer, RenderView),
-    each: (Renderer, RenderView),
+    kept: Box<(Renderer, RenderView)>,
+    each: Box<(Renderer, RenderView)>,
 }
 
 impl Pair {
@@ -124,7 +125,7 @@ impl Pair {
         each.shadow_renderer.keeps_by_view = false;
         let [kept, each] = [kept, each].map(|r| {
             let view = RenderView::offscreen(&r.device, OFFSCREEN_FORMAT, RES, RES);
-            (r, view)
+            Box::new((r, view))
         });
         Some(Self { kept, each })
     }
@@ -149,7 +150,8 @@ impl Pair {
     /// each frame.
     pub(super) fn frame(&mut self, at: &str, scene: &Scene, eye: &Camera) -> [RenderCounters; 2] {
         self.each.0.shadow_renderer.copied = Default::default();
-        let [kept, each] = [&mut self.kept, &mut self.each].map(|(r, view)| {
+        let [kept, each] = [&mut self.kept, &mut self.each].map(|side| {
+            let (r, view) = &mut **side;
             let out = view.color_target_view().unwrap();
             r.render(view, scene, eye, &out, false);
             let target = view.color_target().unwrap();

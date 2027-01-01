@@ -4,7 +4,9 @@ use glam::Vec3;
 
 use super::super::{at, ball, camera, EYE};
 use super::{between_walls, flag, traced, Shown, SIDE};
-use rusty_components::{CameraComponent, MaterialAsset, RefractionModel};
+use rusty_components::{
+    CameraComponent, ImageComponent, MaterialAsset, RefractionModel, RenderTarget,
+};
 use rusty_scene::{Camera, ClearFlags};
 
 const VIEWMODEL: u8 = 5;
@@ -66,6 +68,31 @@ fn gpu_without_a_traced_glass_in_view_nothing_is_traced_or_held() {
         "the preset's off"
     );
     assert!(shown.px == plain, "the march alone, over the same steps");
+}
+
+#[test]
+fn gpu_a_render_textures_camera_traces_what_the_main_one_looks_away_from() {
+    let Some(mut r) = crate::test_gpu::headless_or_skip(SIDE, SIDE) else {
+        return;
+    };
+    let mut scene = between_walls(true);
+    let monitor = scene.add_entity("Monitor".to_owned());
+    scene.world.transform_mut(monitor).unwrap().position = EYE * Vec3::Z;
+    let lens = CameraComponent {
+        target_texture: Some(RenderTarget::new("monitor", SIDE, SIDE)),
+        ..Default::default()
+    };
+    scene.world.set_camera(monitor, Some(lens));
+    let image = ImageComponent {
+        texture: Some("rt:monitor".into()),
+        ..Default::default()
+    };
+    let screen = scene.add_entity("Screen".to_owned());
+    scene.world.set_image(screen, Some(image));
+    let away = Camera::new(Vec3::new(0.0, 0.0, EYE), 90.0, 0.0);
+    let mut shown = Shown::new(&r);
+    shown.draw(&mut r, &scene, &away);
+    assert!(shown.texels > 0, "the monitor's view of the ball");
 }
 
 #[test]

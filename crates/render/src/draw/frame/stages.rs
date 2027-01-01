@@ -127,7 +127,13 @@ fn traced_glass(
     if !runs || view.has_forward_override() {
         return Glass::default();
     }
-    r.traced_glass(ctx.scene, &ctx.screen.cameras[0], view.aspect())
+    let main = std::iter::once((&ctx.screen.cameras[0], view.aspect()));
+    let textures = ctx.textures.iter().filter(|t| t.target.post_fx);
+    let textures = textures.map(|t| {
+        let (w, h) = (t.target.width.max(1), t.target.height.max(1));
+        (&t.camera, w as f32 / h as f32)
+    });
+    r.traced_glass(ctx.scene, main.chain(textures))
 }
 
 pub(super) fn ray_tree(r: &mut Renderer, view: &mut RenderView, ctx: &mut FrameCtx) {
