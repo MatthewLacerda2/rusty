@@ -8,17 +8,17 @@ use rusty_test_support::panorama::fixture;
 
 const SIDE: u32 = 16;
 
-struct Rig {
-    r: Renderer,
+pub(super) struct Rig {
+    pub(super) r: Renderer,
     view: RenderView,
-    scene: Scene,
+    pub(super) scene: Scene,
 }
 
-fn sky(name: &str, rgb: [u8; 3]) -> String {
+pub(super) fn sky(name: &str, rgb: [u8; 3]) -> String {
     fixture(name, rgb, rgb, 0)
 }
 
-fn rig(path: &str) -> Option<Rig> {
+pub(super) fn rig(path: &str) -> Option<Rig> {
     let r = crate::test_gpu::headless_or_skip(SIDE, SIDE)?;
     let view = RenderView::offscreen(&r.device, OFFSCREEN_FORMAT, SIDE, SIDE);
     let mut scene = Scene::new();
@@ -27,7 +27,7 @@ fn rig(path: &str) -> Option<Rig> {
 }
 
 impl Rig {
-    fn bakes(&mut self) -> u32 {
+    pub(super) fn bakes(&mut self) -> u32 {
         bakes(&mut self.r, &mut self.view, &self.scene)
     }
 
@@ -128,31 +128,6 @@ fn gpu_a_call_during_a_fade_does_not_jump_even_unseen() {
     fresh.scene = scene;
     let fresh = fresh.seen(0);
     assert!(near(on[0], fresh[0]) && near(on[1], fresh[1]));
-}
-
-#[test]
-fn gpu_a_fade_bakes_each_sky_once_and_leaves_only_the_new_one_resident() {
-    let a = sky("held_a.png", [230, 40, 40]);
-    let Some(mut rig) = rig(&a) else {
-        return;
-    };
-    let b = sky("held_b.png", [40, 40, 230]);
-    assert_eq!(rig.bakes(), 1);
-    rig.scene.begin_sky_fade(&b, 1.0);
-    assert_eq!(rig.bakes(), 0, "the old cube draws on");
-    assert!(!rig.r.gpu_textures.contains_key(b.as_str()), "nor loaded");
-    rig.scene.sky_loaded(true);
-    assert_eq!(rig.bakes(), 1, "the new sky's");
-    for _ in 0..3 {
-        rig.scene.tick_sky_fade(0.25);
-        assert_eq!(rig.bakes(), 0, "mixed, never baked again");
-    }
-    assert!(rig.r.gpu_textures.contains_key(a.as_str()));
-    rig.scene.tick_sky_fade(0.25);
-    assert_eq!(rig.bakes(), 0, "its cube is handed over");
-    assert!(!rig.r.gpu_textures.contains_key(a.as_str()), "the old goes");
-    assert!(rig.r.sky_fade.is_empty());
-    assert_eq!(rig.bakes(), 0);
 }
 
 #[test]

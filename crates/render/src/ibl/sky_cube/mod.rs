@@ -55,6 +55,8 @@ impl Renderer {
 }
 
 #[cfg(test)]
+mod fade_held_tests;
+#[cfg(test)]
 mod fade_tests;
 #[cfg(test)]
 mod gpu_tests;
