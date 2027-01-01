@@ -235,7 +235,7 @@ impl AudioMaestro {
         self.oneshots.clear();
         self.enabled_sources.clear();
         self.doppler.forget();
-        self.occlusion.routes.forget_voices();
+        self.occlusion.routes.reset();
         self.backend.stop_all();
     }
 }

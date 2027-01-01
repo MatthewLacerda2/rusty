@@ -23,11 +23,6 @@ pub(crate) fn walls(
     })
 }
 
-/// Doors stand where Play, or a new scene, finds them.
-pub(crate) fn forget_doors(_world: &mut World, res: &mut Resources) {
-    res.audio.borrow_mut().routes_mut().net_mut().forget_doors();
-}
-
 /// A scene's first voices start before its first tick.
 pub(super) fn before_start(world: &World, res: &Resources) {
     follow(world, res);

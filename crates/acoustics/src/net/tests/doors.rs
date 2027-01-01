@@ -84,7 +84,8 @@ fn only_a_search_that_reached_the_door_is_out_of_date() {
     door(&mut net, 2, true, far);
     let mut search = Search::default();
     let seen = net.seen_from(FROM, 8, &walled(TWO));
-    search.run(&net, FROM, &seen, 9.0);
+    search.begin(&net, FROM, &seen, 9.0);
+    search.go_on(&net, usize::MAX);
     door(&mut net, 2, false, far);
     assert!(search.holds(&net), "two rooms on");
     door(&mut net, 1, false, at(2.0));

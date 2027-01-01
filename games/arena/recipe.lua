@@ -215,6 +215,11 @@ Scene.AddScript(Scene.CreateEntity("Menu"), "assets/scripts/menu.lua")
 local sun = Scene.CreateEntity("Sun", "DirectionalLight")
 Light.SetMode(sun, "Mixed") -- live before a bake
 Transform.SetRotation(sun, -55, 35, 0)
+local door = Scene.CreateEntity("Door_AC")
+Transform.SetPosition(door, ROOM / 2, 0, ROOM)
+Scene.AddComponent(door, "AudioPortal")
+AudioPortal.SetCenter(door, 0, WALL_H / 2, 0)
+AudioPortal.SetSize(door, DOOR, WALL_H, 2 * WALL_T)
 local camera = Scene.CreateEntity("Camera")
 Scene.AddComponent(camera, "Camera")
 Transform.SetPosition(camera, 3, 1.6, 3)
@@ -223,6 +228,7 @@ local SCENE = "assets/scenes/arena.scene"
 -- The bakes write their files beside the saved scene.
 Scene.Save(SCENE)
 Navigation.Bake()
+Audio.BakePaths()
 if p.bake then
     Lighting.SetSettings({ texelsPerUnit = 1, samples = 8, bounces = 1,
         denoiser = "None", prioritizeView = false })

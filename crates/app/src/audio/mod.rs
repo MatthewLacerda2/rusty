@@ -14,7 +14,6 @@ use rusty_scene::{game_camera_from_scene, layer_in_mask, Scene};
 
 pub(super) fn register(app: &mut App) {
     // `Startup` follows the scripts' `Start`, which may have changed a source's flags.
-    app.add_system(Stage::Startup, routes::forget_doors);
     app.add_system(Stage::Startup, start_play_on_start);
     app.add_system(Stage::LateUpdate, activity::follow_activity);
     app.add_system(Stage::LateUpdate, advance_mixer);

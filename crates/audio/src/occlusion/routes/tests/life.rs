@@ -46,7 +46,19 @@ fn every_voice_gets_its_route_a_few_a_tick() {
             level.maestro.live_routes().len()
         })
         .collect();
-    assert_eq!(counts, [8, 16, 20]);
+    assert_eq!(counts, [3, 6, 9]);
+}
+
+#[test]
+fn a_voice_that_starts_as_the_listener_is_moved_far_is_right_at_once() {
+    let mut level = Level::new(&[2.0]);
+    level.play();
+    level.ticks(5);
+    (level.ear, level.at) = (level.at, level.ear);
+    level.play();
+    let route = level.route().unwrap();
+    assert_eq!(route, [Vec3::new(10.0, 1.0, 2.0)]);
+    assert!(level.mix().gain > 0.5, "{:?}", level.mix());
 }
 
 #[test]
@@ -98,5 +110,6 @@ fn stopping_every_voice_forgets_their_routes() {
     level.play();
     level.tick();
     level.maestro.stop_all();
-    assert!(level.maestro.routes_mut().voices.is_empty());
+    let routes = level.maestro.routes_mut();
+    assert!(routes.is_idle() && routes.ear.searches() == 0);
 }

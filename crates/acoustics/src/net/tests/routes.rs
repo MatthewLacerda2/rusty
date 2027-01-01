@@ -47,7 +47,8 @@ fn the_search_stops_at_its_reach_and_takes_the_same_of_two_equal_routes() {
     let last = net.seen_from(Vec3::new(25.0, 1.0, 5.0), 1, &clear)[0];
     let run = |reach: f32| {
         let mut search = Search::default();
-        search.run(&net, from, &seen, reach);
+        search.begin(&net, from, &seen, reach);
+        search.go_on(&net, usize::MAX);
         search.way_to(last)
     };
     assert_eq!(run(10.0), None, "20 m off");
@@ -114,7 +115,10 @@ fn every_point_is_reached_by_as_short_a_way_as_the_plain_search_finds() {
     let from = Vec3::new(1.0, 1.0, 1.0);
     let seen = net.seen_from(from, 2, &walled(DOORS));
     let mut search = Search::default();
-    search.run(&net, from, &seen, 1000.0);
+    search.begin(&net, from, &seen, 1000.0);
+    // In parts, as a tick does it.
+    let parts = (0..1000).position(|_| search.go_on(&net, 5));
+    assert!(parts.unwrap() > 3, "{parts:?}");
     let mut reached = 0;
     let all = (0..net.pieces[0].at.len()).map(|at| Node {
         stamp: 1,

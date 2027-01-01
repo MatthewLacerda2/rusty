@@ -1,5 +1,3 @@
-//! The shortest ways from one place to every point within reach of it.
-
 use std::cmp::{Ordering, Reverse};
 use std::collections::BinaryHeap;
 
@@ -14,14 +12,18 @@ const START: Node = Node {
     at: u32::MAX,
 };
 
+/// Work of queueing a point, in links looked along.
+const QUEUE: usize = 8;
+
 #[derive(Default)]
 pub struct Search {
     clock: u64,
     reach: f32,
     lands: Vec<Land>,
+    heap: Heap,
+    loads: u64,
 }
 
-/// One scene's part.
 #[derive(Default)]
 struct Land {
     stamp: u32,
@@ -71,53 +73,72 @@ impl Ord for Open {
 type Heap = BinaryHeap<Reverse<Open>>;
 
 impl Search {
-    /// Metres it went.
+    /// Metres.
     pub fn reach(&self) -> f32 {
         self.reach
     }
 
     /// Whether nothing it went through has changed since.
     pub fn holds(&self, net: &Net) -> bool {
-        self.lands.iter().all(|land| {
-            let mut reached = (0..land.zones.len()).filter(|&z| land.zones[z]).peekable();
-            reached.peek().is_none()
-                || net
-                    .piece(land.stamp)
-                    .is_some_and(|piece| reached.all(|z| piece.zones[z].stirred <= self.clock))
-        })
+        self.heap.is_empty()
+            && self.lands.iter().all(|land| {
+                let mut reached = (0..land.zones.len()).filter(|&z| land.zones[z]).peekable();
+                reached.peek().is_none()
+                    || net
+                        .piece(land.stamp)
+                        .is_some_and(|piece| reached.all(|z| piece.zones[z].stirred <= self.clock))
+            })
     }
 
-    /// From `place`, which sees `seen`.
-    pub fn run(&mut self, net: &Net, place: Vec3, seen: &[Node], reach: f32) {
-        self.clock = net.clock;
+    /// From `place`, which sees `seen`; `go_on` then does it.
+    pub fn begin(&mut self, net: &Net, place: Vec3, seen: &[Node], reach: f32) {
+        (self.clock, self.loads) = (net.clock, net.loads);
         self.reach = reach;
         self.lands.resize_with(net.pieces.len(), Land::default);
         for (land, piece) in self.lands.iter_mut().zip(&net.pieces) {
             land.clear(piece);
         }
-        let mut heap = Heap::new();
+        self.heap.clear();
         for &node in seen {
             if let Some((slot, at)) = net.slot(node.stamp).zip(net.at(node)) {
-                self.offer(&mut heap, slot, node.at, at.distance(place), START);
-            }
-        }
-        while let Some(Reverse(open)) = heap.pop() {
-            if open.length <= self.lands[open.slot].length[open.at as usize] {
-                self.settle(net, open, &mut heap);
+                self.offer(slot, node.at, at.distance(place), START);
             }
         }
     }
 
-    fn offer(&mut self, heap: &mut Heap, slot: usize, at: u32, length: f32, from: Node) {
+    /// Does about `work`, a link looked along being 1; whether it is done. A scene that came or
+    /// went since it began ends it early.
+    pub fn go_on(&mut self, net: &Net, mut work: usize) -> bool {
+        if self.loads != net.loads {
+            self.heap.clear();
+        }
+        while let Some(Reverse(open)) = self.heap.pop() {
+            let stands = open.length <= self.lands[open.slot].length[open.at as usize];
+            let took = if stands {
+                self.settle(net, open)
+            } else {
+                QUEUE
+            };
+            work = work.saturating_sub(took);
+            if work == 0 {
+                break;
+            }
+        }
+        self.heap.is_empty()
+    }
+
+    fn offer(&mut self, slot: usize, at: u32, length: f32, from: Node) {
         let land = &mut self.lands[slot];
         if length <= self.reach && length < land.length[at as usize] {
             land.length[at as usize] = length;
             land.from[at as usize] = from;
-            heap.push(Reverse(Open { length, slot, at }));
+            self.heap.push(Reverse(Open { length, slot, at }));
         }
     }
 
-    fn settle(&mut self, net: &Net, open: Open, heap: &mut Heap) {
+    fn settle(&mut self, net: &Net, open: Open) -> usize {
+        let queued = self.heap.len();
+        let mut looked = 1;
         let piece = &net.pieces[open.slot];
         let stamp = piece.stamp;
         let node = Node { stamp, at: open.at };
@@ -136,11 +157,12 @@ impl Search {
             for (word, &row) in zone.row(home.seat).iter().enumerate() {
                 let settled = self.lands[open.slot].settled[zone.first + word];
                 let mut left = row & !settled & !skip.map_or(0, |s| s[word]);
+                looked += left.count_ones() as usize;
                 while left != 0 {
                     let to = zone.nodes[word * 64 + left.trailing_zeros() as usize];
                     left &= left - 1;
                     let length = open.length + here.distance(piece.at[to as usize]);
-                    self.offer(heap, open.slot, to, length, node);
+                    self.offer(open.slot, to, length, node);
                 }
             }
         }
@@ -153,13 +175,14 @@ impl Search {
         {
             if let Some((slot, at)) = net.slot(join.to.stamp).zip(net.at(join.to)) {
                 let length = open.length + here.distance(at);
-                self.offer(heap, slot, join.to.at, length, node);
+                self.offer(slot, join.to.at, length, node);
             }
         }
+        looked + QUEUE * (self.heap.len() - queued)
     }
 
     /// The points from the place to `node`, both the first seen and `node` included; `None`
-    /// when it is out of reach.
+    /// out of reach.
     pub fn way_to(&self, node: Node) -> Option<Vec<Node>> {
         let mut way = Vec::new();
         let mut at = node;

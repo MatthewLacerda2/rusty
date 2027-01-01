@@ -19,7 +19,7 @@ pub type Walls = Box<dyn Fn(Vec3, Vec3) -> bool>;
 /// Metres the listener or a voice moves before what it sees is looked for again.
 const STEP: f32 = 1.0;
 /// Voices whose route is chosen again in a tick.
-const CHOICES: usize = 8;
+const CHOICES: usize = 3;
 /// Rays a tick spent on joining loaded scenes.
 const JOIN_RAYS: usize = 8;
 
@@ -72,8 +72,13 @@ impl Routes {
         self.offset -= by;
     }
 
-    pub(crate) fn forget_voices(&mut self) {
-        self.voices.clear();
+    /// A new Play hears as the first did.
+    pub(crate) fn reset(&mut self) {
+        *self = Self {
+            walls: self.walls.take(),
+            offset: self.offset,
+            ..Self::default()
+        };
     }
 
     pub(crate) fn track(&mut self, id: VoiceId, route: Option<VoiceRoute>) {
@@ -86,7 +91,7 @@ impl Routes {
         if self.net.is_empty() || voice.occlusion <= 0.0 {
             return None;
         }
-        self.listen(listener, voice.source.final_distance);
+        self.listen_now(listener, voice.source.final_distance);
         let mut route = VoiceRoute::default();
         self.choose(&mut route, voice, listener);
         route.land();
@@ -121,11 +126,14 @@ impl Routes {
 
     fn due(&self, muffled: &BTreeMap<VoiceId, Muffled>) -> Vec<VoiceId> {
         let stamp = self.stamp();
+        let behind = !self.ear.search().holds(&self.net);
         let due = |(id, m): &(&VoiceId, &Muffled)| {
             let route = self.voices.get(id);
-            route.map_or(!self.net.is_empty(), |r| {
-                r.is_stale(stamp, m.at + self.offset)
-            })
+            // One whose door shut is heard by it until the search knows another way.
+            let waits = route.and_then(VoiceRoute::route);
+            let waits = behind && waits.is_some_and(|r| !r.is_open(&self.net));
+            let stale = |r: &VoiceRoute| r.is_stale(stamp, m.at + self.offset);
+            !waits && route.map_or(!self.net.is_empty(), stale)
         };
         let mut due: Vec<VoiceId> = muffled.iter().filter(due).map(|(&id, _)| id).collect();
         let next = due.partition_point(|id| Some(*id) <= self.cursor);

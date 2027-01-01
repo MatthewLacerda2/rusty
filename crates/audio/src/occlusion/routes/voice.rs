@@ -99,12 +99,14 @@ impl Routes {
         let kept = kept.filter(|n| self.ear_sees(n[0]) && self.voice_sees(v, n[n.len() - 1]));
         let kept = kept.and_then(|n| self.tightened(v, n));
         let mut best = kept.map(|r| (heard(&r).gain * LOUDER, r));
-        for end in v.seen.clone() {
-            if !self.voice_sees(v, end) {
-                continue;
-            }
+        let mut ends = v.seen.clone();
+        ends.retain(|&end| self.voice_sees(v, end));
+        for &end in &ends {
             let way = self.ear.search().way_to(end);
-            let Some(route) = way.and_then(|w| self.tightened(v, w)) else {
+            // By way of another of them, it is that one's.
+            let way = way.filter(|w| !w[..w.len() - 1].iter().any(|n| ends.contains(n)));
+            let route = way.and_then(|w| self.tightened(v, w));
+            let Some(route) = route.filter(|r| r.is_open(&self.net)) else {
                 continue;
             };
             let gain = heard(&route).gain;

@@ -86,7 +86,8 @@ pub(super) fn way(
         seen
     };
     let mut search = Search::default();
-    search.run(net, from, &seen(from, 8), 1000.0);
+    search.begin(net, from, &seen(from, 8), 1000.0);
+    assert!(search.go_on(net, usize::MAX));
     let ends = seen(to, 4).into_iter();
     let ways = ends.filter_map(|end| {
         let mut nodes = search.way_to(end)?;
