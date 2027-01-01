@@ -1,6 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::scan::{fault, tokens, uncommented, Fault, Kind, Token};
+use super::scope::Names;
 use super::{limits, SCENE_BEHIND};
 
 pub const ENTRY: &str = "custom";
@@ -10,8 +11,7 @@ const MAPPING: &str = "mapping";
 pub struct Source {
     text: String,
     tokens: Vec<Token>,
-    declared: BTreeSet<String>,
-    fields: BTreeSet<usize>,
+    names: Names,
     /// The recipe's params in the order `custom` takes them.
     pub args: Vec<String>,
 }
@@ -26,35 +26,33 @@ impl Source {
         let mut source = Self {
             text,
             tokens,
-            declared: BTreeSet::new(),
-            fields: BTreeSet::new(),
+            names: Names::default(),
             args: Vec::new(),
         };
         source.refuse()?;
-        source.declare();
-        if let Some(t) = source
-            .tokens
-            .iter()
-            .find(|t| source.word(t) == Some(SCENE_BEHIND))
-        {
-            if source.declared.contains(SCENE_BEHIND) {
-                let why = format!("`{SCENE_BEHIND}` is the engine's: name yours otherwise");
-                return Err(fault(t.line, why));
-            }
+        source.names = Names::of(&source);
+        let mut own = source.names.own.iter();
+        if let Some(&i) = own.find(|&&i| source.word_at(i) == Some(SCENE_BEHIND)) {
+            let why = format!("`{SCENE_BEHIND}` is the engine's: name yours otherwise");
+            return Err(fault(source.tokens[i].line, why));
         }
         source.args = source.signature(params)?;
         Ok(source)
+    }
+
+    pub fn len(&self) -> usize {
+        self.tokens.len()
     }
 
     fn word(&self, t: &Token) -> Option<&str> {
         (t.kind == Kind::Word).then(|| &self.text[t.at.clone()])
     }
 
-    fn word_at(&self, i: usize) -> Option<&str> {
+    pub fn word_at(&self, i: usize) -> Option<&str> {
         self.word(self.tokens.get(i)?)
     }
 
-    fn sign_at(&self, i: usize) -> Option<char> {
+    pub fn sign_at(&self, i: usize) -> Option<char> {
         match self.tokens.get(i)?.kind {
             Kind::Sign(c) => Some(c),
             _ => None,
@@ -62,15 +60,17 @@ impl Source {
     }
 
     pub fn names(&self, name: &str) -> bool {
-        !self.declared.contains(name)
-            && (0..self.tokens.len()).any(|i| self.word_at(i) == Some(name) && !self.is_member(i))
+        let engines = |i: &usize| !self.is_member(*i) && !self.names.own.contains(i);
+        (0..self.len())
+            .filter(engines)
+            .any(|i| self.word_at(i) == Some(name))
     }
 
     pub fn reads_field(&self, name: &str) -> bool {
         (0..self.tokens.len()).any(|i| self.word_at(i) == Some(name) && self.is_member(i))
     }
 
-    fn is_member(&self, i: usize) -> bool {
+    pub fn is_member(&self, i: usize) -> bool {
         i > 0 && self.sign_at(i - 1) == Some('.')
     }
 
@@ -108,35 +108,17 @@ impl Source {
         Ok(())
     }
 
-    fn declare(&mut self) {
-        let mut found = Vec::new();
-        for i in 0..self.tokens.len() {
-            let Some(word) = self.word_at(i).filter(|_| !self.is_member(i)) else {
-                continue;
-            };
-            match word {
-                "fn" => {
-                    found.push(i + 1);
-                    let inside = self.inside(i + 2, ('(', ')'));
-                    found.extend(inside.filter(|&p| self.sign_at(p + 1) == Some(':')));
-                }
-                "struct" => {
-                    found.push(i + 1);
-                    let inside = self.inside(i + 2, ('{', '}'));
-                    let fields = inside.filter(|&p| self.sign_at(p + 1) == Some(':'));
-                    self.fields.extend(fields.collect::<Vec<_>>());
-                }
-                "let" | "const" | "alias" => found.push(i + 1),
-                "var" => found.push(self.inside(i + 1, ('<', '>')).end.max(i) + 1),
-                _ => {}
-            }
+    /// The name a `let`, `const`, `alias` or `var` at `i` declares.
+    pub fn declared_by(&self, i: usize) -> Option<usize> {
+        match self.word_at(i).filter(|_| !self.is_member(i))? {
+            "let" | "const" | "alias" => Some(i + 1),
+            "var" => Some(self.inside(i + 1, ('<', '>')).end.max(i) + 1),
+            _ => None,
         }
-        let names = found.into_iter().filter_map(|i| self.word_at(i));
-        self.declared = names.map(str::to_owned).collect();
     }
 
     /// The tokens between the pair opening at `open`; none, ending before `open`, without one.
-    fn inside(&self, open: usize, (from, to): (char, char)) -> std::ops::Range<usize> {
+    pub fn inside(&self, open: usize, (from, to): (char, char)) -> std::ops::Range<usize> {
         if self.sign_at(open) != Some(from) {
             return open..open.saturating_sub(1);
         }
@@ -232,7 +214,7 @@ impl Source {
     /// calling `behind`.
     pub fn renamed(&self, prefix: &str, behind: &str, imported: &BTreeSet<&str>) -> String {
         // `naga_oil` writes an imported name out in a declaration, and not after a `.`.
-        let fields = self.fields.iter().filter_map(|&i| self.word_at(i));
+        let fields = self.names.fields.iter().filter_map(|&i| self.word_at(i));
         let clashing: BTreeSet<&str> = fields.filter(|f| imported.contains(f)).collect();
         let mut out = String::with_capacity(self.text.len() * 2);
         let mut from = 0;
@@ -240,11 +222,11 @@ impl Source {
             out.push_str(&self.text[from..t.at.start]);
             from = t.at.start;
             let Some(word) = self.word(t) else { continue };
-            let field = self.fields.contains(&i) || self.is_member(i);
+            let field = self.names.fields.contains(&i) || self.is_member(i);
             if field && clashing.contains(word) {
                 out.push_str(prefix);
             }
-            let kept = self.fields.contains(&i)
+            let kept = self.names.fields.contains(&i)
                 || (i > 0 && matches!(self.sign_at(i - 1), Some('.' | '@')))
                 || [i.checked_sub(1), Some(i + 1)]
                     .into_iter()
@@ -253,7 +235,7 @@ impl Source {
             if kept {
                 continue;
             }
-            if self.declared.contains(word) {
+            if self.names.own.contains(&i) {
                 out.push_str(prefix);
             } else if word == SCENE_BEHIND {
                 out.push_str(behind);

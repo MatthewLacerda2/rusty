@@ -1,6 +1,7 @@
 mod bakes;
 mod limits;
 mod refusals;
+mod scopes;
 mod signature;
 
 use crate::assemble::assemble_with_params;
