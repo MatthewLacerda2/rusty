@@ -1,3 +1,4 @@
+use crate::widgets::edit_rgba;
 use glam::Vec3;
 
 use super::widgets::{clamped, combo, range_row, vec3};
@@ -113,8 +114,8 @@ pub(super) fn draw_start(ui: &mut egui::Ui, cx: &mut Cx<'_>, p: &ParticleEmitter
     let ColorRange { mut min, mut max } = p.color;
     ui.horizontal(|ui| {
         ui.label("Start Color (min / max):");
-        let a = ui.color_edit_button_rgba_unmultiplied(&mut min).changed();
-        let b = ui.color_edit_button_rgba_unmultiplied(&mut max).changed();
+        let a = edit_rgba(ui, &mut min);
+        let b = edit_rgba(ui, &mut max);
         if a | b {
             apply(cx, |c| particle_ops::set_color(c, ColorRange { min, max }));
             changed = true;

@@ -3,6 +3,7 @@
 //! `authoring::material` field table that its `shown` admits (a combo box, a
 //! checkbox, a slider, a colour button or a pair of drag values, by the row's kind).
 
+use crate::widgets::edit_rgb;
 use std::collections::BTreeMap;
 
 use crate::widgets::DragRange;
@@ -62,10 +63,9 @@ fn draw_field(
                 .add(crate::widgets::slider(&mut n, range.clone()))
                 .changed()
                 .then_some(SurfaceValue::Number(n)),
-            (SurfaceKind::Color(range), SurfaceValue::Color(mut rgb)) if *range.end() <= 1.0 => ui
-                .color_edit_button_rgb(&mut rgb)
-                .changed()
-                .then_some(SurfaceValue::Color(rgb)),
+            (SurfaceKind::Color(range), SurfaceValue::Color(mut rgb)) if *range.end() <= 1.0 => {
+                edit_rgb(ui, &mut rgb).then_some(SurfaceValue::Color(rgb))
+            }
             // A tint that can pass 1 is three numbers: a picker stops at white.
             (SurfaceKind::Color(range), SurfaceValue::Color(mut rgb)) => {
                 drags(ui, &mut rgb, range).then_some(SurfaceValue::Color(rgb))

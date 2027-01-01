@@ -69,3 +69,17 @@ fn egui_slider_alone_clamps_the_shown_value() {
     out.textures_delta.clear();
     assert_eq!(v, 4.0);
 }
+
+#[test]
+fn a_colour_is_edited_only_when_it_differs_after() {
+    let edit = |to: [f32; 3], said: bool| {
+        let mut grey = [0.5; 3];
+        super::edited(&mut grey, |c| {
+            *c = to;
+            said
+        })
+    };
+    assert!(edit([0.5, 0.5, 0.6], true));
+    assert!(!edit([0.5; 3], true), "a new hue of a grey");
+    assert!(!edit([0.5; 3], false));
+}

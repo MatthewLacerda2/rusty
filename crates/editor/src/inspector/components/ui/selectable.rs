@@ -4,6 +4,7 @@
 //! `edit::authoring::ui::selectable`.
 
 use crate::inspector::components::card::remove_component;
+use crate::widgets::edit_rgba;
 use crate::widgets::DragRange;
 use egui_phosphor::regular as icon;
 use rusty_edit::authoring::ComponentKind;
@@ -64,7 +65,7 @@ fn draw_transition(ui: &mut egui::Ui, edit: &mut SelectableComponent) -> bool {
                 changed |= ui
                     .horizontal(|ui| {
                         ui.label(format!("{}:", s.name()));
-                        ui.color_edit_button_rgba_unmultiplied(&mut rgba).changed()
+                        edit_rgba(ui, &mut rgba)
                     })
                     .inner;
                 *c = glam::Vec4::from_array(rgba);

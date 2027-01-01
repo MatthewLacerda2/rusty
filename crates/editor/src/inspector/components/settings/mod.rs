@@ -2,6 +2,7 @@ mod ambient;
 mod sky;
 mod skybox;
 
+use crate::widgets::edit_rgb;
 use egui_phosphor::regular as icon;
 use glam::Vec3;
 
@@ -163,7 +164,7 @@ fn draw_fog(ui: &mut egui::Ui, scene: &mut Scene) {
         let mut rgb = f.color.to_array();
         ui.horizontal(|ui| {
             ui.label("Color:");
-            if ui.color_edit_button_rgb(&mut rgb).changed() {
+            if edit_rgb(ui, &mut rgb) {
                 fog_ops::set_color(fog, Vec3::from_array(rgb));
             }
         });
