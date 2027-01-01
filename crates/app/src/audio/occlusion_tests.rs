@@ -94,3 +94,21 @@ fn the_factor_is_identical_across_two_headless_runs() {
     };
     assert_eq!(trace(), trace());
 }
+
+#[test]
+fn a_sources_own_collider_and_its_parents_are_looked_past() {
+    for on_parent in [false, true] {
+        let (mut world, wall) = walled();
+        let scene = world.scene();
+        if on_parent {
+            scene.borrow_mut().set_parent(2, Some(wall)).unwrap();
+        } else {
+            let body = rusty_edit::authoring::default_collider();
+            let mut scene = scene.borrow_mut();
+            scene.world.set_collider(2, Some(body));
+            scene.world.set_active(wall, false);
+        }
+        let heard = run(&mut world, 30);
+        assert_eq!(heard.last(), Some(&0.0), "on its parent: {on_parent}");
+    }
+}
