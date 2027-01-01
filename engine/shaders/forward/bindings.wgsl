@@ -48,7 +48,7 @@ struct MaterialData {
     blend_mode: u32,
     premultiply_diffuse: u32,
     receive_shadows: u32,
-    // 0 none, 1 planar (HDRP's Box), 2 thin.
+    // `lighting::bend`.
     refraction_model: u32,
     ior: f32,
     thickness: f32,

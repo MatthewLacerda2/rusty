@@ -157,6 +157,11 @@ impl Renderer {
         if gone {
             unsettle(transparent, refracts);
         }
+        if rays_moved {
+            unsettle(transparent, |item| {
+                is_still(item) && item.key.traits.traces_refraction
+            });
+        }
         if mirrors && (rays_moved || !movers.is_empty() || gone) {
             unsettle(transparent, |item| reflects(item, traces));
         }
@@ -185,7 +190,7 @@ impl Renderer {
             let surface = records.get(slot.key.record).surface;
             match surface.refraction_model {
                 0 => 0.0,
-                REFRACTION_SPHERE => f32::INFINITY,
+                model if model >= REFRACTION_SPHERE => f32::INFINITY,
                 _ => surface.thickness,
             }
         });

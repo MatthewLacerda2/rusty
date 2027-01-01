@@ -1,34 +1,40 @@
 //! *Mixed* for the translucents, as HDRP's transparent depth prepass: the nearest one's
-//! surface at the rays' size and rays from it, bound as `t_ssr_rays`.
+//! surface at the rays' size and rays from it, bound as `t_ssr_rays`. *Ray-traced refraction*
+//! ([`refraction`]) goes the same way, with SSR or without, beside it in the same texture.
+
+pub(crate) mod refraction;
+mod targets;
+
+pub(crate) use targets::TransparentRays;
 
 use super::super::record::{begin, opaque_target, pipeline_layout};
 use super::super::targets::SsrTargets;
-use super::cached::RayPass;
+use super::cached::{CachedOf, RayPass};
 use super::targets::{ray_size, RayTargets};
 use crate::draw::batch::DrawBatch;
-use crate::gpu::bind_entry as entry;
+use crate::draw::camera::CameraCtx;
 use crate::gpu::fullscreen::Fullscreen;
 use crate::gpu::groups;
 use crate::gpu::layout_entries::texture_entry;
-use crate::gpu::ops::{CountedDevice as _, CountedEncoder as _};
+use crate::gpu::ops::CountedEncoder as _;
 use crate::gpu::pipelines::surface::SolidPass;
 use crate::gpu::pipelines::LazyPipeline;
 use crate::gpu::shaders::ShaderRegistry;
-use crate::gpu::DEPTH_FORMAT;
 use crate::postfx::effects::surface_cache::hit_light;
 use crate::postfx::HDR_FORMAT;
 use crate::rays::{hardware, Taken};
 use crate::scene::MaterialRecords;
 use crate::timing::GpuPass;
 use crate::{MaterialData, RenderView, Renderer};
+use targets::{Lane, Shape};
 
-const LAYERS: u32 = 3;
 /// The bound's one group.
 const RAYS: u32 = 0;
 
 pub(crate) struct TransparentRayPass {
     surface: wgpu::BindGroupLayout,
     ray: RayPass,
+    bent: refraction::BentPass,
     bound: LazyPipeline,
 }
 
@@ -45,19 +51,22 @@ impl TransparentRayPass {
         let file = "postfx/ssr_transparent.wgsl";
         let shader = hardware::load(device, registry, file);
         let ray = RayPass::new(device, (file, &shader), [inputs, &surface, shade], 1);
+        let bent = refraction::BentPass::new(device, registry, (&surface, shade));
         let layout = pipeline_layout(device, &[&surface]);
         let shader = ("postfx/ssr_transparent_bound.wgsl", "fs_bound");
         let bound = fullscreen(device, registry, shader, layout);
         Self {
             surface,
             ray,
+            bent,
             bound,
         }
     }
 
-    pub(super) fn lazy_pipelines(&self) -> [&LazyPipeline; 3] {
+    pub(super) fn lazy_pipelines(&self) -> [&LazyPipeline; 5] {
         let [ray, cached] = self.ray.lazy_pipelines();
-        [ray, cached, &self.bound]
+        let [bent, cached_bent] = self.bent.ray.lazy_pipelines();
+        [ray, cached, bent, cached_bent, &self.bound]
     }
 }
 
@@ -80,77 +89,6 @@ fn fullscreen(
     })
 }
 
-/// Layer 0 the surface, 1 its ray, 2 the ray bounded.
-#[derive(Clone)]
-pub(crate) struct TransparentRays {
-    size: (u32, u32),
-    surface: wgpu::TextureView,
-    ray: wgpu::TextureView,
-    bounded: wgpu::TextureView,
-    pub(crate) layers: wgpu::TextureView,
-    depth: crate::gpu::memory::TargetView,
-    _layers: crate::gpu::memory::TargetTexture,
-    groups: [wgpu::BindGroup; 2],
-}
-
-impl TransparentRays {
-    fn new(device: &wgpu::Device, layout: &wgpu::BindGroupLayout, size: (u32, u32)) -> Self {
-        use wgpu::TextureUsages as U;
-        let extent = |layers| wgpu::Extent3d {
-            width: size.0.max(1),
-            height: size.1.max(1),
-            depth_or_array_layers: layers,
-        };
-        let texture = |label, layers, format| {
-            device.counted_target(&wgpu::TextureDescriptor {
-                label: Some(label),
-                size: extent(layers),
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: wgpu::TextureDimension::D2,
-                format,
-                usage: U::RENDER_ATTACHMENT | U::TEXTURE_BINDING,
-                view_formats: &[],
-            })
-        };
-        let both = texture("SSR Transparent Rays", LAYERS, HDR_FORMAT);
-        let layer = |base_array_layer| {
-            both.create_view(&wgpu::TextureViewDescriptor {
-                dimension: Some(wgpu::TextureViewDimension::D2),
-                base_array_layer,
-                array_layer_count: Some(1),
-                ..Default::default()
-            })
-        };
-        let (surface, ray, bounded) = (layer(0), layer(1), layer(2));
-        let groups = [&surface, &ray].map(|view| {
-            device.counted_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("SSR Transparent Layer Bind Group"),
-                layout,
-                entries: &[entry(0, wgpu::BindingResource::TextureView(view))],
-            })
-        });
-        let depth = texture("SSR Transparent Depth", 1, DEPTH_FORMAT);
-        Self {
-            size,
-            surface,
-            ray,
-            bounded,
-            layers: both.create_view(&wgpu::TextureViewDescriptor {
-                dimension: Some(wgpu::TextureViewDimension::D2Array),
-                ..Default::default()
-            }),
-            depth: depth.into_view(),
-            _layers: both,
-            groups,
-        }
-    }
-
-    pub(crate) fn texels(&self) -> u64 {
-        u64::from(self.size.0) * u64::from(self.size.1)
-    }
-}
-
 /// A map, a detail or a decal may smooth it anywhere.
 fn smoothest(m: &MaterialData) -> f32 {
     let mapped = m.use_roughness_map != 0 || m.detail.use_detail_map != 0;
@@ -171,49 +109,107 @@ pub(crate) fn tracing<'a>(
     receives.filter(reaches).collect()
 }
 
+struct Traced {
+    divisor: u32,
+    inputs: wgpu::BindGroup,
+    shade: wgpu::BindGroup,
+    tree: Taken,
+    batches: Vec<DrawBatch>,
+}
+
+pub(crate) struct Asked {
+    pub reflected: Option<([f32; 4], bool)>,
+    pub bent: Option<u32>,
+}
+
+/// Texels.
+#[derive(Default)]
+pub(crate) struct Drawn {
+    pub reflected: u64,
+    pub bent: u64,
+}
+
 impl Renderer {
-    /// Base camera only; returns the texels traced.
+    /// Base camera only.
     pub(crate) fn trace_transparent_rays(
         &mut self,
-        encoder: &mut wgpu::CommandEncoder,
+        ctx: &mut CameraCtx,
         view: &mut RenderView,
-        translucents: &[DrawBatch],
-        rays: Option<([f32; 4], bool)>,
-    ) -> u64 {
-        let Some((divisor, [inputs, shade], tree, batches)) =
-            self.transparent_ray_inputs(view, translucents, rays)
-        else {
-            view.post_fx.remove_transparent_rays();
-            return 0;
-        };
-        let t = self.fit_transparent_rays(view, divisor);
-        self.draw_transparent_surface(encoder, view, &t, &batches);
-        let passes = &self.post_passes.ssr.rays.transparent;
-        let light = hit_light(view);
-        let own = [&t.surface];
-        let own = (&self.device, &passes.ray, own.as_slice());
-        let cached = (view.post_fx).cached_group(own, light, |g| &mut g.transparent);
-        let clear = wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT);
-        {
-            let timed = self.gpu_timer.writes(GpuPass::SsrTransparentRays);
-            let mut pass = begin(encoder, "SSR Transparent Rays", &[(&t.ray, clear)], timed);
-            let bound = [&inputs, &t.groups[0], &shade];
-            (passes.ray).draw(&mut pass, bound, cached.as_ref(), &tree);
+        asked: Asked,
+    ) -> Drawn {
+        let translucents = ctx.solids.draws.transparent.as_slice();
+        let reflected = self.transparent_ray_inputs(view, translucents, asked.reflected);
+        let bent = self.bent_ray_inputs(translucents, asked.bent);
+        if bent.is_none() {
+            view.post_fx.remove_transparent_rays(|g| &mut g.bent);
         }
-        {
-            let timed = self.gpu_timer.writes(GpuPass::SsrTransparentRays);
-            let mut pass = begin(
-                encoder,
-                "SSR Transparent Bound",
-                &[(&t.bounded, clear)],
-                timed,
-            );
-            pass.set_pipeline(passes.bound.get());
-            pass.set_bind_group(RAYS, &t.groups[1], &[]);
-            pass.draw(0..3, 0..1);
+        if reflected.is_none() {
+            view.post_fx.remove_transparent_rays(|g| &mut g.transparent);
+        }
+        if reflected.is_none() && bent.is_none() {
+            view.post_fx.targets.remove::<TransparentRays>();
+            return Drawn::default();
+        }
+        let size = |t: &Option<Traced>| {
+            let divisor = t.as_ref().map(|t| t.divisor);
+            divisor.map(|d| ray_size(view.post_fx.full_size, d))
+        };
+        let (shape, lanes) = Shape::of([size(&reflected), size(&bent)]);
+        let t = self.fit_transparent_rays(view, shape);
+        let mut drawn = Drawn::default();
+        if let (Some(traced), Some(lane)) = (&reflected, lanes[0]) {
+            let at = (&t, lane);
+            let pass = GpuPass::SsrTransparentRays;
+            let encoder = ctx.commands.encoder();
+            self.draw_transparent_surface(encoder, view, at, (&traced.batches, pass));
+            self.trace_lane(encoder, view, at, (traced, pass));
+            drawn.reflected = lane.texels();
+        }
+        if let (Some(traced), Some(lane)) = (&bent, lanes[1]) {
+            let reflected = reflected.as_ref().map_or(0, |t| t.divisor);
+            self.trace_bent(ctx, view, (&t, lane), (traced, reflected));
+            drawn.bent = lane.texels();
         }
         self.bind_ssr_rays(view, &t.layers);
-        t.texels()
+        drawn
+    }
+
+    fn trace_lane(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        view: &mut RenderView,
+        (t, lane): (&TransparentRays, Lane),
+        (traced, timed): (&Traced, GpuPass),
+    ) {
+        let passes = &self.post_passes.ssr.rays.transparent;
+        let (which, rays): (CachedOf, _) = match timed {
+            GpuPass::RefractionRays => (|g| &mut g.bent, &passes.bent.ray),
+            _ => (|g| &mut g.transparent, &passes.ray),
+        };
+        let light = hit_light(view);
+        let [surface, ray, bounded] = t.of(lane);
+        let own = [surface];
+        let cached = (view.post_fx).cached_group((&self.device, rays, &own), light, which);
+        let clear = wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT);
+        let [surface, traced_ray] = t.groups(lane);
+        {
+            let timed = self.gpu_timer.writes(timed);
+            let mut pass = begin(encoder, "Transparent Rays", &[(ray, clear)], timed);
+            lane.set_viewport(&mut pass);
+            let bound = [&traced.inputs, surface, &traced.shade];
+            rays.draw(&mut pass, bound, cached.as_ref(), &traced.tree);
+        }
+        let timed = self.gpu_timer.writes(timed);
+        let mut pass = begin(
+            encoder,
+            "Transparent Rays Bound",
+            &[(bounded, clear)],
+            timed,
+        );
+        lane.set_viewport(&mut pass);
+        pass.set_pipeline(passes.bound.get());
+        pass.set_bind_group(RAYS, traced_ray, &[]);
+        pass.draw(0..3, 0..1);
     }
 
     /// `None` unless the opaque rays traced this frame and a translucent can take one.
@@ -222,30 +218,31 @@ impl Renderer {
         view: &RenderView,
         translucents: &[DrawBatch],
         rays: Option<([f32; 4], bool)>,
-    ) -> Option<(u32, [wgpu::BindGroup; 2], Taken, Vec<DrawBatch>)> {
+    ) -> Option<Traced> {
         let ([threshold, _, divisor, _], movers) = rays?;
         view.post_fx.targets.get::<RayTargets>()?;
-        let inputs = view
-            .post_fx
-            .targets
-            .get::<SsrTargets>()?
-            .frame_group()?
-            .clone();
+        let targets = view.post_fx.targets.get::<SsrTargets>()?;
+        let inputs = targets.frame_group()?.clone();
         let tracing = tracing(translucents, &self.retained.records, threshold);
         let batches: Vec<DrawBatch> = tracing.into_iter().cloned().collect();
         if batches.is_empty() {
             return None;
         }
         let (tree, shade) = self.ray_groups(movers)?;
-        Some((divisor as u32, [inputs, shade], tree, batches))
+        Some(Traced {
+            divisor: divisor as u32,
+            inputs,
+            shade,
+            tree,
+            batches,
+        })
     }
 
-    fn fit_transparent_rays(&self, view: &mut RenderView, divisor: u32) -> TransparentRays {
-        let size = ray_size(view.post_fx.full_size, divisor);
+    fn fit_transparent_rays(&self, view: &mut RenderView, shape: Shape) -> TransparentRays {
         let layout = &self.post_passes.ssr.rays.transparent.surface;
-        let make = || TransparentRays::new(&self.device, layout, size);
+        let make = || TransparentRays::new(&self.device, layout, shape);
         let t = view.post_fx.targets.get_or(make);
-        if t.size != size {
+        if t.shape != shape {
             *t = make();
         }
         t.clone()
@@ -256,11 +253,12 @@ impl Renderer {
         &self,
         encoder: &mut wgpu::CommandEncoder,
         view: &RenderView,
-        t: &TransparentRays,
-        batches: &[DrawBatch],
+        (t, lane): (&TransparentRays, Lane),
+        (batches, timed): (&[DrawBatch], GpuPass),
     ) {
+        let [surface, ..] = t.of(lane);
         let colour = [Some(wgpu::RenderPassColorAttachment {
-            view: &t.surface,
+            view: surface,
             depth_slice: None,
             resolve_target: None,
             ops: wgpu::Operations {
@@ -269,7 +267,7 @@ impl Renderer {
             },
         })];
         let mut pass = encoder.counted_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("SSR Transparent Surface"),
+            label: Some("Transparent Rays Surface"),
             color_attachments: &colour,
             depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
                 view: &t.depth,
@@ -279,10 +277,11 @@ impl Renderer {
                 }),
                 stencil_ops: None,
             }),
-            timestamp_writes: self.gpu_timer.writes(GpuPass::SsrTransparentRays),
+            timestamp_writes: self.gpu_timer.writes(timed),
             occlusion_query_set: None,
             multiview_mask: None,
         });
+        lane.set_viewport(&mut pass);
         pass.set_bind_group(groups::GLOBAL, &self.global_bind_group, &[]);
         pass.set_bind_group(groups::SCENE, self.transparent_scene_group(view), &[]);
         let pipelines = SolidPass::SsrSurface(&self.transparent_pipelines);

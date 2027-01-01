@@ -7,6 +7,7 @@ use crate::lod::{Groups, LodSelection};
 use crate::motion::{self, HistoryKey, Velocity};
 use crate::passes::ssao::SsaoPlan;
 use crate::postfx::effects::ssil;
+use crate::postfx::effects::ssr::rays::transparent::refraction;
 use crate::postfx::effects::ssr::{ssr_enabled, surface, transparent};
 use crate::postfx::effects::surface_cache::SurfaceCache;
 use crate::postfx::effects::{self, taa, volumetric_fog, EffectCx, PassCx};
@@ -107,6 +108,7 @@ impl Renderer {
         let keeps = !own_pipeline && !self.capture.static_only;
         let taa = taa::begin(view, &self.device, taa_on, taa_knobs(pass.post.camera));
         let cache = (view.post_fx.targets.get::<SurfaceCache>()).and_then(SurfaceCache::beside);
+        let bent = graphics.quality.ray_traced_refraction;
         let shared = StackShared {
             aspect,
             view_projs,
@@ -117,6 +119,7 @@ impl Renderer {
             fog: FogUniform::from_settings(&scene.fog),
             ssao: SsaoPlan::for_volume(pass.post.volume, self.graphics(pass.editor_mode)),
             ssr_march: transparent::camera_march(pass.post, graphics, ssr),
+            refraction: (refraction::march(bent), refraction::ray_length(bent)),
             ssil: ssil::begin(&mut view.post_fx, (&pass, graphics, key), (keeps, cache)),
             surface_cache: cache.is_some(),
             volumetric: volumetric_fog::begin(&mut view.post_fx, (&pass, graphics, key), keeps),

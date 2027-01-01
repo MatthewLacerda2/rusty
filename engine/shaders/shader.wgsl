@@ -133,7 +133,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     return shaded(in);
 }
 
-fn shaded(in: VertexOutput) -> vec4<f32> { return transparent::with_sphere(solid(in)); }
+fn shaded(in: VertexOutput) -> vec4<f32> { return transparent::with_bent(solid(in)); }
 
 fn solid(in: VertexOutput) -> vec4<f32> {
     let color = transparent::finite_hdr(surface_color(in));
@@ -224,7 +224,7 @@ fn with_ssr(t: VelocityTargets) -> VelocitySsrTargets {
     return VelocitySsrTargets(t.color, t.velocity, ssr_texels.weight, ssr_texels.applied);
 }
 
-// *Mixed*'s translucent prepass: the surface a ray leaves from.
+// The translucents' prepass: the surface a ray leaves from, a reflected one or a bent one.
 @fragment
 fn fs_ssr_transparent(in: VertexOutput) -> @location(0) vec4<f32> {
     let v = surface_in(in);

@@ -64,7 +64,6 @@ pub(crate) use statics::{Poses, Seen, StaticRun, StaticRuns};
 pub(crate) use table::{ObjectTable, SlotTable, Slotted};
 
 use crate::passes::shadows::UnbakedCasters;
-use crate::Renderer;
 use rusty_scene::{Scene, SceneId};
 
 /// Scenes kept at once (the main one, a preview tab, a capture's); past it the least recently drawn
@@ -144,32 +143,6 @@ impl Retained {
     pub(crate) fn scenes_mut(&mut self) -> impl Iterator<Item = &mut RenderScene> {
         self.scenes.iter_mut().map(|(_, r)| r)
     }
-
-    /// Each kept scene's library materials whose normal map is `map`.
-    fn wearing_normal(&self, map: &str) -> Vec<(SceneId, String, rusty_components::MaterialAsset)> {
-        let scenes = self.scenes.iter();
-        let libraries = scenes.filter_map(|(id, rs)| Some((*id, rs.inputs.as_ref()?.library())));
-        let worn = libraries.flat_map(|(id, library)| {
-            let wears = |m: &rusty_components::MaterialAsset| {
-                m.normal_map.as_ref().is_some_and(|n| n.as_str() == map)
-            };
-            let named = library.iter().filter(move |(_, m)| wears(m));
-            named.map(move |(name, m)| (id, name.clone(), m.clone()))
-        });
-        worn.collect()
-    }
-}
-
-impl Renderer {
-    /// A normal map's re-made upload moves its variance table: its records follow.
-    pub(crate) fn rewrite_records_wearing(&mut self, map: &str) {
-        for (id, name, asset) in self.retained.wearing_normal(map) {
-            for (variant, slot) in self.retained.records.variants_of(id, &name) {
-                let record = self.variant_record(variant, Some(&asset));
-                self.retained.records.write(slot, record);
-            }
-        }
-    }
 }
 
 #[derive(Default)]
@@ -190,6 +163,8 @@ pub(crate) struct RenderScene {
     pub(crate) ray_meshes: RayMeshes,
     /// The objects that are not static: the moving ray top's candidates.
     dynamic: BTreeSet<u32>,
+    /// Those a material's `ray_traced_refraction` traces from.
+    bending: BTreeSet<u32>,
 }
 
 impl RenderScene {
@@ -205,6 +180,10 @@ impl RenderScene {
     /// The objects that are not static, by id.
     pub(crate) fn dynamic_objects(&self) -> impl Iterator<Item = (u32, &RenderObject)> {
         self.dynamic.iter().map(|&id| (id, &self.objects[&id]))
+    }
+
+    pub(crate) fn bending(&self) -> impl Iterator<Item = &RenderObject> {
+        self.bending.iter().map(|id| &self.objects[id])
     }
 
     fn take_departed(&mut self, scene: &Scene, ids: &[u32]) -> Vec<(u32, RenderObject)> {
@@ -226,6 +205,10 @@ impl RenderScene {
         match dynamic(&object) {
             true => self.dynamic.insert(id),
             false => self.dynamic.remove(&id),
+        };
+        match object.as_ref().is_some_and(RenderObject::bends_rays) {
+            true => self.bending.insert(id),
+            false => self.bending.remove(&id),
         };
         self.casters.count(old.as_ref(), object.as_ref());
         self.ray_meshes.count(old.as_ref(), object.as_ref());
@@ -269,6 +252,7 @@ impl RenderScene {
         }
         self.objects.clear();
         self.dynamic.clear();
+        self.bending.clear();
         self.order.clear();
         self.by_material.clear();
         self.casting = None;

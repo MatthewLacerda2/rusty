@@ -7,9 +7,11 @@ use super::FrameCtx;
 use crate::draw::stack::StackPass;
 use crate::lod::LodSelection;
 use crate::passes::particles::gpu::depth::collides;
+use crate::postfx::effects::ssr::rays::transparent::refraction::{self, Glass};
 use crate::postfx::effects::{ssr, surface_cache, taa};
 use crate::postfx::params::borrow_post_source;
 use crate::{build_camera_stack, RenderSwitch, RenderView, Renderer};
+use rusty_core::settings::GraphicsSettings;
 use rusty_scene::view_mode::ViewMode;
 
 pub(super) fn assets(r: &mut Renderer, view: &mut RenderView, ctx: &mut FrameCtx) {
@@ -114,6 +116,20 @@ pub(super) fn camera_stack(r: &mut Renderer, _: &mut RenderView, ctx: &mut Frame
     ctx.shadow_source = ctx.screen.base_id;
 }
 
+fn traced_glass(
+    r: &Renderer,
+    view: &RenderView,
+    ctx: &FrameCtx,
+    graphics: GraphicsSettings,
+) -> Glass {
+    let full = !ctx.capture && ctx.scene.view_mode(ctx.screen.base_id).shaded();
+    let runs = refraction::divisor(graphics.quality.ray_traced_refraction, full).is_some();
+    if !runs || view.has_forward_override() {
+        return Glass::default();
+    }
+    r.traced_glass(ctx.scene, &ctx.screen.cameras[0], view.aspect())
+}
+
 pub(super) fn ray_tree(r: &mut Renderer, view: &mut RenderView, ctx: &mut FrameCtx) {
     let (scene, base) = (ctx.scene, ctx.screen.base_id);
     let guards = borrow_post_source(scene, base);
@@ -121,9 +137,11 @@ pub(super) fn ray_tree(r: &mut Renderer, view: &mut RenderView, ctx: &mut FrameC
     let caches = surface_cache::wanted(post, graphics, scene.view_mode(base))
         .filter(|_| !view.has_forward_override());
     let mask = ctx.screen.cameras[0].culling_mask;
-    let movers = (caches.is_some() || ssr::rays::hits_movers(post, graphics)).then_some(mask);
-    let wanted = caches.is_some() || ssr::rays::traces(post, graphics, true);
-    r.begin_ray_shade(scene, wanted, movers);
+    let glass = traced_glass(r, view, ctx, graphics);
+    let all = caches.is_some() || glass.in_view;
+    let movers = (all || ssr::rays::hits_movers(post, graphics)).then_some(mask);
+    let wanted = all || ssr::rays::traces(post, graphics, true);
+    r.begin_ray_shade(scene, (wanted, glass.held), movers);
     ctx.particle_rays = r.take_particle_rays(scene);
     let eye = ctx.screen.cameras[0].position;
     r.begin_surface_cache(view, caches, (scene, base), (eye, mask));

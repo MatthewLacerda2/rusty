@@ -166,7 +166,7 @@ pub(crate) const CAMERA_PASSES: &[CameraStage] = &[
                 SsrRays,
                 OpaqueCopy,
             ],
-            &[TransparentRays],
+            &[TransparentRays, CameraUniform],
             &[],
         ],
     ),

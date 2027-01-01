@@ -48,6 +48,7 @@ pub struct RenderCounters {
     pub ssao_samples: u64,
     pub ssil_samples: u64,
     pub ssr_ray_texels: u64,
+    pub refraction_ray_texels: u64,
     pub surface_cache_patches: u32,
     pub surface_cache_rays: u64,
     pub surface_cache_bytes: u64,

@@ -3,7 +3,7 @@
 
 #define_import_path lighting::ssr_march
 
-// The edge fade, as a screen fraction (HDRP's *Screen Edge Fade Distance*).
+// A screen fraction (HDRP's *Screen Edge Fade Distance*).
 const SCREEN_FADE: f32 = 0.1;
 const REFINE: i32 = 4;
 // Sky depths start here, under both targets' `SKY_DISTANCE` (65504).
@@ -59,17 +59,16 @@ fn footprint(f: Frame, p: vec3<f32>, r: vec3<f32>, t: f32, cone: f32, uv: vec2<f
     return 2.0 * length((rim_uv - uv) * dim);
 }
 
-// A step's longest move, as a fraction of the screen's shorter side: a fixed world step near
-// the camera skips thin objects and grazing floors.
+// A step's longest move, of the screen's shorter side: a fixed world step near the camera
+// skips thin objects.
 const SCREEN_STEP: f32 = 1.0 / 64.0;
 
 fn step_cap(steps: i32, dim: vec2<f32>) -> f32 {
     return max(SCREEN_STEP, 1.0 / f32(max(steps, 1))) * min(dim.x, dim.y);
 }
 
-// The depth target holds only front faces, so `THICKNESS` is how deep (m) an object
-// is taken to be. `DEPTH_SLACK` is a texel's own depth on a surface seen near grazing: 2%
-// holds a floor down to a few degrees at 1080p.
+// `THICKNESS` is how deep (m) an object is taken to be. `DEPTH_SLACK` is a texel's own depth on
+// a surface seen near grazing: 2% holds a floor to a few degrees at 1080p.
 const THICKNESS: f32 = 0.15;
 const DEPTH_SLACK: f32 = 0.02;
 
@@ -126,16 +125,36 @@ struct Hit {
 };
 
 fn trace_hit(f: Frame, t_depth: texture_2d<f32>, t_color: texture_2d<f32>, s_color: sampler, origin: vec3<f32>, r: vec3<f32>, steps: i32, step: f32, cone: f32, blur_scale: f32) -> Hit {
-    return trace_growing(f, t_depth, t_color, s_color, origin, r, steps, step, cone, blur_scale, 1.0);
+    return trace_growing(f, t_depth, t_color, s_color, origin, r, steps, step, cone, blur_scale, 1.0, false);
 }
 
-fn trace_growing(f: Frame, t_depth: texture_2d<f32>, t_color: texture_2d<f32>, s_color: sampler, origin: vec3<f32>, r: vec3<f32>, steps: i32, first: f32, cone: f32, blur_scale: f32, growth: f32) -> Hit {
+fn last_over(f: Frame, t_depth: texture_2d<f32>, a: vec3<f32>, b: vec3<f32>, between: f32) -> vec3<f32> {
+    var over = a;
+    var past = b;
+    for (var j = 0; j < 2 * REFINE; j = j + 1) {
+        let mid = (over + past) * 0.5;
+        if (depth_of(f, mid) - probe(f, t_depth, mid).behind < between) {
+            over = mid;
+        } else {
+            past = mid;
+        }
+    }
+    return over;
+}
+
+// `careful`: ends where something may hide the hit, and looks again at an edge it stepped past.
+fn trace_growing(f: Frame, t_depth: texture_2d<f32>, t_color: texture_2d<f32>, s_color: sampler, origin: vec3<f32>, r: vec3<f32>, steps: i32, first: f32, cone: f32, blur_scale: f32, growth: f32, careful: bool) -> Hit {
     let depth_dim = vec2<f32>(textureDimensions(t_depth));
     let cap = step_cap(steps, depth_dim);
     var prev = origin;
     var prev_uv = project(f, origin).xy;
     var was = FRONT;
     var step = first;
+    var gap = 0.0;
+    var closing = 0.0;
+    if (careful) {
+        gap = -probe(f, t_depth, origin).behind;
+    }
     for (var i = 0; i < steps; i = i + 1) {
         var len = step;
         let ahead = project(f, prev + r * step);
@@ -143,16 +162,27 @@ fn trace_growing(f: Frame, t_depth: texture_2d<f32>, t_color: texture_2d<f32>, s
         if (ahead.z > 0.0 && moved > cap) {
             len = step * cap / moved;
         }
-        let p = prev + r * len;
-        let here = probe(f, t_depth, p);
+        var p = prev + r * len;
+        var here = probe(f, t_depth, p);
         if (!here.on_screen) {
             break;
         }
-        let now = state(f, here, p);
+        var now = state(f, here, p);
+        let wider = -here.behind;
+        if (careful && was == FRONT && now == FRONT && wider > gap && closing * len > 0.5 * gap) {
+            let between = 0.5 * (depth_of(f, prev) + gap + depth_of(f, p) + wider);
+            let edge = last_over(f, t_depth, prev, p, between);
+            let at_edge = probe(f, t_depth, edge);
+            if (state(f, at_edge, edge) != FRONT) {
+                p = edge;
+                here = at_edge;
+                now = state(f, here, p);
+            }
+        }
         if (now != was) {
             var back = refine(f, t_depth, prev, p, was);
             var hit = probe(f, t_depth, back);
-            // The halving may settle on another edge: a step landing on the scene still hits there.
+            // The halving may settle on another edge: a step on the scene still hits.
             if (state(f, hit, back) != ON && now == ON) {
                 back = p;
                 hit = here;
@@ -174,7 +204,12 @@ fn trace_growing(f: Frame, t_depth: texture_2d<f32>, t_color: texture_2d<f32>, s
                 let colour = textureSampleLevel(t_color, s_color, centre, lod).rgb;
                 return Hit(vec4<f32>(colour, clamp(edge / (SCREEN_FADE + blur), 0.0, 1.0) * far * wide), t);
             }
+            if (careful && now == BEYOND) {
+                break;
+            }
         }
+        closing = (gap - wider) / len;
+        gap = wider;
         prev = p;
         prev_uv = here.uv;
         was = now;

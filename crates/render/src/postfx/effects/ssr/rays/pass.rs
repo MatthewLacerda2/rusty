@@ -61,10 +61,19 @@ impl RayPasses {
         }
     }
 
-    pub(crate) fn lazy_pipelines(&self) -> [&LazyPipeline; 6] {
+    pub(crate) fn lazy_pipelines(&self) -> [&LazyPipeline; 8] {
         let [ray, cached] = self.ray.lazy_pipelines();
-        let [rays, cached_rays, bound] = self.transparent.lazy_pipelines();
-        [ray, cached, &self.merge, rays, cached_rays, bound]
+        let [rays, cached_rays, bent, cached_bent, bound] = self.transparent.lazy_pipelines();
+        [
+            ray,
+            cached,
+            &self.merge,
+            rays,
+            cached_rays,
+            bent,
+            cached_bent,
+            bound,
+        ]
     }
 }
 

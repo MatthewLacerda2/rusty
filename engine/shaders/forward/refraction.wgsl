@@ -4,54 +4,63 @@
 #import fog::volumetric::{through_volume, volumetric_sky}
 #import forward::bindings::{camera, material, s_linear_clamp, s_opaque, t_fog_volume, t_opaque}
 #import forward::reflection::environment_reflection
+#import forward::ssr_rays::{refracted_ray, Traced}
+#import lighting::bend
 #import lighting::ssr_march
 
-const SPHERE: u32 = 3u;
 // The ray mostly leaves the viewer, so its steps grow: 5 cm behind the glass, a seventh of the
 // way gone further on. Hits are whole to 70 m, and fade out by 270 m.
-const SPHERE_STEPS: i32 = 48;
-const SPHERE_STEP: f32 = 0.05;
-const SPHERE_GROWTH: f32 = 1.15;
+const STEPS: i32 = 48;
+const STEP: f32 = 0.05;
+const GROWTH: f32 = 1.15;
 
-// A `Sphere` surface's share of what is behind it. Marched once, after the shading, and only in
+// A marching surface's share of what is behind it. Marched once, after the shading, and only in
 // the entries a translucent draws with: the rest leave the march out of their code.
 struct Bent {
     world: vec3<f32>,
     normal: vec3<f32>,
+    pixel: vec2<f32>,
     probes: u32,
     share: f32,
 };
 var<private> bent: Bent;
 
+fn marches(model: u32) -> bool {
+    return model >= bend::SPHERE;
+}
+
 fn seen() -> vec3<f32> {
     if (bent.share <= 0.0) {
         return vec3<f32>(0.0);
     }
-    return bent.share * through_sphere(bent.world, bent.normal, bent.probes);
+    return bent.share * through_glass(bent.world, bent.normal, bent.pixel, bent.probes);
 }
 
-// HDRP's `RefractionModelSphere`: the glass is a sphere `thickness` across that touches the
-// surface here, and bends the ray going in and again coming out. `probes` packs the instance's
-// reflection probes, which a ray the screen has no answer for reads.
-fn through_sphere(world: vec3<f32>, N: vec3<f32>, probes: u32) -> vec3<f32> {
+// The screen first, then the traced ray where the march is not sure, then what is beyond.
+// `probes` packs the instance's reflection probes.
+fn through_glass(world: vec3<f32>, N: vec3<f32>, pixel: vec2<f32>, probes: u32) -> vec3<f32> {
     let m = material();
     let V = normalize(camera.camera_pos - world);
-    let Nf = faceForward(N, -V, N);
-    let inward = refract(-V, Nf, 1.0 / m.ior);
-    let cosine = -dot(Nf, inward);
-    let inside = cosine * m.thickness;
-    let out_normal = -Nf - 2.0 * cosine * inward;
-    // `refract` out of the sphere, where the ray leaves at the angle it came in by: no
-    // rounding at the rim can turn it into a total reflection.
-    let R = normalize(m.ior * inward + (m.ior * cosine - dot(Nf, V)) * out_normal);
-    let origin = world + inward * inside;
-    let f = ssr_march::Frame(camera.view_proj, camera.camera_pos, vec3<f32>(0.0), vec4<f32>(0.0, 0.0, 0.0, 1.0));
-    let hit = ssr_march::trace_growing(f, t_opaque, t_opaque, s_opaque, origin, R, SPHERE_STEPS, SPHERE_STEP, 0.0, 1.0, SPHERE_GROWTH).colour;
-    var colour = hit.rgb;
-    if (hit.w < 1.0) {
-        colour = mix(beyond(world, origin, R, probes), hit.rgb, hit.w);
+    let out = bend::through(m.refraction_model, m.ior, m.thickness, world, V, N);
+    var steps = STEPS;
+    var growth = GROWTH;
+    var ray = Traced(vec4<f32>(0.0), false);
+    if (m.refraction_model >= bend::TRACED) {
+        steps = i32(camera.view.z);
+        growth = bitcast<f32>(camera.view.w);
+        ray = refracted_ray(world, N, pixel);
     }
-    return colour * exp(-m.absorption.rgb * inside);
+    let f = ssr_march::Frame(camera.view_proj, camera.camera_pos, vec3<f32>(0.0), vec4<f32>(0.0, 0.0, 0.0, 1.0));
+    let hit = ssr_march::trace_growing(f, t_opaque, t_opaque, s_opaque, out.at, out.dir, steps, STEP, 0.0, 1.0, growth, ray.known);
+    var colour = hit.colour.rgb * hit.colour.a * bend::absorbed(m.refraction_model, m.absorption.rgb, out.inside, hit.dist);
+    var rest = 1.0 - hit.colour.a;
+    // Absorbed where it was traced.
+    colour += ray.light.rgb * ray.light.a * rest;
+    rest *= 1.0 - ray.light.a;
+    if (rest > 0.0) {
+        colour += rest * beyond(world, out.at, out.dir, probes) * bend::absorbed(m.refraction_model, m.absorption.rgb, out.inside, 0.0);
+    }
+    return colour;
 }
 
 // What a ray that meets nothing shows: where it points on screen, what is drawn there behind
