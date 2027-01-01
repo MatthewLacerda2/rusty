@@ -9,7 +9,7 @@ one orchestrator to read.
 A one-off routine not fired yet shows `enabled` true, no `ended_reason` and no
 `last_run`. Once fired, its `last_run.status` reads `SUCCEEDED` with a
 `finished_at` whenever the session ends a turn, and a coder waiting on a
-background command (a dispatched mutation run) ends its turn and wakes later:
+background command (a dispatched run) ends its turn and wakes later:
 on 2026-11-07, within the hour #1856's gate merged, #1844's and #1714's coders
 read `ended` while working, so with five coders running the gate saw two. The
 session listing doesn't help: a finished coder and a waiting one both show

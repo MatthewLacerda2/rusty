@@ -33,6 +33,8 @@ import ghrest
 
 #: What is run whole, and the inputs `main`'s run passes beside the ref.
 WORKFLOWS: dict[str, dict[str, str]] = {"ci.yml": {"random_seed": "true"}, "lint.yml": {}}
+#: A signal this runs nothing of: it compiles for a minute or more on this machine, so it is only named.
+DEAD_PUB = "full-run: signal, by hand: `make dead-pub` lists the pub items nothing uses"
 #: Past every job's limit in `ci.yml` (changes 5, a shard 30, the gate 5), with
 #: room for runs queued behind the merge queue's.
 WAIT_MINUTES = 150
@@ -121,6 +123,8 @@ def main(argv: list[str]) -> int:
     runs = wait(followed, lambda i: api(f"repos/{repo}/actions/runs/{i}"), time.monotonic, time.sleep)
     lines, green = report(ids, runs, lambda i: ghrest.pages(api, f"repos/{repo}/actions/runs/{i}/jobs?filter=latest", "jobs"))
     print("\n".join(lines))
+    if ref == "main":
+        print(DEAD_PUB)
     print(f"full-run: {'every run is green' if green else 'NOT green'} on {ref}")
     return 0 if green else 1
 

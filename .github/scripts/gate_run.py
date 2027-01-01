@@ -181,8 +181,7 @@ def plan_since(paths: list[str], sha: str, merged: str | None) -> Plan:
         return Plan(fallback=packages)
     if merged:
         return gate_plan.plan(paths, gate_plan.members_of(packages), (ROOT / CI).read_text(),
-                              types=gate_plan.gate_lua.changes(paths, merged),
-                              moved=gate_plan.gate_scripts.changes(paths, merged))
+                              types=gate_plan.gate_lua.changes(paths, merged))
     return gate_plan.of(paths, packages, gate_plan.makefile_text_change(paths, sha),
                         printed_only=gate_config.printed_change(paths, sha), against=sha)
 

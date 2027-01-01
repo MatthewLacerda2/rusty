@@ -59,6 +59,43 @@ def jobs(text: str) -> dict[str, str]:
     return {name: job.body for name, job in parse(text).items()}
 
 
+def uncomment(line: str) -> str:
+    """The line without its YAML comment: a `#` after whitespace, outside quotes.
+
+    A quote opens a string only where a scalar starts (after whitespace or `[{,:`),
+    so an apostrophe inside a plain word (`don't`) opens nothing.
+    """
+    quote = ""
+    for i, ch in enumerate(line):
+        if quote:
+            if ch == quote:
+                quote = ""
+        elif ch in "'\"" and (i == 0 or line[i - 1].isspace() or line[i - 1] in "[{,:"):
+            quote = ch
+        elif ch == "#" and (i == 0 or line[i - 1].isspace()):
+            return line[:i]
+    return line
+
+
+def code(text: str) -> list[str]:
+    return [uncomment(line).rstrip() for line in text.splitlines()]
+
+
+def triggers(lines: list[str]) -> str:
+    """The workflow's `on:` value: its inline value and its indented block."""
+    for i, line in enumerate(lines):
+        found = re.match(r"""^["']?on["']?\s*:\s*(.*)$""", line)
+        if not found:
+            continue
+        block = [found[1]]
+        for body in lines[i + 1:]:
+            if body.strip() and not body.startswith(" "):
+                break
+            block.append(body)
+        return "\n".join(block)
+    return ""
+
+
 def read(workflow: str) -> str:
     return (WORKFLOW_DIR / workflow).read_text()
 

@@ -26,7 +26,7 @@ does, so this follows the same log ([`events.Tail`]) and:
   merges followed) ([`ready_line`]), or owing a `Needs:` no `Done:` answered,
   whatever its `queue` label or verdict, said once per head and set of owed lines (#2796, #3026), but for the `hold`
   label or a `round` or `hold` verdict on its head, which someone acts on already; a hand-back, a held Dependabot bump, a state file
-  not written, a lost mutation request, a supervisor or watch that stopped
+  not written, a supervisor or watch that stopped
   (the lines [`events.KEEP`] passes, less the board's own); a new `bug` issue
   ([`new_bugs`]); a red gating run on `main` ([`red_main`]); and a coder's
   comment on its issue ([`standing.Poll`]). A draft opening, a merge, a

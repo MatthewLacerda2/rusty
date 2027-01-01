@@ -56,7 +56,7 @@ def repo_path(path: object, root: str = f"{ROOT}/") -> str | None:
         return None
     full = os.path.abspath(os.fspath(path))
     inside = full.removeprefix(root)
-    hidden = inside.startswith((".git/", "target/", ".claude/worktrees/")) or "__pycache__" in inside
+    hidden = inside == ".git" or inside.startswith((".git/", "target/", ".claude/worktrees/")) or "__pycache__" in inside
     return None if not isinstance(full, str) or inside == full or hidden else inside
 
 

@@ -80,5 +80,5 @@ def gates_running() -> list[dict]:
 
 
 def signalling(conclusion: str | None) -> list[dict]:
-    """A `ci` run whose gates concluded green beside `mutants-pr` in `conclusion`."""
-    return [*built("ci"), job("mutants-pr", conclusion), job("coverage-pr", "success")]
+    """A `ci` run whose gates concluded green beside `signal` in `conclusion`."""
+    return [*built("ci"), job("signal", conclusion), job("other-signal", "success")]
