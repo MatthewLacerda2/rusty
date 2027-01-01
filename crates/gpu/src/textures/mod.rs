@@ -176,21 +176,8 @@ pub fn blank(
     })
 }
 
-thread_local! {
-    static READ_BACK: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-}
-
-/// A test hook: what this thread uploads from now on can be read back.
-#[doc(hidden)]
-pub fn read_back_uploads() {
-    READ_BACK.set(true);
-}
-
 fn usage(levels: u32) -> wgpu::TextureUsages {
     let mut usage = wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST;
-    if READ_BACK.get() {
-        usage |= wgpu::TextureUsages::COPY_SRC;
-    }
     if levels > 1 {
         // Streaming copies a shorter chain out of it.
         usage |= wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC;

@@ -99,8 +99,6 @@ impl Renderer {
         gpu_permit: Option<budget::Permit>,
         pipelines: Option<PathBuf>,
     ) -> Self {
-        #[cfg(test)]
-        crate::gpu::textures::read_back_uploads();
         let pipeline_keeper = PipelineKeeper::open(&device, pipelines);
         crate::gpu::device_errors::watch(&device);
         // Freed streaming decodes must not stay resident.
