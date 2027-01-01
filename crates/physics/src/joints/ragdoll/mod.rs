@@ -1,6 +1,7 @@
 use glam::Vec3;
 
 use crate::world::PhysicsWorld;
+use crate::writes::Frozen;
 use rusty_scene::Scene;
 
 impl PhysicsWorld {
@@ -40,9 +41,14 @@ impl PhysicsWorld {
         Some((body.linvel(), body.angvel()))
     }
 
-    /// `impulse` in N·s. rapier keeps a kinematic body's mass too, so this holds on the
-    /// tick a ragdoll is switched on.
-    pub fn impulse_response(&self, id: u32, impulse: Vec3, point: Vec3) -> Option<(Vec3, Vec3)> {
+    /// `impulse` in N·s. On the tick a ragdoll is switched on, rapier holds its mass but
+    /// not its lock: hence `frozen`.
+    pub(crate) fn impulse_response(
+        &self,
+        id: u32,
+        (impulse, point): (Vec3, Vec3),
+        frozen: Frozen,
+    ) -> Option<(Vec3, Vec3)> {
         let body = self.bodies.get(*self.id_to_body.get(&id)?)?;
         let props = &body.mass_properties().local_mprops;
         if props.inv_mass <= 0.0 {
@@ -50,9 +56,9 @@ impl PhysicsWorld {
         }
         let com = body.position() * props.local_com;
         let j = impulse;
-        let torque = (point - com).cross(j);
+        let torque = frozen.angular((point - com).cross(j));
         let dw = props.world_inv_inertia(body.rotation()) * torque;
-        Some((impulse * props.inv_mass, dw))
+        Some((frozen.linear(impulse * props.inv_mass), frozen.angular(dw)))
     }
 }
 

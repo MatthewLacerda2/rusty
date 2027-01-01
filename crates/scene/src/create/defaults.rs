@@ -74,6 +74,8 @@ pub fn default_rigidbody() -> RigidBodyComponent {
         collision_detection: CollisionDetection::Discrete,
         drag: 0.0,
         angular_drag: rusty_components::DEFAULT_ANGULAR_DRAG,
+        freeze_position: glam::BVec3::FALSE,
+        freeze_rotation: glam::BVec3::FALSE,
     }
 }
 

@@ -1,4 +1,4 @@
-use glam::Vec3;
+use glam::{BVec3, Vec3};
 
 use rusty_components::{CollisionDetection, RigidBodyComponent};
 use rusty_scene::rules::sanitize::{clamped, finite3, non_negative};
@@ -42,6 +42,17 @@ pub fn set_angular_drag(rb: &mut RigidBodyComponent, angular_drag: f32) {
     rb.angular_drag = non_negative(angular_drag);
 }
 
+/// Set the world axes the body cannot move along (Unity: `Rigidbody.constraints`,
+/// *Freeze Position*).
+pub fn set_freeze_position(rb: &mut RigidBodyComponent, axes: BVec3) {
+    rb.freeze_position = axes;
+}
+
+/// Set the world axes the body cannot turn about (*Freeze Rotation*).
+pub fn set_freeze_rotation(rb: &mut RigidBodyComponent, axes: BVec3) {
+    rb.freeze_rotation = axes;
+}
+
 pub fn set_collision_detection(rb: &mut RigidBodyComponent, mode: CollisionDetection) {
     rb.collision_detection = mode;
 }
@@ -73,6 +84,8 @@ mod tests {
         set_collision_detection(&mut e, CollisionDetection::Continuous);
         set_drag(&mut e, 2.5);
         set_angular_drag(&mut e, -1.0);
+        set_freeze_position(&mut e, BVec3::new(true, false, false));
+        set_freeze_rotation(&mut e, BVec3::new(false, true, true));
         let rb = &*e;
         assert!(!rb.active);
         assert!(rb.is_kinematic);
@@ -86,6 +99,8 @@ mod tests {
             (2.5, 0.0),
             "a negative drag is 0"
         );
+        assert_eq!(rb.freeze_position, BVec3::new(true, false, false));
+        assert_eq!(rb.freeze_rotation, BVec3::new(false, true, true));
     }
 
     #[test]

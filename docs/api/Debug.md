@@ -588,7 +588,9 @@ Each `<entity>` (also what `Debug.SnapshotEntity(id)` returns):
                                             // whose values `material` then shows
   "rigidbody": { "active": true, "is_kinematic": false, "mass": .., "velocity": [x,y,z],
                  "angular_velocity": [x,y,z], "use_gravity": true,
-                 "collision_detection": "Discrete", "drag": 0.0, "angular_drag": 0.05 },
+                 "collision_detection": "Discrete", "drag": 0.0, "angular_drag": 0.05,
+                 "freeze_position": [false,false,false],     // x, y, z (#3215)
+                 "freeze_rotation": [false,false,false] },
   "camera":    { "active": true, "fov": .., "near": .., "far": .., "culling_mask": ..,
                  "render_order": 0, "projection": "Perspective", "fov_axis": "Vertical",
                  "target_texture": null },                      // or "rt:<name>" (#430)
