@@ -3,6 +3,7 @@
 
 #import forward::bindings::{camera, material, s_linear_clamp, s_opaque, t_fog_volume, t_opaque}
 #import forward::ssr_rays::traced_ray
+#import forward::refraction
 #import common::{PI, fog_factor}
 #import fog::volumetric::volumetric_fog
 #import lighting::ssr_march
@@ -50,7 +51,7 @@ fn opacity_of(alpha: f32, env_brdf: vec3<f32>) -> f32 {
     return alpha + (1.0 - alpha) * saturate(reflected);
 }
 
-// For straight blends.
+// Straight blends.
 fn straight(lit: vec3<f32>, alpha: f32, env_brdf: vec3<f32>) -> vec4<f32> {
     let m = material();
     let opacity = opacity_of(alpha, env_brdf);
@@ -62,8 +63,16 @@ fn straight(lit: vec3<f32>, alpha: f32, env_brdf: vec3<f32>) -> vec4<f32> {
     return vec4<f32>(lit / share, share);
 }
 
+fn over_scene(color: vec3<f32>, opacity: f32, world: vec3<f32>, N: vec3<f32>, pixel: vec2<f32>, probes: u32) -> vec4<f32> {
+    if (material().refraction_model == refraction::SPHERE) {
+        refraction::bent = refraction::Bent(world, N, probes, 1.0 - opacity);
+        return vec4<f32>(color, 1.0);
+    }
+    return vec4<f32>(color + (1.0 - opacity) * behind(world, N, pixel), 1.0);
+}
+
 // A surface over the opaque copy writes alpha 1.
-fn composite(lit: vec3<f32>, alpha: f32, env_brdf: vec3<f32>, world: vec3<f32>, N: vec3<f32>, pixel: vec2<f32>) -> vec4<f32> {
+fn composite(lit: vec3<f32>, alpha: f32, env_brdf: vec3<f32>, world: vec3<f32>, N: vec3<f32>, pixel: vec2<f32>, probes: u32) -> vec4<f32> {
     let m = material();
     let fog = fog_factor(camera.fog, world, camera.camera_pos);
     let air = volumetric(world);
@@ -80,11 +89,11 @@ fn composite(lit: vec3<f32>, alpha: f32, env_brdf: vec3<f32>, world: vec3<f32>, 
     if (m.uses_opaque == 0u) {
         return vec4<f32>(color, opacity);
     }
-    return vec4<f32>(color + (1.0 - opacity) * behind(world, N, pixel), 1.0);
+    return over_scene(color, opacity, world, N, pixel, probes);
 }
 
 // `composite`, minus fog and air; `lit`'s diffuse took alpha.
-fn debug_composite(value: vec3<f32>, alpha: f32, lit: bool, env_brdf: vec3<f32>, world: vec3<f32>, N: vec3<f32>, pixel: vec2<f32>) -> vec4<f32> {
+fn debug_composite(value: vec3<f32>, alpha: f32, lit: bool, env_brdf: vec3<f32>, world: vec3<f32>, N: vec3<f32>, pixel: vec2<f32>, probes: u32) -> vec4<f32> {
     let m = material();
     var color = value;
     var opacity = alpha;
@@ -96,16 +105,20 @@ fn debug_composite(value: vec3<f32>, alpha: f32, lit: bool, env_brdf: vec3<f32>,
     if (m.uses_opaque == 0u) {
         return vec4<f32>(color, opacity);
     }
-    return vec4<f32>(color + (1.0 - opacity) * behind(world, N, pixel), 1.0);
+    return over_scene(color, opacity, world, N, pixel, probes);
 }
 
 // Under `Rgba16Float`'s largest finite 65504, with room for rounding to f16.
 const MAX_HDR: f32 = 60000.0;
 
-// Inverse-square light has no ceiling: an `Inf` would turn bloom's bright pass NaN and
-// spread a black block.
+// Inverse-square light has no ceiling: an `Inf` turns bloom's bright pass NaN and
+// spreads a black block.
 fn finite_hdr(c: vec4<f32>) -> vec4<f32> {
     return vec4<f32>(clamp(c.rgb, vec3<f32>(-MAX_HDR), vec3<f32>(MAX_HDR)), c.a);
+}
+
+fn with_sphere(color: vec4<f32>) -> vec4<f32> {
+    return finite_hdr(color + vec4<f32>(refraction::seen(), 0.0));
 }
 
 // HDRP's *Receive SSR Transparent*: marches the opaque copy (after SSR, with each
@@ -166,7 +179,7 @@ fn behind(world: vec3<f32>, N: vec3<f32>, pixel: vec2<f32>) -> vec3<f32> {
     return scene.rgb * exp(-m.absorption.rgb * depth);
 }
 
-// A surface over the opaque copy is Alpha or Premultiply (`MaterialAsset::reads_opaque`), so
+// Over the opaque copy it is Alpha or Premultiply (`MaterialAsset::reads_opaque`), so
 // it is `over` too.
 fn reactive_texel(color: vec4<f32>, still: bool) -> vec4<f32> {
     let m = material();
@@ -186,7 +199,7 @@ struct ReactiveTargets {
     @location(1) reactive: vec4<f32>,
 };
 
-// Only the history can blend a fading level's pattern.
+// Only history can blend a fading level's pattern.
 fn reactive_targets(color: vec4<f32>, still: bool, lod_fade: u32) -> ReactiveTargets {
     if (lod_fade != 0u) {
         return ReactiveTargets(color, vec4<f32>(0.0));

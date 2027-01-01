@@ -42,6 +42,7 @@ rusty_core::named_enum! {
         None = "None",
         Planar = "Planar",
         Thin = "Thin",
+        Sphere = "Sphere",
     }
 }
 
