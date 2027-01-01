@@ -145,73 +145,72 @@ impl Noises {
 
     /// A tick's part, for `tell`.
     pub fn serve(&mut self, scene: &Scene, air: Air) -> Vec<Heard> {
-        let mut heard = Vec::new();
-        let (mut rays, mut work) = (Rays::new(air), WORK);
-        let mut ears = BTreeMap::new();
+        let mut tick = Tick {
+            rays: Rays::new(air),
+            work: WORK,
+            ears: BTreeMap::new(),
+            heard: Vec::new(),
+        };
         while let Some(oldest) = self.waiting.front_mut() {
-            let search = &mut self.search;
-            if !oldest.answer(scene, search, &mut rays, &mut work, &mut ears, &mut heard) {
+            if !oldest.answer(scene, &mut self.search, &mut tick) {
                 break;
             }
             self.waiting.pop_front();
         }
-        heard
+        tick.heard
     }
 }
 
+struct Tick<'a> {
+    rays: Rays<'a>,
+    work: usize,
+    ears: BTreeMap<u32, Place>,
+    heard: Vec<Heard>,
+}
+
 impl Waiting {
-    fn answer(
-        &mut self,
-        scene: &Scene,
-        search: &mut Search,
-        rays: &mut Rays,
-        work: &mut usize,
-        ears: &mut BTreeMap<u32, Place>,
-        heard: &mut Vec<Heard>,
-    ) -> bool {
+    /// Whether all were asked.
+    fn answer(&mut self, scene: &Scene, search: &mut Search, tick: &mut Tick) -> bool {
         let noise = &self.noise;
+        let offset = tick.rays.air.offset;
         let target = alive(scene, noise.instigator);
-        let mut from = Place::new(rays.air.offset + noise.point, own(scene, target));
+        let mut from = Place::new(offset + noise.point, own(scene, target));
         let on = |id: u32| scene.world.is_active_in_hierarchy(id);
         while let Some(&id) = self.ears.get(self.asked) {
-            if rays.cast >= RAYS || *work == 0 {
+            if tick.rays.cast >= RAYS || tick.work == 0 {
                 return false;
             }
-            self.asked += 1;
-            let Some((at, reach)) = ear(scene, id, noise.loudness).filter(|_| on(id)) else {
+            let reached = ear(scene, id, noise.loudness).filter(|_| on(id));
+            let Some((at, reach)) = reached else {
+                self.asked += 1;
                 continue;
             };
-            let place = || Place::new(rays.air.offset + at, own(scene, Some(id)));
-            let to = ears.entry(id).or_insert_with(place);
+            let place = || Place::new(offset + at, own(scene, Some(id)));
+            let to = tick.ears.entry(id).or_insert_with(place);
             let furthest = || {
-                let reaches = self
-                    .ears
-                    .iter()
-                    .filter_map(|&e| ear(scene, e, noise.loudness));
+                let reaches = (self.ears.iter()).filter_map(|&e| ear(scene, e, noise.loudness));
                 reaches.map(|e| e.1).fold(0.0, f32::max)
             };
             let mut ask = route::Ask {
                 search: &mut *search,
                 searching: &mut self.searching,
-                work: &mut *work,
+                work: &mut tick.work,
             };
-            match ask.hear(rays, &mut from, to, reach, furthest) {
-                Answer::Later => {
-                    self.asked -= 1;
-                    return false;
-                }
+            match ask.hear(&mut tick.rays, &mut from, to, reach, furthest) {
+                Answer::Later => return false,
                 Answer::Unheard => {}
                 Answer::Heard(via) => {
                     let mut known = Known::now(Sense::Hearing, noise.point);
                     known.tag.clone_from(&noise.tag);
                     known.via = via;
-                    heard.push(Heard {
+                    tick.heard.push(Heard {
                         ear: id,
                         target,
                         known,
                     });
                 }
             }
+            self.asked += 1;
         }
         true
     }
