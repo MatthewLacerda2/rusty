@@ -118,11 +118,13 @@ fn an_openings_box_is_its_door_and_its_way_goes_to_the_second_zone() {
         ([0.0, 6.0], [4.0, 10.0]),
     ]));
     let o = &p.openings[0];
+    assert_eq!(o.faces.len(), 1, "{o:?}");
+    let f = o.faces[0];
     let (lo, hi) = (Vec3::new(10.25, 0.0, 4.0), Vec3::new(10.25, 4.0, 6.0));
-    assert!((o.min - lo).abs().max_element() < 0.4, "{o:?}");
-    assert!((o.max - hi).abs().max_element() < 0.4, "{o:?}");
-    assert!(o.max.x - o.min.x <= 0.25, "flat, to a cell: {o:?}");
+    assert!((f.min - lo).abs().max_element() < 0.4, "{o:?}");
+    assert!((f.max - hi).abs().max_element() < 0.4, "{o:?}");
+    assert!(f.max.x - f.min.x <= 0.25, "flat, to a cell: {o:?}");
     let middle = |z: u32| (p.zones[z as usize].min + p.zones[z as usize].max) * 0.5;
-    assert!(o.way.dot(middle(o.zones[1]) - middle(o.zones[0])) > 1.0);
-    assert!(o.way.x.abs() > 0.99, "{o:?}");
+    assert!(f.way.dot(middle(o.zones[1]) - middle(o.zones[0])) > 1.0);
+    assert!(f.way.normalize().x.abs() > 0.99, "{o:?}");
 }
