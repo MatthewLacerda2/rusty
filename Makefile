@@ -32,8 +32,8 @@ export PROPTEST_RNG_SEED ?= $(PROPTEST_SEED)
 # `deny` sits last: its failures are about dependencies (and it needs the network),
 # so a code failure reports first. GATES is exactly the two lists joined —
 # `make scripts` (test_gate_mirror.py) fails when it is anything else.
-QUICK_GATES := fmt size rules layers determinism components parity test-lint scripts feature-split player-tree
-HEAVY_GATES := clippy doc test fuzz-check deny
+QUICK_GATES := fmt size rules layers determinism components parity test-lint feature-split player-tree
+HEAVY_GATES := scripts clippy doc test fuzz-check deny
 GATES := $(QUICK_GATES) $(HEAVY_GATES)
 # Checks on the gate runner itself, run before any gate.
 SELF_CHECKS := target-dir inventory
@@ -352,13 +352,14 @@ deny: ## [gate] Advisories, bans, sources, licenses (cargo-deny)
 
 # ---- merging (#486) --------------------------------------------------------
 
-# The merge helpers' own tests: stdlib `unittest`, no build, well under a
-# second — and a gate, because `mergeable` is the merge path's judge: the
-# ruleset's required checks (#491) cannot tell a draft's run from a ready one.
+# The tooling's own tests: stdlib `unittest`, no build, a process a core (`run_tests.py`),
+# and a gate, because `mergeable` is the merge path's judge: the ruleset's required checks
+# (#491) cannot tell a draft's run from a ready one. Not a quick gate: `make gates` runs it
+# when the diff touches the tooling or a file one of them reads (`gate_scripts.py`, #3372).
 scripts: ## [gate] Tests of the merge and mutation helpers in .github/scripts, tools/launcher and tools/breaker
-	python3 -m unittest discover --start-directory .github/scripts/tests --top-level-directory .github/scripts --quiet
-	python3 -m unittest discover --start-directory tools/launcher/tests --top-level-directory tools/launcher --quiet
-	python3 -m unittest discover --start-directory tools/breaker/tests --top-level-directory tools/breaker --quiet
+	@$(STAMP) begin scripts
+	python3 .github/scripts/run_tests.py
+	@$(STAMP) end scripts
 
 # Did CI really run, and pass, on this PR's head commit? Both workflows' gates,
 # a gated job that genuinely ran, and no red run beside a green one. The last

@@ -5,6 +5,7 @@ The flag and pass cases run rustfmt for real, in a throwaway repository that
 carries the repo's `rust-toolchain.toml`, so rustup picks the pinned rustfmt.
 """
 
+# reads: rust-toolchain.toml
 from __future__ import annotations
 
 import shutil

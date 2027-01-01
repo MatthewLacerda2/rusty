@@ -1,5 +1,6 @@
 """`gate_config`: a line added to nextest's printed list runs nothing; any other change to it, everything."""
 
+# reads: .config/nextest.toml
 from __future__ import annotations
 
 import subprocess
