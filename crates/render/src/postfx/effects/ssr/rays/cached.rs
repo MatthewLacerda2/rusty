@@ -2,7 +2,6 @@
 //! cache runs, by its patches and lamps too (`surface_cache/reflect.wgsl`).
 
 use super::super::SsrPasses;
-use super::transparent::TransparentRays;
 use super::RayTargets;
 use crate::gpu::bind_entry as entry;
 use crate::gpu::kept::Kept;
@@ -32,7 +31,10 @@ pub(super) struct RayPass {
 pub(super) struct CachedGroups {
     pub(super) opaque: CachedGroup,
     pub(super) transparent: CachedGroup,
+    pub(super) bent: CachedGroup,
 }
+
+pub(super) type CachedOf = fn(&mut CachedGroups) -> &mut CachedGroup;
 
 /// By the pass's textures and the cache's buffers.
 #[derive(Default)]
@@ -138,7 +140,7 @@ impl PostFx {
         &mut self,
         own: (&wgpu::Device, &RayPass, &[&wgpu::TextureView]),
         light: Option<HitLight>,
-        which: fn(&mut CachedGroups) -> &mut CachedGroup,
+        which: CachedOf,
     ) -> Option<wgpu::BindGroup> {
         let Some(light) = light else {
             self.targets.remove::<CachedGroups>();
@@ -149,10 +151,9 @@ impl PostFx {
     }
 
     /// A kept group holds the texture it reads.
-    pub(super) fn remove_transparent_rays(&mut self) {
-        self.targets.remove::<TransparentRays>();
+    pub(super) fn remove_transparent_rays(&mut self, which: CachedOf) {
         if let Some(groups) = self.targets.get_mut::<CachedGroups>() {
-            groups.transparent = CachedGroup::default();
+            *which(groups) = CachedGroup::default();
         }
     }
 

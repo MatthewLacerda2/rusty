@@ -14,7 +14,7 @@
 #else
 #import rt::shade::shade
 #endif
-#import postfx::ssr_view::{params, view_forward, world_at, pixel_width, REACH_FADE}
+#import postfx::ssr_view::{params, t_velocity, view_forward, world_at, pixel_width, REACH_FADE}
 
 // Octahedral normal, roughness (below 0: no ray), view depth (0: no surface).
 @group(1) @binding(0) var t_surface: texture_2d<f32>;
@@ -24,6 +24,11 @@ fn vs_fullscreen(@builtin(vertex_index) vid: u32) -> @builtin(position) vec4<f32
     return fullscreen::triangle(vid);
 }
 
+fn ray_size() -> vec2<f32> {
+    let divisor = u32(params.rays.z);
+    return vec2<f32>((textureDimensions(t_velocity) + divisor - 1u) / divisor);
+}
+
 // rgb radiance, a its weight: the reach's last fifth fades, as an opaque ray's merge does.
 @fragment
 fn fs_ray(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
@@ -31,7 +36,8 @@ fn fs_ray(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
     if (s.w <= 0.0 || s.z < 0.0 || 1.0 - s.z < params.rays.x) {
         return vec4<f32>(0.0);
     }
-    let uv = pos.xy / vec2<f32>(textureDimensions(t_surface));
+    // The surface's corner of the target, which bent rays may have asked larger.
+    let uv = pos.xy / ray_size();
     let world = world_at(uv, s.w, view_forward());
     let eye = params.camera_pos.xyz;
     let n = ssr_surface::oct_decode(s.xy);

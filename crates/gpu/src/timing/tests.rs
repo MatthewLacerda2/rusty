@@ -56,6 +56,7 @@ fn pass_names_are_stable_and_unique() {
             "ssr",
             "ssr_rays",
             "ssr_transparent_rays",
+            "refraction_rays",
             "ssr_pyramids",
             "ssr_resolve",
             "transparent",

@@ -7,7 +7,7 @@ use crate::passes::shadows::Casting;
 use crate::MeshId;
 use rusty_asset::MapRef;
 use rusty_components::particle::CollisionSource;
-use rusty_components::{CollisionResponse, Entity, Ssr, SsrTracing};
+use rusty_components::{CollisionResponse, Entity, MaterialAsset, Ssr, SsrTracing};
 use rusty_core::settings::quality::EffectQuality;
 use rusty_scene::serialize::SceneData;
 
@@ -136,6 +136,12 @@ fn sprite_textures(e: &Entity) -> Vec<MapRef> {
     all.flatten().cloned().collect()
 }
 
+fn refracts(data: &SceneData) -> bool {
+    let worn = worn(data);
+    let mut worn = worn.iter().filter_map(|m| data.materials.get(*m));
+    worn.any(MaterialAsset::traces_refraction)
+}
+
 /// Rigid moving ones too, unless SSR alone traces and each such volume's `Custom` values
 /// leave them out (the running preset is not known here).
 fn ray_meshes(data: &SceneData) -> Vec<Item> {
@@ -150,11 +156,12 @@ fn ray_meshes(data: &SceneData) -> Vec<Item> {
             && p.collision != CollisionResponse::None
             && p.collision_source == CollisionSource::Static
     });
-    if tracing.is_empty() && !caches && !particles {
+    let bent = refracts(data);
+    if tracing.is_empty() && !caches && !particles && !bent {
         return Vec::new();
     }
     let hits = |s: &&Ssr| s.quality != EffectQuality::Custom || s.trace_dynamic_objects;
-    let moving = caches || tracing.iter().any(hits);
+    let moving = caches || bent || tracing.iter().any(hits);
     hit_meshes(data, moving)
 }
 

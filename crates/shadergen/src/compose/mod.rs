@@ -45,6 +45,8 @@ pub const MODULES: &[&str] = &[
     "lighting/ssil_alpha.wgsl",
     "lighting/ssr_march.wgsl",
     "lighting/ssr_vogel.wgsl",
+    "lighting/bend.wgsl",
+    "lighting/record_texel.wgsl",
     "common.wgsl",
     "postfx/ssr_view.wgsl",
     "lighting/ambient.wgsl",

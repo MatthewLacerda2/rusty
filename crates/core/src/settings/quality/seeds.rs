@@ -1,7 +1,7 @@
 use super::{
-    levels, GpuOcclusionCulling, LampAtlas, QualityValues, RealtimeReflectionProbes, ShadowQuality,
-    ShadowmaskMode, SsaoQuality, SsilQuality, SsrQuality, SurfaceCacheQuality, TextureStreaming,
-    VolumetricFogQuality,
+    levels, GpuOcclusionCulling, LampAtlas, QualityValues, RealtimeReflectionProbes,
+    RefractionQuality, ShadowQuality, ShadowmaskMode, SsaoQuality, SsilQuality, SsrQuality,
+    SurfaceCacheQuality, TextureStreaming, VolumetricFogQuality,
 };
 
 const fn ssao(samples: u32, resolution_divisor: u32) -> SsaoQuality {
@@ -49,6 +49,15 @@ const fn march(steps: u32, step_length: f32, resolution_divisor: u32) -> SsrQual
     }
 }
 
+const fn refraction(steps: u32, trace_resolution_divisor: u32) -> RefractionQuality {
+    RefractionQuality {
+        active: true,
+        steps,
+        trace_resolution_divisor,
+        ray_length: 80.0,
+    }
+}
+
 // 1024 MB, over Unity's 512 on purpose, halved and doubled.
 const fn streaming(budget_mb: u32) -> TextureStreaming {
     TextureStreaming {
@@ -87,6 +96,7 @@ pub(super) fn low() -> QualityValues {
         ssao: levels(ssao(4, 2), ssao(6, 2), ssao(8, 2)),
         ssil: levels(ssil(4, 2), ssil(6, 2), ssil(8, 2)),
         surface_cache: levels(CACHE_LOW, CACHE_LOW, CACHE_MEDIUM),
+        ray_traced_refraction: refraction(32, 4),
         ssr: levels(march(16, 0.5, 2), march(16, 0.5, 2), march(32, 0.375, 1)),
         bloom_resolution_divisor: levels(4, 4, 2),
         depth_of_field_resolution_divisor: levels(4, 2, 2),
@@ -108,6 +118,7 @@ pub(super) fn medium() -> QualityValues {
         ssao: levels(ssao(6, 2), ssao(8, 2), ssao(16, 1)),
         ssil: levels(ssil(6, 2), ssil(8, 2), ssil(12, 2)),
         surface_cache: levels(CACHE_LOW, CACHE_MEDIUM, CACHE_HIGH),
+        ray_traced_refraction: refraction(48, 2),
         ssr: levels(march(16, 0.5, 2), march(32, 0.375, 2), march(64, 0.25, 1)),
         bloom_resolution_divisor: levels(4, 2, 2),
         depth_of_field_resolution_divisor: levels(2, 2, 1),
@@ -129,6 +140,7 @@ pub(super) fn high() -> QualityValues {
         ssao: levels(ssao(8, 2), ssao(16, 1), ssao(32, 1)),
         ssil: levels(ssil(8, 2), ssil(12, 2), ssil(16, 1)),
         surface_cache: levels(CACHE_MEDIUM, CACHE_HIGH, CACHE_HIGH),
+        ray_traced_refraction: refraction(64, 2),
         ssr: levels(march(32, 0.375, 2), march(64, 0.25, 2), march(128, 0.2, 1)),
         bloom_resolution_divisor: levels(4, 3, 2),
         depth_of_field_resolution_divisor: levels(2, 1, 1),
