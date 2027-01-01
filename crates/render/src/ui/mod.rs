@@ -1,157 +1,35 @@
-pub(crate) mod blend;
-pub(crate) mod cache;
-pub(crate) mod clip;
-pub(crate) mod custom;
-pub(crate) mod draw;
-pub(crate) mod effects;
-pub(crate) mod geometry;
-pub(crate) mod kept;
-pub(crate) mod mesh;
-pub(crate) mod pipeline;
-pub(crate) mod shape;
-pub(crate) mod text;
-pub(crate) mod vertex;
-pub(crate) mod world;
+//! What the renderer hands the UI's drawing, [`rusty_uidraw`], and the tests that need a whole
+//! renderer.
 
-use std::collections::HashMap;
+pub(crate) use rusty_uidraw::*;
+
 use std::rc::Rc;
 
-use crate::gpu::bind_layouts;
-use crate::gpu::ops::{CountedDevice as _, CountedQueue as _, Writes};
-use crate::gpu::pipelines::LazyPipeline;
-use crate::gpu::shaders::ShaderRegistry;
-use crate::GpuTexture;
-use rusty_asset::sidecar::FilterMode;
-use rusty_components::UiBlend;
+use glam::{Mat4, Vec2};
 
-pub use cache::UiViewCache;
-use effects::outline::gpu::OutlinePipelines;
+use crate::gpu::commands::Commands;
+use crate::gpu::uniforms::FogUniform;
+use crate::postfx::PostFxContext;
+use crate::{RenderView, Renderer};
+use rusty_scene::{Camera, Scene};
+use rusty_ui::UiLayout;
 
-pub struct UiRenderer {
-    shader: wgpu::ShaderModule,
-    layout: wgpu::BindGroupLayout,
-    pipeline_layout: wgpu::PipelineLayout,
-    pipelines: HashMap<(wgpu::TextureFormat, UiBlend), wgpu::RenderPipeline>,
-    backdrops: HashMap<wgpu::TextureFormat, wgpu::RenderPipeline>,
-    sampler: wgpu::Sampler,
-    image_samplers: HashMap<FilterMode, wgpu::Sampler>,
-    white: wgpu::BindGroup,
-    white_view: wgpu::TextureView,
-    batch_layout: wgpu::BindGroupLayout,
-    mask_pipeline: wgpu::RenderPipeline,
-    blur: effects::blur::BlurPipelines,
-    outlines: effects::outline::gpu::OutlinePipelines,
-    textures: HashMap<String, (Rc<GpuTexture>, wgpu::BindGroup)>,
-    atlases: text::atlas::FontAtlases,
-    fonts: HashMap<Option<String>, text::gpu::AtlasGpu>,
-    world: world::WorldUiPipeline,
-    shaders: custom::UiShaders,
-    texture_sizes: Rc<rusty_ui::TextureSizes>,
+/// Borrows the renderer's fields one by one, so its `ui_renderer` stays free.
+macro_rules! ui_gpu {
+    ($r:expr) => {
+        UiGpu {
+            device: &$r.device,
+            writes: (&$r.queue, &$r.staging),
+            timer: &$r.gpu_timer,
+        }
+    };
 }
 
-impl UiRenderer {
-    pub(crate) fn new(
-        device: &wgpu::Device,
-        writes: Writes,
-        registry: &mut ShaderRegistry,
-    ) -> Self {
-        let shader = registry.load(device, "ui.wgsl", "UI Shader");
-        let layout = bind_layouts::create_texture_layout(device);
-        let batch_layout = effects::batch_layout(device);
-        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("UI Pipeline Layout"),
-            bind_group_layouts: &[Some(&layout), Some(&batch_layout)],
-            immediate_size: 0,
-        });
-        let mask_pipeline = effects::mask::gpu::mask_pipeline(device, &shader, &pipeline_layout);
-        let blur_shader = registry.load(device, "ui_blur.wgsl", "UI Blur Shader");
-        let outlines = OutlinePipelines::new(device, (&shader, &blur_shader), &layout);
-        let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
-            label: Some("UI Sampler"),
-            mag_filter: wgpu::FilterMode::Linear,
-            min_filter: wgpu::FilterMode::Linear,
-            lod_max_clamp: 0.0,
-            ..Default::default()
-        });
-        let white_view = white_texture(device, writes);
-        let white = bind(device, &layout, &white_view, &sampler);
-        let world = world::WorldUiPipeline::new(device, &shader, &[&layout, &batch_layout]);
-        let shaders = custom::UiShaders::new(device, [&layout, &batch_layout, &world.layout]);
-        Self {
-            shader,
-            layout,
-            pipeline_layout,
-            pipelines: HashMap::new(),
-            backdrops: HashMap::new(),
-            sampler,
-            image_samplers: HashMap::new(),
-            white,
-            white_view,
-            batch_layout,
-            mask_pipeline,
-            blur: effects::blur::BlurPipelines::new(device, blur_shader),
-            outlines,
-            textures: HashMap::new(),
-            atlases: Default::default(),
-            fonts: HashMap::new(),
-            world,
-            shaders,
-            texture_sizes: Rc::default(),
-        }
-    }
-
-    pub(crate) fn lazy_pipelines(&self) -> impl Iterator<Item = &LazyPipeline> {
-        self.world.lazy().chain(self.outlines.lazy())
-    }
-
-    fn ensure_pipeline(&mut self, device: &wgpu::Device, format: wgpu::TextureFormat) {
-        for mode in UiBlend::ALL {
-            if !self.pipelines.contains_key(&(format, mode)) {
-                let pipeline = self.build_pipeline(device, format, (mode, "fs_main"));
-                self.pipelines.insert((format, mode), pipeline);
-            }
-        }
-        if !self.backdrops.contains_key(&format) {
-            let pipeline = self.build_pipeline(device, format, (UiBlend::Normal, "fs_backdrop"));
-            self.backdrops.insert(format, pipeline);
-        }
-    }
-
-    fn build_pipeline(
-        &self,
-        device: &wgpu::Device,
-        format: wgpu::TextureFormat,
-        (mode, entry): (UiBlend, &str),
-    ) -> wgpu::RenderPipeline {
-        let shader = ("UI Pipeline", &self.shader, &self.pipeline_layout);
-        pipeline::build_entry(
-            device,
-            shader,
-            pipeline::UiPass::Screen(format),
-            (mode, entry),
-        )
-    }
-
-    fn source_group<'a>(
-        &'a self,
-        effects: &'a effects::UiEffects,
-        source: &mesh::UiSource,
-    ) -> &'a wgpu::BindGroup {
-        let group = match source {
-            mesh::UiSource::Solid => None,
-            mesh::UiSource::Texture(p) => self.textures.get(p).map(|(_, g)| g),
-            mesh::UiSource::Font(f) => self.fonts.get(f).map(|a| &a.group),
-            mesh::UiSource::Outline(s) => effects.outlines.group(s),
-        };
-        group.unwrap_or(&self.white)
-    }
-}
-
-impl crate::Renderer {
+impl Renderer {
     /// The sim's `ScreenSize::textures`, set before each render, so what draws is what the sim
     /// hit-tests.
     pub fn set_ui_textures(&mut self, textures: Rc<rusty_ui::TextureSizes>) {
-        self.ui_renderer.texture_sizes = textures;
+        self.ui_renderer.set_textures(textures);
     }
 
     /// The frame's non-sRGB twin if configured, else the frame; hand it to
@@ -172,56 +50,103 @@ impl crate::Renderer {
         });
         (view, format)
     }
+
+    pub(crate) fn prepare_ui(
+        &mut self,
+        commands: &mut Commands,
+        view: &mut RenderView,
+        scene: &Scene,
+        camera: &Camera,
+        editor_mode: bool,
+    ) {
+        let size = pixels(view);
+        let layout = (self.ui_renderer).lay_out(&mut view.ui, scene, camera, size);
+        self.lap("ui.layout");
+        self.bind_ui_textures(scene, &layout);
+        self.lap("ui.textures");
+        let textures = &self.gpu_textures;
+        let texture_size = |p: &str| {
+            // Source pixels, as the sim lays out with: an import's Max Size may shrink the upload.
+            let (w, h) = textures.get(p)?.source_size;
+            Some(Vec2::new(w as f32, h as f32))
+        };
+        let frame = UiFrame {
+            scene,
+            layout: &layout,
+            size,
+            texture_size: &texture_size,
+            editor_mode,
+        };
+        (self.ui_renderer).prepare(ui_gpu!(self), commands.encoder(), &mut view.ui, frame);
+    }
+
+    fn bind_ui_textures(&mut self, scene: &Scene, layout: &UiLayout) {
+        let due = self.notes_due();
+        for path in texture_paths(scene, layout) {
+            let tex = self.load_texture(&path);
+            let rebuilt = (self.ui_renderer).bind_texture(&self.device, path.as_str(), tex);
+            if due || rebuilt {
+                self.note_map(scene.id(), path.as_str());
+            }
+        }
+    }
+
+    pub(crate) fn draw_ui(&mut self, commands: &mut Commands, view: &mut RenderView) {
+        let Some((target, format)) = view.take_ui_target() else {
+            return;
+        };
+        let sky = self.sky_panorama();
+        let sky = (sky.view.clone(), sky.sampler.clone());
+        let screen = UiScreen {
+            target: &target,
+            format,
+            size: pixels(view),
+            backdrop: UiBackdrops {
+                format: view.post_fx.output_format(),
+                divisor: self.quality.backdrop_divisor(),
+            },
+        };
+        let gpu = ui_gpu!(self);
+        let (post_fx, depth_view, passes) = (&view.post_fx, &view.depth_view, &self.post_passes);
+        let composite = |encoder: &mut wgpu::CommandEncoder, output: &wgpu::TextureView| {
+            let ctx = PostFxContext {
+                depth_view,
+                skybox: (&sky.0, &sky.1),
+                output,
+                timer: gpu.timer,
+                passes,
+            };
+            post_fx.composite_into(gpu.device, encoder, ctx);
+        };
+        (self.ui_renderer).draw_screen(gpu, commands.encoder(), &mut view.ui, screen, composite);
+    }
+
+    /// `view_proj` is `CameraCtx::view_proj`.
+    pub(crate) fn draw_world_ui(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        view: &mut RenderView,
+        camera: &Camera,
+        view_proj: Mat4,
+        fog: FogUniform,
+    ) {
+        let camera = UiCamera {
+            camera,
+            view_proj,
+            fog,
+            colour: &view.post_fx.scene_hdr.view,
+            depth: &view.depth_view,
+        };
+        (self.ui_renderer).draw_world(ui_gpu!(self), encoder, &mut view.ui, camera);
+    }
 }
 
-pub(crate) fn bind(
-    device: &wgpu::Device,
-    layout: &wgpu::BindGroupLayout,
-    view: &wgpu::TextureView,
-    sampler: &wgpu::Sampler,
-) -> wgpu::BindGroup {
-    device.counted_bind_group(&wgpu::BindGroupDescriptor {
-        label: Some("UI Texture Bind Group"),
-        layout,
-        entries: &[
-            wgpu::BindGroupEntry {
-                binding: 0,
-                resource: wgpu::BindingResource::TextureView(view),
-            },
-            wgpu::BindGroupEntry {
-                binding: 1,
-                resource: wgpu::BindingResource::Sampler(sampler),
-            },
-        ],
-    })
+fn pixels(view: &RenderView) -> (u32, u32) {
+    let size = view.size();
+    (size.width, size.height)
 }
 
-fn white_texture(device: &wgpu::Device, (queue, staging): Writes) -> wgpu::TextureView {
-    let size = wgpu::Extent3d {
-        width: 1,
-        height: 1,
-        depth_or_array_layers: 1,
-    };
-    let texture = device.counted_texture(&wgpu::TextureDescriptor {
-        label: Some("UI White"),
-        size,
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: wgpu::TextureDimension::D2,
-        format: wgpu::TextureFormat::Rgba8UnormSrgb,
-        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
-        view_formats: &[],
-    });
-    queue.counted_write_texture(
-        staging,
-        texture.as_image_copy(),
-        &[255; 4],
-        wgpu::TexelCopyBufferLayout {
-            offset: 0,
-            bytes_per_row: Some(4),
-            rows_per_image: None,
-        },
-        size,
-    );
-    texture.create_view(&wgpu::TextureViewDescriptor::default())
-}
+#[cfg(test)]
+mod draw_tests;
+#[cfg(test)]
+mod outline_gpu_tests;
