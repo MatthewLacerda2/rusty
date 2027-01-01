@@ -1,13 +1,14 @@
 //! Kept per sub-mesh: tangents, lightmap UVs, the cluster-ordered indices and cluster
-//! table, and (only when the unwrap split vertices) the parsed vertex each copies.
-//! Everything else is read from the parse. A cooked sub-mesh also keeps the [`digest`]
-//! of its parse and is laid only on a parse with the same one: the stamp names files
-//! and settings, not the parser.
+//! table, the levels of detail, and (only when the unwrap split vertices) the parsed vertex
+//! each copies. Everything else is read from the parse. A cooked sub-mesh also keeps the
+//! [`digest`] of its parse and is laid only on a parse with the same one: the stamp names
+//! files and settings, not the parser.
 
 use std::sync::Arc;
 
 use crate::clusters::Clusters;
 use crate::mesh_data::{SubMesh, Vertex};
+use crate::mesh_lods::MeshLods;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Cooked {
@@ -19,6 +20,7 @@ pub struct Cooked {
     pub lightmap_uvs: Vec<[f32; 2]>,
     pub indices: Vec<u32>,
     pub clusters: Option<Arc<Clusters>>,
+    pub lods: Option<Arc<MeshLods>>,
 }
 
 impl Cooked {
@@ -32,6 +34,7 @@ impl Cooked {
             lightmap_uvs: sub.vertices.iter().map(|v| v.lightmap_uv).collect(),
             indices: sub.indices.to_vec(),
             clusters: sub.clusters.clone(),
+            lods: sub.lods.clone(),
         }
     }
 
@@ -56,7 +59,9 @@ impl Cooked {
             && self.indices.iter().all(|&i| (i as usize) < count)
             && (self.clusters.iter().flat_map(|c| &c.list)).all(|c| {
                 c.indices.start <= c.indices.end && c.indices.end as usize <= self.indices.len()
-            });
+            })
+            && (self.lods.iter())
+                .all(|l| l.fits(self.indices.len(), count, sub.ranges.len().max(1)));
         if !fits {
             return Err(format!(
                 "{:?}'s cooked values do not fit its parse",
@@ -83,6 +88,7 @@ impl Cooked {
         sub.vertices = (0..count).map(vertex).collect();
         sub.indices = self.indices.into();
         sub.clusters = self.clusters;
+        sub.lods = self.lods;
         Ok(())
     }
 }

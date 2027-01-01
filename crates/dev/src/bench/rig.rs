@@ -56,6 +56,7 @@ pub fn soldier() -> MeshComponent {
         revision: Default::default(),
         own_geometry: None,
         clusters: None,
+        lods: None,
     }
 }
 

@@ -33,8 +33,8 @@ one by its source path still works.
 | `Assets.Refresh` | `()` | `{ converted = { wavPath, ... }, skipped = { { path, reason }, ... }, compressed, failed = { path, ... } }` — imports what arrived (below); models and images wait for Stop |
 | `Assets.GetLightmapUVSettings` | `(path)` | `{ generate, hardAngle, packMargin }` — a model's Generate Lightmap UVs setting (below) |
 | `Assets.SetLightmapUVSettings` | `(path, { generate?, hardAngle?, packMargin? })` | how many of the scene's meshes it re-imported |
-| `Assets.GetModelImportSettings` | `(path)` | `{ scaleFactor, colliders }` — a model's Scale Factor and its sub-objects' mesh colliders (below) |
-| `Assets.SetModelImportSettings` | `(path, { scaleFactor?, colliders? })` | how many of the scene's meshes it re-imported |
+| `Assets.GetModelImportSettings` | `(path)` | `{ scaleFactor, colliders, generateMeshLods }` — a model's Scale Factor, its sub-objects' mesh colliders and its Generate Mesh LODs box (below) |
+| `Assets.SetModelImportSettings` | `(path, { scaleFactor?, colliders?, generateMeshLods? })` | how many of the scene's meshes it re-imported |
 | `Assets.GetHumanoid` | `(path)` | `{ bones = { Hips = name, ... }, clipsFrom = { path, ... }, problems = { text, ... } }` — a model's humanoid map, resolved (below) |
 | `Assets.SetHumanoid` | `(path, { bones?, clipsFrom? })` | how many of the scene's meshes took new clips |
 | `Assets.GetTextureImportSettings` | `(path)` | `{ wrapMode, filterMode, generateMipmaps, textureType, sRGB, compression, maxSize, maxSizeChosen, streamMipmaps }` — an image's import settings (below) |
@@ -79,7 +79,7 @@ conversion is logged; call it yourself after writing or copying an `.mp3` into t
 
 It also brings every converted model (`.fbx`, `.blend`) up to date, imports every
 model so what its import derives (the tangents it lacks, the generated lightmap UVs,
-the clusters of a big mesh) is kept in the import cache (`<path>.cooked.glb`, read
+the clusters of a big mesh, its [levels of detail](#generate-mesh-lods)) is kept in the import cache (`<path>.cooked.glb`, read
 by every later load instead of computed again, made again when the model or a
 setting that shapes it changes; each model is read as a load reads it, so a cooked
 file a load would refuse is made again and one it takes is left as it is, never
@@ -336,6 +336,31 @@ Other keys are not read. A value that does not fit is left out, with one console
 naming the file and the material; the model still imports. Neither a `.blend`'s nor an
 `.fbx`'s custom properties are carried: export a `.glb` for these
 (Blender's glTF exporter, *Include → Custom Properties*).
+
+### Generate Mesh LODs
+
+Unity 6.2's model-import checkbox of the same name, and the model inspector's **Generate Mesh
+LODs** box: the importer makes up to 7 simpler copies of each mesh's triangles, over the same
+vertices, each about half the last. `SetModelImportSettings(path, { generateMeshLods = false })`
+turns it off for a model and re-imports its meshes in the open scene. It is on for every model,
+stored in the `<file>.meta` sidecar.
+
+**Nothing draws the levels yet**: every mesh draws in full.
+
+- Each level knows how far, in metres, the full mesh strays from it. Normals, UVs and, on a
+  skinned mesh, its joints steer which triangles go, so a hard edge, a UV seam and the loops
+  of an elbow are kept; they are not in that distance.
+- A mesh under 256 triangles gets none. The list ends before a level of fewer than 64
+  triangles, or one that saves less than a fifth.
+- **A separate part never goes below its shape**, so a mesh that is a set of plain boxes or
+  cards (a façade's window frames, foliage) has nothing to give up and gets none.
+- A mesh a script or the editor builds gets none.
+- Physics, navigation, sound, rays, light bakes and picking read the full mesh, so the box
+  puts no bake out of date.
+
+The import also puts each mesh's triangles in the order a GPU draws fastest, for the GPU
+alone, whatever this box says (Unity's *Optimize Mesh*). So a see-through mesh that overlaps
+itself may blend its own triangles in another order than the file lists them.
 
 ### Generate Lightmap UVs
 

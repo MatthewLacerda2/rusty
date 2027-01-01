@@ -14,6 +14,7 @@ fn tri(id: &str) -> SubMesh {
         clips: Vec::new(),
         node_name: None,
         clusters: None,
+        lods: None,
     }
 }
 

@@ -21,6 +21,7 @@ mod late_update;
 mod lifecycle;
 mod manager;
 mod material_asset;
+mod mesh_lods;
 mod namespaces;
 mod once_per_vm;
 mod physics;

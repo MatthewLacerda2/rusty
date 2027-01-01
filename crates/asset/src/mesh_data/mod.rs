@@ -37,6 +37,8 @@ pub struct SubMesh {
     pub node_name: Option<String>,
     /// Building them reorders `indices` (`clusters::apply`): the two go together.
     pub clusters: Option<std::sync::Arc<super::clusters::Clusters>>,
+    /// What only the GPU draws (`mesh_lods::apply`).
+    pub lods: Option<std::sync::Arc<super::mesh_lods::MeshLods>>,
 }
 
 impl SubMesh {

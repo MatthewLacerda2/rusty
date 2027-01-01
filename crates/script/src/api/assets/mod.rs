@@ -102,10 +102,12 @@ pub fn register_reimport(lua: &Lua, scene: ApiCell<Scene>) -> Reg {
             known_keys(
                 &t,
                 "Assets.SetModelImportSettings",
-                &["scaleFactor", "colliders"],
+                &["scaleFactor", "colliders", "generateMeshLods"],
             )?;
             let mut stored = sidecar::load(Path::new(&path)).map_err(runtime)?;
             let scale = t.get::<Option<f32>>("scaleFactor")?.unwrap_or(stored.scale);
+            let lods = t.get::<Option<bool>>("generateMeshLods")?;
+            let lods = lods.unwrap_or(stored.generate_mesh_lods);
             // Every key is read and checked before the sidecar is written, so a bad call
             // writes nothing.
             if let Some(given) = t.get::<Option<Table>>("colliders")? {
@@ -114,8 +116,13 @@ pub fn register_reimport(lua: &Lua, scene: ApiCell<Scene>) -> Reg {
                 }
             }
             let mut scene = scene.borrow_mut();
+            let verbs = mlua::Error::RuntimeError;
+            let relaid =
+                rusty_edit::asset_instance::set_generate_mesh_lods(&mut scene, &path, lods)
+                    .map_err(verbs)?;
             rusty_edit::asset_instance::set_model_scale_factor(&mut scene, &path, scale)
-                .map_err(mlua::Error::RuntimeError)
+                .map(|rescaled| rescaled.max(relaid))
+                .map_err(verbs)
         }),
     )?;
     humanoid::register_set(lua, &table, scene)
@@ -133,6 +140,7 @@ fn model_import_table(lua: &Lua, path: &str) -> mlua::Result<Table> {
     let stored = sidecar::load(Path::new(path)).map_err(runtime)?;
     let t = lua.create_table()?;
     t.raw_set("scaleFactor", stored.scale)?;
+    t.raw_set("generateMeshLods", stored.generate_mesh_lods)?;
     t.raw_set("colliders", colliders::table(lua, &stored.colliders)?)?;
     Ok(t)
 }

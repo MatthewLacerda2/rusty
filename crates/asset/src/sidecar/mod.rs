@@ -40,10 +40,21 @@ pub struct ImportSettings {
     pub colliders: BTreeMap<String, SubObjectCollider>,
     #[serde(default)]
     pub lightmap_uvs: LightmapUvSettings,
+    /// Unity's *Generate Mesh LODs* ([`mesh_lods`](super::mesh_lods)).
+    #[serde(default = "on", skip_serializing_if = "is_on")]
+    pub generate_mesh_lods: bool,
     #[serde(default)]
     pub texture: TextureSettings,
     #[serde(default, skip_serializing_if = "HumanoidSettings::is_empty")]
     pub humanoid: HumanoidSettings,
+}
+
+fn on() -> bool {
+    true
+}
+
+fn is_on(b: &bool) -> bool {
+    *b
 }
 
 fn default_scale() -> f32 {
@@ -57,6 +68,7 @@ impl Default for ImportSettings {
             sub_objects: Vec::new(),
             colliders: BTreeMap::new(),
             lightmap_uvs: LightmapUvSettings::default(),
+            generate_mesh_lods: true,
             texture: TextureSettings::default(),
             humanoid: HumanoidSettings::default(),
         }
@@ -73,6 +85,12 @@ impl ImportSettings {
 pub fn set_lightmap_uvs(source: &Path, settings: LightmapUvSettings) -> Result<(), ImportError> {
     let mut stored = load(source)?;
     stored.lightmap_uvs = settings.clamped();
+    save(source, &stored)
+}
+
+pub fn set_generate_mesh_lods(source: &Path, on: bool) -> Result<(), ImportError> {
+    let mut stored = load(source)?;
+    stored.generate_mesh_lods = on;
     save(source, &stored)
 }
 

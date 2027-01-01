@@ -10,9 +10,9 @@ use crate::convert::depends::{digest, Seen};
 use crate::ImportSettings;
 
 /// The cooking code's version: bump it whenever what a cook writes changes (the
-/// tangents, the unwrap, the clusters, or this file's layout). `version::tests`
+/// tangents, the unwrap, the clusters, the levels, or this file's layout). `version::tests`
 /// fails when the output changes at the same version, naming the bump.
-pub const COOKER_VERSION: u32 = 6;
+pub const COOKER_VERSION: u32 = 7;
 
 pub fn stamp(read: &Path, settings: &ImportSettings) -> Option<u64> {
     let mut made_by = format!("v{COOKER_VERSION}");
@@ -28,11 +28,12 @@ pub fn stamp(read: &Path, settings: &ImportSettings) -> Option<u64> {
     let lm = settings.lightmap_uvs;
     let _ = write!(
         made_by,
-        " scale {:08x} lightmap {} {:08x} {:08x}",
+        " scale {:08x} lightmap {} {:08x} {:08x} lods {}",
         settings.scale.to_bits(),
         lm.generate,
         lm.hard_angle.to_bits(),
         lm.pack_margin.to_bits(),
+        settings.generate_mesh_lods,
     );
     Some(rusty_core::hash::content(made_by.as_bytes()))
 }

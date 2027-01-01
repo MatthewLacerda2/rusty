@@ -5,7 +5,7 @@
 
 use super::stamp::COOKER_VERSION;
 
-const BLESSED: (u32, &str) = (6, "9e4421d26eceb3ab");
+const BLESSED: (u32, &str) = (7, "d21a9869423ad621");
 
 fn check(blessed: (u32, &str), version: u32, now: &str) -> Result<(), String> {
     match (blessed.0 == version, blessed.1 == now) {

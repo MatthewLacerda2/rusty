@@ -17,6 +17,7 @@ pub fn approx_bytes(asset: &ImportedAsset) -> usize {
     let subs = asset.sub_meshes.iter().map(|s| {
         s.vertices.len() * size_of::<crate::Vertex>()
             + s.indices.len() * size_of::<u32>()
+            + s.lods.as_ref().map_or(0, |l| l.bytes())
             + s.clips.iter().map(keys).sum::<usize>()
     });
     subs.sum()

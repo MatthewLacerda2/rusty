@@ -29,17 +29,18 @@ impl MeshId {
 }
 
 impl crate::Renderer {
-    /// Upload `mesh`'s geometry and clusters under `id` at `revision`: what the
-    /// extract (`upload_meshes_of`) and a load's warm-up (`render::warm`) both do
-    /// with each slot [`stale_uploads`](crate::debug_meshes::stale_uploads)
-    /// names, so the two can never upload differently.
+    /// Upload `mesh`'s geometry, its triangles in the GPU's order, and its clusters under `id`
+    /// at `revision`: what the extract (`upload_meshes_of`) and a load's warm-up
+    /// (`render::warm`) both do with each slot
+    /// [`stale_uploads`](crate::debug_meshes::stale_uploads) names, so the two can never
+    /// upload differently.
     pub(crate) fn upload_geometry(
         &mut self,
         id: MeshId,
         revision: rusty_components::MeshRevision,
         mesh: &rusty_scene::MeshComponent,
     ) {
-        self.update_gpu_mesh(id.clone(), revision, &mesh.vertices, &mesh.indices);
+        self.update_gpu_mesh(id.clone(), revision, &mesh.vertices, mesh.gpu_indices());
         self.attach_clusters(&id, (mesh.clusters(), &mesh.indices));
     }
 
@@ -187,5 +188,7 @@ mod id_tests;
 
 #[cfg(test)]
 mod gpu_tests;
+#[cfg(test)]
+mod ordered_gpu_tests;
 #[cfg(test)]
 mod packed_gpu_tests;

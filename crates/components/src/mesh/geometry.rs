@@ -16,6 +16,7 @@ impl Clone for MeshComponent {
             pose_palette: self.pose_palette.clone(),
             own_geometry: self.own_geometry,
             clusters: self.clusters.clone(),
+            lods: self.lods.clone(),
             ..self.without_geometry()
         }
     }
@@ -47,6 +48,7 @@ impl MeshComponent {
             revision: self.revision,
             own_geometry: None,
             clusters: None,
+            lods: None,
         }
     }
 
@@ -88,5 +90,6 @@ impl MeshComponent {
         self.revision = from.revision;
         self.own_geometry = from.own_geometry.take();
         self.clusters = from.clusters.take();
+        self.lods = from.lods.take();
     }
 }
