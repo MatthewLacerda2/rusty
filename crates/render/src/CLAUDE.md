@@ -46,7 +46,7 @@ a `.wgsl` there too.** The root `CLAUDE.md` keeps the project-wide rules;
   storage buffers and never the instances.
 - **An `LODGroup`'s cross-fade is a share of the pixels** (`LodSelection::fade`), in the top byte
   of `InstanceData::motion` and in `CasterData::lod_fade`. Every fragment entry drawing a solid
-  ends in `fade_clip`: last, as a dropped pixel's neighbours take their texture level from it.
+  ends in `fade_clip`: last, as a dropped pixel's neighbours take their texture level from it. **A mesh's generated level is a camera's**, picked once where its solids are gathered (`lod::mesh_levels::LevelPick`) and carried as the batch key's index range: a pass takes its range from the batch, never from the mesh, or its depth disagrees. A kept row holds every level's batches, so a change rebuilds nothing. A capture, a shadow, a ray and a mesh whose shader moves its vertices use the full one.
 - **A material's record lives on the GPU in its slot too**: one `MaterialData` per (scene,
   library material, `Variant`) in the material table (`scene/records.rs`), written where it
   changed; a batch key names the slot (`BatchKey::record`) and carries what the CPU decides

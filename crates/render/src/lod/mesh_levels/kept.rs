@@ -7,7 +7,7 @@ use rusty_scene::SceneId;
 #[derive(Debug, Default)]
 pub(crate) struct KeptLevels {
     /// By object slot: the entity it was, and its level. A slot past the end is at 0.
-    of: Vec<(u32, u8)>,
+    pub(super) of: Vec<(u32, u8)>,
 }
 
 impl KeptLevels {

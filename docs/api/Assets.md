@@ -342,14 +342,22 @@ naming the file and the material; the model still imports. Neither a `.blend`'s 
 Unity 6.2's model-import checkbox of the same name, and the model inspector's **Generate Mesh
 LODs** box: the importer makes up to 7 simpler copies of each mesh's triangles, over the same
 vertices, each about half the last. `SetModelImportSettings(path, { generateMeshLods = false })`
-turns it off for a model and re-imports its meshes in the open scene. It is on for every model,
-stored in the `<file>.meta` sidecar.
+turns it off for a model and re-imports its meshes in the open scene, a skinned one with its rig
+and its pose left as they are. It is on for every model, stored in the `<file>.meta` sidecar.
 
-**Nothing draws the levels yet**: every mesh draws in full.
+**Each camera draws an object at the simplest level it cannot tell from the full mesh**: the last
+one whose distance from the full mesh covers no more than the quality preset's
+`mesh_lod_threshold` in pixels on its screen ([`Graphics`](Graphics.md#quality-presets)).
+Shadows, rays and reflection probe captures use the full mesh.
 
 - Each level knows how far, in metres, the full mesh strays from it. Normals, UVs and, on a
   skinned mesh, its joints steer which triangles go, so a hard edge, a UV seam and the loops
   of an elbow are kept; they are not in that distance.
+  So a flat mesh, whose levels all lie at 0, is held to its triangles' size instead: a level counts
+  as at least a twentieth of its mean edge away.
+- A mesh whose shader moves its vertices (wind, waves) draws in full, and so does one whose bounds
+  a camera stands in.
+- An [`LODGroup`](LODGroup.md) picks which mesh is shown, and this its level.
 - A mesh under 256 triangles gets none. The list ends before a level of fewer than 64
   triangles, or one that saves less than a fifth.
 - **A separate part never goes below its shape**, so a mesh that is a set of plain boxes or

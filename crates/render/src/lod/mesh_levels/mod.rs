@@ -38,16 +38,13 @@ impl LevelEye {
         }
     }
 
-    /// The full mesh inside `bounds`, and where one is no number.
+    /// The full mesh inside `bounds`; a NaN is within nothing, so it draws that too.
     fn pick(&self, mesh: &MeshLevels, (min, max): (Vec3, Vec3), scale: f32, last: usize) -> usize {
         let away = match self.perspective {
             true => self.at.distance(self.at.clamp(min, max)),
             false => 1.0,
         };
         let metres = self.threshold * away / self.pixels;
-        if !(metres > 0.0 && metres.is_finite()) {
-            return 0;
-        }
         let held = mesh.within(metres * SLACK, scale).min(last);
         mesh.within(metres, scale).max(held)
     }
@@ -109,8 +106,8 @@ impl LevelPick {
 #[cfg(test)]
 pub(crate) mod fixture;
 #[cfg(test)]
+mod frames_gpu_tests;
+#[cfg(test)]
 mod gpu_tests;
 #[cfg(test)]
 mod tests;
-#[cfg(test)]
-mod walk_gpu_tests;

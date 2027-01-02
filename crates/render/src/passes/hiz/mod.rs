@@ -55,7 +55,7 @@ mod projection_gpu_tests;
 #[cfg(test)]
 mod scale_gpu_tests;
 #[cfg(test)]
-mod waves_gpu_tests;
+pub(crate) mod waves_gpu_tests;
 
 use crate::draw::batch::OpaqueBatches;
 use crate::gpu::pipelines::{lazy_compute, LazyCompute};

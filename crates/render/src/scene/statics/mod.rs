@@ -169,6 +169,8 @@ mod causes_gpu_tests;
 #[cfg(test)]
 mod inputs_gpu_tests;
 #[cfg(test)]
+mod levels_gpu_tests;
+#[cfg(test)]
 mod needs_gpu_tests;
 #[cfg(test)]
 mod order_gpu_tests;
