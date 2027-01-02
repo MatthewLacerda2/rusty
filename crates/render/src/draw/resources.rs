@@ -4,6 +4,7 @@ use super::overlays::{BallResource, ColliderScope, OverlayBindings, OverlayDraws
 use super::visibility::{CameraCulls, ViewCull};
 use crate::gpu::draw_buffers::{FrameUpload, JointMatrix};
 use crate::grass::GrassDraws;
+use crate::lod::mesh_levels::LevelPick;
 use crate::lod::LodSelection;
 use crate::motion::MotionHistory;
 use crate::passes::outline::{outlined, OutlineBounds};
@@ -100,7 +101,7 @@ impl Renderer {
         &mut self,
         scene: &Scene,
         cam: &rusty_scene::Camera,
-        (frustum, lod): (&Frustum, &LodSelection),
+        (frustum, lod, picks): (&Frustum, &LodSelection, &mut LevelPick),
         (outline, mut history, order): (bool, Option<&mut MotionHistory>, OpaqueOrder),
     ) -> SolidResources {
         let eye = (cam.position, cam.forward());
@@ -108,10 +109,8 @@ impl Renderer {
         let (mut tested, mut statics) = (Vec::new(), StaticRuns::default());
         let hiz = self.hiz_culls(cam);
         let mut proxies = self.proxy_frame();
-        let ringed = match outline {
-            true => outlined(scene, lod),
-            false => Vec::new(),
-        };
+        let ringed = outline.then(|| outlined(scene, lod));
+        let ringed = ringed.unwrap_or_default();
         let view = ViewCull {
             mask: cam.culling_mask,
             lod,
@@ -128,6 +127,7 @@ impl Renderer {
             proxies: &mut proxies,
             lod,
             tested: hiz.then_some(&mut tested),
+            picks,
         };
         let (culls, visible) =
             self.camera_solids(scene, (&view, eye, &ringed), out, history.as_deref_mut());

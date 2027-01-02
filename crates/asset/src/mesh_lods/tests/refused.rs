@@ -68,17 +68,21 @@ fn a_files_levels_that_could_not_be_drawn_do_not_fit() {
         indices: vec![0, 1, 2, 2, 1, 3],
         runs: vec![0..3, 3..6],
         error: 0.5,
+        turn: 0.5,
     };
     let fits = |levels: Vec<MeshLod>| MeshLods { levels }.fits(4, 2);
     assert!(fits(vec![good()]));
     assert!(!fits(vec![good(); 8]), "too many levels");
-    let changes: [fn(&mut MeshLod); 6] = [
+    let changes: [fn(&mut MeshLod); 9] = [
         |l| l.indices[0] = 4,
         |l| l.runs[1].end = 9,
         |l| l.runs[1].end = 5,
         |l| l.runs.truncate(1),
         |l| l.error = f32::NAN,
         |l| l.error = -1.0,
+        |l| l.turn = f32::NAN,
+        |l| l.turn = -0.1,
+        |l| l.turn = 2.1,
     ];
     for change in changes {
         let mut bad = good();
@@ -90,4 +94,9 @@ fn a_files_levels_that_could_not_be_drawn_do_not_fit() {
         ..good()
     };
     assert!(!fits(vec![good(), finer]), "an error that falls");
+    let finer = MeshLod {
+        turn: 0.1,
+        ..good()
+    };
+    assert!(!fits(vec![good(), finer]), "a turn that falls");
 }

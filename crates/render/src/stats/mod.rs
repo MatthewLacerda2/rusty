@@ -21,6 +21,8 @@ pub struct RenderCounters {
     pub cluster_tested: u32,
     pub cluster_culled: u32,
     pub lod_hidden_entities: u32,
+    pub mesh_lod_draws: u32,
+    pub mesh_lod_triangles_saved: u64,
     pub lights: u32,
     pub lights_dropped: u32,
     pub cluster_lights_dropped: u32,

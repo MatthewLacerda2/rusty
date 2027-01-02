@@ -91,6 +91,8 @@ impl Renderer {
         c.culled_entities += solids.culls.culled;
         c.size_culled_entities += solids.culls.size_culled;
         c.lod_hidden_entities += solids.culls.lod_hidden;
+        c.mesh_lod_draws += solids.culls.levels.draws;
+        c.mesh_lod_triangles_saved += solids.culls.levels.triangles;
         c.occlusion_culled += solids.culls.occluded;
         c.draw_calls += particles.draw_calls;
         c.particles_drawn += particles.instances + solids.mesh_particles;

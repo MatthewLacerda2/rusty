@@ -83,6 +83,7 @@ fn lods_of(lods: &MeshLods, bin: &mut Bin) -> Value {
             "indices": bin.uints(&l.indices),
             "ends": bin.uints(&ends),
             "error": l.error.to_bits(),
+            "turn": l.turn.to_bits(),
         })
     };
     let levels: Vec<Value> = lods.levels.iter().map(level).collect();
@@ -192,7 +193,11 @@ impl File<'_> {
 
     fn lods(&self, l: &Value) -> Result<MeshLods, String> {
         let level = |l: &Value| {
-            let bits = l["error"].as_u64().and_then(|e| u32::try_from(e).ok());
+            let bits = |key: &str| {
+                let bits = l[key].as_u64().and_then(|e| u32::try_from(e).ok());
+                bits.map(f32::from_bits)
+                    .ok_or(format!("a level with no {key}"))
+            };
             let mut start = 0;
             let ends = self.uints(&l["ends"])?.into_iter();
             Ok(MeshLod {
@@ -200,7 +205,8 @@ impl File<'_> {
                 runs: ends
                     .map(|end| std::mem::replace(&mut start, end)..end)
                     .collect(),
-                error: f32::from_bits(bits.ok_or("a level with no error")?),
+                error: bits("error")?,
+                turn: bits("turn")?,
             })
         };
         let levels = l.as_array().ok_or("no list of levels")?;

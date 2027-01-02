@@ -26,6 +26,7 @@ pub struct RenderView {
     pub(crate) hiz: crate::passes::hiz::HiZView,
     /// By camera.
     pub(crate) grass: Vec<crate::grass::cull::CameraGrass>,
+    pub(crate) mesh_levels: crate::lod::mesh_levels::ViewLevels,
     color_target: Option<TargetTexture>,
     forward_override: Option<crate::gpu::pipelines::FacedPipeline>,
     ui_format: Option<wgpu::TextureFormat>,
@@ -112,6 +113,7 @@ impl RenderView {
             ssao: None,
             hiz: Default::default(),
             grass: Vec::new(),
+            mesh_levels: Default::default(),
             color_target,
             forward_override: None,
             ui_format,

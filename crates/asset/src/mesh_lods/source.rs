@@ -52,6 +52,11 @@ impl<'a> Source<'a> {
         })
     }
 
+    pub fn normal(&self, vertex: u32) -> glam::Vec3 {
+        let at = vertex as usize * self.weights.len();
+        glam::Vec3::from_slice(&self.traits[at..]).normalize_or_zero()
+    }
+
     pub fn run(&self, run: Range<u32>) -> &'a [u32] {
         &self.indices[run.start as usize..run.end as usize]
     }

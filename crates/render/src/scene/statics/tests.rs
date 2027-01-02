@@ -1,6 +1,7 @@
 use super::{keepable, Row, Statics};
 use crate::draw::batch::{BatchKey, OpaqueOrder};
 use crate::draw::resources::SolidResources;
+use crate::lod::mesh_levels::{LevelEye, LevelPick};
 use crate::lod::LodSelection;
 use crate::scene::fixture::{eye, yard};
 use crate::scene::{RenderObject, RenderScene};
@@ -12,7 +13,7 @@ fn said(statics: &Statics, slot: u32) -> Option<(Row, Vec<BatchKey>, glam::Mat4)
     let row = statics.row(slot)?;
     let at = statics.rows[row as usize].clone();
     let batches = &statics.draws[at.draws.start as usize..at.draws.end as usize];
-    let keys = batches.iter().map(|&(b, _)| statics.batches[b as usize].0);
+    let keys = batches.iter().map(|&(b, _)| statics.batches[b as usize]);
     let keys = keys.collect();
     let world = statics.poses.world(row as usize);
     Some((Row { draws: 0..0, ..at }, keys, world))
@@ -34,10 +35,22 @@ pub(in crate::scene) fn rows_equal_fresh(rs: &RenderScene) -> Result<(), String>
 }
 
 pub(super) fn solids(r: &mut Renderer, scene: &Scene, cam: &Camera) -> SolidResources {
+    drawn_by(r, scene, cam, false)
+}
+
+/// With the selection ringed.
+pub(super) fn solids_at(r: &mut Renderer, scene: &Scene, cam: &Camera) -> SolidResources {
+    drawn_by(r, scene, cam, true)
+}
+
+/// Its levels picked for a frame 1080 pixels high.
+fn drawn_by(r: &mut Renderer, scene: &Scene, cam: &Camera, rings: bool) -> SolidResources {
     let frustum = Frustum::from_view_proj(cam.build_view_projection(1.0));
     let lod = LodSelection::for_camera(scene, cam);
-    let marks = (false, None, OpaqueOrder::Unranked);
-    r.precreate_solid_resources(scene, cam, (&frustum, &lod), marks)
+    let marks = (rings, None, OpaqueOrder::Unranked);
+    let camera = (scene.id(), None, 0);
+    let mut picks = LevelPick::new(LevelEye::new(cam, 1080, 1.0), (camera, Default::default()));
+    r.precreate_solid_resources(scene, cam, (&frustum, &lod, &mut picks), marks)
 }
 
 type Draws = Vec<(BatchKey, Vec<InstanceData>)>;

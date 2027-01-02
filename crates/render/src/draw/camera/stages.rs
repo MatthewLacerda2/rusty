@@ -32,6 +32,7 @@ pub(super) fn batch_solids(r: &mut Renderer, view: &mut RenderView, ctx: &mut Ca
     let outline = ctx.stack.editor_mode;
     r.plan_cull(view, ctx);
     let order = r.opaque_order(view);
+    let mut picks = view.pick_levels(ctx, r.quality.mesh_lod_threshold);
     let taa = taa::reactive_view(&view.post_fx).is_some();
     let motion = &mut view.motion;
     let last = glam::Mat4::from_cols_array(&ctx.uniform.prev_view_proj);
@@ -47,8 +48,9 @@ pub(super) fn batch_solids(r: &mut Renderer, view: &mut RenderView, ctx: &mut Ca
     if ctx.stack.output.is_some() {
         r.stand_ins.fade_objects(scene.id(), cam, &mut ctx.lod);
     }
-    let culled = (&ctx.frustum, &ctx.lod);
+    let culled = (&ctx.frustum, &ctx.lod, &mut picks);
     ctx.solids = r.precreate_solid_resources(scene, cam, culled, (outline, history, order));
+    view.mesh_levels.keep(picks);
 }
 
 pub(super) fn occlusion(r: &mut Renderer, view: &mut RenderView, ctx: &mut CameraCtx) {

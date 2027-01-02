@@ -9,6 +9,7 @@ pub(crate) struct CameraCulls {
     pub size_culled: u32,
     pub lod_hidden: u32,
     pub occluded: u32,
+    pub levels: crate::lod::mesh_levels::Saved,
 }
 
 pub(crate) struct ViewCull<'a> {

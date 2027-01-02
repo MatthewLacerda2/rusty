@@ -7,9 +7,9 @@ use super::source::Source;
 
 const LEAF: usize = 4;
 
-/// The farthest any vertex of the full mesh lies from the surface of `level`, or `least`
-/// where that is more, which spares most walks.
-pub(super) fn of(source: &Source, level: &[u32], least: f32) -> f32 {
+/// The farthest any vertex of the full mesh lies from the surface of `level` and the most its
+/// normal turns there, `least` at the least.
+pub(super) fn of(source: &Source, level: &[u32], least: (f32, f32)) -> (f32, f32) {
     let at = |i: u32| Vec3::from(source.positions[i as usize]);
     let mut todo = vec![false; source.welded.len()];
     for &i in source.indices {
@@ -20,13 +20,16 @@ pub(super) fn of(source: &Source, level: &[u32], least: f32) -> f32 {
     }
     let triangles = level
         .chunks_exact(3)
-        .map(|t| [at(t[0]), at(t[1]), at(t[2])]);
+        .map(|t| ([at(t[0]), at(t[1]), at(t[2])], [t[0], t[1], t[2]]));
     let tree = Tree::of(triangles.collect());
-    let mut worst = least * least;
+    let mut worst = least.0 * least.0;
     for (i, _) in todo.iter().enumerate().filter(|(_, &t)| t) {
         worst = tree.farther(at(i as u32), worst);
     }
-    worst.sqrt().max(least)
+    (
+        worst.sqrt().max(least.0),
+        super::turn::of(source, &tree, &todo, least.1),
+    )
 }
 
 struct Node {
@@ -37,13 +40,16 @@ struct Node {
     count: usize,
 }
 
-struct Tree {
+pub(super) struct Tree {
     nodes: Vec<Node>,
-    triangles: Vec<[Vec3; 3]>,
+    triangles: Vec<Triangle>,
 }
 
+/// Its corners, and their vertices.
+pub(super) type Triangle = ([Vec3; 3], [u32; 3]);
+
 impl Tree {
-    fn of(mut triangles: Vec<[Vec3; 3]>) -> Self {
+    fn of(mut triangles: Vec<Triangle>) -> Self {
         let mut nodes = vec![leaf(&triangles, 0)];
         let mut next = 0;
         while let Some(&Node {
@@ -56,7 +62,7 @@ impl Tree {
             if count > LEAF {
                 let side = high - low;
                 let axis = (0..3).fold(0, |a, k| if side[k] > side[a] { k } else { a });
-                let middle = |t: &[Vec3; 3]| t[0][axis] + t[1][axis] + t[2][axis];
+                let middle = |(t, _): &Triangle| t[0][axis] + t[1][axis] + t[2][axis];
                 let part = &mut triangles[first..first + count];
                 let half = count / 2;
                 part.select_nth_unstable_by(half, |a, b| middle(a).total_cmp(&middle(b)));
@@ -72,7 +78,7 @@ impl Tree {
 
     /// The square of `p`'s distance where that is past `worst`, else `worst`: the walk stops at
     /// the first triangle nearer than it.
-    fn farther(&self, p: Vec3, worst: f32) -> f32 {
+    pub fn farther(&self, p: Vec3, worst: f32) -> f32 {
         let mut best = f32::MAX;
         let mut open = vec![(0.0, 0)];
         while let Some((near, at)) = open.pop() {
@@ -80,7 +86,7 @@ impl Tree {
                 continue;
             }
             let node = &self.nodes[at];
-            for t in &self.triangles[node.first..][..node.count] {
+            for (t, _) in &self.triangles[node.first..][..node.count] {
                 best = best.min(distance_squared(p, t));
             }
             if best <= worst {
@@ -94,6 +100,27 @@ impl Tree {
         }
         best
     }
+
+    pub fn span(&self) -> f32 {
+        self.nodes[0].low.distance(self.nodes[0].high)
+    }
+
+    /// `reach`: a distance squared.
+    pub fn near(&self, p: Vec3, reach: f32, mut each: impl FnMut(&Triangle)) {
+        let mut open = vec![0];
+        while let Some(at) = open.pop() {
+            let node = &self.nodes[at];
+            if node.distance(p) > reach {
+                continue;
+            }
+            let own = self.triangles[node.first..][..node.count].iter();
+            own.filter(|(t, _)| distance_squared(p, t) <= reach)
+                .for_each(&mut each);
+            if node.count == 0 {
+                open.extend([node.first, node.first + 1]);
+            }
+        }
+    }
 }
 
 impl Node {
@@ -102,8 +129,8 @@ impl Node {
     }
 }
 
-fn leaf(triangles: &[[Vec3; 3]], first: usize) -> Node {
-    let corners = || triangles.iter().flatten();
+fn leaf(triangles: &[Triangle], first: usize) -> Node {
+    let corners = || triangles.iter().flat_map(|(t, _)| t);
     Node {
         low: corners().fold(Vec3::MAX, |a, &b| a.min(b)),
         high: corners().fold(Vec3::MIN, |a, &b| a.max(b)),

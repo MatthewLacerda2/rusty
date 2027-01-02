@@ -4,6 +4,7 @@ use std::path::Path;
 use crate::prefab::diff::masked;
 use crate::prefab::live::shift_baseline;
 use rusty_asset::{AssetRef, Imported, MeshRevision, SubMesh};
+use rusty_components::MeshComponent;
 use rusty_core::fs::written::Stale;
 use rusty_scene::rehydrate::install_sub_mesh;
 use rusty_scene::Scene;
@@ -12,8 +13,8 @@ mod shared;
 #[cfg(test)]
 mod shared_tests;
 
-/// What a skinned mesh does: `Keep` for a setting that never changes it, since re-binding its rig
-/// would touch its bones for nothing.
+/// What a skinned mesh does. `Keep`, for a setting that never moves its vertices, takes its levels
+/// of detail alone: re-binding its rig would touch its bones for nothing.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Rig {
     Keep,
@@ -62,13 +63,11 @@ fn reimport_where(
         if skip.contains(&id) {
             continue;
         }
-        let Some((reference, was_skinned)) = scene.world.mesh(id).and_then(|m| {
-            let reference = AssetRef::parse(m.asset_ref.as_deref()?).ok()?;
-            Some((reference, m.skin.is_some()))
-        }) else {
+        let parsed = |m: &MeshComponent| AssetRef::parse(m.asset_ref.as_deref()?).ok();
+        let Some(reference) = scene.world.mesh(id).and_then(|m| parsed(&m)) else {
             continue;
         };
-        if (was_skinned && rig == Rig::Keep) || !names(&reference.path) {
+        if !names(&reference.path) {
             continue;
         }
         let asset = imported
@@ -106,7 +105,7 @@ fn reimport_entity_mesh(
     let was_skinned = scene.world.mesh(id).is_some_and(|m| m.skin.is_some());
     let skinned = was_skinned || sub.skin.is_some();
     if skinned && rig == Rig::Keep {
-        return false;
+        return was_skinned && take_levels(scene, id, (sub, revision));
     }
     let Some(bounds) = sub.bounds() else {
         return false;
@@ -122,5 +121,20 @@ fn reimport_entity_mesh(
     if let Some(mut collider) = scene.world.collider_mut(id) {
         rusty_scene::rehydrate::refit_collider(&mut collider, Some(bounds));
     }
+    true
+}
+
+/// Whether they changed. A mesh edited since its import has none to take.
+fn take_levels(scene: &mut Scene, id: u32, (sub, revision): (&SubMesh, MeshRevision)) -> bool {
+    let changes = |m: &MeshComponent| m.own_geometry.is_none() && m.lods() != sub.lods.as_deref();
+    if !scene.world.mesh(id).is_some_and(|m| changes(&m)) {
+        return false;
+    }
+    let Some(mut mesh) = scene.world.mesh_mut(id) else {
+        return false;
+    };
+    mesh.revision = revision;
+    mesh.clusters = sub.clusters.clone().map(|c| (revision, c));
+    mesh.lods = sub.lods.clone().map(|l| (revision, l));
     true
 }

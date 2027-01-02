@@ -10,9 +10,9 @@ use rusty_scene::{Camera, Scene};
 use rusty_shadergen::recipe::{BlockSel, ParamValue, PassKind, ShaderRecipe};
 use rusty_shadergen::{bake_recipe, engine_shader_dir, DEFAULT_OUT_DIR};
 
-pub(super) struct Baked(pub(super) String);
+pub(crate) struct Baked(pub(crate) String);
 
-pub(super) fn waves(tag: &str) -> Baked {
+pub(crate) fn waves(tag: &str) -> Baked {
     let name = format!("test_hiz_{tag}_{}", std::process::id());
     let params = [("amplitude".to_string(), ParamValue::Scalar(6.0))];
     let recipe = ShaderRecipe {
