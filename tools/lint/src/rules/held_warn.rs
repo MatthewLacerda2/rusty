@@ -10,6 +10,7 @@ pub const REACHED: &[&str] = &[
     "src/asset/gltf/anim.rs",
     "src/asset/gltf/import.rs",
     "src/asset/lightmap_uv/",
+    "src/asset/mesh_lods/",
     "src/asset/obj_import.rs",
     "src/asset/tangents.rs",
 ];

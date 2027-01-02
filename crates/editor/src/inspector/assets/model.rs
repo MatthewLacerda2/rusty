@@ -25,6 +25,7 @@ pub fn draw(ui: &mut egui::Ui, editor: &mut EditorUi, scene: &mut Scene, path: &
     ui.add_space(5.0);
     draw_scale_factor(ui, scene, path);
     draw_lightmap_uvs(ui, scene, path);
+    draw_mesh_lods(ui, scene, path);
 
     ui.add_space(15.0);
     ui.separator();
@@ -116,6 +117,15 @@ fn draw_lightmap_uvs(ui: &mut egui::Ui, scene: &mut Scene, path: &str) {
     } else if s != stored {
         let kept = rusty_asset::sidecar::set_lightmap_uvs(source, s);
         crate::report::failed("Generate Lightmap UVs", kept);
+    }
+}
+
+fn draw_mesh_lods(ui: &mut egui::Ui, scene: &mut Scene, path: &str) {
+    let stored = rusty_asset::sidecar::load(Path::new(path)).unwrap_or_default();
+    let mut on = stored.generate_mesh_lods;
+    if ui.checkbox(&mut on, "Generate Mesh LODs").changed() {
+        let set = rusty_edit::asset_instance::set_generate_mesh_lods(scene, path, on);
+        crate::report::failed("Generate Mesh LODs", set);
     }
 }
 

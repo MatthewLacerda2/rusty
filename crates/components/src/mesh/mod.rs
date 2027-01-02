@@ -5,6 +5,7 @@ use std::ops::Range;
 
 mod data;
 mod geometry;
+mod lods;
 pub mod primitives;
 mod receive_gi;
 mod runs;
@@ -81,6 +82,11 @@ pub struct MeshComponent {
         MeshRevision,
         std::sync::Arc<rusty_asset::clusters::Clusters>,
     )>,
+    #[serde(skip)]
+    pub lods: Option<(
+        MeshRevision,
+        std::sync::Arc<rusty_asset::mesh_lods::MeshLods>,
+    )>,
 }
 
 fn one() -> u32 {
@@ -153,6 +159,7 @@ impl MeshComponent {
             revision: MeshRevision::next(),
             own_geometry: None,
             clusters: None,
+            lods: None,
         }
     }
 

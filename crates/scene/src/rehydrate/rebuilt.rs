@@ -14,6 +14,7 @@ pub(super) struct RehydratedMesh {
     pub(super) clips: Vec<rusty_asset::AnimationClip>,
     pub(super) revision: Option<MeshRevision>,
     pub(super) clusters: Option<std::sync::Arc<rusty_asset::clusters::Clusters>>,
+    pub(super) lods: Option<std::sync::Arc<rusty_asset::mesh_lods::MeshLods>>,
 }
 
 impl RehydratedMesh {
@@ -41,6 +42,7 @@ impl RehydratedMesh {
             clips: sub.clips.clone(),
             revision: Some(revision),
             clusters: sub.clusters.clone(),
+            lods: sub.lods.clone(),
         }
     }
 }

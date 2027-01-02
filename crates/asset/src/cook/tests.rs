@@ -99,3 +99,23 @@ fn a_parse_digest_tells_a_skinned_sub_mesh_from_a_static_one() {
     sub.skin = Some(crate::mesh_data::SkinData::default());
     assert_ne!(super::sub::digest(&sub), bare);
 }
+
+#[test]
+fn the_sidecars_switch_re_imports_the_model_without_levels() {
+    let path = fixture::model("lod_switch");
+    let levels = || {
+        let asset = crate::imported(&path).unwrap();
+        let of = |s: &crate::SubMesh| s.lods.as_ref().map_or(0, |l| l.levels.len());
+        asset.sub_meshes.iter().map(of).collect::<Vec<_>>()
+    };
+    let on = super::with_writes(true, levels);
+    assert!(on[0] > 0, "{on:?}");
+    let again = super::with_writes(true, || import_file(&path).unwrap());
+    assert_eq!(
+        again,
+        *crate::imported(&path).unwrap().asset,
+        "as its cooked file says"
+    );
+    crate::sidecar::set_generate_mesh_lods(&path, false).unwrap();
+    assert_eq!(super::with_writes(true, levels), [0, 0, 0]);
+}
