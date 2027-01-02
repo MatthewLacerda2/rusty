@@ -33,7 +33,7 @@ class Unplaced(unittest.TestCase):
             self.assertIn("decides what runs", plan(f".github/scripts/{name}").fallback)
 
     def test_the_union_of_two_diffs_runs_both(self):
-        a, b = "crates/render/src/ibl/realtime/refresh.rs", "crates/navigation/src/astar.rs"
+        a, b = "crates/render/src/ibl/realtime/mod.rs", "crates/navigation/src/astar.rs"
         both, one, other = plan(a, b), plan(a), plan(b)
         self.assertEqual(set(both.crates), {*one.crates, *other.crates})
         self.assertEqual({r.module for r in both.readers}, {r.module for r in one.readers + other.readers})

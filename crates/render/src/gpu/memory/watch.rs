@@ -1,7 +1,7 @@
 use std::time::{Duration, Instant};
 
-use super::card;
 use rusty_core::frame_stats::{CardMemory, VideoMemory};
+use rusty_gpu::card;
 
 /// Between two readings of the card.
 const EVERY: Duration = Duration::from_secs(1);

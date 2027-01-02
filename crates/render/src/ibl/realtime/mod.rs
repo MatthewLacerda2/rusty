@@ -1,255 +1,207 @@
-//! Realtime reflection probes, captured and prefiltered on the GPU into two slots each of the
-//! probe array.
+//! A realtime probe's faces, rendered for [`rusty_ibl::realtime`].
 
-mod capture;
-mod live;
-mod owed;
-mod passes;
-mod refresh;
-mod scratch;
-mod slicing;
-mod write;
+pub(crate) use rusty_ibl::realtime::*;
 
-use std::borrow::Cow;
+use glam::Vec3;
 
-use self::live::Live;
-use self::scratch::Scratch;
-use self::slicing::Job;
-use super::cubemap::CubeShape;
-use rusty_scene::lighting::reflection_probe::clamp_resolution;
-use rusty_scene::ReflectionProbe;
+use crate::gpu::textures::compressed::gpu_bytes;
+use crate::ibl::cubemap_capture::{CaptureLens, CaptureSky};
+use crate::ibl::faces::CubemapFace;
+use crate::timing::GpuPass;
+use crate::{RenderView, Renderer, OFFSCREEN_FORMAT};
+use rusty_scene::{ReflectionProbe, Scene};
 
-/// No file path holds a NUL.
-const KEY: &str = "\0realtime/";
-
-#[derive(Default)]
-pub(crate) struct RealtimeProbes {
-    live: Vec<Live>,
-    scratch: Option<Scratch>,
-    /// What the probes last woke under: a change renders every `OnAwake` probe again.
-    woke: Option<refresh::Wake>,
-    job: Option<Job>,
-    /// Refreshes so far.
-    frame: u64,
-    /// `frame` at the editor's last activity.
-    mark: u64,
-    owed: bool,
-    /// The last UI clock.
-    time: Option<f32>,
-    pub(crate) stats: ProbeFrameStats,
-}
-
-#[derive(Clone, Copy, Debug, Default)]
-pub(crate) struct ProbeFrameStats {
-    pub faces: u32,
-    /// Shadow atlas tiles whose static casters those faces drew.
-    pub tiles_baked: u32,
-    /// Due, and given no budget.
-    pub waiting: u32,
-    /// Another draw advances an update.
-    pub pending: bool,
-}
-
-fn probe_size(probe: &ReflectionProbe, default: u32) -> u32 {
-    clamp_resolution(probe.resolution.unwrap_or(default))
-}
-
-pub(crate) fn is_key(path: &str) -> bool {
-    path.starts_with(KEY)
-}
-
-impl RealtimeProbes {
-    /// `(index in `bindable_probes`, id)`.
-    pub(crate) fn set(&mut self, probes: &[(usize, u64)]) {
-        let kept = |id| self.live.iter().find(|l| l.id == id).copied();
-        let fresh = |index, id| Live {
-            index,
-            id,
-            began: 0,
-            size: 0,
-            shown: 0,
-            ready: [false; 2],
-            rendered: false,
-            paired: true,
-            since: None,
-            fade: None,
-        };
-        self.live = (probes.iter())
-            .map(|&(index, id)| match kept(id) {
-                Some(live) => Live { index, ..live },
-                None => fresh(index, id),
-            })
-            .collect();
-        if self.live.is_empty() {
-            self.scratch = None;
+impl Renderer {
+    /// Before placement, which reads the fades.
+    pub(crate) fn follow_realtime_probes(&mut self, scene: &Scene) {
+        if self.is_aside() {
+            return;
         }
-        self.job = self.job.take().and_then(|mut job| {
-            let id = job.probe.id.get();
-            job.index = self.live.iter().find(|l| l.id == id)?.index;
-            Some(job)
-        });
+        let probes = self.bindable_probes(scene);
+        self.realtime_probes.follow(scene, &probes);
+        if self.realtime_probes.is_empty() {
+            self.probe_view = None;
+        }
     }
 
-    /// A realtime probe's path becomes its shown cube's key.
-    pub(crate) fn stand_in<'a>(
-        &mut self,
-        probes: Cow<'a, [ReflectionProbe]>,
-        default: u32,
-    ) -> Cow<'a, [ReflectionProbe]> {
-        if self.live.is_empty() {
-            return probes;
+    pub(crate) fn refresh_realtime_probes(&mut self, scene: &Scene, camera_pos: Vec3) {
+        if self.is_aside() {
+            return;
         }
-        let mut probes = probes.into_owned();
-        for live in &mut self.live {
-            let Some(probe) = probes.get_mut(live.index) else {
-                continue;
-            };
-            let size = probe_size(probe, default);
-            if size != live.size {
-                (live.size, live.ready, live.fade) = (size, [false; 2], None);
+        let Some(asked) = self.realtime_probes.asked(scene) else {
+            return;
+        };
+        let frame = Refresh {
+            scene,
+            probes: &self.bindable_probes(scene),
+            eye: camera_pos,
+            budget: self.quality.realtime_reflection_probes,
+        };
+        let mut spent = self.realtime_probes.begin(&frame, &asked);
+        loop {
+            let resumes = (self.realtime_probes).resumes_faces(&frame, &self.reflection_probes);
+            if resumes && self.capture_shadows_tore(scene) {
+                self.realtime_probes.start_over();
             }
-            probe.cubemap_path = live.key(live.shown);
-            // Never normalised by the baked light: it shows light the bake never saw.
-            probe.irradiance = None;
+            let array = &self.reflection_probes;
+            let Some(step) = self.realtime_probes.next_step(&frame, array, &mut spent) else {
+                break;
+            };
+            let charged = self.gpu_timer.charge(Some(GpuPass::RealtimeProbes));
+            self.capture_realtime_faces(scene, (step.index(), &step.probe), step.faces);
+            self.gpu_timer.charge(charged);
+            let more = self.aside(|r| {
+                let on = (&frame, &r.reflection_probes);
+                (r.realtime_probes).advance(ibl_gpu!(r), on, &mut spent, step)
+            });
+            if !more {
+                break;
+            }
         }
-        Cow::Owned(probes)
+        (self.realtime_probes).end(&frame, &self.reflection_probes, &spent);
+        if spent.shown {
+            self.update_reflection_probes(scene, camera_pos);
+        }
     }
 
-    /// As placement keyed it.
-    pub(crate) fn placed<'a>(
-        &self,
-        index: usize,
-        probe: &'a ReflectionProbe,
-    ) -> Cow<'a, ReflectionProbe> {
-        let Some(live) = self.live(index) else {
-            return Cow::Borrowed(probe);
+    /// False if the probe is not realtime.
+    fn capture_realtime_faces(
+        &mut self,
+        scene: &Scene,
+        (index, probe): (usize, &ReflectionProbe),
+        faces: &[CubemapFace],
+    ) -> bool {
+        if faces.is_empty() {
+            return true;
+        }
+        let mut probe = probe.clone();
+        probe.clamp_settings();
+        let size = probe_size(&probe, scene.lighting_settings.reflections.resolution);
+        let Some(fresh) = self.realtime_probes.open(ibl_gpu!(self), index, size) else {
+            return false;
         };
-        Cow::Owned(ReflectionProbe {
-            cubemap_path: live.key(live.shown),
-            irradiance: None,
-            ..probe.clone()
-        })
-    }
-
-    pub(crate) fn back_of(&self, key: &str) -> Option<(String, CubeShape)> {
-        let (live, _) = self.half(key).filter(|&(l, half)| half == l.shown)?;
-        Some((live.key(1 - live.shown), live.shape()))
-    }
-
-    pub(crate) fn shape(&self, key: &str) -> Option<CubeShape> {
-        self.half(key).map(|(live, _)| live.shape())
-    }
-
-    pub(crate) fn ready(&self, key: &str) -> bool {
-        self.half(key).is_some_and(|(live, half)| live.ready[half])
-    }
-
-    pub(crate) fn lost(&mut self, key: &str) {
-        if let Some((i, half)) = self.position(key) {
-            (self.live[i].ready[half], self.live[i].fade) = (false, None);
+        if fresh {
+            self.begin_capture_shadows();
         }
+        let held = (self.probe_view.take()).filter(|view| view.size().width == size);
+        let mut view = held
+            .unwrap_or_else(|| RenderView::targetless(&self.device, OFFSCREEN_FORMAT, size, size));
+        let lens = CaptureLens {
+            near: probe.near_clip,
+            far: probe.far_clip,
+            shadows: probe.shadows,
+        };
+        let at = (probe.position, CaptureSky::Live(lens));
+        self.capture_faces(
+            &mut view,
+            scene,
+            at,
+            faces,
+            |r, view, face, mut commands| {
+                let drawn = (face, &view.post_fx.scene_hdr.view);
+                (r.realtime_probes).take_face(ibl_gpu!(r), commands.encoder(), drawn);
+                commands.send();
+            },
+        );
+        self.probe_view = Some(view);
+        true
     }
 
-    fn half(&self, key: &str) -> Option<(&Live, usize)> {
-        self.position(key).map(|(i, half)| (&self.live[i], half))
+    /// Bytes, leaving out the view's post-effect targets, which a capture never runs.
+    pub(crate) fn realtime_probe_bytes(&self) -> u64 {
+        let view = (self.probe_view.as_ref()).map_or(0, |view| {
+            let targets = [&view.post_fx.scene_hdr.texture, &view.depth_texture];
+            targets.iter().map(|t| gpu_bytes(t)).sum()
+        });
+        self.realtime_probes.gpu_bytes() + view
     }
 
-    fn position(&self, key: &str) -> Option<(usize, usize)> {
-        let mut parts = key.strip_prefix(KEY)?.split('/');
-        let id: u64 = parts.next()?.parse().ok()?;
-        let half: usize = parts.next()?.parse().ok()?;
-        let size: u32 = parts.next()?.parse().ok()?;
-        let at = (self.live.iter()).position(|l| l.id == id && l.size == size)?;
-        Some((at, half))
+    /// The editor saw activity: what an every-frame probe shows may be out of date.
+    pub fn mark_realtime_probes(&mut self) {
+        self.realtime_probes.mark();
     }
 
-    fn live(&self, index: usize) -> Option<&Live> {
-        self.live.iter().find(|l| l.index == index)
-    }
-
-    /// Shown first.
-    #[cfg(test)]
-    fn keys(&self, index: usize) -> [String; 2] {
-        let live = self.live(index).expect("a realtime probe");
-        [live.key(live.shown), live.key(1 - live.shown)]
-    }
-
-    pub(crate) fn gpu_bytes(&self) -> u64 {
-        self.scratch.as_ref().map_or(0, Scratch::gpu_bytes)
+    /// Whether the last refresh left a realtime probe's cube to draw, read once.
+    pub fn take_realtime_probes_owed(&mut self) -> bool {
+        self.realtime_probes.take_owed()
     }
 }
 
 #[cfg(test)]
-#[path = "residency_tests.rs"]
-mod residency_tests;
+impl Renderer {
+    pub(crate) fn render_realtime_faces(
+        &mut self,
+        scene: &Scene,
+        index: usize,
+        faces: &[CubemapFace],
+    ) -> bool {
+        match self.bindable_probes(scene).get(index).cloned() {
+            Some(probe) => self.capture_realtime_faces(scene, (index, &probe), faces),
+            None => false,
+        }
+    }
 
-#[cfg(test)]
-#[path = "pairs_tests.rs"]
-mod pairs_tests;
+    fn finish_realtime_probe(&mut self, index: usize) -> bool {
+        self.aside(|r| (r.realtime_probes).finish(ibl_gpu!(r), &r.reflection_probes, index))
+    }
 
-#[cfg(test)]
-#[path = "room_tests.rs"]
-mod room_tests;
-
-#[cfg(test)]
-#[path = "capture_tests.rs"]
-mod capture_tests;
-
-#[cfg(test)]
-#[path = "dark_tests.rs"]
-mod dark_tests;
-
-#[cfg(test)]
-#[path = "face_tests.rs"]
-mod face_tests;
-
-#[cfg(test)]
-#[path = "mode_tests.rs"]
-mod mode_tests;
+    fn filter_realtime_cube(
+        &mut self,
+        index: usize,
+        steps: std::ops::Range<usize>,
+    ) -> Option<bool> {
+        let array = &self.reflection_probes;
+        (self.realtime_probes).filter(ibl_gpu!(self), array, index, steps)
+    }
+}
 
 #[cfg(test)]
 #[path = "asked_tests.rs"]
 mod asked_tests;
-
 #[cfg(test)]
 #[path = "baked_tests.rs"]
 mod baked_tests;
-
-#[cfg(test)]
-#[path = "slice_tests.rs"]
-mod slice_tests;
-
-#[cfg(test)]
-#[path = "fade_tests.rs"]
-mod fade_tests;
-
-#[cfg(test)]
-#[path = "held_tests.rs"]
-mod held_tests;
-
 #[cfg(test)]
 #[path = "budget_tests.rs"]
 mod budget_tests;
-
 #[cfg(test)]
-#[path = "shift_tests.rs"]
-mod shift_tests;
-
+#[path = "capture_tests.rs"]
+mod capture_tests;
 #[cfg(test)]
-#[path = "rebuilt_tests.rs"]
-mod rebuilt_tests;
-
+#[path = "dark_tests.rs"]
+mod dark_tests;
+#[cfg(test)]
+#[path = "face_tests.rs"]
+mod face_tests;
+#[cfg(test)]
+#[path = "fade_tests.rs"]
+mod fade_tests;
+#[cfg(test)]
+#[path = "held_tests.rs"]
+mod held_tests;
+#[cfg(test)]
+mod kept_shadow_tests;
+#[cfg(test)]
+#[path = "mode_tests.rs"]
+mod mode_tests;
 #[cfg(test)]
 #[path = "owed_tests.rs"]
 mod owed_tests;
-
-#[cfg(test)]
-#[path = "shadow_tests.rs"]
-mod shadow_tests;
-
 #[cfg(test)]
 #[path = "own_shadow_tests.rs"]
 mod own_shadow_tests;
-
 #[cfg(test)]
-mod kept_shadow_tests;
+#[path = "rebuilt_tests.rs"]
+mod rebuilt_tests;
+#[cfg(test)]
+#[path = "room_tests.rs"]
+mod room_tests;
+#[cfg(test)]
+#[path = "shadow_tests.rs"]
+mod shadow_tests;
+#[cfg(test)]
+#[path = "shift_tests.rs"]
+mod shift_tests;
+#[cfg(test)]
+#[path = "slice_tests.rs"]
+mod slice_tests;

@@ -4,10 +4,8 @@
 use crate::gpu::commands::Commands;
 use glam::Vec3;
 
-use super::faces::mirror_rows;
-pub use super::faces::CubemapFace;
-pub(crate) use super::faces::{face_camera, face_view_projection};
-use rusty_core::color::f16_to_f32;
+use rusty_ibl::capture::{decode_half_texels, CubemapCapture};
+use rusty_ibl::faces::{face_camera, mirror_rows, CubemapFace};
 
 use crate::readback::read_texture_bytes;
 use crate::{RenderView, Renderer, OFFSCREEN_FORMAT};
@@ -15,36 +13,6 @@ use crate::{RenderView, Renderer, OFFSCREEN_FORMAT};
 use rusty_scene::camera::depth;
 use rusty_scene::Camera;
 use rusty_scene::Scene;
-
-pub struct CubemapCapture {
-    pub resolution: u32,
-    pub faces: [Vec<Vec3>; 6],
-}
-
-impl CubemapCapture {
-    pub fn face(&self, face: CubemapFace) -> &[Vec3] {
-        &self.faces[face as usize]
-    }
-}
-
-/// The largest finite half float.
-pub(crate) const HALF_MAX: f32 = 65504.0;
-
-/// NaN to black, negatives to zero, +inf to `HALF_MAX`: one bad texel never poisons a mip or SH.
-pub(crate) fn sanitize(c: f32) -> f32 {
-    if c.is_nan() {
-        0.0
-    } else {
-        c.clamp(0.0, HALF_MAX)
-    }
-}
-
-pub(crate) fn decode_half_texels(bytes: &[u8]) -> Vec<Vec3> {
-    let half = |b: &[u8]| sanitize(f16_to_f32(u16::from_le_bytes([b[0], b[1]])));
-    (bytes.chunks_exact(8))
-        .map(|t| Vec3::new(half(&t[..2]), half(&t[2..4]), half(&t[4..6])))
-        .collect()
-}
 
 impl Renderer {
     pub fn capture_static_cubemap(

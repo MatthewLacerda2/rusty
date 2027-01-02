@@ -1,7 +1,7 @@
 use crate::bake::lightmap::backend::pretend::{self, Pretend};
 use crate::session::Session;
 use rusty_edit::authoring::{primitive_mesh_component, Primitive};
-use rusty_render::rays::bake::backend::{BakeAdapter, Vram};
+use rusty_rays::bake::backend::{BakeAdapter, Vram};
 
 const SMALL: &str = "Lighting.SetSettings{ texelsPerUnit = 1, samples = 2, bounces = 1, \
     maxLightmapSize = 32, denoiser = 'None', lightmapper = 'Auto' }";

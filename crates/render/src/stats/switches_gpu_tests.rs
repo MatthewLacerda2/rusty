@@ -28,7 +28,7 @@ fn everything() -> Scene {
         page: 0,
         scale_offset: [1.0, 1.0, 0.0, 0.0],
     });
-    let cube = crate::ibl::reflection_probes::gpu_tests::cube_file("switches.ktx2", 4, 90);
+    let cube = crate::ibl::fixture::cube_file("switches.ktx2", 4, 90);
     let probe = (scene.reflection_probes).add(Vec3::new(0.0, 1.0, -4.0), Vec3::splat(20.0));
     scene.reflection_probes.set_cubemap(probe, cube);
     scene

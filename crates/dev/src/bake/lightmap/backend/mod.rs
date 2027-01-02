@@ -4,7 +4,7 @@
 use super::fits::{self, Estimate, Held};
 use crate::bake::denoise;
 use rusty_lighting::lightmap::{BakeProgress, BakeScene, BakeView, Lightmap, PassSink};
-use rusty_render::rays::bake::backend::{BakeAdapter, GpuFacts, VramEstimate};
+use rusty_rays::bake::backend::{BakeAdapter, GpuFacts, VramEstimate};
 use rusty_scene::lighting::bake_status::BakeAsk;
 use rusty_scene::lighting::settings::{BakeSettings, Denoiser, Lightmapper};
 

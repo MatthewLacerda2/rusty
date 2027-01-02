@@ -5,7 +5,7 @@ use glam::Vec3;
 use super::mode_tests::uncompressed;
 use super::room_tests::{read_slot, RES};
 use super::shadow_tests::{block, draw, hall, lamp, ATLAS};
-use crate::CubemapFace;
+use crate::ibl::faces::CubemapFace;
 use rusty_core::settings::quality::LampAtlas;
 
 #[test]

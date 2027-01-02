@@ -29,26 +29,6 @@ impl Renderer {
     }
 }
 
-/// On a device of at most `layers` a texture array.
-#[cfg(test)]
-pub(crate) fn headless_within(layers: u32) -> Option<Renderer> {
-    let permit = budget::acquire_headless();
-    let adapter = pollster::block_on(adapter())?;
-    let mut asked = super::limits::descriptor(&adapter, WANTED, None);
-    asked.required_limits.max_texture_array_layers = layers;
-    let gpu = pollster::block_on(adapter.request_device(&asked)).ok()?;
-    let modes = vec![wgpu::PresentMode::Fifo];
-    let config = offscreen_config(4, 4);
-    Some(Renderer::from_parts(
-        gpu,
-        None,
-        config,
-        modes,
-        Some(permit),
-        None,
-    ))
-}
-
 async fn device() -> Option<(wgpu::Device, wgpu::Queue)> {
     device_with(WANTED).await
 }
@@ -61,25 +41,6 @@ pub(crate) async fn device_with(wanted: wgpu::Features) -> Option<(wgpu::Device,
 }
 
 const WANTED: wgpu::Features = wgpu::Features::TIMESTAMP_QUERY.union(super::limits::OPTIONAL);
-
-/// The adapter every headless device is made on, for a lightmap bake.
-#[cfg(feature = "dev")]
-pub(crate) use rusty_gpu::headless::adapter as bake_adapter;
-
-/// A lightmap bake's own device, made on the bake's thread and dropped with the bake.
-#[cfg(feature = "dev")]
-pub(crate) async fn bake_device(
-    adapter: &wgpu::Adapter,
-) -> Result<(wgpu::Device, wgpu::Queue), wgpu::RequestDeviceError> {
-    // It walks in the shader.
-    let wanted = WANTED.difference(crate::rays::hardware::FEATURE);
-    let descriptor = wgpu::DeviceDescriptor {
-        memory_hints: wgpu::MemoryHints::MemoryUsage,
-        required_limits: super::limits::bake_limits(&adapter.limits()),
-        ..super::limits::descriptor(adapter, wanted, Some("Lightmap Bake Device"))
-    };
-    adapter.request_device(&descriptor).await
-}
 
 fn offscreen_config(width: u32, height: u32) -> wgpu::SurfaceConfiguration {
     wgpu::SurfaceConfiguration {

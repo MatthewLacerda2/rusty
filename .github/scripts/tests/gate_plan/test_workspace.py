@@ -45,7 +45,7 @@ class Diffs(unittest.TestCase):
         self.assertIn("scene_format", plan("crates/scene/src/scene.rs").modules["rusty"])
 
     def test_a_render_folders_change_runs_tens_of_its_tests_and_no_game(self):
-        p = plan("crates/render/src/ibl/realtime/refresh.rs", "crates/render/src/ibl/realtime/mod.rs")
+        p = plan("crates/render/src/ibl/realtime/mod.rs", "crates/render/src/ibl/realtime/slice_tests.rs")
         self.assertEqual((p.fallback, p.smoke, p.crates), (None, None, []))
         self.assertIn("ibl::realtime", p.modules["rusty-render"])
         self.assertFalse([m for m in p.modules["rusty-render"] if m.startswith(("postfx", "passes", "grass"))])

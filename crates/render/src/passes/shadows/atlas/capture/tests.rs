@@ -8,7 +8,7 @@ use super::super::view::{Frame, Reach};
 use super::super::{AtlasFit, AtlasSize, Tile, Want};
 use super::{Around, CaptureTiles, Held};
 use crate::clusters::LocalLight;
-use crate::ibl::cubemap_capture::{face_camera, CubemapFace};
+use crate::ibl::faces::{face_camera, CubemapFace};
 use rusty_core::settings::quality::{LampAtlas, ShadowQuality};
 use rusty_scene::{Camera, LightType, Scene, SceneId};
 

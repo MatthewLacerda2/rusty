@@ -66,21 +66,7 @@ impl Frustum {
     }
 }
 
-pub fn transform_aabb(local_min: Vec3, local_max: Vec3, world: Mat4) -> (Vec3, Vec3) {
-    let mut min = Vec3::splat(f32::MAX);
-    let mut max = Vec3::splat(f32::MIN);
-    for i in 0..8 {
-        let corner = Vec3::new(
-            if i & 1 == 0 { local_min.x } else { local_max.x },
-            if i & 2 == 0 { local_min.y } else { local_max.y },
-            if i & 4 == 0 { local_min.z } else { local_max.z },
-        );
-        let w = world.transform_point3(corner);
-        min = min.min(w);
-        max = max.max(w);
-    }
-    (min, max)
-}
+pub use rusty_rays::build::transform_aabb;
 
 mod skinned;
 mod small;

@@ -1,7 +1,8 @@
 use glam::Vec3;
 
+use super::fixtures::level;
 use super::probe::read;
-use super::trace_gpu_tests::{level, on_each_path};
+use super::step::on_each_path;
 use super::Path;
 use crate::Renderer;
 use rusty_components::{CameraComponent, RenderMode};
@@ -16,9 +17,8 @@ fn step(r: &mut Renderer, scene: &Scene) -> (u32, u32) {
     r.rays_kept_equal_fresh(scene).unwrap();
     let packed = r.packed_rays(scene).expect("extracted");
     let tree = r.ray_tree(scene).expect("extracted");
-    let gpu = tree.gpu.as_ref().expect("uploaded");
-    let buffers = gpu.buffers().map(Clone::clone);
-    let walked = gpu.path() == Path::Shader;
+    let buffers = tree.buffers().expect("uploaded");
+    let walked = tree.path() == Some(Path::Shader);
     let want: [&[u8]; 6] = [
         bytemuck::bytes_of(&packed.header),
         bytemuck::cast_slice(&packed.nodes),
@@ -50,7 +50,7 @@ fn step(r: &mut Renderer, scene: &Scene) -> (u32, u32) {
 /// The tree's triangle buffer: the same one while only the top is uploaded again.
 fn tris(r: &mut Renderer, scene: &Scene) -> wgpu::Buffer {
     let tree = r.ray_tree(scene).expect("extracted");
-    tree.gpu.as_ref().expect("uploaded").buffers()[2].clone()
+    tree.buffers().expect("uploaded")[2].clone()
 }
 
 #[test]

@@ -4,14 +4,14 @@ use glam::Vec3;
 
 use super::capture_tests::ENCODER_LIMIT;
 use super::room_tests::{lit_room, read_slot, update, RES};
-use super::scratch::{face_view, Scratch};
-use crate::gpu::ops::CountedQueue as _;
 use crate::ibl::cubemap::CUBE_FORMAT;
+use crate::ibl::faces::CubemapFace;
 use crate::ibl::reflection_prefilter::source::decode_face;
-use crate::readback::read_mip_bytes;
 use crate::test_gpu::slow::{limit_unless_required, skip_past};
-use crate::{CubemapFace, Renderer};
+use crate::Renderer;
 use rusty_asset::lightmap_page::to_rgba16f;
+use rusty_gpu::ops::CountedQueue as _;
+use rusty_gpu::readback::read_mip_bytes;
 
 /// The smallest half float.
 const TINIEST: f32 = 1.0 / (1 << 24) as f32;
@@ -36,7 +36,10 @@ fn near_black(face: CubemapFace, t: f32) -> Vec3 {
     }
 }
 
-fn capture(r: &Renderer, scratch: &mut Scratch) {
+/// The capture target given these faces, as if drawn.
+fn capture(r: &mut Renderer) {
+    let opened = r.realtime_probes.open(ibl_gpu!(r), 0, RES);
+    assert_eq!(opened, Some(false), "the same probe's");
     let extent = wgpu::Extent3d {
         width: RES,
         height: RES,
@@ -62,23 +65,18 @@ fn capture(r: &Renderer, scratch: &mut Scratch) {
         };
         (r.queue).write_texture(rendered.as_image_copy(), &to_rgba16f(&texels), rows, extent);
         let mut encoder = r.device.create_command_encoder(&Default::default());
-        let views = (
-            &rendered.create_view(&Default::default()),
-            &face_view(&scratch.cube, 0, face as u32),
-        );
-        let on = (&r.device, &mut encoder, &r.gpu_timer);
-        scratch.passes.mirror(on, views, RES);
+        let drawn = (face, &rendered.create_view(&Default::default()));
+        (r.realtime_probes).take_face(ibl_gpu!(r), &mut encoder, drawn);
         r.queue.counted_submit([encoder.finish()]);
     }
-    scratch.done = [true; 6];
 }
 
 /// What the encoder was given: the captured mip 0, the prefiltered mips under it.
 fn given(r: &Renderer, level: u32, face: u32) -> Vec<Vec3> {
-    let scratch = r.realtime_probes.scratch.as_ref().expect("allocated");
+    let [cube, rough] = r.realtime_probes.captured().expect("allocated");
     let (texture, mip) = match level {
-        0 => (&scratch.cube, 0),
-        _ => (&scratch.rough, level - 1),
+        0 => (cube, 0),
+        _ => (rough, level - 1),
     };
     let size = RES >> level;
     let at = (texture, mip, face);
@@ -100,9 +98,7 @@ fn gpu_near_black_faces_come_back_near_black() {
             let scene = lit_room();
             update(&mut r, &scene);
             ran.once_idle(&r.device);
-            let mut scratch = r.realtime_probes.scratch.take().expect("allocated");
-            capture(&r, &mut scratch);
-            r.realtime_probes.scratch = Some(scratch);
+            capture(&mut r);
             assert!(r.finish_realtime_probe(0));
             r.update_reflection_probes(&scene, Vec3::ZERO);
             let [shown, _] = r.realtime_probes.keys(0);

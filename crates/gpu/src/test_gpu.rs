@@ -24,13 +24,22 @@ pub fn device_or_skip() -> Option<Gpu> {
 }
 
 pub fn device_with_or_skip(wanted: wgpu::Features) -> Option<Gpu> {
+    device_asking_or_skip(|adapter| wgpu::DeviceDescriptor {
+        required_features: adapter.features() & wanted,
+        ..Default::default()
+    })
+}
+
+/// A device of what `ask` asks the adapter for.
+pub fn device_asking_or_skip(
+    ask: impl FnOnce(&wgpu::Adapter) -> wgpu::DeviceDescriptor<'static>,
+) -> Option<Gpu> {
     let permit = budget::acquire_headless();
     let made = pollster::block_on(async {
         let adapter = headless::adapter().await?;
         let descriptor = wgpu::DeviceDescriptor {
             label: Some("Headless Test Device"),
-            required_features: adapter.features() & wanted,
-            ..Default::default()
+            ..ask(&adapter)
         };
         adapter.request_device(&descriptor).await.ok()
     });

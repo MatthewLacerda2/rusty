@@ -2,12 +2,13 @@
 
 use glam::{Quat, Vec3};
 
-use super::slicing::PREFILTER_STEPS;
 use crate::ibl::cubemap::CUBE_FORMAT;
+use crate::ibl::faces::CubemapFace;
+use crate::ibl::realtime::PREFILTER_STEPS;
 use crate::ibl::reflection_bake::reflection_bake_tests::colored_room;
 use crate::ibl::reflection_prefilter::source::decode_face;
 use crate::readback::read_mip_bytes;
-use crate::{CubemapFace, Renderer};
+use crate::Renderer;
 use rusty_components::{LightComponent, LightMode, LightType, MaterialAsset, MaterialComponent};
 use rusty_scene::{MeshComponent, Scene};
 

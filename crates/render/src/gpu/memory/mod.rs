@@ -1,7 +1,6 @@
 //! What the card has, and what each part of the renderer holds of it: `Debug.Stats`'
 //! `video_memory`. Each part keeps its own count as it allocates and frees; this only adds up.
 
-pub(crate) mod card;
 mod watch;
 
 use std::time::Instant;

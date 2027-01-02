@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use glam::Vec3;
 
-use rusty_render::ibl::reflection_bake::{cube_file, BakedCube, CUBE_PREFIX};
+use rusty_ibl::reflection_bake::{cube_file, BakedCube, CUBE_PREFIX};
 use rusty_scene::lighting::reflection_probe::clamp_resolution;
 use rusty_scene::lighting::sh::Sh9;
 use rusty_scene::{ReflectionProbe, ReflectionProbeSet, Scene};

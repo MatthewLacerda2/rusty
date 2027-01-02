@@ -1,5 +1,5 @@
 use super::{choose, BakeAsk, BakeSettings, Choice, GpuFacts, Lightmapper, Needs, VramEstimate};
-use rusty_render::rays::bake::backend::Vram;
+use rusty_rays::bake::backend::Vram;
 
 pub(super) const GB: u64 = 1 << 30;
 pub(super) const IGNORE: BakeAsk = BakeAsk {

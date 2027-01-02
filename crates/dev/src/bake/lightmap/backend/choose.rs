@@ -4,7 +4,7 @@
 use std::fmt;
 
 use crate::bake::progress::format;
-use rusty_render::rays::bake::backend::{GpuFacts, VramEstimate};
+use rusty_rays::bake::backend::{GpuFacts, VramEstimate};
 use rusty_scene::lighting::bake_status::BakeAsk;
 use rusty_scene::lighting::settings::{BakeSettings, Lightmapper};
 

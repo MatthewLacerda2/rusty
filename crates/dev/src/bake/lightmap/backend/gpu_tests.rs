@@ -4,7 +4,7 @@ use super::pretend::{self, Pretend};
 use crate::bake::lightmap::tests::{quick, scene, scene_path};
 use crate::bake::lightmap::{bake_scene_lightmaps, BakeOutcome, LightmapBakeJob};
 use crate::bake::report::{read, Kind};
-use rusty_render::rays::bake::backend::BakeAdapter;
+use rusty_rays::bake::backend::BakeAdapter;
 use rusty_scene::lighting::settings::{BakeSettings, Lightmapper};
 use rusty_scene::Scene;
 use serde_json::Value;

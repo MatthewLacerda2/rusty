@@ -1,7 +1,7 @@
 use glam::{Quat, Vec3};
 
-use crate::ibl::cubemap_capture::{decode_half_texels, HALF_MAX};
-use crate::project_cubemap;
+use crate::ibl::capture::HALF_MAX;
+use crate::ibl::probe::bake::project_cubemap;
 use rusty_components::{MaterialAsset, MaterialComponent};
 use rusty_scene::lighting::sh::Sh9;
 use rusty_scene::{MeshComponent, Scene};
@@ -51,16 +51,6 @@ fn add_box(scene: &mut Scene, name: &str, pos: Vec3, scale: Vec3, material: &str
 
 fn finite(sh: &Sh9) -> bool {
     sh.coeffs.iter().flatten().all(|c| c.is_finite())
-}
-
-#[test]
-fn a_bad_half_texel_is_filtered_at_the_capture() {
-    let texel = |r: u16| [r, 0x3c00, 0xbc00, 0x3c00].map(u16::to_le_bytes).concat();
-    let bytes = [0x7e00, 0x7c00, 0xfc00].map(texel).concat();
-    let got = decode_half_texels(&bytes);
-    assert_eq!(got[0], Vec3::new(0.0, 1.0, 0.0), "NaN is black, -1 is zero");
-    assert_eq!(got[1].x, HALF_MAX, "+inf is held at the largest half");
-    assert_eq!(got[2].x, 0.0, "-inf is zero");
 }
 
 #[test]
