@@ -4,8 +4,8 @@ use std::time::Duration;
 use serde_json::{json, Value};
 
 use super::{bytes_under, entity_name, point, secs, Kind, Report, Stages};
+use rusty_ibl::reflection_bake::cube_file;
 use rusty_lighting::placement::FitScene;
-use rusty_render::ibl::reflection_bake::cube_file;
 use rusty_scene::lighting::reflection_probe::clamp_resolution;
 use rusty_scene::{ProbeShape, ReflectionProbe, ReflectionProbeSet, Scene};
 

@@ -161,6 +161,17 @@ class Left(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertIn("ui", today(path).modules["rusty-render"])
 
+    def test_todays_rays_run_the_tests_they_left_in_the_renderer(self):
+        for path in ("crates/rays/src/hardware/worn.rs", "crates/rays/src/tree/moving.rs", "crates/rays/src/gpu/place.rs", "engine/shaders/rt/probe.wgsl"):
+            with self.subTest(path=path):
+                self.assertTrue([m for m in today(path).modules["rusty-render"] if m.startswith("rays")])
+
+    def test_todays_image_based_lighting_runs_the_tests_it_left_in_the_renderer(self):
+        for path, runs in (("crates/ibl/src/realtime/refresh.rs", "ibl::realtime"), ("crates/ibl/src/sky_cube/gpu.rs", "ibl::sky_cube"),
+                           ("crates/ibl/src/upload.rs", "ibl::rebaked_gpu_tests"), ("engine/shaders/ibl/probe_capture.wgsl", "ibl::realtime")):
+            with self.subTest(path=path):
+                self.assertIn(runs, today(path).modules["rusty-render"])
+
 
 class Reached(unittest.TestCase):
     def test_a_script_calling_a_function_the_api_registers_is_a_user(self):

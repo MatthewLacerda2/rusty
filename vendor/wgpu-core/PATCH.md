@@ -27,5 +27,5 @@ upgrade as a unit), then delete this folder and both `[patch.crates-io]` lines.
 **On a wgpu 30 patch release**: copy the new crate's `Cargo.toml`, `build.rs`, `src/` and
 licences here and re-apply the `rusty` changes. Until the version here is the one
 the lock asks for, `make rules` fails (`patch-unused`). The test that fails without the
-patch is `rays::hardware::submit_gpu_tests` in `crates/render`, on an adapter with ray
+patch is `rays::hardware::submit_gpu_tests` in `crates/rays`, on an adapter with ray
 queries.

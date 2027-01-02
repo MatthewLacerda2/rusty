@@ -3,7 +3,7 @@ use glam::Vec3;
 use super::tests::{holds, rows, solids, statics};
 use crate::draw::batch::nearest_first::coarse_bucket;
 use crate::draw::batch::sort::view_depth;
-use crate::ibl::reflection_probes::gpu_tests::cube_file;
+use crate::ibl::fixture::cube_file;
 use crate::lod::{Groups, LodSelection, LEVEL_SHIFT};
 use crate::scene::fixture::{eye, frame, RES};
 use crate::{Frustum, InstanceData, Renderer};

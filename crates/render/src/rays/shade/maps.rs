@@ -2,23 +2,15 @@
 //! A metallic texel's sRGB round trip keeps it within an 8-bit step.
 
 use crate::gpu::ops::{remade, KeptList};
-use std::rc::{Rc, Weak};
+use std::rc::Rc;
 
-use super::array::{array, array_view, format_for, formats, layers_buffer, sampler, SIZE};
-use super::pass::ShadePasses;
-use crate::gpu::ops::CountedQueue as _;
 use crate::gpu::textures::{GpuTexture, TextureKind};
 use crate::Renderer;
 use rusty_asset::MapRef;
 use rusty_components::MaterialAsset;
+use rusty_rays::shade::{HitMaps, NONE};
 use rusty_scene::revision::Revision;
 use rusty_scene::{Scene, SceneId};
-
-/// `rt/shade.wgsl`'s `NO_LAYER`.
-const NO_LAYER: u32 = u32::MAX;
-/// Per [`Role`], a `vec4<u32>`.
-pub(super) type Layers = [u32; 4];
-pub(super) const NONE: Layers = [NO_LAYER; 4];
 
 /// In `rays_map_layers`' order, which keeps a layer past the limit.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -54,120 +46,13 @@ impl Role {
     }
 }
 
-pub(super) struct HitMaps {
-    pub view: wgpu::TextureView,
-    pub layers: wgpu::Buffer,
-    pub clamp: wgpu::Sampler,
-    pub repeat: wgpu::Sampler,
-    texture: wgpu::Texture,
-    packed: Vec<Packed>,
-    slots: Vec<Layers>,
-    unmipped: Vec<u32>,
-    made_from: Option<MadeFrom>,
-}
-
 #[derive(Clone, Copy, PartialEq, Eq)]
-struct MadeFrom {
+pub(super) struct MadeFrom {
     scene: SceneId,
     materials: Revision,
     /// The uploads', the fallbacks'.
     textures: [Revision; 2],
     records: Revision,
-}
-
-/// A layer's map's content, and its top's side when streamed below `SIZE`.
-struct Packed {
-    content: Weak<()>,
-    coarse: Option<u32>,
-}
-
-impl Packed {
-    fn of(map: &GpuTexture) -> Self {
-        let size = map.texture.size();
-        let top = size.width.min(size.height);
-        let streamed = map.mips.is_some_and(|m| m.dropped > 0);
-        Self {
-            content: Rc::downgrade(&map.content),
-            coarse: (streamed && top < SIZE).then_some(top),
-        }
-    }
-
-    fn holds(&self, map: &GpuTexture) -> bool {
-        let now = Self::of(map);
-        self.content.ptr_eq(&now.content) && self.coarse == now.coarse
-    }
-}
-
-impl HitMaps {
-    pub(super) fn new(device: &wgpu::Device) -> Self {
-        let texture = array(device, 1, formats()[0]);
-        Self {
-            view: array_view(&texture),
-            layers: layers_buffer(device, &[]),
-            clamp: crate::gpu::linear_clamp(device),
-            repeat: sampler(device, wgpu::AddressMode::Repeat),
-            texture,
-            packed: Vec::new(),
-            slots: Vec::new(),
-            unmipped: Vec::new(),
-            made_from: None,
-        }
-    }
-
-    /// Re-packs changed layers, all on a new count; how many.
-    fn pack(
-        &mut self,
-        gpu: (&wgpu::Device, &wgpu::Queue),
-        passes: &ShadePasses,
-        maps: &[Rc<GpuTexture>],
-    ) -> usize {
-        let (device, queue) = gpu;
-        let format = format_for(maps);
-        let whole = self.packed.len() != maps.len() || self.texture.format() != format;
-        let stale: Vec<u32> = (0..)
-            .zip(maps)
-            .filter(|(at, map)| whole || !self.packed[*at as usize].holds(map))
-            .map(|(at, _)| at)
-            .collect();
-        if whole {
-            self.texture = array(device, maps.len() as u32, format);
-            self.view = array_view(&self.texture);
-        }
-        if stale.is_empty() {
-            self.packed.truncate(maps.len()); // none worn
-            return 0;
-        }
-        let mut encoder = device.create_command_encoder(&Default::default());
-        for &layer in &stale {
-            let target = self.texture.create_view(&wgpu::TextureViewDescriptor {
-                dimension: Some(wgpu::TextureViewDimension::D2),
-                base_mip_level: 0,
-                mip_level_count: Some(1),
-                base_array_layer: layer,
-                array_layer_count: Some(1),
-                ..Default::default()
-            });
-            let map = &maps[layer as usize];
-            passes.resample(
-                device,
-                &mut encoder,
-                (&map.view, &self.clamp),
-                (&target, format),
-            );
-        }
-        queue.counted_submit([encoder.finish()]);
-        self.packed = maps.iter().map(|m| Packed::of(m)).collect();
-        let count = stale.len();
-        self.unmipped = stale;
-        count
-    }
-}
-
-#[cfg(test)]
-impl HitMaps {
-    pub(super) fn layers(&self) -> u32 {
-        self.texture.size().depth_or_array_layers
-    }
 }
 
 /// 256 take 87 MiB.
@@ -204,7 +89,7 @@ impl Renderer {
             ],
             records: self.retained.records.layout(),
         });
-        if (self.ray_shade.maps.as_ref()).is_some_and(|m| m.made_from == from) {
+        if self.ray_shade.maps.is_some() && self.ray_shade.maps_from == from {
             return;
         }
         #[cfg(test)]
@@ -238,11 +123,8 @@ impl Renderer {
             }
         }
         let maps = self.ray_shade.maps.as_mut().expect("packed above");
-        maps.made_from = from;
-        if slots != maps.slots {
-            maps.layers = layers_buffer(&self.device, &slots);
-            maps.slots = slots;
-        }
+        maps.wear(&self.device, slots);
+        self.ray_shade.maps_from = from;
     }
 
     fn pack_ray_maps(&mut self, textures: &[Rc<GpuTexture>]) {
@@ -255,7 +137,7 @@ impl Renderer {
             rays.maps = Some(HitMaps::new(&self.device));
         }
         let maps = rays.maps.as_mut().expect("made above");
-        let passes = &self.post_passes.ray_shade;
+        let passes = (&self.post_passes.ray_shade, &self.mip_generator);
         let packed = maps.pack((&self.device, &self.queue), passes, textures);
         #[cfg(test)]
         {
@@ -263,11 +145,6 @@ impl Renderer {
         }
         #[cfg(not(test))]
         let _ = packed;
-        let maps = rays.maps.as_mut().expect("made above");
-        for layer in std::mem::take(&mut maps.unmipped) {
-            let at = (&maps.texture, layer);
-            (self.mip_generator).generate_layer(&self.device, &self.queue, at, TextureKind::Colour);
-        }
     }
 }
 

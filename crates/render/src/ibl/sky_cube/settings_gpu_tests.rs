@@ -8,10 +8,9 @@ fn frame(r: &mut Renderer, view: &mut RenderView, scene: &Scene) -> (u32, Vec<u8
     let cam = Camera::new(Vec3::ZERO, -90.0, 0.0);
     let out = view.color_target_view().unwrap();
     r.render(view, scene, &cam, &out, false);
-    let sky = &r.sky_reflection;
-    let cube = &sky.procedural[sky.current].cube;
+    let cube = r.sky_reflection.view(None);
     let size = super::SKY_FACE;
-    let level = (&cube.texture, 0, 2);
+    let level = (cube.texture(), 0, 2);
     let face = crate::readback::read_mip_bytes(&r.device, &r.queue, level, (size, size), 8);
     (r.frame_counters.sky_reflection_bakes, face)
 }

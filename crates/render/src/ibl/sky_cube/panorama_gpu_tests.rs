@@ -2,8 +2,8 @@
 
 use glam::{Quat, Vec3};
 
+use crate::ibl::capture::CubemapCapture;
 use crate::ibl::cube_sample::{face_uv, FaceProjections};
-use crate::ibl::cubemap_capture::CubemapCapture;
 use crate::ibl::faces::CubemapFace;
 use rusty_components::{MaterialAsset, MaterialComponent};
 use rusty_scene::lighting::probe_fill::fibonacci_sphere;

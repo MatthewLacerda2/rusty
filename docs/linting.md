@@ -117,7 +117,7 @@ green. `make help` lists the verbs and `make check` is the fast edit loop.
 | No subprocesses | `tools/lint -- --rules` (`subprocess`) | **hard gate**: no line of `src/` names `std::process::Command` — the engine starts no other program but Blender, to convert a `.blend` while authoring, and `git`, which a debug build asks for its checkout's commit; a real need takes `// lint: allow(subprocess) <why>` (#975) |
 | Nothing temporary | clippy `dbg_macro`/`todo`/`unimplemented` + `tools/lint -- --rules` (`markers`) | **hard gate**: the three are denied in `Cargo.toml`'s `[lints]` (and `tools/lint`'s); a marker word (`TODO`, `FIXME`, `XXX`, `HACK`) in a scanned `.rs` file fails — an unfinished thing is an issue (#935) |
 | One atomic write | `tools/lint -- --rules` (`atomic-write`) | **hard gate**: no line of `src/` outside `crates/core/src/fs/` names `fs::rename` — a file a reader may open is written through `core::fs::write_atomic` (or its unsynced twin `write_cache`, for a cache the engine re-makes); a rename that moves rather than writes takes `// lint: allow(atomic-write) <why>` (#1129) |
-| One counted GPU path | `tools/lint -- --rules` (`gpu-ops`) | **hard gate**: outside `crates/gpu/src/ops.rs` and test code, no line of `crates/gpu/src/`, `crates/render/src/` or `crates/uidraw/src/` calls wgpu's `.begin_render_pass(`, `.begin_compute_pass(`, `.submit(`, `.create_bind_group(`, `.create_texture(`, `.write_buffer(`, `.write_texture(`, a copy (`.copy_buffer_to_buffer(`, `.copy_texture_to_texture(`, `.copy_texture_to_buffer(`) or `.clear_buffer(` — the renderer goes through `CountedEncoder` / `CountedQueue` / `CountedDevice`'s `counted_*` helpers, which feed the frame's `render_passes`, `compute_passes`, `submits`, `bind_groups_created`, `textures_created` and `buffer_writes` rows (#2341), a texture write's bytes to the staging bound, `Staging` (#2372), and every write's destination to the camera stages' write check. A pipeline goes through `gpu::pipelines::cache`'s `CachedDevice` the same way (`.cached_render_pipeline(`, `.cached_compute_pipeline(`), which passes the engine's pipeline cache |
+| One counted GPU path | `tools/lint -- --rules` (`gpu-ops`) | **hard gate**: outside `crates/gpu/src/ops.rs` and test code, no line of `crates/gpu/src/`, `crates/ibl/src/`, `crates/rays/src/`, `crates/render/src/` or `crates/uidraw/src/` calls wgpu's `.begin_render_pass(`, `.begin_compute_pass(`, `.submit(`, `.create_bind_group(`, `.create_texture(`, `.write_buffer(`, `.write_texture(`, a copy (`.copy_buffer_to_buffer(`, `.copy_texture_to_texture(`, `.copy_texture_to_buffer(`) or `.clear_buffer(` — the renderer goes through `CountedEncoder` / `CountedQueue` / `CountedDevice`'s `counted_*` helpers, which feed the frame's `render_passes`, `compute_passes`, `submits`, `bind_groups_created`, `textures_created` and `buffer_writes` rows (#2341), a texture write's bytes to the staging bound, `Staging` (#2372), and every write's destination to the camera stages' write check. A pipeline goes through `gpu::pipelines::cache`'s `CachedDevice` the same way (`.cached_render_pipeline(`, `.cached_compute_pipeline(`), which passes the engine's pipeline cache |
 | One dependency graph | `make feature-split` (`.github/scripts/feature_split.py`) | **hard gate**: no dev-dependency turns on a feature the normal build lacks, so `cargo test` never rebuilds a shared crate (#552, #979; `docs/testing.md`) |
 | One drawn light mode | `tools/lint -- --rules` (`drawn-mode`) | **hard gate**: outside `crates/render/src/clusters/unbaked.rs` and test code, no line of `crates/render/src/` calls `light_mode(` or `effective_mode(` — a pass reads what a light is drawn as from `clusters::drawn_mode`, which previews a `Baked` light no bake holds yet; the bake crates read the light's own mode (#2522) |
 | One fullscreen triangle | `tools/lint -- --rules` (`fullscreen-triangle`) | **hard gate**: no `.wgsl` under `engine/` but `fullscreen.wgsl` spells the triangle's `(i << 1u) & 2u`; `#import fullscreen` and call `fullscreen::triangle` / `uv` (#1370) |
@@ -230,7 +230,7 @@ their inputs changed. The root `.gitignore`
 adds no step: `tools/lint`, in `quick-gates`, is the one gate that reads it. 
 
 **A crate is not the unit; the module folder is** (`gate_modules.py`). A changed `.rs` runs:
-- **its folder's tests**: `ibl/realtime/refresh.rs` runs `ibl::realtime::`. A folder's other
+- **its folder's tests**: `passes/shadows/frame.rs` runs `passes::shadows::`. A folder's other
   subfolders are units of their own;
 - **the tests its module left behind**: where a crate above names it again as its own
   (`pub use rusty_uidraw::*` in `rusty-render`'s `ui/`), that folder's (`gate_modules.tied`);
@@ -785,7 +785,7 @@ must-flag case in `rules/wiring.rs`: no new flag, gate, CI step or baseline.
   `rusty_gpu::depth`'s tests instead (`rules/depth_direction.rs`).
 - **`device-thread`** — at exit the Vulkan driver unmaps itself, so a thread still
   compiling a pipeline in it dies with a SIGSEGV after the work passed. In
-  `crates/gpu/src/`, `crates/render/src/` and `crates/uidraw/src/` a thread therefore starts through
+  `crates/gpu/src/`, `crates/ibl/src/`, `crates/rays/src/`, `crates/render/src/` and `crates/uidraw/src/` a thread therefore starts through
   `rusty_gpu::device_thread::DeviceThread`, whose drop drops the queue and joins,
   waiting for at most the build in progress; `thread::Builder` or `thread::spawn` on
   any other non-test line fails. A `thread::scope` joins by itself and passes. A
@@ -953,7 +953,7 @@ must-flag case in `rules/wiring.rs`: no new flag, gate, CI step or baseline.
   pipeline is created through `gpu::pipelines::cache` (`.cached_render_pipeline(`,
   `.cached_compute_pipeline(`, from `CachedDevice`), which hands the driver the engine's own
   pipeline cache whatever the descriptor's `cache` says. A raw wgpu call of any of these anywhere
-  else in `crates/gpu/src/`, `crates/render/src/` or `crates/uidraw/src/` is a finding naming its helper. Test code is not
+  else in `crates/gpu/src/`, `crates/ibl/src/`, `crates/rays/src/`, `crates/render/src/` or `crates/uidraw/src/` is a finding naming its helper. Test code is not
   scanned (it is no frame's work), nor is any other crate: the editor's egui paint
   passes in `crates/shell/src/editor/` draw outside the renderer's frame, so they are
   out of scope by design. A text match: a method of the renderer's own named

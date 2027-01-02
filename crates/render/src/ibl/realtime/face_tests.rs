@@ -2,13 +2,14 @@ use glam::Vec3;
 
 use super::room_tests::{lit_room, read_slot, update, RES};
 use crate::gpu::ops::submit_seq;
+use crate::ibl::faces::CubemapFace;
 use crate::ibl::reflection_prefilter::source::decode_face;
 use crate::readback::read_mip_bytes;
-use crate::{CubemapFace, Renderer};
+use crate::Renderer;
 
 /// The capture target's mip 0: what the faces rendered so far left in it.
 fn captured(r: &Renderer) -> Vec<Vec<Vec3>> {
-    let cube = &r.realtime_probes.scratch.as_ref().expect("allocated").cube;
+    let [cube, _] = r.realtime_probes.captured().expect("allocated");
     (0..6)
         .map(|face| {
             decode_face(&read_mip_bytes(
@@ -69,21 +70,22 @@ fn gpu_without_realtime_probes_nothing_is_allocated() {
     let Some(mut r) = crate::test_gpu::headless_or_skip(RES, RES) else {
         return;
     };
-    let scene = lit_room();
+    let mut scene = lit_room();
     r.update_reflection_probes(&scene, Vec3::ZERO);
     assert!(
         !r.render_realtime_faces(&scene, 0, &CubemapFace::ALL),
         "probe 0 is baked"
     );
-    assert!(r.realtime_probes.scratch.is_none() && r.realtime_probes.gpu_bytes() == 0);
+    assert!(r.realtime_probes.captured().is_none() && r.realtime_probe_bytes() == 0);
     update(&mut r, &scene);
     assert!(
-        r.realtime_probes.gpu_bytes() > 0,
+        r.realtime_probe_bytes() > 0,
         "a realtime probe's update allocates it"
     );
-    r.realtime_probes.set(&[]);
+    scene.reflection_probes = Default::default();
+    r.follow_realtime_probes(&scene);
     assert_eq!(
-        r.realtime_probes.gpu_bytes(),
+        r.realtime_probe_bytes(),
         0,
         "and the last one leaving frees it"
     );

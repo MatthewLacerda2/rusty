@@ -8,7 +8,7 @@ a `.wgsl` there too.** The root `CLAUDE.md` keeps the project-wide rules;
 ## Where render sits
 - **Platform layer, downstream of the sim.** Render depends on the sim crates its row in
   `tools/lint/src/layers/table.rs` lists; no sim crate depends on `rusty-render`,
-  `rusty-uidraw`, `rusty-gpu`, `wgpu` or `egui`, not even in its tests (`make layers`). What the sim needs from shaders (validating a
+  `rusty-uidraw`, `rusty-ibl`, `rusty-rays`, `rusty-gpu`, `wgpu` or `egui`, not even in its tests (`make layers`). What the sim needs from shaders (validating a
   bake, say) lives in a sim module render reads, as `shadergen` does, never in a call up into render.
 - The module root opts out of the clock ban because GPU timing is wall-clock; the opt-out stays at the root, never in a file below it.
 
@@ -106,7 +106,7 @@ a `.wgsl` there too.** The root `CLAUDE.md` keeps the project-wide rules;
 - **The shadow maps are stand-ins until a scene needs them** (`passes::shadows::maps`), so no
   bind group of them is kept on a view, which would hold maps let go: `bind_shadow_maps` rebuilds
   the renderer's one, and any other is made and dropped within its frame; a new kind of light that casts is counted in `Casting`. The lamps' atlas changes size in `size_lamp_atlas` alone, before a frame's tiles are planned (`atlas::fit`); a cache that holds room in it counts what it needs in `Want::of`.
-- **Rays trace the scene's static geometry through `render::rays`**: a two-level tree (one
+- **Rays trace the scene's static geometry through `rusty-rays`** (`crates/rays/`, named again as `render::rays`, which lists the objects for it: `Renderer::ray_objects`): a two-level tree (one
   per mesh, shared by its instances, and a top one over the static objects) kept on
   `RenderScene::rays`, rebuilt only after `RayTree::touch` (the hooks that touch the casters)
   left a static object placed or drawn otherwise, or an active camera's culling mask changed,
@@ -117,13 +117,13 @@ a `.wgsl` there too.** The root `CLAUDE.md` keeps the project-wide rules;
   device's limits is refused whole, said once. A shader imports `rt::trace` and binds the tree
   at `rays::GROUP`; `trace_any` is a shadow ray, which passes what casts none (`top::CASTS_NONE`) and alone meets a `"ShadowsOnly"` stand-in (`top::UNSEEN`); a hit names the object's slot and its run's material record (`hit_record`).
   Only what an opaque material draws of a still, static object, shown or a stand-in, is in it (`rays::traced`,
-  `top::Placed::of`); a new way to leave one out goes there (`rays::lit_records` reads it, and `rays::hit`, moving ones too), and a path changing a static
+  `rays::placed`); a new way to leave one out goes there (`rays::lit_records` reads it, and `rays::hit`, moving ones too), and a path changing a static
   object without re-deriving it touches the tree. A mesh's `ray_mesh` (`scene/ray_meshes.rs`) is hit
   in its place, with no `GpuMesh` and a colour for a record; a plant that names none gets a shape made on a worker (`scene/ray_meshes/plants/`). With ray queries `rt::trace` asks the GPU's
-  structures (`rays/hardware/`, `rt::query`), which hold only the faces the materials draw, one a mesh for each way it is worn (`hardware/worn.rs`), so one culled query answers; else, or after a failure, it walks. A release build runs those queries without wgpu's check (`hardware::load_on`, which loads every shader that asks one), so `rt/query.wgsl` alone calls them (`make rules`, `ray-query`) and keeps wgpu's rules. A pipeline
+  structures (`crates/rays/src/hardware/`, `rt::query`), which hold only the faces the materials draw, one a mesh for each way it is worn (`hardware/worn.rs`), so one culled query answers; else, or after a failure, it walks. A release build runs those queries without wgpu's check (`hardware::load_on`, which loads every shader that asks one), so `rt/query.wgsl` alone calls them (`make rules`, `ray-query`) and keeps wgpu's rules. A pipeline
   over it is a `RayPipeline`, picked by the path the tree came with (`rays::Taken`). **Rigid moving
-  objects get a second top** (`rays/moving.rs`), gathered on the tracing camera's mask; after a whole upload all is
-  written in place, a buffer out of room grown by a GPU copy (`rays/gpu/place.rs`). A mesh keeps its place there (`gpu/arena.rs`) and its tree leaves the CPU once written: what needs it again builds it from the mesh (`ahead::source_tree`). `rays/walk.rs` is the shader's CPU twin. A bake's: `rays::bake`.
+  objects get a second top** (`moving.rs`), gathered on the tracing camera's mask; after a whole upload all is
+  written in place, a buffer out of room grown by a GPU copy (`gpu/place.rs`). A mesh keeps its place there (`gpu/arena.rs`) and its tree leaves the CPU once written: what needs it again builds it from the mesh (`rays::ahead::source_tree`). `walk.rs` there is the shader's CPU twin. A bake's: `rays::bake`.
 
 ## Shaders
 - **Shared WGSL is a naga_oil composable module, never a copy.** WGSL has no
@@ -152,7 +152,7 @@ a `.wgsl` there too.** The root `CLAUDE.md` keeps the project-wide rules;
 - **A mesh's vertex is packed at upload** (`gpu::mesh::pack`: positions, then surfaces) **and decoded in one place**, `forward/vertex.wgsl`'s `unpacked`: change a format in both. A pass that needs only where a vertex is binds `POSITIONS` (`GpuMesh::bind_positions`, `bare` in the shader), any other `VERTICES` (`bind`). Joints are rows of one storage buffer (`gpu/mesh/skins.rs`, read by `vertex_index` in `forward/skin.wgsl`), so a skinned and a static mesh share every pipeline; a group bound at `groups::DRAW` binds it, and is remade when it grows.
 
 ## Reuse `render::gpu` before building a layout or pipeline by hand
-What takes only a device, a queue and its settings lives in **`rusty-gpu`** (`crates/gpu/`), named again here beside the solid path's own; its tests take a `rusty_gpu::test_gpu::device_or_skip`. The in-game UI is drawn by **`rusty-uidraw`** (`crates/uidraw/`), between the two: `ui/` here hands it the textures, targets and settings it reads, and holds the tests that need a whole renderer. `layout_entries` has one uniform, texture, sampler, depth or storage entry.
+What takes only a device, a queue and its settings lives in **`rusty-gpu`** (`crates/gpu/`), named again here beside the solid path's own; its tests take a `rusty_gpu::test_gpu::device_or_skip`. The in-game UI is drawn by **`rusty-uidraw`** (`crates/uidraw/`), between the two: `ui/` here hands it the textures, targets and settings it reads, and holds the tests that need a whole renderer. So does `ibl/` for **`rusty-ibl`** (`crates/ibl/`), which keeps the reflection probes' cubes, the realtime probes' updates and the sky's: here are rendered the faces it asks for (`RealtimeProbes::next_step`). `layout_entries` has one uniform, texture, sampler, depth or storage entry.
 - `render::gpu::groups`: the solid path's bind-group indices (`rusty_shadergen::groups`,
   by how often each changes, the per-draw group last). A solid-path pipeline layout is
   built through `Groups::layout`, and its `set_bind_group` names `groups::DRAW` and the

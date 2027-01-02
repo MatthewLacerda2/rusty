@@ -3,7 +3,7 @@ use rusty_scene::lighting::sh::Sh9;
 use rusty_scene::ReflectionProbe;
 
 /// Cubes shaded per frame, the length of `refl_probes` in `engine/shaders/common.wgsl`: change
-/// both together. Fewer on a GPU whose arrays hold less (`render::ibl::reflection_probes`).
+/// both together. Fewer on a GPU whose arrays hold less (`ibl::reflection_probes`).
 pub const MAX_REFLECTION_PROBES: usize = 256;
 
 /// Mirrors `ReflectionProbe` in `engine/shaders/lighting/reflection_probe.wgsl` byte for byte:

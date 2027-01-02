@@ -3,11 +3,8 @@
 use glam::Vec3;
 
 use super::mode_tests::{draw, frame, realtime, shown, uncompressed};
-use super::room_tests::{lit_room, RES};
-use crate::ibl::cubemap::read_cube_shape;
-use crate::ibl::reflection_probes::gpu_tests::cube_file;
-use crate::ibl::upload::{block_extent, chained_cube};
-use crate::readback::read_mip_bytes;
+use super::room_tests::RES;
+use crate::ibl::fixture::cube_file;
 use crate::Renderer;
 use rusty_scene::{RefreshMode, Scene};
 
@@ -43,55 +40,5 @@ fn gpu_a_rebuilt_array_keeps_the_realtime_cubes() {
         assert_ne!(array(&r), was, "the array was rebuilt");
         let after = shown(&r, 0).expect("still shown");
         assert!((after - before).abs() < 0.01, "{before} then {after}");
-    }
-}
-
-/// Every mip and face of the cube at `key`, as the array holds it.
-fn held(r: &Renderer, key: &str, mips: u32) -> Vec<Vec<u8>> {
-    let (slot, shift) = r.reflection_probes.slot(key, RES).expect("resident");
-    let array = r.reflection_probes.texture();
-    let format = array.format();
-    let (edge, block) = (
-        format.block_dimensions().0,
-        format.block_copy_size(None).unwrap(),
-    );
-    let mip_faces = (0..mips).flat_map(|level| (0..6).map(move |face| (level, face)));
-    mip_faces
-        .map(|(level, face)| {
-            let size = block_extent(format, (RES >> level).max(1));
-            let at = (array, level + shift, 6 * slot + face);
-            // A row of blocks is as long as a row of `size` texels of `block / edge` bytes.
-            let bytes = read_mip_bytes(&r.device, &r.queue, at, (size, size), block / edge);
-            bytes[..((size / edge).pow(2) * block) as usize].to_vec()
-        })
-        .collect()
-}
-
-/// The cube is uploaded, not captured, so lavapipe compiles no encoder for it.
-#[test]
-fn gpu_a_rebuilt_array_keeps_a_bc6h_realtime_cube_to_its_smallest_mip() {
-    let path = chained_cube("rebuilt_bc6h.ktx2", RES);
-    let shape = read_cube_shape(&path).unwrap();
-    for added in REBUILDS {
-        let Some(mut r) = crate::test_gpu::headless_or_skip(RES, RES) else {
-            return;
-        };
-        r.reflection_probes.force_bc6h(&r.device);
-        let mut scene = lit_room();
-        r.realtime_probes
-            .set(&[(0, scene.reflection_probes.probes[0].id.get())]);
-        r.update_reflection_probes(&scene, Vec3::ZERO);
-        let [key, _] = r.realtime_probes.keys(0);
-        assert_eq!(r.realtime_probes.shape(&key), Some(shape));
-        let (slot, shift) = r.reflection_probes.slot(&key, RES).expect("resident");
-        let cube = r.load_cubemap_mips(&path, shape).unwrap();
-        (r.reflection_probes).fill(&r.device, &r.queue, &[(cube, slot as usize, shift)]);
-        let (before, was) = (held(&r, &key, shape.mips), array(&r));
-        assert_ne!(before[0], before[before.len() - 1], "each mip its own");
-
-        add_baked(&mut scene, added);
-        r.update_reflection_probes(&scene, Vec3::ZERO);
-        assert_ne!(array(&r), was, "the array was rebuilt");
-        assert!(held(&r, &key, shape.mips) == before, "{added:?}");
     }
 }

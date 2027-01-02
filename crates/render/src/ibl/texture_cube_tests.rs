@@ -6,7 +6,7 @@ use rusty_scene::{MeshComponent, ReflectionProbe, Scene};
 
 const RES: u32 = 64;
 
-use super::super::tap_tests::sample;
+use crate::ibl::taps::sample;
 
 const PATCHES: [([f32; 3], [f32; 3]); 7] = [
     ([1.0, 0.0, 1.0], [9.0, 0.0, 0.0]),
@@ -79,9 +79,11 @@ fn gpu_a_baked_cube_reads_each_direction_as_the_capture_saw_it() {
         rusty_test_support::temp::dir().join(format!("cube_layout_{}.ktx2", std::process::id()));
     std::fs::write(&path, bytes).unwrap();
     let path = path.to_string_lossy().into_owned();
-    let cube = r
-        .load_cubemap_mips(&path, read_cube_shape(&path).unwrap())
-        .unwrap();
+    let held = (
+        read_cube_shape(&path).unwrap(),
+        r.reflection_probes.format(),
+    );
+    let cube = crate::ibl::upload::load(ibl_gpu!(r), &path, held).unwrap();
     let taps: Vec<(Vec3, f32)> = [0.0, 1.0]
         .iter()
         .flat_map(|&lod| {
@@ -90,7 +92,7 @@ fn gpu_a_baked_cube_reads_each_direction_as_the_capture_saw_it() {
                 .map(move |(d, _)| (Vec3::from(*d).normalize(), lod))
         })
         .collect();
-    let got = sample(&r, &cube.texture, &taps);
+    let got = sample((&r.device, &r.queue), &cube.texture, &taps);
     for ((dir, lod), rgba) in taps.iter().zip(&got) {
         let glow = PATCHES
             .iter()

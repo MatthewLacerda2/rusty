@@ -5,7 +5,13 @@ use crate::modules::module_path;
 
 pub const RULE: &str = "device-thread";
 
-const REACHED: [&str; 3] = ["src/gpu/", "src/render/", "src/uidraw/"];
+const REACHED: [&str; 5] = [
+    "src/gpu/",
+    "src/ibl/",
+    "src/rays/",
+    "src/render/",
+    "src/uidraw/",
+];
 const OWNER: &str = "src/gpu/device_thread.rs";
 /// A scoped thread is joined by its scope, so it passes.
 const SPAWNS: [&str; 2] = ["thread::Builder", "thread::spawn"];

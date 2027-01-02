@@ -1,6 +1,6 @@
 use glam::Vec3;
 
-use super::trace_gpu_tests::level;
+use super::fixtures::level;
 use crate::Renderer;
 use rusty_components::{ShadowCasting, SsrTracing};
 use rusty_scene::Scene;

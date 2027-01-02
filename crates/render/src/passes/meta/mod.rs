@@ -23,7 +23,7 @@ use crate::draw::materials::material_group;
 use crate::draw::uniforms::material_data;
 use crate::gpu::material_cache::MATERIAL_TEXTURES;
 use crate::gpu::ops::{CountedEncoder as _, CountedQueue as _};
-use crate::ibl::cubemap_capture::decode_half_texels;
+use crate::ibl::capture::decode_half_texels;
 use crate::readback::read_texture_bytes;
 use crate::render_texture::is_render_texture;
 use crate::{GpuTexture, Renderer};

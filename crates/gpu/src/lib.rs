@@ -8,6 +8,7 @@
     reason = "platform layer, exempt from the sim's clock ban: GPU timing is wall-clock"
 )]
 
+pub mod card;
 pub mod commands;
 pub mod depth;
 pub mod device_errors;
@@ -38,6 +39,11 @@ pub fn bind_entry(binding: u32, resource: wgpu::BindingResource<'_>) -> wgpu::Bi
 }
 
 pub const ONLY_GROUP: u32 = 0;
+
+/// The largest storage buffer `limits` allow, bound whole.
+pub fn storage_buffer(limits: &wgpu::Limits) -> u64 {
+    (limits.max_storage_buffer_binding_size).min(limits.max_buffer_size)
+}
 
 pub fn linear_clamp(device: &wgpu::Device) -> wgpu::Sampler {
     device.create_sampler(&wgpu::SamplerDescriptor {

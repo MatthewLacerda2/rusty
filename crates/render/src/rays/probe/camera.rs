@@ -4,12 +4,12 @@ use std::time::Instant;
 
 use wgpu::util::DeviceExt;
 
-use super::counts::{per_ray, PerRay};
-use super::{dispatch, entry, group, probe, read, rw, storage, ProbeHit};
 use crate::gpu::ops::CountedQueue as _;
 use crate::rays::Path;
 use crate::timing::Stamps;
 use crate::Renderer;
+use rusty_rays::probe::{dispatch, entry, group, per_ray, probe, read, rw, storage};
+use rusty_rays::probe::{Clock, PerRay, ProbeHit};
 use rusty_scene::{Camera, Scene};
 
 #[repr(C)]
@@ -18,14 +18,6 @@ struct Eye {
     inv_view_proj: [[f32; 4]; 4],
     origin: [f32; 4],
     size: [u32; 4],
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Clock {
-    /// Timestamps around the pass: traversal alone.
-    Gpu,
-    /// Around a submit and its wait: the adapter has no timestamps, or its ticks read equal.
-    Wall,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -93,6 +85,7 @@ pub fn measure(
     let packed = r.packed_rays(scene)?;
     let (gpu_bytes, path) = (tree.gpu_bytes(), tree.path()?);
     let group_tree = tree.bind_group()?.clone();
+    let gpu = (&r.device, &r.queue);
     let timer = Stamps::new(&r.device, &r.queue);
     let mut clock = Clock::Gpu;
     let uniform = eye(r, camera, size);
@@ -101,10 +94,10 @@ pub fn measure(
     let eye_entry = entry(2, wgpu::BufferBindingType::Uniform);
     let mut time = |entry_point, binding, bytes| {
         let io = [eye_entry, entry(binding, storage(false))];
-        let p = probe(r, path, entry_point, &io);
-        let out = rw(r, "Ray Probe Out", pixels * bytes);
-        let io = group(r, &p.io, &[(2, &uniform), (binding, &out)]);
-        let run = || dispatch(r, &p, (&io, &group_tree), groups, timer.as_ref());
+        let p = probe((&r.device, &r.retained.ray_support), path, entry_point, &io);
+        let out = rw(&r.device, "Ray Probe Out", pixels * bytes);
+        let io = group(&r.device, &p.io, &[(2, &uniform), (binding, &out)]);
+        let run = || dispatch(gpu, &p, (&io, &group_tree), groups, timer.as_ref());
         run();
         let runs: Vec<(f64, Clock)> = (0..5).map(|_| run()).collect();
         if runs.iter().any(|&(_, c)| c == Clock::Wall) {
@@ -116,7 +109,7 @@ pub fn measure(
     };
     let (lean_ms, depths) = time("cs_camera", 3, 4);
     let (full_ms, _) = time("cs_camera_full", 4, size_of::<ProbeHit>() as u64);
-    let depths = read(r, &depths);
+    let depths = read(gpu, &depths);
     let depths: &[f32] = bytemuck::cast_slice(&depths);
     Some(Measure {
         triangles: packed.tris.len() as u64,

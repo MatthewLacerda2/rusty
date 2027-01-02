@@ -1,9 +1,9 @@
 use glam::{Quat, Vec3};
 
 use crate::ibl::cubemap::parse_ktx2_cubemap_mips;
+use crate::ibl::faces::CubemapFace;
 use crate::ibl::reflection_prefilter::source::decode_face;
 use crate::ibl::reflection_prefilter::TEXEL_BYTES;
-use crate::CubemapFace;
 use rusty_components::MaterialAsset;
 use rusty_scene::{MeshComponent, ReflectionProbe, Scene};
 

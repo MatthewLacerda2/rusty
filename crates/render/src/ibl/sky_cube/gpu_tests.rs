@@ -70,9 +70,9 @@ pub(super) fn half(bits: u16) -> f32 {
 }
 
 pub(super) fn mirror_face(r: &Renderer, face: u32) -> Vec<u8> {
-    let held = r.sky_reflection.panorama.as_ref();
+    let held = r.skybox_texture.as_deref().expect("a panorama");
     let size = super::SKY_FACE;
-    let level = (&held.expect("a panorama cube").cube.texture, 0, face);
+    let level = (r.sky_reflection.view(Some(held)).texture(), 0, face);
     crate::readback::read_mip_bytes(&r.device, &r.queue, level, (size, size), 8)
 }
 

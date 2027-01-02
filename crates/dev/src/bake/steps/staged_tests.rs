@@ -1,7 +1,7 @@
 use glam::Vec3;
 
 use super::staged::StagedCubemaps;
-use rusty_render::ibl::reflection_bake::BakedCube;
+use rusty_ibl::reflection_bake::BakedCube;
 use rusty_scene::lighting::sh::Sh9;
 use rusty_scene::ReflectionProbeSet;
 

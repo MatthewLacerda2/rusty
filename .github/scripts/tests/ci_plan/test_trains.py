@@ -15,7 +15,7 @@ TRAINS = [
     ("crates/physics/src/world.rs", "tests/tweens.rs"),
     ("crates/render/src/lib.rs", "games/city/recipe.lua"),
     ("crates/core/src/lib.rs", SHADER),
-    ("src/lib.rs", "crates/render/src/ibl/realtime/refresh.rs"),
+    ("src/lib.rs", "crates/render/src/ibl/realtime/mod.rs"),
 ]
 
 

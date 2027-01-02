@@ -9,7 +9,8 @@ use super::static_tests::{bake, frame, lamp_room, RES};
 use super::view::{Frame, Reach};
 use super::MAX_TILES;
 use crate::clusters::{LocalLight, MAX_VISIBLE_LIGHTS};
-use crate::ibl::cubemap_capture::{CaptureLens, CaptureSky, CubemapFace};
+use crate::ibl::cubemap_capture::{CaptureLens, CaptureSky};
+use crate::ibl::faces::CubemapFace;
 use crate::{RenderView, OFFSCREEN_FORMAT};
 use rusty_scene::{Camera, LightType};
 
