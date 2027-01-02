@@ -37,6 +37,8 @@ fn a_mesh_of_boxes_halves_by_whole_boxes_and_none_comes_back() {
     assert_eq!(counts(&sub), [18000, 9000, 4500, 2244, 1116, 552, 276]);
     let held: Vec<_> = (levels(&sub).iter()).map(|l| held(&l.indices, 0)).collect();
     assert!(held.windows(2).all(|w| w[1].is_subset(&w[0])));
+    // What went turned nothing: a mirror's row still gets lighter.
+    assert!(levels(&sub).iter().all(|l| l.turn < 1e-3));
 }
 
 #[test]
@@ -51,15 +53,14 @@ fn a_stud_on_a_wall_goes_before_a_post_of_its_size_off_it() {
 }
 
 #[test]
-fn a_poster_flat_on_a_wall_goes_no_sooner_than_half_its_width() {
+fn a_poster_flat_on_a_wall_goes_after_the_studs_that_stand_out_of_it() {
     let poster = |p: Vec2| (Vec3::new(p.x * 2.0, p.y * 2.0, 0.01), Vec3::Z, p);
     let sub = wall(400).grid((1, 1), poster).sub_mesh();
     let first = sub.vertices.len() as u32 - 4;
     let sub = levelled(sub);
     assert!(levels(&sub)[1].error > 0.01 && levels(&sub)[1].error < 0.1);
     for level in levels(&sub) {
-        let hangs = level.indices.iter().any(|&i| i >= first);
-        assert!(hangs || level.error > 0.7, "gone at {}", level.error);
+        assert!(level.indices.iter().any(|&i| i >= first), "{}", level.error);
     }
 }
 
@@ -77,6 +78,7 @@ fn a_piece_on_a_bone_of_its_own_stays() {
         bind_global: vec![Mat4::IDENTITY; 2],
         ..SkinData::default()
     });
+    assert!(super::honest::error_without(&sub, 50 * 24).is_infinite());
     let sub = levelled(sub);
     assert_eq!(counts(&sub), [600, 300, 144, 72]);
     for level in levels(&sub) {

@@ -5,6 +5,7 @@ use glam::{Vec2, Vec3};
 use super::shapes::Shape;
 use super::{at, corners, counts, levelled, levels};
 use crate::mesh_data::SubMesh;
+use crate::mesh_lods::{drops::Drops, pieces::Pieces, source::Source};
 
 /// The farthest corner of the boxes of `size` around `places` that `level` lacks from those it
 /// has: a box's distance is its own formula.
@@ -46,34 +47,46 @@ fn the_error_of_a_mesh_of_boxes_is_how_far_the_missing_ones_are() {
     }
 }
 
+/// What `sub` without the piece of vertex `first` says it strays.
+pub(super) fn error_without(sub: &SubMesh, first: u32) -> f32 {
+    let source = Source::of(sub).unwrap();
+    let pieces = Pieces::of(&source);
+    let mut drops = Drops::of(&source, &pieces);
+    drops.drop_piece(pieces.piece(&[first]));
+    drops.error(&[drops.left_of(source.indices)], 0.0)
+}
+
+/// Two metres a side, at z = `off`, after `shape`.
+fn with_sheet(shape: Shape, off: f32) -> (SubMesh, u32) {
+    let sheet = |p: Vec2| (Vec3::new(p.x * 2.0, p.y * 2.0, off), Vec3::Z, p);
+    let sub = shape.grid((1, 1), sheet).sub_mesh();
+    let first = sub.vertices.len() as u32 - 4;
+    (sub, first)
+}
+
 /// Its corners and edges touch the frame that stays, and its middle is a hole.
 #[test]
 fn a_pane_out_of_its_frame_is_an_error_of_half_its_opening() {
-    let bar = |s: Shape, from: Vec3, to: Vec3| {
-        let (middle, size) = ((from + to) * 0.5, (to - from).abs() + Vec3::splat(0.1));
-        s.boxed(middle, size, 4)
+    let bar = |s: Shape, (x, y, wide, high): (f32, f32, f32, f32)| {
+        s.boxed(Vec3::new(x, y, 0.0), Vec3::new(wide, high, 0.1), 4)
     };
-    let pane = |p: Vec2| (Vec3::new(p.x, p.y, 0.0) * 2.0, Vec3::Z, p);
-    let [a, b, c, d] =
-        [(0, 0), (2, 0), (2, 2), (0, 2)].map(|(x, y)| Vec3::new(x as f32, y as f32, 0.0));
     let frame = [
-        (a, b),
-        (b, c),
-        (c, d),
-        (d, a),
-        (Vec3::X, Vec3::new(1.0, 2.0, 0.0)),
+        (1.0, 0.0, 2.1, 0.1),
+        (1.0, 2.0, 2.1, 0.1),
+        (0.0, 1.0, 0.1, 2.1),
+        (2.0, 1.0, 0.1, 2.1),
     ];
-    let shape = frame
-        .iter()
-        .fold(Shape::default(), |s, &(from, to)| bar(s, from, to));
-    let sub = shape.grid((1, 1), pane).sub_mesh();
-    let first = sub.vertices.len() as u32 - 4;
-    let source = crate::mesh_lods::source::Source::of(&sub).unwrap();
-    let pieces = crate::mesh_lods::pieces::Pieces::of(&source);
-    let mut drops = crate::mesh_lods::drops::Drops::of(&source, &pieces);
-    drops.drop_piece(pieces.piece(&[first]));
-    let error = drops.error(&[drops.left_of(source.indices)], 0.0);
-    assert!(error > 0.4 && error < 0.75, "{error}");
+    let (sub, pane) = with_sheet(frame.into_iter().fold(Shape::default(), bar), 0.0);
+    let error = error_without(&sub, pane);
+    assert!(error > 0.9 && error <= 0.95, "{error}");
+}
+
+#[test]
+fn a_poster_flat_on_a_wall_is_an_error_of_half_its_width() {
+    let wall = Shape::default().cube(Vec3::Z * -5.0, 10.0, 8);
+    let (sub, poster) = with_sheet(wall, 0.01);
+    let error = error_without(&sub, poster);
+    assert!((error - 0.5f32.sqrt()).abs() < 1e-4, "{error}");
 }
 
 /// Seats of a cushion, a back, two arms, four legs and eight bolts, in one mesh.
