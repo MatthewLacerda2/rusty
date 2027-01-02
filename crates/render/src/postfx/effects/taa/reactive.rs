@@ -46,7 +46,7 @@ pub(crate) fn hdr_attachments(
     view: &crate::RenderView,
 ) -> Vec<Option<wgpu::RenderPassColorAttachment<'_>>> {
     let colour = attachment(&view.post_fx.scene_hdr.view);
-    let reactive = view.post_fx.taa_reactive().map(attachment);
+    let reactive = reactive_view(&view.post_fx).map(attachment);
     if let Some(h) = view.post_fx.targets.get::<TaaHistory>() {
         h.reactive_drawn.store(true, Ordering::Relaxed);
     }
@@ -78,14 +78,12 @@ pub(super) fn clear(
     });
 }
 
-impl PostFx {
-    pub(crate) fn taa_reactive(&self) -> Option<&wgpu::TextureView> {
-        let h = self.targets.get::<TaaHistory>()?;
-        Some(&h.reactive.view)
-    }
+pub(crate) fn reactive_view(pfx: &PostFx) -> Option<&wgpu::TextureView> {
+    let h = pfx.targets.get::<TaaHistory>()?;
+    Some(&h.reactive.view)
+}
 
-    pub(super) fn take_reactive_drawn(&self) -> bool {
-        let h = self.targets.get::<TaaHistory>();
-        h.is_some_and(|h| h.reactive_drawn.swap(false, Ordering::Relaxed))
-    }
+pub(super) fn take_reactive_drawn(pfx: &PostFx) -> bool {
+    let h = pfx.targets.get::<TaaHistory>();
+    h.is_some_and(|h| h.reactive_drawn.swap(false, Ordering::Relaxed))
 }

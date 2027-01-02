@@ -20,12 +20,12 @@ pub(crate) use passes::BloomPasses;
 use super::{
     touches, Composite, CompositeTexture, EffectCx, History, Owner, Pass, PassCx, Phase, PostEffect,
 };
-use crate::draw::graph::FrameResource::Effect;
 use crate::postfx::params::Gate;
 use crate::postfx::reads::SCENE_COLOR;
-use crate::{RenderView, Renderer};
+use crate::postfx::PostFx;
 use rusty_core::settings::graphics_options::GraphicsOption;
 use rusty_core::settings::quality::MAX_RESOLUTION_DIVISOR;
+use rusty_gpu::graph::FrameResource::Effect;
 
 pub(crate) const EFFECT: PostEffect = PostEffect {
     name: "bloom",
@@ -50,6 +50,7 @@ pub(crate) const EFFECT: PostEffect = PostEffect {
         order: 40,
         run,
         touches: touches(SCENE_COLOR, &[], &[Effect("bloom")]),
+        redraws: None,
     }],
 };
 
@@ -73,8 +74,7 @@ fn pack(cx: &EffectCx, slots: &mut [[f32; 4]]) {
     slots[0] = [b.intensity, dirt, 0.0, on];
 }
 
-fn run(r: &Renderer, view: &mut RenderView, cx: &PassCx, commands: &mut Commands) {
-    let pfx = &mut view.post_fx;
+fn run(pfx: &mut PostFx, cx: &PassCx, commands: &mut Commands) {
     let Some(vc) = cx.effect.volume().filter(|_| blooms(&cx.effect)) else {
         pfx.bloom_dirt = None;
         pfx.targets.remove::<BloomTargets>();
@@ -83,19 +83,17 @@ fn run(r: &Renderer, view: &mut RenderView, cx: &PassCx, commands: &mut Commands
     let levels = &cx.effect.graphics.quality.bloom_resolution_divisor;
     let divisor = vc.bloom.quality.pick(levels, vc.bloom.resolution_divisor);
     let divisor = divisor.clamp(1, MAX_RESOLUTION_DIVISOR);
-    let (device, passes) = (&r.device, &r.post_passes.bloom);
+    let ((device, queue), passes) = (cx.gpu, &cx.passes.bloom);
     let (scene, sampler) = (pfx.chain_size, &pfx.sampler);
     let make = || BloomTargets::new(device, passes, sampler, scene, divisor);
     let t = pfx.targets.get_or(make);
     if t.made_for != (scene, divisor) {
         *t = make();
     }
-    pfx.bloom_dirt = r.lens_dirt(vc);
-    let pfx = &view.post_fx;
+    pfx.bloom_dirt = cx.lens_dirt.clone();
     let t = pfx.targets.get::<BloomTargets>().expect("made above");
     let params = BloomParams::new(&vc.bloom, t);
-    r.queue
-        .counted_write_buffer(&t.params, 0, bytemuck::bytes_of(&params));
+    queue.counted_write_buffer(&t.params, 0, bytemuck::bytes_of(&params));
     let input = (pfx.scene_color(), &pfx.sampler);
-    passes.encode(device, commands.encoder(), t, input, &r.gpu_timer);
+    passes.encode(device, commands.encoder(), t, input, cx.timer);
 }

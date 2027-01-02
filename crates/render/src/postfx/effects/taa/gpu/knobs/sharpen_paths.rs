@@ -42,7 +42,7 @@ fn gpu_sharpen_through_a_target_matches_writing_the_output() {
         skybox: (&sky.view, &sky.sampler),
         output: &unused,
         timer: &timer,
-        passes: &r.post_passes,
+        passes: &r.post_passes.chain,
     };
     let gpu = (&r.device, &r.queue);
     let mut encoder = r.device.create_command_encoder(&Default::default());

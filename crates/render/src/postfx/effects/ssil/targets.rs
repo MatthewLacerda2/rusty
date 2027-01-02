@@ -110,63 +110,65 @@ impl SsilTargets {
 }
 
 #[cfg(test)]
-impl PostFx {
-    pub(crate) fn holds_ssil(&self) -> bool {
-        self.targets.get::<SsilTargets>().is_some()
-    }
+pub(crate) fn holds(pfx: &PostFx) -> bool {
+    pfx.targets.get::<SsilTargets>().is_some()
+}
 
-    pub(crate) fn poison_ssil_source(&self, queue: &wgpu::Queue) {
-        let t = self.targets.get::<SsilTargets>().expect("ran");
-        let size = t.source.texture.size();
-        let nan = 0x7E00u16.to_le_bytes(); // a half-float NaN
-        let bytes: Vec<u8> = nan.iter().copied().cycle().take(8 * 8 * 4 * 2).collect();
-        let mut at = t.source.texture.as_image_copy();
-        at.origin = wgpu::Origin3d {
-            x: size.width / 2 - 4,
-            y: size.height / 2 - 4,
-            z: 0,
-        };
-        let layout = wgpu::TexelCopyBufferLayout {
-            offset: 0,
-            bytes_per_row: Some(8 * 8),
-            rows_per_image: None,
-        };
-        let block = wgpu::Extent3d {
-            width: 8,
-            height: 8,
-            depth_or_array_layers: 1,
-        };
-        queue.write_texture(at, &bytes, layout, block);
-    }
+#[cfg(test)]
+pub(crate) fn poison_source(pfx: &PostFx, queue: &wgpu::Queue) {
+    let t = pfx.targets.get::<SsilTargets>().expect("ran");
+    let size = t.source.texture.size();
+    let nan = 0x7E00u16.to_le_bytes(); // a half-float NaN
+    let bytes: Vec<u8> = nan.iter().copied().cycle().take(8 * 8 * 4 * 2).collect();
+    let mut at = t.source.texture.as_image_copy();
+    at.origin = wgpu::Origin3d {
+        x: size.width / 2 - 4,
+        y: size.height / 2 - 4,
+        z: 0,
+    };
+    let layout = wgpu::TexelCopyBufferLayout {
+        offset: 0,
+        bytes_per_row: Some(8 * 8),
+        rows_per_image: None,
+    };
+    let block = wgpu::Extent3d {
+        width: 8,
+        height: 8,
+        depth_or_array_layers: 1,
+    };
+    queue.write_texture(at, &bytes, layout, block);
+}
 
-    /// Decoded as stored (a NaN stays one).
-    pub(crate) fn ssil_result(
-        &self,
-        device: &wgpu::Device,
-        queue: &wgpu::Queue,
-    ) -> Vec<glam::Vec3> {
-        let t = self.targets.get::<SsilTargets>().expect("ran");
-        decode(
-            device,
-            queue,
-            t.full.as_ref().unwrap_or(&t.results[t.current]),
-        )
-    }
+/// Decoded as stored (a NaN stays one).
+#[cfg(test)]
+pub(crate) fn result_texels(
+    pfx: &PostFx,
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+) -> Vec<glam::Vec3> {
+    let t = pfx.targets.get::<SsilTargets>().expect("ran");
+    decode(
+        device,
+        queue,
+        t.full.as_ref().unwrap_or(&t.results[t.current]),
+    )
+}
 
-    pub(crate) fn ssil_orders(&self) -> usize {
-        self.targets.get::<SsilTargets>().expect("ran").orders.len()
-    }
+#[cfg(test)]
+pub(crate) fn kept_orders(pfx: &PostFx) -> usize {
+    pfx.targets.get::<SsilTargets>().expect("ran").orders.len()
+}
 
-    pub(crate) fn ssil_accumulate(
-        &self,
-        device: &wgpu::Device,
-        queue: &wgpu::Queue,
-    ) -> (Vec<glam::Vec3>, Vec<glam::Vec3>, u32) {
-        let t = self.targets.get::<SsilTargets>().expect("ran");
-        let blurred = decode(device, queue, &t.blurred);
-        let result = decode(device, queue, &t.results[t.current]);
-        (blurred, result, t.raw_size().0)
-    }
+#[cfg(test)]
+pub(crate) fn accumulated(
+    pfx: &PostFx,
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+) -> (Vec<glam::Vec3>, Vec<glam::Vec3>, u32) {
+    let t = pfx.targets.get::<SsilTargets>().expect("ran");
+    let blurred = decode(device, queue, &t.blurred);
+    let result = decode(device, queue, &t.results[t.current]);
+    (blurred, result, t.raw_size().0)
 }
 
 #[cfg(test)]

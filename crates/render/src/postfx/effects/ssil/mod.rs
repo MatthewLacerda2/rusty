@@ -36,7 +36,7 @@ pub(crate) const EFFECT: PostEffect = PostEffect {
     name: "ssil",
     owner: Owner::Volume,
     gate: Gate::option(GraphicsOption::Ssil),
-    history: History::Reads(|cx| cx.shared.ssil.is_some()),
+    history: History::Reads(|cx| cx.ssil),
     module: None,
     composite: &[],
     grade: &[],
@@ -196,6 +196,9 @@ impl SsilFrame {
         }
     }
 }
+
+#[cfg(test)]
+pub(crate) use targets::{accumulated, holds, kept_orders, poison_source, result_texels};
 
 #[cfg(test)]
 mod tests;

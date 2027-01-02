@@ -1,9 +1,9 @@
 //! Test hooks: the post effects' completeness gate, which the root's `post_effect_layers`
 //! and `post_effect_cases` tests run with the layers above this crate.
 
-use super::textures::{composite_textures, PlacedTexture, GROUP};
+use super::textures::{PlacedTexture, GROUP};
 pub use super::Owner;
-use super::{assemble, History, PostEffect, POST_EFFECTS};
+use super::{assemble, Effects, History, PostEffect};
 use rusty_components::PostProcessingComponent;
 use rusty_core::settings::graphics_options::GraphicsOption;
 
@@ -45,27 +45,40 @@ pub struct TextureUse {
     pub position: usize,
 }
 
-pub fn problems(authored: Authored, api: &[&str], sections: &[&str]) -> Vec<String> {
+pub fn problems(
+    effects: &Effects,
+    authored: Authored,
+    api: &[&str],
+    sections: &[&str],
+) -> Vec<String> {
     let names = |list: &[&str]| list.iter().map(|n| n.to_string()).collect();
-    check(&engine_with(authored, names(api), names(sections)))
+    check(&engine_with(effects, authored, names(api), names(sections)))
 }
 
-pub fn effect_names() -> Vec<&'static str> {
-    POST_EFFECTS.iter().map(|e| e.name).collect()
+pub fn effect_names(effects: &Effects) -> Vec<&'static str> {
+    effects.iter().map(|e| e.name).collect()
 }
 
-pub fn engine_from(authored: Authored) -> Layers {
-    let own: Vec<String> = effect_names().into_iter().map(String::from).collect();
-    engine_with(authored, own.clone(), own)
+pub fn engine_from(effects: &Effects, authored: Authored) -> Layers {
+    let own: Vec<String> = effect_names(effects)
+        .into_iter()
+        .map(String::from)
+        .collect();
+    engine_with(effects, authored, own.clone(), own)
 }
 
-fn engine_with(authored: Authored, api: Vec<String>, sections: Vec<String>) -> Layers {
+fn engine_with(
+    effects: &Effects,
+    authored: Authored,
+    api: Vec<String>,
+    sections: Vec<String>,
+) -> Layers {
     let not_effect = |f: &String| !PostProcessingComponent::NOT_EFFECTS.contains(&f.as_str());
     let docs = rusty_core::project::checkout().join("docs/api/Graphics.md");
     let docs = std::fs::read_to_string(docs).expect("docs/api/Graphics.md");
     Layers {
-        render: POST_EFFECTS.iter().map(rendered).collect(),
-        history: POST_EFFECTS.iter().map(history).collect(),
+        render: effects.iter().map(rendered).collect(),
+        history: effects.iter().map(history).collect(),
         settings: authored
             .volume_fields
             .into_iter()
@@ -81,9 +94,9 @@ fn engine_with(authored: Authored, api: Vec<String>, sections: Vec<String>) -> L
             .map(|o| o.name().into())
             .collect(),
         docs,
-        textures: texture_uses(),
-        composite: assemble::composite_source(),
-        passes: super::declared::pass_uses(),
+        textures: texture_uses(effects),
+        composite: assemble::composite_source(effects),
+        passes: super::declared::pass_uses(effects),
     }
 }
 
@@ -100,13 +113,13 @@ fn history(e: &PostEffect) -> (String, Option<&'static str>) {
     (e.name.into(), why)
 }
 
-fn texture_uses() -> Vec<TextureUse> {
-    (composite_textures().iter())
+fn texture_uses(effects: &Effects) -> Vec<TextureUse> {
+    (effects.textures().iter())
         .map(|t| TextureUse {
             effect: t.effect.name.into(),
             name: t.wgsl_name(),
             call: assemble::call_head(assemble::module_of(t.effect), t.function.function),
-            position: PlacedTexture::of(t.function)
+            position: PlacedTexture::of(effects, t.function)
                 .position(|u| std::ptr::eq(u, t))
                 .expect("its own function's"),
         })

@@ -122,29 +122,27 @@ impl Blocks {
     }
 }
 
-impl PostFx {
-    /// Held only while the march runs below full resolution.
-    pub(super) fn fit_blocks(
-        &mut self,
-        device: &wgpu::Device,
-        layout: &wgpu::BindGroupLayout,
-        divisor: u32,
-    ) {
-        let size = self.full_size;
-        let held = self.targets.get::<Blocks>();
-        if held.is_some_and(|b| (b.size, b.divisor) != (size, divisor)) || divisor <= 1 {
-            self.targets.remove::<Blocks>();
-        }
-        if divisor > 1 {
-            (self.targets).get_or(|| Blocks::new(device, layout, size, divisor));
-        }
+/// Held only while the march runs below full resolution.
+pub(super) fn fit_blocks(
+    pfx: &mut PostFx,
+    device: &wgpu::Device,
+    layout: &wgpu::BindGroupLayout,
+    divisor: u32,
+) {
+    let size = pfx.full_size;
+    let held = pfx.targets.get::<Blocks>();
+    if held.is_some_and(|b| (b.size, b.divisor) != (size, divisor)) || divisor <= 1 {
+        pfx.targets.remove::<Blocks>();
     }
+    if divisor > 1 {
+        (pfx.targets).get_or(|| Blocks::new(device, layout, size, divisor));
+    }
+}
 
-    #[cfg(test)]
-    pub(crate) fn ssr_blocks(&self) -> Option<(u32, u32)> {
-        let b = self.targets.get::<Blocks>()?;
-        Some(ray_size(b.size, b.divisor))
-    }
+#[cfg(test)]
+pub(crate) fn blocks_size(pfx: &PostFx) -> Option<(u32, u32)> {
+    let b = pfx.targets.get::<Blocks>()?;
+    Some(ray_size(b.size, b.divisor))
 }
 
 /// The pixel of a block of `divisor` a side marched on the history's `frame`, counted along the

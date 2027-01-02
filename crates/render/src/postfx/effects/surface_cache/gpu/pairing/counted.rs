@@ -1,4 +1,5 @@
 use super::*;
+use crate::postfx::effects::ssil::holds;
 
 /// Closed, white but for a red side, a lamp and a crate in it.
 fn closed() -> (Scene, Camera) {
@@ -78,7 +79,7 @@ fn gpu_the_cache_lights_byte_for_byte_as_alone() {
         ssil_on(&mut scene, on);
         let mut view = ssil::view(&r);
         frames(&mut r, &mut view, &scene, &cam, 24);
-        assert_eq!(view.post_fx.holds_ssil(), on);
+        assert_eq!(holds(&view.post_fx), on);
         read(&r, &view)
     });
     assert!(alone.iter().any(|c| c.max_element() > 0.0));

@@ -1,3 +1,4 @@
+use crate::postfx::effects::taa;
 use glam::Vec3;
 
 use super::super::fixture::{eye, renderer, settle, taa_scene, tilted_cube, view};
@@ -107,7 +108,7 @@ fn gpu_sharpen_runs_at_the_output_size_under_taau() {
         let off = settle(&mut r, &mut a, &off_scene, &eye(0.0), 24);
         let on = settle(&mut r, &mut b, &on_scene, &eye(0.0), 24);
         assert!(
-            a.post_fx.taa_upscaled(),
+            taa::upscaled(&a.post_fx),
             "scale {scale} should upscale through TAA"
         );
         let changed = off.iter().zip(&on).filter(|(a, b)| a != b).count();

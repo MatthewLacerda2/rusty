@@ -4,9 +4,9 @@ use std::collections::BTreeMap;
 
 use super::super::{touches, EffectCx, Gpu, History, LdrRun, Owner, Pass, PostEffect};
 use super::CustomChain;
-use crate::draw::graph::FrameResource::{Effect, Environment, Ldr, SceneDepth};
 use crate::postfx::{PostFx, PostFxContext};
 use crate::timing::GpuPass;
+use rusty_gpu::graph::FrameResource::{Effect, Environment, Ldr, SceneDepth};
 
 pub(crate) const EFFECT: PostEffect = PostEffect {
     name: "custom_effects",

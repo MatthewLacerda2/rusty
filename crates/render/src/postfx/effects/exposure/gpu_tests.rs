@@ -21,7 +21,7 @@ fn meter(chain: &mut Chain, ae: &AutoExposure, step: Step) -> f32 {
     pfx.exposure.run(
         gpu,
         &mut commands,
-        (&r.post_passes.exposure, &r.gpu_timer),
+        (&r.post_passes.chain.exposure, &r.gpu_timer),
         (&pfx.scene_hdr.view, [W, 1]),
         &params,
     );
@@ -95,7 +95,7 @@ fn gpu_a_cut_snaps_and_darkening_runs_at_its_own_speed() {
     pfx.exposure.run(
         (&r.device, &r.queue),
         &mut commands,
-        (&r.post_passes.exposure, &r.gpu_timer),
+        (&r.post_passes.chain.exposure, &r.gpu_timer),
         (&pfx.scene_hdr.view, [W, 1]),
         &params,
     );

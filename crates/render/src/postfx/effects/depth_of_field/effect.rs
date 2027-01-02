@@ -1,13 +1,13 @@
 use super::super::{touches, History, Owner, Pass, PassCx, PostEffect};
-use super::DofParams;
-use crate::draw::graph::FrameResource::{Effect, SceneColor, Velocity};
+use super::{DofParams, DofTargets};
 use crate::gpu::commands::Commands;
 use crate::postfx::params::Gate;
 use crate::postfx::params::{effect_runs, PostSource};
-use crate::{RenderView, Renderer};
+use crate::postfx::PostFx;
 use rusty_components::DofMode;
 use rusty_core::settings::graphics_options::GraphicsOption;
 use rusty_core::settings::GraphicsSettings;
+use rusty_gpu::graph::FrameResource::{Effect, SceneColor, Velocity};
 
 pub(crate) const EFFECT: PostEffect = PostEffect {
     name: "depth_of_field",
@@ -22,17 +22,17 @@ pub(crate) const EFFECT: PostEffect = PostEffect {
         run: focus,
         // Its depths are the velocity target's.
         touches: touches(&[SceneColor, Velocity], &[], &[Effect("depth_of_field")]),
+        redraws: Some(|slots| slots.get::<DofTargets>().map(|t| &t.focused)),
     }],
 };
 
-fn focus(r: &Renderer, view: &mut RenderView, cx: &PassCx, commands: &mut Commands) {
-    let runs = cx.effect.full && !cx.stack.editor_mode;
+fn focus(pfx: &mut PostFx, cx: &PassCx, commands: &mut Commands) {
+    let runs = cx.effect.full && !cx.editor;
     let (post, graphics) = (cx.effect.post, cx.effect.graphics);
-    let params = dof_params(post, graphics, view.scene_size().height).filter(|_| runs);
-    let gpu = (&r.device, &r.queue);
-    let passes = &r.post_passes.depth_of_field;
-    view.post_fx
-        .run_depth_of_field(gpu, commands.encoder(), passes, params, &r.gpu_timer);
+    let params = dof_params(post, graphics, pfx.full_size.1).filter(|_| runs);
+    let params = params.zip(cx.velocity);
+    let passes = (&cx.passes.depth_of_field, cx.timer);
+    pfx.run_depth_of_field(cx.gpu, commands.encoder(), passes, params);
 }
 
 fn dof_params(post: PostSource, graphics: GraphicsSettings, height: u32) -> Option<DofParams> {

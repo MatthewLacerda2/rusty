@@ -1,3 +1,4 @@
+use crate::postfx::effects::taa;
 use glam::Vec3;
 
 use super::gpu_tests::{scaled, upscales};
@@ -19,7 +20,7 @@ fn gpu_an_upscaling_frame_runs_the_chain_at_the_output_size_and_skips_fxaa() {
     let with = settle(&mut r, &mut a, &fxaa, &cam, 6);
     let mut b = scaled(&r, 0.5);
     let without = settle(&mut r, &mut b, &plain, &cam, 6);
-    assert!(upscales(&a) && a.post_fx.taa_upscaled() && a.post_fx.taa_ran());
+    assert!(upscales(&a) && taa::upscaled(&a.post_fx) && taa::ran(&a.post_fx));
     assert!(
         !a.holds_upscale_source(),
         "TAAU writes the output: no scaled target"
@@ -43,7 +44,7 @@ fn gpu_an_upscaling_frame_runs_the_chain_at_the_output_size_and_skips_fxaa() {
         a.post_fx.targets.get::<SceneSized>().is_some(),
         "dropped on the toggle"
     );
-    assert!(!a.post_fx.taa_upscaled() && a.holds_upscale_source());
+    assert!(!taa::upscaled(&a.post_fx) && a.holds_upscale_source());
     let scene = a.scene_size();
     assert_eq!(a.post_fx.chain_size, (scene.width, scene.height));
 }

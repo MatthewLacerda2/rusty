@@ -1,4 +1,4 @@
-use super::Access;
+use super::{Access, FrameResource};
 use crate::draw::camera::passes::Declared;
 use crate::draw::camera::{flushes_after, CAMERA_PASSES};
 use crate::draw::frame::passes::{Cameras, FrameStage};
@@ -13,6 +13,14 @@ pub(crate) struct Step {
     pub sends: bool,
 }
 
+/// Read as last frame left it, before this frame writes it.
+fn history(resource: FrameResource) -> bool {
+    matches!(
+        resource,
+        FrameResource::SsilSource | FrameResource::ParticleDepth
+    )
+}
+
 /// Every read with no earlier writer (history aside), and every upload after an earlier
 /// step of its recording touched the resource.
 pub(crate) fn check(steps: &[Step]) -> Vec<String> {
@@ -23,7 +31,7 @@ pub(crate) fn check(steps: &[Step]) -> Vec<String> {
             let written = steps[..at].iter().any(|s| {
                 s.access.writes.contains(&resource) || s.access.uploads.contains(&resource)
             });
-            if !written && !resource.history() {
+            if !written && !history(resource) {
                 broken.push(unwritten(step, resource));
             }
         }
@@ -42,17 +50,17 @@ pub(crate) fn check(steps: &[Step]) -> Vec<String> {
     broken
 }
 
-fn unwritten(step: &Step, resource: super::FrameResource) -> String {
+fn unwritten(step: &Step, resource: FrameResource) -> String {
     let (list, stage) = (step.list, step.name);
     format!(
         "stage `{stage}` of `{list}` reads {resource:?}, which no earlier stage writes: move \
          `{stage}` after the stage that writes it, declare that write in its row of \
          `FRAME_PASSES` or `CAMERA_PASSES`, or mark {resource:?} last frame's \
-         (`FrameResource::history`) when it is read before this frame writes it"
+         (`draw::graph::order::history`) when it is read before this frame writes it"
     )
 }
 
-fn unflushed(earlier: &Step, later: &Step, resource: super::FrameResource) -> String {
+fn unflushed(earlier: &Step, later: &Step, resource: FrameResource) -> String {
     let (earlier, later) = (earlier.name, later.name);
     format!(
         "stage `{later}` uploads {resource:?} after `{earlier}` touched it in the same \
@@ -107,7 +115,7 @@ pub(crate) fn steps(
 
 /// The post chain's steps (`postfx::effects::declared`).
 pub(crate) fn chain_steps() -> impl Iterator<Item = Step> {
-    crate::postfx::effects::declared::chain()
+    (crate::postfx::effects::all().chain())
         .iter()
         .map(|s| Step {
             list: s.list,

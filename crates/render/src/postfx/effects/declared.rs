@@ -1,24 +1,16 @@
 //! The chain's steps in the order `post_fx` runs them, and its row derived from them.
 
 use super::completeness::{Layers, PassUse};
-use super::layout::sorted;
-use super::{LdrRun, Pass, PostEffect, POST_EFFECTS};
-use crate::draw::graph::{Access, FrameResource, FrameResource::*};
+use super::list::{sorted, Effects};
+use super::{LdrRun, Pass, PostEffect};
 use crate::postfx::reads::SCENE_COLOR;
-use std::sync::LazyLock;
+use rusty_gpu::graph::{FrameResource, FrameResource::*};
 
 /// Reads as this frame's: a `last` read is the chain's own, held by the completeness gate.
 #[derive(Debug)]
 pub(crate) struct ChainStep {
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "named by the order check's messages")
-    )]
+    /// Named by the order check's messages, as `name` is.
     pub list: &'static str,
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "named by the order check's messages")
-    )]
     pub name: &'static str,
     pub reads: Vec<FrameResource>,
     pub writes: Vec<FrameResource>,
@@ -29,26 +21,24 @@ const LDR_LIST: &str = "POST_EFFECTS' LDR passes";
 const RUN: &str = "PostFx::run";
 
 /// A finishing pass and the copy end it: either may draw.
-pub(crate) fn chain() -> &'static [ChainStep] {
-    static CHAIN: LazyLock<Vec<ChainStep>> = LazyLock::new(|| {
-        let finishes = |p: &Pass| {
-            matches!(
-                p,
-                Pass::Ldr {
-                    run: LdrRun::Finish(_),
-                    ..
-                }
-            )
-        };
-        let ldr = sorted(true);
-        let (finishing, ldr): (Vec<_>, Vec<_>) = ldr.into_iter().partition(|(_, p)| finishes(p));
-        let mut steps: Vec<ChainStep> = sorted(false).into_iter().map(pass(SCENE_LIST)).collect();
-        steps.push(composite());
-        steps.extend(ldr.into_iter().chain(finishing).map(pass(LDR_LIST)));
-        steps.push(step(RUN, "copy", vec![Ldr], vec![ChainOutput]));
-        steps
-    });
-    &CHAIN
+pub(super) fn chain(rows: &[&'static PostEffect]) -> Vec<ChainStep> {
+    let finishes = |p: &Pass| {
+        matches!(
+            p,
+            Pass::Ldr {
+                run: LdrRun::Finish(_),
+                ..
+            }
+        )
+    };
+    let ldr = sorted(rows, true);
+    let (finishing, ldr): (Vec<_>, Vec<_>) = ldr.into_iter().partition(|(_, p)| finishes(p));
+    let scene = sorted(rows, false).into_iter().map(pass(SCENE_LIST));
+    let mut steps: Vec<ChainStep> = scene.collect();
+    steps.push(composite(rows));
+    steps.extend(ldr.into_iter().chain(finishing).map(pass(LDR_LIST)));
+    steps.push(step(RUN, "copy", vec![Ldr], vec![ChainOutput]));
+    steps
 }
 
 fn pass(list: &'static str) -> impl Fn((&'static PostEffect, &'static Pass)) -> ChainStep {
@@ -58,10 +48,10 @@ fn pass(list: &'static str) -> impl Fn((&'static PostEffect, &'static Pass)) -> 
     }
 }
 
-fn composite() -> ChainStep {
+fn composite(rows: &[&'static PostEffect]) -> ChainStep {
     let mut reads = SCENE_COLOR.to_vec();
     reads.extend([SceneDepth, Environment]);
-    let functions = POST_EFFECTS.iter().flat_map(|e| e.composite);
+    let functions = rows.iter().flat_map(|e| e.composite);
     reads.extend(functions.flat_map(|c| c.reads.iter().copied()));
     step(RUN, "composite", reads, vec![Ldr, ChainOutput])
 }
@@ -81,40 +71,31 @@ fn step(
 }
 
 /// Every read no earlier step wrote, and every write.
-pub(crate) fn access() -> Access {
-    static UNION: LazyLock<(Vec<FrameResource>, Vec<FrameResource>)> = LazyLock::new(|| {
-        let (mut reads, mut writes) = (Vec::new(), Vec::new());
-        for step in chain() {
-            for &r in &step.reads {
-                if !writes.contains(&r) && !reads.contains(&r) {
-                    reads.push(r);
-                }
-            }
-            for &w in &step.writes {
-                if !writes.contains(&w) {
-                    writes.push(w);
-                }
+pub(super) fn union(chain: &[ChainStep]) -> (Vec<FrameResource>, Vec<FrameResource>) {
+    let (mut reads, mut writes) = (Vec::new(), Vec::new());
+    for step in chain {
+        for &r in &step.reads {
+            if !writes.contains(&r) && !reads.contains(&r) {
+                reads.push(r);
             }
         }
-        (reads, writes)
-    });
-    Access {
-        reads: &UNION.0,
-        writes: &UNION.1,
-        uploads: &[],
+        for &w in &step.writes {
+            if !writes.contains(&w) {
+                writes.push(w);
+            }
+        }
     }
+    (reads, writes)
 }
 
-pub(crate) fn pass_uses() -> Vec<PassUse> {
+pub(crate) fn pass_uses(effects: &Effects) -> Vec<PassUse> {
     let names = |list: &[FrameResource]| list.iter().map(|r| format!("{r:?}")).collect();
-    let uses = POST_EFFECTS
+    let uses = effects
         .iter()
         .flat_map(|e| e.passes.iter().map(move |p| (e, p)));
     uses.map(|(e, p)| {
         let (t, scene) = (p.touches(), matches!(p, Pass::Scene { .. }));
-        let order = match p {
-            Pass::Scene { order, .. } | Pass::Ldr { order, .. } => order,
-        };
+        let order = p.order();
         PassUse {
             effect: e.name.into(),
             pass: format!("{} pass {order}", if scene { "scene" } else { "LDR" }),

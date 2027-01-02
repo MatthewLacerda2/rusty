@@ -1,3 +1,4 @@
+use crate::postfx::effects::ssr;
 use glam::Vec3;
 
 use super::super::fixture::{paint, place};
@@ -83,7 +84,7 @@ fn poisoned(r: &mut crate::Renderer, scene: &Scene) -> Vec<[f32; 4]> {
     let mut view = RenderView::offscreen(&r.device, OFFSCREEN_FORMAT, W, H);
     let out = view.color_target_view().unwrap();
     r.render(&mut view, scene, &camera(), &out, false);
-    view.post_fx.poison_ssr_source();
+    ssr::poison_source(&mut view.post_fx);
     r.render(&mut view, scene, &camera(), &out, false);
     let texture = &view.post_fx.scene_hdr.texture;
     let bytes = read_texture_bytes(&r.device, &r.queue, texture, (W, H), 8);

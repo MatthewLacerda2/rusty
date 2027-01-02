@@ -7,10 +7,13 @@ mod pass;
 mod targets;
 pub(crate) mod transparent;
 
+pub(super) use cached::{fit_rays, remove_rays};
 pub(crate) use pass::{trace_and_merge, RayGroups, RayPasses};
 pub(crate) use targets::{ray_size, RayTargets};
 
 use crate::postfx::params::PostSource;
+#[cfg(test)]
+use crate::postfx::PostFx;
 use rusty_components::SsrTracing;
 use rusty_core::settings::GraphicsSettings;
 
@@ -28,16 +31,15 @@ pub(crate) fn hits_movers(post: PostSource, graphics: GraphicsSettings) -> bool 
         && ssr.is_some_and(|ssr| super::march(ssr, graphics).trace_dynamic_objects)
 }
 
+/// Its textures, or a group over them.
 #[cfg(test)]
-impl crate::postfx::PostFx {
-    /// Its textures, or a group over them.
-    pub(crate) fn holds_transparent_rays(&self) -> bool {
-        let groups = self.targets.get::<cached::CachedGroups>();
-        self.targets.get::<transparent::TransparentRays>().is_some()
-            || groups.is_some_and(|g| g.transparent.is_held() || g.bent.is_held())
-    }
+pub(crate) fn holds_transparent_rays(pfx: &PostFx) -> bool {
+    let groups = pfx.targets.get::<cached::CachedGroups>();
+    pfx.targets.get::<transparent::TransparentRays>().is_some()
+        || groups.is_some_and(|g| g.transparent.is_held() || g.bent.is_held())
+}
 
-    pub(crate) fn holds_cached_rays(&self) -> bool {
-        self.targets.get::<cached::CachedGroups>().is_some()
-    }
+#[cfg(test)]
+pub(crate) fn holds_cached_rays(pfx: &PostFx) -> bool {
+    pfx.targets.get::<cached::CachedGroups>().is_some()
 }

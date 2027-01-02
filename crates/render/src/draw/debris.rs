@@ -20,7 +20,7 @@ impl Renderer {
             ..frame.clear
         };
         let targets = scene_targets(view, frame, onto);
-        let velocity = view.post_fx.motion.target_view().is_some();
+        let velocity = view.motion.target_view().is_some();
         let drawn = Targets::of(velocity, frame.surface(view).is_some());
         let Some(solid_pass) = self.opaque_pass(view, frame, (drawn, None)).unprimed() else {
             return;

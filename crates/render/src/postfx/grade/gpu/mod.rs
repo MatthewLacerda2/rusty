@@ -10,7 +10,7 @@ use crate::gpu::commands::Commands;
 use crate::gpu::ops::CountedDevice as _;
 use crate::gpu::shaders::ShaderRegistry;
 use crate::gpu::DEPTH_FORMAT;
-use crate::postfx::effects::EffectCx;
+use crate::postfx::effects::{all, EffectCx};
 use crate::postfx::params::PostSource;
 use crate::postfx::{PostFx, PostFxContext, PostParams, HDR_FORMAT};
 use crate::timing::GpuTimer;
@@ -30,7 +30,7 @@ pub(in crate::postfx) struct Chain {
 pub(in crate::postfx) fn chain() -> Option<Chain> {
     let r = crate::test_gpu::headless_or_skip(W, 1)?;
     let mut registry = ShaderRegistry::new(rusty_shadergen::engine_shader_dir());
-    let pfx = PostFx::new(&r.device, W, 1, OFFSCREEN_FORMAT, &mut registry);
+    let pfx = PostFx::new(&r.device, W, 1, OFFSCREEN_FORMAT, (&mut registry, all()));
     let out = texture(&r.device, OFFSCREEN_FORMAT, wgpu::TextureUsages::COPY_SRC);
     Some(Chain { r, pfx, out })
 }
@@ -87,7 +87,7 @@ impl Chain {
             skybox: (&sky, &sampler),
             output: &out,
             timer: &timer,
-            passes: &self.r.post_passes,
+            passes: &self.r.post_passes.chain,
         };
         let camera = CameraComponent {
             fxaa_active: false,

@@ -6,7 +6,7 @@ use crate::gpu::shaders::ShaderRegistry;
 use super::effects::custom_effects::CustomChain;
 use super::effects::exposure::ExposureMeter;
 use super::effects::textures::CompositeTextures;
-use super::effects::{assemble, composite_slots_len};
+use super::effects::{assemble, Effects};
 use super::grade::GradeLut;
 use super::{PfxTarget, PostFx, PostParams, HDR_FORMAT};
 
@@ -22,21 +22,22 @@ impl PostFx {
         width: u32,
         height: u32,
         output_format: wgpu::TextureFormat,
-        registry: &mut ShaderRegistry,
+        (registry, effects): (&mut ShaderRegistry, &'static Effects),
     ) -> Self {
         let io_layout = Self::create_io_layout(device);
-        let effect_textures = CompositeTextures::new(device);
+        let effect_textures = CompositeTextures::new(device, effects);
         let layouts = (&io_layout, &effect_textures.layout);
-        let pipelines = Self::create_pipelines(device, layouts, output_format, registry);
-        let (params_buffer, fx_buffer, sampler) = Self::create_params_and_sampler(device);
+        let pipelines = Self::create_pipelines(device, layouts, output_format, (registry, effects));
+        let (params_buffer, fx_buffer, sampler) = Self::create_params_and_sampler(device, effects);
 
         let (full_size, scene_hdr, ldr) =
             Self::create_targets(device, width, height, output_format);
         let custom = CustomChain::new(device, &io_layout, output_format);
-        let grade = GradeLut::new(device);
+        let grade = GradeLut::new(device, effects);
         let exposure = ExposureMeter::new(device);
 
         Self {
+            effects,
             composite_pipeline: pipelines.composite,
             fxaa_pipeline: pipelines.fxaa,
             copy_pipeline: pipelines.copy,
@@ -54,7 +55,6 @@ impl PostFx {
             full_size,
             chain_size: full_size,
             output_format,
-            motion: Default::default(),
             targets: Default::default(),
         }
     }
@@ -63,11 +63,11 @@ impl PostFx {
         device: &wgpu::Device,
         (io_layout, textures): (&wgpu::BindGroupLayout, &wgpu::BindGroupLayout),
         output_format: wgpu::TextureFormat,
-        registry: &mut ShaderRegistry,
+        (registry, effects): (&mut ShaderRegistry, &Effects),
     ) -> Pipelines {
-        assemble::register_modules(registry);
-        let composite =
-            registry.load_source(device, &assemble::composite_source(), assemble::COMPOSITE);
+        assemble::register_modules(effects, registry);
+        let source = assemble::composite_source(effects);
+        let composite = registry.load_source(device, &source, assemble::COMPOSITE);
         let fxaa = registry.load(device, "postfx/fxaa.wgsl", "PostFX FXAA Shader");
         let copy = registry.load(device, "postfx/copy.wgsl", "PostFX Copy Shader");
 
@@ -95,6 +95,7 @@ impl PostFx {
 
     fn create_params_and_sampler(
         device: &wgpu::Device,
+        effects: &Effects,
     ) -> (wgpu::Buffer, wgpu::Buffer, wgpu::Sampler) {
         let uniform = |label, size| {
             device.create_buffer(&wgpu::BufferDescriptor {
@@ -105,7 +106,7 @@ impl PostFx {
             })
         };
         let params_buffer = uniform("PostFX Params", std::mem::size_of::<PostParams>() as u64);
-        let slots = composite_slots_len() * std::mem::size_of::<[f32; 4]>();
+        let slots = effects.composite_slots_len() * std::mem::size_of::<[f32; 4]>();
         let fx_buffer = uniform("PostFX Effect Slots", slots as u64);
 
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
@@ -127,7 +128,6 @@ impl PostFx {
         self.scene_hdr = Self::target(device, w, h, "PostFX Scene HDR", HDR_FORMAT);
         // No chain is 0 wide, so the next `fit_chain` remakes the LDR target once.
         self.chain_size = (0, 0);
-        self.motion.reset();
         self.exposure.cut();
         self.targets.clear();
     }

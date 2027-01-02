@@ -8,6 +8,7 @@ mod turn;
 
 use super::corner::read;
 use super::*;
+use crate::postfx::effects::ssil::result_texels;
 use rusty_components::PostProcessingComponent;
 use rusty_core::settings::quality::EffectQuality;
 use rusty_scene::lighting::lightmap_set::LightmapEntry;
@@ -34,7 +35,7 @@ fn ssil_on(scene: &mut Scene, on: bool) {
 
 /// By pixel: SSIL's light.
 fn near(r: &Renderer, view: &RenderView) -> Vec<Vec3> {
-    view.post_fx.ssil_result(&r.device, &r.queue)
+    result_texels(&view.post_fx, &r.device, &r.queue)
 }
 
 /// By pixel: what the opaque pass left.

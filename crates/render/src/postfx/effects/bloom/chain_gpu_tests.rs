@@ -57,7 +57,7 @@ pub(super) fn bloom(
         min_filter: wgpu::FilterMode::Linear,
         ..Default::default()
     });
-    let passes = &r.post_passes.bloom;
+    let passes = &r.post_passes.chain.bloom;
     let t = BloomTargets::new(device, passes, &sampler, (side, side), divisor);
     let params = BloomParams::new(bloom, &t);
     r.queue

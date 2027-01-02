@@ -1,4 +1,4 @@
-use super::effects::{self, EffectCx, Gpu, LdrRun, Pass};
+use super::effects::{EffectCx, Gpu, LdrRun, Pass};
 use super::{PostFx, PostFxContext, PostParams};
 use crate::gpu::commands::Commands;
 use crate::gpu::ops::{CountedDevice as _, CountedEncoder as _, CountedQueue as _};
@@ -14,9 +14,9 @@ impl PostFx {
     ) {
         let (device, queue) = gpu;
         queue.counted_write_buffer(&self.params_buffer, 0, bytemuck::bytes_of(&params));
-        let slots = effects::composite_slots(cx);
+        let slots = self.effects.composite_slots(cx);
         queue.counted_write_buffer(&self.fx_buffer, 0, bytemuck::cast_slice(&slots));
-        let ldr: Vec<&LdrRun> = effects::ldr_passes()
+        let ldr: Vec<&LdrRun> = (self.effects.ldr_passes())
             .iter()
             .filter_map(|pass| {
                 let Pass::Ldr { prepare, run, .. } = pass else {

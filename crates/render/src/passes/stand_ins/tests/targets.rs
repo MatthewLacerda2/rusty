@@ -92,11 +92,7 @@ fn gpu_a_stand_in_before_a_mirror_shows_no_reflection() {
 
 /// The velocity texel at the frame's centre: motion, depth, stack.
 fn motion(r: &Renderer, view: &RenderView) -> [f32; 4] {
-    let target = view
-        .post_fx
-        .motion
-        .active_target()
-        .expect("a velocity target");
+    let target = view.motion.active_target().expect("a velocity target");
     let bytes = readback::read_texture_bytes(&r.device, &r.queue, &target.texture, (RES, RES), 8);
     let at = ((RES / 2 * RES + RES / 2) * 8) as usize;
     std::array::from_fn(|c| {

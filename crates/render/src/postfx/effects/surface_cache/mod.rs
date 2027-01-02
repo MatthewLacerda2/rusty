@@ -27,7 +27,7 @@ pub(crate) const EFFECT: PostEffect = PostEffect {
     name: "surface_cache",
     owner: Owner::Volume,
     gate: Gate::option(GraphicsOption::SurfaceCache),
-    history: History::Reads(|cx| cx.shared.surface_cache),
+    history: History::Reads(|cx| cx.surface_cache),
     module: None,
     composite: &[],
     grade: &[],

@@ -25,13 +25,13 @@ fn effect_runs_needs_camera_and_option() {
 
 #[test]
 fn every_effect_runs_on_every_preset() {
-    use crate::postfx::effects::POST_EFFECTS;
+    use crate::postfx::effects::all;
     for preset in &QualityPresets::default().presets {
         let graphics = GraphicsSettings {
             quality: preset.values,
             ..Default::default()
         };
-        for effect in POST_EFFECTS {
+        for effect in all().iter() {
             assert!(effect_runs(graphics, effect.gate, true), "{}", effect.name);
         }
     }

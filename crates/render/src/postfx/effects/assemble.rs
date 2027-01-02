@@ -1,22 +1,25 @@
 use std::fmt::Write as _;
 
-use super::layout::span;
-use super::textures::{composite_textures, PlacedTexture, GROUP};
-use super::{composite_layout, grade_layout, Phase, Placed, POST_EFFECTS};
+use super::list::{span, Effects, Placed};
+use super::textures::{PlacedTexture, GROUP};
+use super::Phase;
 use crate::gpu::shaders::ShaderRegistry;
 
 pub(crate) const COMPOSITE: &str = "postfx/composite (assembled)";
 pub(crate) const BAKE: &str = "postfx/lut_bake (assembled)";
 
-pub(crate) fn register_modules(registry: &mut ShaderRegistry) {
-    for module in POST_EFFECTS.iter().filter_map(|e| e.module) {
+pub(crate) fn register_modules(effects: &Effects, registry: &mut ShaderRegistry) {
+    for module in effects.iter().filter_map(|e| e.module) {
         registry.add_module(module);
     }
 }
 
 /// [`register_modules`] for a tree that may lack one: the first that does not register.
-pub(crate) fn try_register_modules(registry: &mut ShaderRegistry) -> Result<(), String> {
-    for module in POST_EFFECTS.iter().filter_map(|e| e.module) {
+pub(crate) fn try_register_modules(
+    effects: &Effects,
+    registry: &mut ShaderRegistry,
+) -> Result<(), String> {
+    for module in effects.iter().filter_map(|e| e.module) {
         if !registry.has_module(module) {
             registry.try_add_module(module)?;
         }
@@ -65,8 +68,8 @@ pub(super) fn call_head(module: &str, function: &str) -> String {
     format!("    c = {short}::{function}(c, ")
 }
 
-pub(crate) fn composite_source() -> String {
-    let layout = composite_layout();
+pub(crate) fn composite_source(effects: &Effects) -> String {
+    let layout = effects.composite();
     let len = span(layout, |c| c.slots);
     let calls = |phase: Phase| -> String {
         let mut out = String::new();
@@ -74,7 +77,7 @@ pub(crate) fn composite_source() -> String {
             let f = p.function;
             if f.phase == phase {
                 let mut args = vec!["f".to_string()];
-                args.extend(PlacedTexture::of(f).map(|t| t.wgsl_name()));
+                args.extend(PlacedTexture::of(effects, f).map(|t| t.wgsl_name()));
                 let module = module_of(p.effect);
                 out += &call(module, f.function, args, "fx", p.offset, f.slots);
             }
@@ -115,15 +118,15 @@ fn fs_composite(in: VsOut) -> @location(0) vec4<f32> {{
 }}
 ",
         imports = imports(layout),
-        declarations = declarations(),
+        declarations = declarations(effects),
         hdr = calls(Phase::Hdr),
         display = calls(Phase::Display),
     )
 }
 
-fn declarations() -> String {
+fn declarations(effects: &Effects) -> String {
     let mut out = String::new();
-    for (binding, t) in composite_textures().iter().enumerate() {
+    for (binding, t) in effects.textures().iter().enumerate() {
         let name = t.wgsl_name();
         let _ = writeln!(
             out,
@@ -133,8 +136,8 @@ fn declarations() -> String {
     out
 }
 
-pub(crate) fn bake_source() -> String {
-    let layout = grade_layout();
+pub(crate) fn bake_source(effects: &Effects) -> String {
+    let layout = effects.grade();
     let len = span(layout, |g| g.slots);
     let calls: String = layout
         .iter()

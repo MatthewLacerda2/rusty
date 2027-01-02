@@ -1,9 +1,10 @@
 use std::any::{Any, TypeId};
 
+/// One value a type: an effect's own targets on a view, or the passes of one drawn from above.
 #[derive(Default)]
-pub(crate) struct Targets(Vec<Box<dyn Any + Send + Sync>>);
+pub(crate) struct Slots(Vec<Box<dyn Any + Send + Sync>>);
 
-impl Targets {
+impl Slots {
     pub(crate) fn get<T: Any>(&self) -> Option<&T> {
         self.0.iter().find_map(|s| s.downcast_ref())
     }
@@ -34,11 +35,11 @@ impl Targets {
 
 #[cfg(test)]
 mod tests {
-    use super::Targets;
+    use super::Slots;
 
     #[test]
     fn a_slot_per_type_made_once_and_dropped_alone() {
-        let mut t = Targets::default();
+        let mut t = Slots::default();
         *t.get_or(|| 1u32) += 1;
         assert_eq!(*t.get_or(|| 9u32), 2, "made once");
         t.get_or(|| 0.5f32);

@@ -1,7 +1,7 @@
 use super::fxaa::fxaa_enabled;
 use super::motion_blur::effect::blur_params;
 use super::ssr::{march, ssr_enabled};
-use super::{composite_layout, composite_slots, EffectCx};
+use super::{all, EffectCx};
 use crate::postfx::params::borrow_post_source;
 use rusty_components::{CameraComponent, PostProcessingComponent, Tonemap};
 use rusty_core::settings::graphics_options::{GraphicsOption, GraphicsOptions};
@@ -45,11 +45,11 @@ fn packed(
 }
 
 fn slots_of(cx: &EffectCx, effect: &str) -> Vec<[f32; 4]> {
-    let all = composite_slots(cx);
-    composite_layout()
+    let slots = all().composite_slots(cx);
+    (all().composite())
         .iter()
         .filter(|p| p.effect.name == effect)
-        .flat_map(|p| all[p.offset..p.offset + p.function.slots].to_vec())
+        .flat_map(|p| slots[p.offset..p.offset + p.function.slots].to_vec())
         .collect()
 }
 
@@ -134,7 +134,7 @@ fn inactive_volume_no_camera_and_a_display_only_view_are_neutral() {
     let mut v = vc();
     v.active = false;
     let (scene, id) = scene_with_vc(v, None);
-    let neutral = composite_slots(&EffectCx {
+    let neutral = all().composite_slots(&EffectCx {
         post: Default::default(),
         graphics: high(),
         full: true,
@@ -146,7 +146,7 @@ fn inactive_volume_no_camera_and_a_display_only_view_are_neutral() {
             graphics: high(),
             full: true,
         };
-        assert_eq!(composite_slots(&cx), neutral);
+        assert_eq!(all().composite_slots(&cx), neutral);
     }
     assert!(
         neutral.iter().flatten().all(|&x| x == 0.0),
@@ -159,7 +159,7 @@ fn inactive_volume_no_camera_and_a_display_only_view_are_neutral() {
         graphics: high(),
         full: false,
     };
-    assert_eq!(composite_slots(&display_only), neutral);
+    assert_eq!(all().composite_slots(&display_only), neutral);
 }
 
 #[test]

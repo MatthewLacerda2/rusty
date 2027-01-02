@@ -1,6 +1,7 @@
 //! The cache as it comes and goes.
 
 use super::*;
+use crate::postfx::effects::ssr;
 use rusty_components::RenderMode;
 
 /// The view is new: no patch is held yet.
@@ -46,8 +47,11 @@ fn gpu_the_translucents_ray_texture_goes_with_the_last_of_them() {
     let mut view = view(&r);
     for (yaw, held) in [(AT_MIRROR, true), (AT_WALL, false), (AT_MIRROR, true)] {
         shot(&mut r, &mut view, &s, yaw, 2);
-        assert!(view.post_fx.holds_cached_rays(), "the opaque rays run on");
-        assert_eq!(view.post_fx.holds_transparent_rays(), held, "at {yaw}");
+        assert!(
+            ssr::holds_cached_rays(&view.post_fx),
+            "the opaque rays run on"
+        );
+        assert_eq!(ssr::holds_transparent_rays(&view.post_fx), held, "at {yaw}");
     }
 }
 
@@ -68,7 +72,7 @@ fn gpu_the_cache_off_again_leaves_the_mirror_as_it_was_and_holds_no_group() {
             .surface_cache
             .active = on;
         let frame = shot(&mut r, &mut view, &s, AT_MIRROR, 24);
-        assert_eq!(view.post_fx.holds_cached_rays(), on);
+        assert_eq!(ssr::holds_cached_rays(&view.post_fx), on);
         frame
     });
     assert!(shots[0] == shots[2], "a pixel changed");

@@ -1,3 +1,4 @@
+use crate::postfx::effects::taa;
 use glam::Vec3;
 
 use super::super::jitter_of;
@@ -15,10 +16,7 @@ fn gpu_off_means_off_no_history_no_velocity_no_jitter() {
     let first = frame(&mut r, &mut v, &scene, &eye(0.0));
     let second = frame(&mut r, &mut v, &scene, &eye(0.0));
     assert!(!holds(&v), "no history target");
-    assert!(
-        v.post_fx.motion.active_target().is_none(),
-        "no velocity target"
-    );
+    assert!(v.motion.active_target().is_none(), "no velocity target");
     assert_eq!(jitter_of(&v), glam::Vec2::ZERO, "no jitter");
     assert!(first == second, "no frame-to-frame change");
 }
@@ -31,7 +29,7 @@ fn gpu_fxaa_skips_on_a_frame_taa_resolved() {
         tilted_cube(&mut scene, Vec3::new(0.0, 0.0, -5.0));
         let mut v = view(&r);
         let out = settle(&mut r, &mut v, &scene, &eye(0.0), 3);
-        assert!(v.post_fx.taa_ran(), "the resolve ran");
+        assert!(taa::ran(&v.post_fx), "the resolve ran");
         out
     };
     assert!(run(true) == run(false), "FXAA ran over TAA's frame");
@@ -113,7 +111,7 @@ fn gpu_a_nan_in_the_history_does_not_stay() {
     let mut v = view(&r);
     let cam = eye(0.0);
     let settled = settle(&mut r, &mut v, &scene, &cam, 8);
-    let latest = v.post_fx.taa_latest().expect("TAA ran");
+    let latest = taa::latest(&v.post_fx).expect("TAA ran");
     let nan = 0x7e00u16.to_le_bytes().repeat((W * H * 4) as usize);
     let layout = wgpu::TexelCopyBufferLayout {
         offset: 0,
@@ -123,7 +121,7 @@ fn gpu_a_nan_in_the_history_does_not_stay() {
     r.queue
         .write_texture(latest.as_image_copy(), &nan, layout, latest.size());
     let after = frame(&mut r, &mut v, &scene, &cam);
-    let history = v.post_fx.taa_latest().unwrap();
+    let history = taa::latest(&v.post_fx).unwrap();
     let bytes = readback::read_texture_bytes(&r.device, &r.queue, history, (W, H), 8);
     let halves = bytes.chunks(2).map(|b| u16::from_le_bytes([b[0], b[1]]));
     let bad = halves.filter(|h| h & 0x7c00 == 0x7c00).count();

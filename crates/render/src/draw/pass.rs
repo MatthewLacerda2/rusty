@@ -89,7 +89,7 @@ pub(super) fn scene_targets<'a>(
         &view.post_fx.scene_hdr.view,
         clear.color.unwrap_or(BACKDROP),
     );
-    let velocity = view.post_fx.motion.target_view();
+    let velocity = view.motion.target_view();
     let velocity = velocity.map(|v| attachment(v, motion::CLEAR));
     let surface = frame.surface(view).into_iter().flatten();
     let surface = surface.map(|v| attachment(v, ssr::surface::CLEAR));
@@ -111,7 +111,7 @@ impl Renderer {
         let solids = (solid_batches, frame.culled.as_ref());
         let scene = self.record_screen_space(view, encoder, frame, solids);
         self.record_scene_pass(view, encoder, (frame, &scene), solid_batches);
-        let velocity = view.post_fx.motion.target_view().is_some();
+        let velocity = view.motion.target_view().is_some();
         let primed = self.primes(view, frame);
         debug_assert!(solid_batches.ranked_for(primed), "opaque order != priming");
         let counters = &mut self.frame_counters;
@@ -131,7 +131,7 @@ impl Renderer {
         solid_batches: &OpaqueBatches,
     ) {
         let clear = frame.clear;
-        let velocity = view.post_fx.motion.target_view();
+        let velocity = view.motion.target_view();
         let primed = self.prime_depth(view, frame);
         let targets = scene_targets(view, frame, clear);
         let mut render_pass = encoder.counted_render_pass(&wgpu::RenderPassDescriptor {

@@ -1,7 +1,7 @@
 use super::order::{chain_steps, check, steps, Step};
 use super::FrameResource::*;
 use crate::draw::frame::FRAME_PASSES;
-use crate::postfx::effects::declared::access;
+use crate::postfx::effects;
 use crate::EarlyFlushes;
 
 fn frame() -> Vec<Step> {
@@ -51,7 +51,7 @@ fn a_pass_ordered_before_the_pass_that_writes_what_it_reads_is_flagged() {
 
 #[test]
 fn post_fx_declares_the_chains_outside_reads_and_every_write() {
-    let row = access();
+    let row = effects::all().access();
     for read in [SceneColor, SceneDepth, Velocity, TaaReactive, Environment] {
         assert!(row.reads.contains(&read), "{read:?}: {:?}", row.reads);
     }

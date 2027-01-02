@@ -1,6 +1,7 @@
 use super::super::fixture::{eye, frame, renderer};
 use super::line::{light, lined, mean, pixel, steps, view_at};
 use crate::motion::gpu_fixture::{H, W};
+use crate::postfx::effects::taa;
 use crate::postfx::effects::taa::params::Rules;
 
 const PAN: u32 = 40;
@@ -18,7 +19,7 @@ fn gpu_a_line_brings_its_lock_along_as_the_view_pans() {
         cam.position.y += 0.3 * f as f32 * pixel();
         frame(&mut r, &mut v, &s, &cam);
         if f > PAN - TAIL {
-            let texture = v.post_fx.taa_latest().unwrap();
+            let texture = taa::latest(&v.post_fx).unwrap();
             panned += mean(&light(&r, texture, (W, H))) / TAIL as f32;
         }
     }

@@ -1,8 +1,10 @@
 use glam::Vec2;
 
 use super::jitter;
+use super::params::{lenses, MAX_CAMERAS};
 use crate::postfx::{PfxTarget, PostFx, HDR_FORMAT};
 use crate::RenderView;
+use rusty_scene::Camera;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(crate) struct TaaFrame {
@@ -34,6 +36,7 @@ pub(crate) struct TaaHistory {
     pub(super) scene: (u32, u32),
     pub(super) reactive_drawn: std::sync::atomic::AtomicBool,
     pub(super) params: wgpu::Buffer,
+    pub(super) lenses: [[f32; 4]; MAX_CAMERAS],
     pub(super) latest: usize,
     pub(super) valid: bool,
     pub(super) frame: u32,
@@ -68,6 +71,7 @@ impl TaaHistory {
                 usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
                 mapped_at_creation: false,
             }),
+            lenses: [[0.0; 4]; MAX_CAMERAS],
             latest: 0,
             valid: false,
             frame: 0,
@@ -121,12 +125,13 @@ pub(crate) fn sample_bias(view: &RenderView, on: bool, knob: f32) -> f32 {
 pub(crate) fn begin(
     view: &mut RenderView,
     device: &wgpu::Device,
-    on: bool,
+    (on, stack): (bool, &[Camera]),
     (jitter_scale, mip_bias): (f32, f32),
 ) -> TaaFrame {
     let (scene, output) = (view.scene_size(), view.size()); // chain-size: scene the jitter's
     let bias = sample_bias(view, on, mip_bias);
-    let cut = view.post_fx.motion.history.cut();
+    let cut = view.motion.history.cut();
+    let lenses = lenses(stack, view.aspect());
     let targets = &mut view.post_fx.targets;
     if !on {
         targets.remove::<TaaHistory>();
@@ -147,6 +152,7 @@ pub(crate) fn begin(
     }
     h.frame = h.frame.wrapping_add(1);
     h.ran = false;
+    h.lenses = lenses;
     h.pixels = jitter::pixels(h.frame, h.phases) * jitter_scale;
     TaaFrame {
         jitter: jitter::ndc(h.pixels, scene),

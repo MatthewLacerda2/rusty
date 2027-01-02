@@ -1,4 +1,4 @@
-use super::{Pass, POST_EFFECTS};
+use super::{all, Pass};
 
 const SCENE_SIZES: [&str; 2] = ["full_size", "scene_size("];
 
@@ -55,7 +55,7 @@ fn every_pass_after_taa_sizes_by_the_chain() {
         panic!("TAA's first pass is its scene pass");
     };
     let mut found = Vec::new();
-    for effect in POST_EFFECTS.iter().filter(|e| after_taa(e.passes, taa)) {
+    for effect in all().iter().filter(|e| after_taa(e.passes, taa)) {
         let files = sources(effect.name);
         assert!(!files.is_empty(), "no source found for `{}`", effect.name);
         for file in files {

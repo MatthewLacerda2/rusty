@@ -29,7 +29,7 @@ pub(crate) const EFFECT: PostEffect = PostEffect {
     name: "volumetric_fog",
     owner: Owner::Volume,
     gate: Gate::option(GraphicsOption::VolumetricFog),
-    history: History::Reads(|cx| cx.shared.volumetric.is_some()),
+    history: History::Reads(|cx| cx.volumetric_fog),
     module: None,
     composite: &[],
     grade: &[],

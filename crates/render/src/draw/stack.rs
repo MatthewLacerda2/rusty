@@ -27,13 +27,15 @@ fn reads_history(
         graphics,
         full: pass.full_post_fx,
     };
-    let motion = &view.post_fx.motion;
+    let motion = &view.motion;
     let moving = motion.active() && !motion.history.cut();
     moving
-        || effects::read_history(&effects::HistoryCx {
+        || effects::all().read_history(&effects::HistoryCx {
             effect,
-            shared,
+            ssil: shared.ssil.is_some(),
+            surface_cache: shared.surface_cache,
             taa,
+            volumetric_fog: shared.volumetric.is_some(),
         })
 }
 
@@ -92,14 +94,18 @@ impl Renderer {
         let key = HistoryKey::new(scene, pass.base_id);
         let size = view.scene_size();
         surface::begin(&mut view.post_fx.targets, &self.device, size, ssr);
-        let prev_view_projs =
-            view.post_fx
-                .motion
-                .begin(&self.device, size, key, velocity, &cameras);
+        let prev_view_projs = view
+            .motion
+            .begin(&self.device, size, key, velocity, &cameras);
         let time = self.capture.shader_time(scene);
-        let prev_time = view.post_fx.motion.history.game_time(time);
+        let prev_time = view.motion.history.game_time(time);
         let keeps = !own_pipeline && !self.capture.static_only;
-        let taa = taa::begin(view, &self.device, taa_on, taa_knobs(pass.post.camera));
+        let taa = taa::begin(
+            view,
+            &self.device,
+            (taa_on, pass.stack),
+            taa_knobs(pass.post.camera),
+        );
         let cache = (view.post_fx.targets.get::<SurfaceCache>()).and_then(SurfaceCache::beside);
         let shared = StackShared {
             aspect,
@@ -119,7 +125,7 @@ impl Renderer {
         self.frame_counters.history_passes +=
             u32::from(reads_history(view, (&pass, graphics, taa_on), &shared));
         let commands = self.draw_cameras(view, scene, (&pass, &shared), commands);
-        view.post_fx.motion.history.end();
+        view.motion.history.end();
         commands
     }
 
@@ -183,14 +189,22 @@ impl Renderer {
             graphics: self.graphics(stack.editor_mode),
             full: stack.full_post_fx,
         };
+        let volume = stack.post.volume;
         let pass = PassCx {
-            scene,
-            stack,
             effect,
+            gpu: (&self.device, &self.queue),
+            timer: &self.gpu_timer,
+            passes: &self.post_passes.chain,
+            velocity: view.motion.target_view(),
+            editor: stack.editor_mode,
+            motion_frames: stack.motion_frames,
+            key: HistoryKey::new(scene, stack.base_id),
+            time: scene.shader_time,
+            lens_dirt: volume.and_then(|vc| self.lens_dirt(vc)),
         };
         let commands = &mut ctx.commands;
-        for run in effects::scene_passes() {
-            run(self, view, &pass, commands);
+        for run in effects::all().scene_passes() {
+            run(&mut view.post_fx, &pass, commands);
         }
 
         let gpu = (&self.device, (&self.queue, &self.staging));
@@ -208,7 +222,7 @@ impl Renderer {
             skybox: (&sky.view, &sky.sampler),
             output,
             timer: &self.gpu_timer,
-            passes: &self.post_passes,
+            passes: &self.post_passes.chain,
         };
         view.post_fx.run(
             (&self.device, &self.queue),

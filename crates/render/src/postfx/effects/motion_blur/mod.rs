@@ -5,10 +5,10 @@ pub(crate) mod effect;
 mod params;
 
 use crate::gpu::ops::{CountedDevice as _, CountedQueue as _};
-pub(crate) use effect::{motion_blur_enabled, EFFECT};
+pub(crate) use effect::{wanted, EFFECT};
 pub(crate) use params::BlurParams;
 
-use super::Targets;
+use super::Slots;
 use crate::gpu::bind_entry as entry;
 use crate::gpu::fullscreen::Fullscreen;
 use crate::gpu::layout_entries::{texture_entry, uniform_entry};
@@ -125,7 +125,7 @@ impl BlurTargets {
         }
     }
 
-    fn fit(targets: &mut Targets, device: &wgpu::Device, size: (u32, u32), tile: u32) {
+    fn fit(targets: &mut Slots, device: &wgpu::Device, size: (u32, u32), tile: u32) {
         let t = targets.get_or(|| Self::new(device, size, tile));
         if t.size != size {
             *t = Self::new(device, size, tile);
@@ -140,11 +140,10 @@ impl PostFx {
         &mut self,
         (device, queue): (&wgpu::Device, &wgpu::Queue),
         encoder: &mut wgpu::CommandEncoder,
-        passes: &MotionBlurPasses,
-        params: Option<BlurParams>,
-        timer: &GpuTimer,
+        (passes, timer): (&MotionBlurPasses, &GpuTimer),
+        blur: Option<(BlurParams, &wgpu::TextureView)>,
     ) {
-        let Some((params, velocity)) = params.zip(self.motion.target_view()) else {
+        let Some((params, velocity)) = blur else {
             self.targets.remove::<BlurTargets>();
             return;
         };
@@ -152,13 +151,14 @@ impl PostFx {
         let targets = self.targets.get::<BlurTargets>().expect("fitted above");
         let tiles = &targets.tiles;
         queue.counted_write_buffer(&targets.params, 0, bytemuck::bytes_of(&params));
+        let resolved = self.scene_before(effect::ORDER);
         let group = |input: &wgpu::TextureView| {
             device.counted_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("Motion Blur Bind Group"),
                 layout: &passes.layout,
                 entries: &[
                     entry(0, targets.params.as_entire_binding()),
-                    entry(1, wgpu::BindingResource::TextureView(self.resolved_color())),
+                    entry(1, wgpu::BindingResource::TextureView(resolved)),
                     entry(2, wgpu::BindingResource::TextureView(velocity)),
                     entry(3, wgpu::BindingResource::TextureView(input)),
                 ],

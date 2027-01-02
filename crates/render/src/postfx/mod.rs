@@ -1,6 +1,6 @@
-pub(crate) mod effects;
 #[doc(hidden)]
-pub use effects::completeness;
+pub mod completeness;
+pub(crate) mod effects;
 pub(crate) mod grade;
 mod inputs;
 pub(crate) mod params;
@@ -49,6 +49,7 @@ impl PfxTarget {
 }
 
 pub struct PostFx {
+    pub(crate) effects: &'static effects::Effects,
     pub composite_pipeline: wgpu::RenderPipeline,
     pub fxaa_pipeline: wgpu::RenderPipeline,
     pub copy_pipeline: wgpu::RenderPipeline,
@@ -69,8 +70,7 @@ pub struct PostFx {
     pub(crate) chain_size: (u32, u32),
     output_format: wgpu::TextureFormat,
 
-    pub(crate) motion: crate::motion::MotionVectors,
-    pub(crate) targets: effects::Targets,
+    pub(crate) targets: effects::Slots,
 }
 
 /// Float, so bright pixels survive for bloom and the tonemap.

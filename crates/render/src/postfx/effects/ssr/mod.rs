@@ -18,6 +18,7 @@ use rusty_core::settings::graphics_options::GraphicsOption;
 use rusty_core::settings::quality::{SsrQuality, MAX_RESOLUTION_DIVISOR};
 use rusty_core::settings::GraphicsSettings;
 
+use pass::run_ssr;
 pub(crate) use pass::{Rays, SsrParams, SsrPasses};
 
 pub(crate) const EFFECT: PostEffect = PostEffect {
@@ -112,10 +113,11 @@ pub(crate) fn run(
             light,
         });
     let gpu = (&r.device, &r.queue);
-    view.post_fx.run_ssr(
+    run_ssr(
+        &mut view.post_fx,
         gpu,
         commands,
-        &r.post_passes.ssr,
+        (&r.post_passes.ssr, &view.motion),
         (params, rays),
         &r.gpu_timer,
     )
@@ -143,6 +145,15 @@ fn ray_params(ssr: &Ssr, m: SsrQuality) -> [f32; 4] {
     let divisor = m.trace_resolution_divisor as f32;
     [ssr.ray_threshold(), length, divisor, 1.0]
 }
+
+#[cfg(test)]
+pub(crate) use march::blocks_size;
+#[cfg(test)]
+pub(crate) use pass::{history_size, holds, pyramid_sizes};
+#[cfg(test)]
+pub(crate) use poison::poison_source;
+#[cfg(test)]
+pub(crate) use rays::{holds_cached_rays, holds_transparent_rays};
 
 #[cfg(test)]
 mod poison;

@@ -1,6 +1,7 @@
 use glam::{Mat4, Vec3};
 
-use super::{track, wanted, HistoryKey, MotionHistory};
+use super::{track, HistoryKey, MotionHistory};
+use crate::postfx::effects::motion_blur::wanted;
 use crate::postfx::params::PostSource;
 use crate::InstanceData;
 use rusty_components::CameraComponent;

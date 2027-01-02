@@ -1,5 +1,5 @@
 use super::effects::grading::color_lookup::{self, Lookup, UserLuts};
-use super::effects::{assemble, grade_slots, grade_slots_len, GradeCx};
+use super::effects::{assemble, Effects, GradeCx};
 use crate::gpu::ops::{CountedDevice as _, CountedEncoder as _, CountedQueue as _};
 use crate::gpu::pipelines::cache::CachedDevice as _;
 use crate::gpu::shaders::ShaderRegistry;
@@ -9,12 +9,17 @@ pub struct GradeBake {
     pipeline: wgpu::ComputePipeline,
     pub luts: UserLuts,
     neutral: wgpu::TextureView,
+    effects: &'static Effects,
 }
 
 impl GradeBake {
-    pub fn new(device: &wgpu::Device, registry: &mut ShaderRegistry) -> Self {
-        assemble::register_modules(registry);
-        let source = assemble::bake_source();
+    pub fn new(
+        device: &wgpu::Device,
+        registry: &mut ShaderRegistry,
+        effects: &'static Effects,
+    ) -> Self {
+        assemble::register_modules(effects, registry);
+        let source = assemble::bake_source(effects);
         let module = registry.load_source(device, &source, assemble::BAKE);
         let pipeline = device.cached_compute_pipeline(&wgpu::ComputePipelineDescriptor {
             label: Some("Grading LUT Bake"),
@@ -28,6 +33,7 @@ impl GradeBake {
             pipeline,
             luts: UserLuts::default(),
             neutral: color_lookup::neutral(device),
+            effects,
         }
     }
 }
@@ -45,10 +51,10 @@ impl GradeLut {
     /// Mirrors the bake's `@workgroup_size`.
     const GROUP: u32 = 4;
 
-    pub fn new(device: &wgpu::Device) -> Self {
+    pub fn new(device: &wgpu::Device, effects: &Effects) -> Self {
         let params_buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("Grading LUT Params"),
-            size: (grade_slots_len() * std::mem::size_of::<[f32; 4]>()) as u64,
+            size: (effects.grade_slots_len() * std::mem::size_of::<[f32; 4]>()) as u64,
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -101,7 +107,7 @@ impl GradeLut {
                 0,
             ),
         };
-        let slots = grade_slots(&cx);
+        let slots = bake.effects.grade_slots(&cx);
         if self
             .baked
             .as_ref()

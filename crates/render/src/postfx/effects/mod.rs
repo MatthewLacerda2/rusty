@@ -1,16 +1,14 @@
-use crate::draw::graph::FrameResource;
-use crate::draw::stack::StackPass;
-use crate::postfx::params::{effect_runs, Gate, PostSource};
-use crate::{RenderView, Renderer};
-use rusty_components::PostProcessingComponent;
-use rusty_core::settings::GraphicsSettings;
-use rusty_scene::Scene;
+use crate::gpu::commands::Commands;
+use crate::postfx::params::Gate;
+use rusty_gpu::graph::FrameResource;
+use std::sync::LazyLock;
 
 pub(crate) mod assemble;
+mod context;
 pub(crate) mod declared;
-mod layout;
+mod list;
 mod passes;
-mod targets;
+mod slots;
 pub(crate) mod textures;
 
 // sorted: one module per effect (or family of effects); none reads another
@@ -29,18 +27,16 @@ pub(crate) mod surface_cache;
 pub(crate) mod taa;
 pub(crate) mod volumetric_fog;
 
-pub(crate) use layout::{
-    composite_layout, composite_slots, composite_slots_len, grade_layout, grade_slots,
-    grade_slots_len, ldr_passes, scene_passes, Placed,
-};
-pub(crate) use passes::Passes;
-pub(crate) use targets::Targets;
+pub(crate) use context::{EffectCx, Gpu, GradeCx, HistoryCx, PassCx};
+pub use list::Effects;
+pub(crate) use passes::{OwnPasses, Passes};
+pub(crate) use slots::Slots;
 pub(crate) use textures::CompositeTexture;
 
 use grading::{color_adjustments, color_lookup, lift_gamma_gain, tonemapping, white_balance};
 use lens::{chromatic_aberration, film_grain, vignette};
 
-pub(crate) const POST_EFFECTS: &[PostEffect] = &[
+pub(crate) static OWN_EFFECTS: &[PostEffect] = &[
     // sorted: one row per effect; stages and orders place them, not this list
     bloom::EFFECT,
     chromatic_aberration::EFFECT,
@@ -54,15 +50,24 @@ pub(crate) const POST_EFFECTS: &[PostEffect] = &[
     lens_flare::EFFECT,
     lift_gamma_gain::EFFECT,
     motion_blur::EFFECT,
+    tonemapping::EFFECT,
+    vignette::EFFECT,
+    white_balance::EFFECT,
+];
+
+pub(crate) static CORE_EFFECTS: &[PostEffect] = &[
+    // sorted: one row per effect drawn with the renderer itself
     ssil::EFFECT,
     ssr::EFFECT,
     surface_cache::EFFECT,
     taa::EFFECT,
-    tonemapping::EFFECT,
-    vignette::EFFECT,
     volumetric_fog::EFFECT,
-    white_balance::EFFECT,
 ];
+
+pub fn all() -> &'static Effects {
+    static ALL: LazyLock<Effects> = LazyLock::new(|| Effects::with(CORE_EFFECTS));
+    &ALL
+}
 
 pub(crate) struct PostEffect {
     pub name: &'static str,
@@ -80,16 +85,6 @@ pub(crate) enum History {
     None(&'static str),
     /// Whether it runs on this frame of the view.
     Reads(fn(&HistoryCx) -> bool),
-}
-
-pub(crate) struct HistoryCx<'a> {
-    pub effect: EffectCx<'a>,
-    pub shared: &'a crate::draw::camera::StackShared,
-    pub taa: bool,
-}
-
-pub(crate) fn read_history(cx: &HistoryCx) -> bool {
-    (POST_EFFECTS.iter()).any(|e| matches!(e.history, History::Reads(runs) if runs(cx)))
 }
 
 /// Public as a test hook: the completeness gate's layers name it.
@@ -129,6 +124,8 @@ pub(crate) enum Pass {
         order: u16,
         run: ScenePass,
         touches: Touches,
+        /// Where it redraws the scene: what later passes read (`PostFx::scene_before`).
+        redraws: Option<Redraw>,
     },
     Ldr {
         order: u16,
@@ -143,6 +140,19 @@ impl Pass {
     pub(crate) fn touches(&self) -> &Touches {
         match self {
             Pass::Scene { touches, .. } | Pass::Ldr { touches, .. } => touches,
+        }
+    }
+
+    pub(crate) fn order(&self) -> u16 {
+        match self {
+            Pass::Scene { order, .. } | Pass::Ldr { order, .. } => *order,
+        }
+    }
+
+    pub(crate) fn scene(&self) -> Option<ScenePass> {
+        match self {
+            Pass::Scene { run, .. } => Some(*run),
+            Pass::Ldr { .. } => None,
         }
     }
 }
@@ -167,14 +177,16 @@ pub(crate) const fn touches(
     }
 }
 
-pub(crate) type ScenePass =
-    fn(&Renderer, &mut RenderView, &PassCx, &mut crate::gpu::commands::Commands);
+pub(crate) type ScenePass = fn(&mut super::PostFx, &PassCx, &mut Commands);
+
+/// `None` on a frame it did not run.
+pub(crate) type Redraw = fn(&Slots) -> Option<&super::PfxTarget>;
 
 pub(crate) enum LdrRun {
     InPlace(
         fn(&mut super::PostFx, Gpu, &mut wgpu::CommandEncoder, &super::PostFxContext, &EffectCx),
     ),
-    /// Told whether it is last; true means it wrote `ctx.output` and the chain skips its copy.
+    /// Told whether it is last; true: it wrote `ctx.output` and the chain skips its copy.
     MayEnd(
         fn(
             &mut super::PostFx,
@@ -185,39 +197,8 @@ pub(crate) enum LdrRun {
             bool,
         ) -> bool,
     ),
-    /// Drawn after every other LDR pass, into `ctx.output`; a second one replaces the first.
+    /// Drawn after every other LDR pass, into `ctx.output`; a second replaces the first.
     Finish(fn(&super::PostFx) -> &wgpu::RenderPipeline),
-}
-
-pub(crate) type Gpu<'a> = (&'a wgpu::Device, &'a wgpu::Queue);
-
-#[derive(Clone, Copy)]
-pub(crate) struct EffectCx<'a> {
-    pub post: PostSource<'a>,
-    pub graphics: GraphicsSettings,
-    pub full: bool,
-}
-
-impl<'a> EffectCx<'a> {
-    pub(crate) fn volume(&self) -> Option<&'a PostProcessingComponent> {
-        self.post.volume.filter(|_| self.full)
-    }
-
-    pub(crate) fn runs(&self, gate: Gate, on: bool) -> bool {
-        self.full && effect_runs(self.graphics, gate, on)
-    }
-}
-
-#[derive(Clone, Copy)]
-pub(crate) struct GradeCx<'a> {
-    pub volume: Option<&'a PostProcessingComponent>,
-    pub lookup: Option<([[f32; 3]; 2], f32)>,
-}
-
-pub(crate) struct PassCx<'a> {
-    pub scene: &'a Scene,
-    pub stack: &'a StackPass<'a>,
-    pub effect: EffectCx<'a>,
 }
 
 #[cfg(test)]

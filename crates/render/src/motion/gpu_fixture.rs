@@ -75,7 +75,7 @@ pub(crate) fn render(
 ) -> Option<Velocity> {
     let out = view.color_target_view().unwrap();
     r.render(view, scene, cam, &out, false);
-    let target = view.post_fx.motion.active_target()?;
+    let target = view.motion.active_target()?;
     let bytes = readback::read_texture_bytes(&r.device, &r.queue, &target.texture, (W, H), 8);
     let half = |b: &[u8]| f16_to_f32(u16::from_le_bytes([b[0], b[1]]));
     let texels = bytes

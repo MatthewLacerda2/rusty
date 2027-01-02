@@ -1,13 +1,12 @@
 use super::super::{touches, Composite, EffectCx, History, Owner, Pass, PassCx, Phase, PostEffect};
 use super::ExposureParams;
-use crate::draw::graph::FrameResource::Effect;
 use crate::gpu::commands::Commands;
-use crate::motion::HistoryKey;
 use crate::postfx::params::Gate;
 use crate::postfx::params::PostSource;
 use crate::postfx::reads::SCENE_COLOR;
-use crate::{RenderView, Renderer};
+use crate::postfx::PostFx;
 use rusty_components::{AutoExposure, ExposureMode};
+use rusty_gpu::graph::FrameResource::Effect;
 
 pub(crate) const EFFECT: PostEffect = PostEffect {
     name: "exposure",
@@ -33,6 +32,7 @@ pub(crate) const EFFECT: PostEffect = PostEffect {
         run: meter,
         // The adapted EV of the frame before, which it eases from.
         touches: touches(SCENE_COLOR, &[Effect("exposure")], &[Effect("exposure")]),
+        redraws: None,
     }],
 };
 
@@ -49,27 +49,13 @@ fn automatic<'a>(post: PostSource<'a>) -> Option<&'a AutoExposure> {
         .map(|vc| &vc.exposure.automatic)
 }
 
-fn meter(r: &Renderer, view: &mut RenderView, cx: &PassCx, commands: &mut Commands) {
-    let (meter, scene) = view.post_fx.exposure_and_scene();
-    let Some(ae) = automatic(cx.stack.post).filter(|_| cx.effect.full) else {
+fn meter(pfx: &mut PostFx, cx: &PassCx, commands: &mut Commands) {
+    let (meter, scene) = pfx.exposure_and_scene();
+    let Some(ae) = automatic(cx.effect.post).filter(|_| cx.effect.full) else {
         return meter.cut();
     };
-    let key = HistoryKey::new(cx.scene, cx.stack.base_id);
-    let step = meter.step(key, cx.stack.editor_mode, cx.scene.shader_time);
+    let step = meter.step(cx.key, cx.editor, cx.time);
     let params = ExposureParams::new(ae, step);
-    let gpu = (&r.device, &r.queue);
-    let passes = (&r.post_passes.exposure, &r.gpu_timer);
-    meter.run(gpu, commands, passes, scene, &params);
-}
-
-impl crate::RenderView {
-    pub fn exposure_readout(&self) -> Option<f32> {
-        self.post_fx.exposure.readout()
-    }
-
-    /// Blocks on `device.poll`: for a capture or a test, never the frame's path.
-    pub fn settled_exposure(&mut self, device: &wgpu::Device) -> Option<f32> {
-        self.post_fx.exposure.settle(device);
-        self.exposure_readout()
-    }
+    let passes = (&cx.passes.exposure, cx.timer);
+    meter.run(cx.gpu, commands, passes, scene, &params);
 }

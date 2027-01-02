@@ -1,13 +1,15 @@
 use super::super::{touches, History, Owner, Pass, PassCx, PostEffect};
-use super::BlurParams;
-use crate::draw::graph::FrameResource::{Effect, SceneColor, Velocity};
+use super::{BlurParams, BlurTargets};
 use crate::gpu::commands::Commands;
-use crate::motion;
 use crate::postfx::params::Gate;
 use crate::postfx::params::{effect_runs, PostSource};
-use crate::{RenderView, Renderer};
+use crate::postfx::PostFx;
 use rusty_core::settings::graphics_options::GraphicsOption;
 use rusty_core::settings::GraphicsSettings;
+use rusty_gpu::graph::FrameResource::{Effect, SceneColor, Velocity};
+
+/// After TAA's: it blurs what the resolve left.
+pub(super) const ORDER: u16 = 20;
 
 pub(crate) const EFFECT: PostEffect = PostEffect {
     name: "motion_blur",
@@ -20,7 +22,7 @@ pub(crate) const EFFECT: PostEffect = PostEffect {
     composite: &[],
     grade: &[],
     passes: &[Pass::Scene {
-        order: 20,
+        order: ORDER,
         run: blur,
         touches: touches(
             &[
@@ -32,21 +34,28 @@ pub(crate) const EFFECT: PostEffect = PostEffect {
             &[],
             &[Effect("motion_blur")],
         ),
+        redraws: Some(|slots| slots.get::<BlurTargets>().map(|t| &t.blurred)),
     }],
 };
 
-/// Gated by `motion::wanted`: the Scene view never blurs, nor a view that wrote velocity only
-/// for depth of field.
-fn blur(r: &Renderer, view: &mut RenderView, cx: &PassCx, commands: &mut Commands) {
-    let (post, graphics, stack) = (cx.effect.post, cx.effect.graphics, cx.stack);
-    let blurs = motion::wanted(post, graphics, cx.effect.full, stack.editor_mode);
-    let blur = blur_params(post, graphics, view.post_fx.chain_size.1)
+fn blur(pfx: &mut PostFx, cx: &PassCx, commands: &mut Commands) {
+    let (post, graphics) = (cx.effect.post, cx.effect.graphics);
+    let blurs = wanted(post, graphics, cx.effect.full, cx.editor);
+    let blur = blur_params(post, graphics, pfx.chain_size.1)
         .filter(|_| blurs)
-        .map(|b| b.per_frames(stack.motion_frames));
-    let gpu = (&r.device, &r.queue);
-    let passes = &r.post_passes.motion_blur;
-    view.post_fx
-        .run_motion_blur(gpu, commands.encoder(), passes, blur, &r.gpu_timer);
+        .map(|b| b.per_frames(cx.motion_frames));
+    let passes = (&cx.passes.motion_blur, cx.timer);
+    pfx.run_motion_blur(cx.gpu, commands.encoder(), passes, blur.zip(cx.velocity));
+}
+
+/// The Scene view never blurs, nor a view that wrote velocity only for depth of field.
+pub(crate) fn wanted(
+    post: PostSource,
+    graphics: GraphicsSettings,
+    full: bool,
+    scene_view: bool,
+) -> bool {
+    full && !scene_view && motion_blur_enabled(post, graphics)
 }
 
 pub(crate) fn blur_params(

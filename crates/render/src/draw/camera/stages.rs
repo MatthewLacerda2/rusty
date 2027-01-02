@@ -10,6 +10,7 @@ use crate::passes::ssao::SsaoFrame;
 use crate::passes::wireframe::Turn;
 use crate::postfx::effects::ssr;
 use crate::postfx::effects::ssr::rays::transparent::{refraction, Asked};
+use crate::postfx::effects::taa;
 use crate::postfx::effects::taa::jitter::jittered;
 use crate::{RenderView, Renderer};
 use rusty_scene::view_mode::ViewMode;
@@ -31,8 +32,8 @@ pub(super) fn batch_solids(r: &mut Renderer, view: &mut RenderView, ctx: &mut Ca
     let outline = ctx.stack.editor_mode;
     r.plan_cull(view, ctx);
     let order = r.opaque_order(view);
-    let taa = view.post_fx.taa_reactive().is_some();
-    let motion = &mut view.post_fx.motion;
+    let taa = taa::reactive_view(&view.post_fx).is_some();
+    let motion = &mut view.motion;
     let last = glam::Mat4::from_cols_array(&ctx.uniform.prev_view_proj);
     let [_, _, x, y] = ctx.uniform.stack;
     motion.history.still.see_from(StackCamera {
@@ -169,7 +170,7 @@ pub(super) fn world_ui(r: &mut Renderer, view: &mut RenderView, ctx: &mut Camera
     r.draw_world_ui(encoder, view, ctx.cam, ctx.view_proj, ctx.fog);
     // A canvas says nothing of what changed on it.
     let drew = view.ui.last_drawn() > before;
-    view.post_fx.motion.history.still.stir(drew);
+    view.motion.history.still.stir(drew);
 }
 
 pub(super) fn effects(r: &mut Renderer, view: &mut RenderView, ctx: &mut CameraCtx) {
@@ -177,7 +178,7 @@ pub(super) fn effects(r: &mut Renderer, view: &mut RenderView, ctx: &mut CameraC
     let encoder = ctx.commands.encoder();
     ctx.effects = r.draw_effects(encoder, view, ctx.scene, camera, ctx.view_proj);
     let drew = ctx.effects.draw_calls > 0;
-    view.post_fx.motion.history.still.stir(drew);
+    view.motion.history.still.stir(drew);
 }
 
 pub(super) fn count(r: &mut Renderer, _: &mut RenderView, ctx: &mut CameraCtx) {

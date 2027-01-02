@@ -1,7 +1,7 @@
 use crate::gpu::ops::CountedDevice as _;
-use std::sync::LazyLock;
 
-use super::{composite_layout, Composite, PostEffect};
+use super::list::{Effects, Placed};
+use super::{Composite, PostEffect};
 use crate::gpu::bind_entry as entry;
 use crate::gpu::layout_entries::texture_entry;
 use crate::postfx::PostFx;
@@ -18,8 +18,23 @@ pub(crate) struct PlacedTexture {
 }
 
 impl PlacedTexture {
-    pub(crate) fn of(function: &Composite) -> impl Iterator<Item = &'static PlacedTexture> + '_ {
-        (composite_textures().iter()).filter(move |t| std::ptr::eq(t.function, function))
+    pub(super) fn all(layout: &[Placed<Composite>]) -> Vec<Self> {
+        let textures = |p: &Placed<Composite>| {
+            let (effect, function) = (p.effect, p.function);
+            (function.textures.iter()).map(move |texture| Self {
+                effect,
+                function,
+                texture,
+            })
+        };
+        layout.iter().flat_map(textures).collect()
+    }
+
+    pub(crate) fn of<'a>(
+        effects: &'a Effects,
+        function: &'a Composite,
+    ) -> impl Iterator<Item = &'a PlacedTexture> {
+        (effects.textures().iter()).filter(move |t| std::ptr::eq(t.function, function))
     }
 
     pub(crate) fn wgsl_name(&self) -> String {
@@ -29,30 +44,14 @@ impl PlacedTexture {
 
 pub(crate) const GROUP: u32 = 1;
 
-pub(crate) fn composite_textures() -> &'static [PlacedTexture] {
-    static TEXTURES: LazyLock<Vec<PlacedTexture>> = LazyLock::new(|| {
-        composite_layout()
-            .iter()
-            .flat_map(|p| {
-                (p.function.textures.iter()).map(|texture| PlacedTexture {
-                    effect: p.effect,
-                    function: p.function,
-                    texture,
-                })
-            })
-            .collect()
-    });
-    &TEXTURES
-}
-
 pub(crate) struct CompositeTextures {
     pub(crate) layout: wgpu::BindGroupLayout,
     fallback: wgpu::TextureView,
 }
 
 impl CompositeTextures {
-    pub(crate) fn new(device: &wgpu::Device) -> Self {
-        let entries: Vec<_> = (0..composite_textures().len() as u32)
+    pub(crate) fn new(device: &wgpu::Device, effects: &Effects) -> Self {
+        let entries: Vec<_> = (0..effects.textures().len() as u32)
             .map(|binding| texture_entry(binding, wgpu::TextureViewDimension::D2))
             .collect();
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -86,7 +85,7 @@ pub(super) fn bound_views<'a>(
     pfx: &'a PostFx,
     fallback: &'a wgpu::TextureView,
 ) -> Vec<&'a wgpu::TextureView> {
-    (composite_textures().iter())
+    (pfx.effects.textures().iter())
         .map(|p| (p.texture.view)(pfx).unwrap_or(fallback))
         .collect()
 }

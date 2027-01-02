@@ -1,10 +1,10 @@
 use super::{touches, EffectCx, History, LdrRun, Owner, Pass, PostEffect};
-use crate::draw::graph::FrameResource::{ChainOutput, Ldr};
 use crate::postfx::params::Gate;
 use crate::postfx::params::{effect_runs, PostSource};
 use crate::postfx::PostFx;
 use rusty_core::settings::graphics_options::GraphicsOption;
 use rusty_core::settings::GraphicsSettings;
+use rusty_gpu::graph::FrameResource::{ChainOutput, Ldr};
 
 pub(crate) const EFFECT: PostEffect = PostEffect {
     name: "fxaa",
@@ -23,7 +23,7 @@ pub(crate) const EFFECT: PostEffect = PostEffect {
 };
 
 fn prepare(pfx: &mut PostFx, _: &wgpu::Device, cx: &EffectCx) -> bool {
-    cx.full && fxaa_enabled(cx.post, cx.graphics) && !pfx.taa_ran()
+    cx.full && fxaa_enabled(cx.post, cx.graphics) && !pfx.redrawn_by("taa")
 }
 
 /// The camera's, never the volume's: default-on, so a camera without a volume, or no camera,

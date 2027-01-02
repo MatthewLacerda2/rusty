@@ -1,5 +1,5 @@
 use crate::gpu::ops::CountedDevice as _;
-use crate::postfx::effects::Targets;
+use crate::postfx::effects::Slots;
 use crate::postfx::{PfxTarget, PostFx};
 use crate::PixelSize;
 
@@ -15,7 +15,7 @@ pub(crate) struct SurfaceTarget {
     size: PixelSize,
 }
 
-pub(crate) fn begin(targets: &mut Targets, device: &wgpu::Device, size: PixelSize, on: bool) {
+pub(crate) fn begin(targets: &mut Slots, device: &wgpu::Device, size: PixelSize, on: bool) {
     if !on {
         targets.remove::<SurfaceTarget>();
         return;

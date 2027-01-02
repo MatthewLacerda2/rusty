@@ -176,11 +176,10 @@ impl PostFx {
         &mut self,
         (device, queue): (&wgpu::Device, &wgpu::Queue),
         encoder: &mut wgpu::CommandEncoder,
-        passes: &DofPasses,
-        params: Option<DofParams>,
-        timer: &GpuTimer,
+        (passes, timer): (&DofPasses, &GpuTimer),
+        focus: Option<(DofParams, &wgpu::TextureView)>,
     ) {
-        let Some((params, velocity)) = params.zip(self.motion.target_view()) else {
+        let Some((params, velocity)) = focus else {
             self.targets.remove::<DofTargets>();
             return;
         };

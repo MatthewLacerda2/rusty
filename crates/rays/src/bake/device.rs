@@ -19,14 +19,11 @@ fn descriptor(adapter: &wgpu::Adapter) -> wgpu::DeviceDescriptor<'static> {
     }
 }
 
-/// As the renderer's device asks for (`render::setup::limits`).
-const BUFFERS_PER_STAGE: u32 = 16;
-
 fn limits(adapter: &wgpu::Limits) -> wgpu::Limits {
     wgpu::Limits {
         max_storage_buffer_binding_size: adapter.max_storage_buffer_binding_size,
         max_buffer_size: adapter.max_buffer_size,
-        max_storage_buffers_per_shader_stage: BUFFERS_PER_STAGE,
+        max_storage_buffers_per_shader_stage: rusty_gpu::STORAGE_BUFFERS_PER_STAGE,
         ..Default::default()
     }
 }

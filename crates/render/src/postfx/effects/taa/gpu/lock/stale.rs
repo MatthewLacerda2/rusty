@@ -1,3 +1,4 @@
+use crate::postfx::effects::taa;
 use glam::IVec3;
 
 use super::super::fixture::{eye, frame, renderer};
@@ -72,7 +73,7 @@ fn gpu_a_floating_origin_shift_keeps_the_locks() {
             }
             frame(&mut r, &mut v, &s, &cam);
         }
-        super::line::light(&r, v.post_fx.taa_latest().unwrap(), (W, H))
+        super::line::light(&r, taa::latest(&v.post_fx).unwrap(), (W, H))
     };
     let (shifted, still) = (run(true), run(false));
     let off = furthest(&shifted, &still);

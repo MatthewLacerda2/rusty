@@ -1,5 +1,6 @@
 use crate::ibl::reflection_probes::slots::LAYERS as PROBE_LAYERS;
 use crate::rays::hardware as rays;
+use rusty_gpu::STORAGE_BUFFERS_PER_STAGE;
 
 /// Taken only where the adapter has them: each needs a path without it.
 pub(crate) const OPTIONAL: wgpu::Features = crate::gpu::textures::compressed::FEATURE
@@ -23,9 +24,6 @@ pub(crate) const SAMPLED_TEXTURES_PER_STAGE: u32 = 25;
 
 /// Lavapipe reports 124,976.
 pub(crate) const SAMPLERS_PER_STAGE: u32 = 32;
-
-/// Twice wgpu's default; lavapipe reports 48.
-pub(crate) const STORAGE_BUFFERS_PER_STAGE: u32 = 16;
 
 /// SSIL's gather writes 40.
 pub(crate) const COLOUR_BYTES_PER_SAMPLE: u32 = 40;

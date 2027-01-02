@@ -1,6 +1,6 @@
 use glam::Vec3;
 
-use super::super::{grade_layout, grade_slots, GradeCx};
+use super::super::{all, GradeCx};
 use rusty_components::{ColorWheel, PostProcessingComponent, Tonemap, WhiteBalance};
 use rusty_scene::create::default_post_processing;
 
@@ -13,11 +13,11 @@ fn packed(
     lookup: Option<([[f32; 3]; 2], f32)>,
     effect: &str,
 ) -> Vec<[f32; 4]> {
-    let all = grade_slots(&GradeCx { volume, lookup });
-    grade_layout()
+    let slots = all().grade_slots(&GradeCx { volume, lookup });
+    (all().grade())
         .iter()
         .filter(|p| p.effect.name == effect)
-        .flat_map(|p| all[p.offset..p.offset + p.function.slots].to_vec())
+        .flat_map(|p| slots[p.offset..p.offset + p.function.slots].to_vec())
         .collect()
 }
 
@@ -94,7 +94,7 @@ fn knobs_a_file_left_out_of_range_bake_as_the_ops_would_clamp_them() {
         offset: 1.0,
     };
     let bake = |vc: &PostProcessingComponent| {
-        grade_slots(&GradeCx {
+        all().grade_slots(&GradeCx {
             volume: Some(vc),
             lookup: None,
         })

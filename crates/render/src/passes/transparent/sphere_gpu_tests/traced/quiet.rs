@@ -1,5 +1,6 @@
 //! What the flag leaves alone, and when nothing of it runs.
 
+use crate::postfx::effects::ssr;
 use glam::Vec3;
 
 use super::super::{at, ball, camera, EYE};
@@ -44,13 +45,13 @@ fn gpu_without_a_traced_glass_in_view_nothing_is_traced_or_held() {
     let mut scene = between_walls(true);
     let mut shown = Shown::new(&r);
     shown.draw(&mut r, &scene, &camera());
-    assert!(shown.texels > 0 && shown.view.post_fx.holds_transparent_rays());
+    assert!(shown.texels > 0 && ssr::holds_transparent_rays(&shown.view.post_fx));
     assert!(r.holds_ray_shade());
 
     let away = Camera::new(Vec3::new(0.0, 0.0, EYE), 90.0, 0.0);
     shown.draw(&mut r, &scene, &away);
     assert_eq!(shown.texels, 0, "out of view");
-    assert!(!shown.view.post_fx.holds_transparent_rays());
+    assert!(!ssr::holds_transparent_rays(&shown.view.post_fx));
 
     shown.draw(&mut r, &scene, &camera());
     assert!(shown.texels > 0, "back in view");
@@ -58,7 +59,7 @@ fn gpu_without_a_traced_glass_in_view_nothing_is_traced_or_held() {
     shown.draw(&mut r, &scene, &camera());
     let plain = std::mem::take(&mut shown.px);
     assert!(shown.texels == 0 && !r.holds_ray_shade(), "the flag is off");
-    assert!(!shown.view.post_fx.holds_transparent_rays());
+    assert!(!ssr::holds_transparent_rays(&shown.view.post_fx));
 
     flag(&mut scene, true);
     r.quality.ray_traced_refraction.active = false;

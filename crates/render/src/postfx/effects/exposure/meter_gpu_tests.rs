@@ -66,7 +66,7 @@ fn spread(size: [u32; 2], ae: &AutoExposure, step: [f32; 2]) -> f32 {
                 },
                 scene.size(),
             );
-            let passes = (&r.post_passes.exposure, &r.gpu_timer);
+            let passes = (&r.post_passes.chain.exposure, &r.gpu_timer);
             let mut commands = Commands::new(&r.device, &r.queue, "Meter");
             let gpu = (&r.device, &r.queue);
             meter.run(gpu, &mut commands, passes, (&view, size), &params);

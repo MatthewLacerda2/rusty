@@ -1,9 +1,10 @@
 use super::gpu_tests::{eye, renderer, scene, H, W};
-use crate::postfx::effects::textures::{bound_views, composite_textures};
+use crate::postfx::effects::all;
+use crate::postfx::effects::textures::bound_views;
 use crate::{RenderView, OFFSCREEN_FORMAT};
 
 fn binding(effect: &str) -> usize {
-    (composite_textures().iter())
+    (all().textures().iter())
         .position(|t| t.effect.name == effect)
         .unwrap_or_else(|| panic!("`{effect}` declares a composite texture"))
 }
@@ -47,7 +48,7 @@ fn gpu_the_flare_binds_its_target_while_it_flares_and_black_after() {
         "the flare's target"
     );
     assert!(std::ptr::eq(views[dirt], &black), "no dirt picked: black");
-    assert_eq!(views.len(), composite_textures().len());
+    assert_eq!(views.len(), all().textures().len());
 
     r.render(&mut view, &scene(40.0, false), &eye(), &out, false);
     let views = bound_views(&view.post_fx, &black);

@@ -2,7 +2,6 @@ use super::{
     bloom, touches, Composite, CompositeTexture, EffectCx, History, Owner, Pass, PassCx, Phase,
     PostEffect,
 };
-use crate::draw::graph::FrameResource::Effect;
 use crate::gpu::bind_entry as entry;
 use crate::gpu::commands::Commands;
 use crate::gpu::fullscreen::Fullscreen;
@@ -13,9 +12,9 @@ use crate::gpu::shaders::ShaderRegistry;
 use crate::postfx::params::Gate;
 use crate::postfx::{PfxTarget, PostFx, HDR_FORMAT};
 use crate::timing::GpuPass;
-use crate::{RenderView, Renderer};
 use rusty_components::rendering::post_processing::LensFlare;
 use rusty_core::settings::graphics_options::GraphicsOption;
+use rusty_gpu::graph::FrameResource::Effect;
 
 pub(crate) const EFFECT: PostEffect = PostEffect {
     name: "lens_flare",
@@ -42,6 +41,7 @@ pub(crate) const EFFECT: PostEffect = PostEffect {
         run,
         // Bloom's prefiltered mip.
         touches: touches(&[Effect("bloom")], &[], &[Effect("lens_flare")]),
+        redraws: None,
     }],
 };
 
@@ -167,8 +167,7 @@ pub(crate) fn flare_size((w, h): (u32, u32)) -> (u32, u32) {
     ((w / 2).max(1), (h / 2).max(1))
 }
 
-fn run(r: &Renderer, view: &mut RenderView, cx: &PassCx, commands: &mut Commands) {
-    let pfx = &mut view.post_fx;
+fn run(pfx: &mut PostFx, cx: &PassCx, commands: &mut Commands) {
     let Some(bloom) = pfx.targets.get::<bloom::BloomTargets>().map(|t| t.size) else {
         pfx.targets.remove::<FlareTargets>();
         return;
@@ -178,19 +177,18 @@ fn run(r: &Renderer, view: &mut RenderView, cx: &PassCx, commands: &mut Commands
         pfx.targets.remove::<FlareTargets>();
         return;
     };
-    let (device, queue) = (&r.device, &r.queue);
+    let (device, queue) = cx.gpu;
     let t = pfx.targets.get_or(|| FlareTargets::new(device, bloom));
     if t.bloom != bloom {
         *t = FlareTargets::new(device, bloom);
     }
-    let pfx = &view.post_fx;
     let t = pfx.targets.get::<FlareTargets>().expect("made above");
     let chain = pfx
         .targets
         .get::<bloom::BloomTargets>()
         .expect("checked above");
     queue.counted_write_buffer(&t.params, 0, bytemuck::bytes_of(&params));
-    let passes = &r.post_passes.lens_flare;
+    let passes = &cx.passes.lens_flare;
     let group = device.counted_bind_group(&wgpu::BindGroupDescriptor {
         label: Some("Lens Flare Bind Group"),
         layout: &passes.layout,
@@ -200,7 +198,7 @@ fn run(r: &Renderer, view: &mut RenderView, cx: &PassCx, commands: &mut Commands
             entry(2, wgpu::BindingResource::Sampler(&pfx.sampler)),
         ],
     });
-    let flare = (passes.flare.get(), r.gpu_timer.writes(GpuPass::LensFlare));
+    let flare = (passes.flare.get(), cx.timer.writes(GpuPass::LensFlare));
     PostFx::fullscreen(commands.encoder(), flare, &[&group], &t.flare.view);
 }
 

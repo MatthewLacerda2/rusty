@@ -14,10 +14,12 @@ pub mod depth;
 pub mod device_errors;
 pub mod device_thread;
 pub mod fullscreen;
+pub mod graph;
 pub mod grow_buffer;
 pub mod headless;
 pub mod kept;
 pub mod layout_entries;
+pub mod motion;
 pub mod ops;
 pub mod pipelines;
 pub mod readback;
@@ -39,6 +41,9 @@ pub fn bind_entry(binding: u32, resource: wgpu::BindingResource<'_>) -> wgpu::Bi
 }
 
 pub const ONLY_GROUP: u32 = 0;
+
+/// What the renderer's device and a bake's ask for: twice wgpu's default; lavapipe reports 48.
+pub const STORAGE_BUFFERS_PER_STAGE: u32 = 16;
 
 /// The largest storage buffer `limits` allow, bound whole.
 pub fn storage_buffer(limits: &wgpu::Limits) -> u64 {

@@ -1,4 +1,5 @@
 use super::room::{eye, H, W, WARM};
+use crate::postfx::effects::taa;
 use crate::{readback, RenderView, Renderer, OFFSCREEN_FORMAT};
 use rusty_core::color::f16_to_f32;
 use rusty_core::settings::render_scale::RenderScale;
@@ -11,7 +12,7 @@ pub(in crate::postfx::effects) fn luma(ycocg: [f32; 3]) -> f32 {
 }
 
 pub(super) fn tiles(r: &Renderer, v: &RenderView, measure: fn([f32; 3]) -> f32) -> Vec<f32> {
-    let texture = v.post_fx.taa_latest().expect("TAA ran");
+    let texture = taa::latest(&v.post_fx).expect("TAA ran");
     tiles_of(r, texture, measure)
 }
 

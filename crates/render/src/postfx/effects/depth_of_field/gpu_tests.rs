@@ -86,7 +86,7 @@ fn gpu_mode_off_is_identical_to_no_depth_of_field_and_frees_its_targets() {
         "mode Off draws exactly what no depth of field does"
     );
     assert!(!v.post_fx.holds_dof(), "Off holds no targets");
-    let velocity = v.post_fx.motion.active_target();
+    let velocity = v.motion.active_target();
     assert!(velocity.is_none(), "nor writes the velocity target for it");
 }
 
