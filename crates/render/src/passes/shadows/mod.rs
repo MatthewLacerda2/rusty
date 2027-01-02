@@ -65,6 +65,7 @@ pub struct ShadowRenderer {
     /// Per cascade, the statics key, light matrix and `sun_statics` it baked under; naming the
     /// scene keeps the viewport and the Inspector preview from sampling each other's bakes.
     static_cache: [Option<(StaticsKey, Mat4, bool)>; MAX_CASCADES],
+    mesh_lod_threshold: f32,
     pub(crate) sun_statics: bool,
     /// Per cascade, whether its active layer holds its static one. A write to either clears it.
     copied: [bool; MAX_CASCADES],
@@ -81,7 +82,7 @@ pub struct ShadowRenderer {
     pub(crate) drawn: Vec<(u32, u32)>,
     pub(crate) culls: ShadowCulls,
     pub(crate) instancing: bool,
-    /// Whether light volumes find casters through the scene's index. Off only in
+    /// Whether volumes find casters through the index. Off only in
     /// `index_gpu_tests`.
     pub(crate) index_casters: bool,
     /// Off only in `kept`'s tests.
@@ -127,6 +128,7 @@ impl ShadowRenderer {
             light_space_buffer,
             cascades: Vec::new(),
             static_cache: [None; MAX_CASCADES],
+            mesh_lod_threshold: 0.0,
             sun_statics: true,
             copied: [false; MAX_CASCADES],
             global_bind_group,
@@ -209,6 +211,16 @@ impl ShadowRenderer {
     pub fn invalidate_static_cache(&mut self) {
         self.static_cache = [None; MAX_CASCADES];
         self.atlas.invalidate();
+    }
+
+    /// A light bake reads full meshes.
+    fn follow_levels(&mut self, threshold: f32, bakes: bool) {
+        if std::mem::replace(&mut self.mesh_lod_threshold, threshold) != threshold {
+            self.invalidate_static_cache();
+        }
+        if bakes && self.atlas.coarse {
+            self.atlas.invalidate();
+        }
     }
 
     /// The camera the shadows are for, not the light.

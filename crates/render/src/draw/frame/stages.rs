@@ -5,11 +5,13 @@ use std::cell::Cell;
 
 use super::FrameCtx;
 use crate::draw::stack::StackPass;
+use crate::lod::mesh_levels::CastLevels;
 use crate::lod::LodSelection;
 use crate::passes::particles::gpu::depth::collides;
 use crate::postfx::effects::ssr::rays::transparent::refraction::{self, Glass};
 use crate::postfx::effects::{ssr, surface_cache, taa};
 use crate::postfx::params::borrow_post_source;
+use crate::render_texture::keep_shown;
 use crate::{build_camera_stack, RenderSwitch, RenderView, Renderer};
 use rusty_core::settings::GraphicsSettings;
 use rusty_scene::view_mode::ViewMode;
@@ -160,6 +162,7 @@ pub(super) fn shadows(r: &mut Renderer, view: &mut RenderView, ctx: &mut FrameCt
     let guards = borrow_post_source(ctx.scene, ctx.shadow_source);
     let settings = guards.source().volume.map(|vc| vc.shadows);
     let settings = settings.unwrap_or_default();
+    keep_shown(ctx.scene, &mut ctx.textures);
     ctx.open(r);
     let base = &ctx.screen.cameras[0];
     let kept = r.retained.scene_mut(ctx.scene.id());
@@ -170,7 +173,14 @@ pub(super) fn shadows(r: &mut Renderer, view: &mut RenderView, ctx: &mut FrameCt
     };
     let commands = ctx.commands.as_mut().expect("opened above");
     let at = (base, view.aspect(), ctx.capture);
-    r.run_shadow_passes(commands, ctx.scene, at, (&settings, &lod));
+    let levels = match ctx.capture {
+        true => CastLevels::default(),
+        false => {
+            let threshold = r.quality.mesh_lod_threshold;
+            view.cast_levels(ctx.scene.id(), (&ctx.screen, &ctx.textures), threshold)
+        }
+    };
+    r.run_shadow_passes(commands, ctx.scene, at, (&settings, &lod, levels));
     r.bind_shadow_maps();
     ctx.lod = Some(lod);
     if !ctx.capture {

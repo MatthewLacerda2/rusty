@@ -16,6 +16,14 @@ use rusty_asset::MapRef;
 pub(crate) use rusty_components::is_render_texture;
 use rusty_scene::Scene;
 
+/// A camera whose texture nothing shows is not drawn.
+pub(crate) fn keep_shown(scene: &Scene, cameras: &mut Vec<TextureCamera>) {
+    if !cameras.is_empty() {
+        let shown = referenced_render_textures(scene);
+        cameras.retain(|cam| shown.contains(&cam.target.path()));
+    }
+}
+
 impl Renderer {
     pub(crate) fn sync_render_textures(
         &mut self,
@@ -68,16 +76,12 @@ impl Renderer {
         if cameras.is_empty() {
             return commands;
         }
-        let shown = referenced_render_textures(scene);
         let frame = view.render_textures.frame;
         for cam in cameras {
             let path = cam.target.path();
             let Some(slot) = view.render_textures.slots.get_mut(&path) else {
                 continue;
             };
-            if !shown.contains(&path) {
-                continue;
-            }
             self.frame_counters.history_passes += 1;
             if !slot.is_due(frame, cam.target.update_every) {
                 continue;

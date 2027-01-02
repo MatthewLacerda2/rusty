@@ -1,11 +1,15 @@
+use std::ops::Range;
+
 use super::buffer::CasterData;
 use super::cull::Candidate;
 use super::{caster_facing, CasterFrame, CasterKey, Gather, ShadowRenderer};
+use crate::draw::batch::IndexRun;
 use crate::gpu::draw_buffers::{push_palette, JointMatrix};
+use crate::lod::mesh_levels::look_of;
 use crate::lod::LodSelection;
 use crate::passes::shadows::clips::{dithered_clip, CasterClip};
 use crate::scene::RenderObject;
-use glam::Vec3;
+use glam::{Mat4, Vec3};
 use rusty_components::ShadowCasting;
 
 fn faded_clip(object: &RenderObject, fade: u8) -> Option<CasterClip> {
@@ -20,6 +24,29 @@ pub(super) struct Worn {
     /// Its joints in the sweep's palette, and its mesh's rows (`gpu::mesh::skins`).
     pub skin: [u32; 2],
     pub small: bool,
+    /// Of its mesh's generated ones.
+    pub level: usize,
+}
+
+pub(super) fn run_at(object: &RenderObject, level: usize, full: &Range<u32>) -> IndexRun {
+    let full = full.clone().into();
+    let levels = object.levels.as_ref();
+    levels.map_or(full, |levels| levels.run(level, full))
+}
+
+impl CasterFrame<'_> {
+    pub(super) fn level(
+        &self,
+        (id, object): (u32, &RenderObject),
+        bounds: Option<(Vec3, Vec3)>,
+        palette: &[Mat4],
+    ) -> usize {
+        let Some(levels) = &object.levels else {
+            return 0;
+        };
+        let look = look_of(object, (palette, self.records.table()));
+        self.levels.of((id, object.slot), levels, (bounds, look))
+    }
 }
 
 /// A candidate for each of its shadow's draws.
@@ -44,7 +71,7 @@ pub(super) fn runs_of<'a>(
                 facing: caster_facing(object.world, two_sided, face),
                 clip: clip.map(|c| c.clip.by_class(frame.records)),
                 mesh: object.mesh,
-                indices: indices.into(),
+                indices: run_at(object, worn.level, &indices),
             },
             caster,
             bounds,
@@ -87,6 +114,7 @@ impl ShadowRenderer {
                 fade,
                 skin: [bone_base.unwrap_or(0), skin_base],
                 small,
+                level: frame.level((id, object), bounds, palette),
             };
             casters.extend(runs_of(frame, (id, object), bounds, worn));
         }

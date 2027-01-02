@@ -54,12 +54,17 @@ impl MeshLevels {
         self.coarser.len()
     }
 
-    /// What `level` draws in place of `full`, itself at level 0.
+    /// What `level` draws in place of `full`, one run or several joined; itself at level 0.
     pub(crate) fn run(&self, level: usize, full: IndexRun) -> IndexRun {
         let level = level.checked_sub(1).and_then(|at| self.coarser.get(at));
-        let at = self.full.iter().position(|&run| run == full);
-        let run = level.zip(at).and_then(|(level, at)| level.runs.get(at));
-        run.copied().unwrap_or(full)
+        let joined = level.and_then(|level| {
+            let first = self.full.iter().position(|run| run.start == full.start)?;
+            let last = self.full.iter().rposition(|run| run.end == full.end)?;
+            // A level's runs touch, as the import checks.
+            let runs = level.runs.get(first..=last)?;
+            Some((runs.first()?.start..runs.last()?.end).into())
+        });
+        joined.unwrap_or(full)
     }
 
     pub(super) fn within(

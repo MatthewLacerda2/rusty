@@ -1,13 +1,15 @@
 //! Which generated level of a mesh (Unity's *Mesh LOD*) a camera draws: picked once a frame, where
 //! its solids are gathered, so every pass over them draws one level.
 
+mod cast;
 mod kept;
 mod look;
 mod mesh;
 
+pub(crate) use cast::CastLevels;
 use kept::CameraKey;
 pub(crate) use kept::{KeptLevels, ViewLevels};
-pub(crate) use look::{gloss, Look};
+pub(crate) use look::{gloss, look_of, Look};
 pub(crate) use mesh::MeshLevels;
 
 use glam::Vec3;
@@ -109,6 +111,8 @@ impl LevelPick {
     }
 }
 
+#[cfg(test)]
+mod cast_tests;
 #[cfg(test)]
 pub(crate) mod fixture;
 #[cfg(test)]

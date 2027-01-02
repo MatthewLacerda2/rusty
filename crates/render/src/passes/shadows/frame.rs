@@ -8,6 +8,7 @@ use super::casters::CasterFrame;
 use super::{cascades, CascadeUniform};
 use crate::clusters::{self, ClusterGrid};
 use crate::grass::GrassCaster;
+use crate::lod::mesh_levels::CastLevels;
 use crate::lod::LodSelection;
 use crate::Renderer;
 use rusty_components::{LightType, ShadowSettings};
@@ -21,8 +22,10 @@ impl Renderer {
         commands: &mut Commands,
         scene: &Scene,
         (camera, aspect, capture): (&Camera, f32, bool),
-        (settings, lod): (&ShadowSettings, &LodSelection),
+        (settings, lod, levels): (&ShadowSettings, &LodSelection, CastLevels),
     ) {
+        let threshold = self.quality.mesh_lod_threshold;
+        (self.shadow_renderer).follow_levels(threshold, self.capture.static_only);
         let quality = self.shadow_quality();
         let ids = self.settle_shadow_maps(commands, scene, (camera, capture));
         let at = (camera, aspect);
@@ -58,6 +61,7 @@ impl Renderer {
             timer: &self.gpu_timer,
             statics: objects.statics_key(scene),
             small,
+            levels,
             grass: &grass,
             clumps: self.grass.buffer(),
             skins: self.draw_buffers.skins(),

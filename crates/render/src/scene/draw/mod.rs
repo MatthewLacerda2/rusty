@@ -10,8 +10,8 @@ use crate::draw::batch::{DrawItem, IndexRun};
 use crate::draw::proxy_volume;
 use crate::draw::visibility::{CameraCulls, ViewCull};
 use crate::gpu::draw_buffers::{push_palette, JointMatrix};
-use crate::lod::mesh_levels::{gloss, LevelPick};
-use crate::lod::{max_scale, packed_motion, packed_proxy, LodSelection, STILL};
+use crate::lod::mesh_levels::{look_of, LevelPick};
+use crate::lod::{packed_motion, packed_proxy, LodSelection, STILL};
 use crate::motion::{track, MotionHistory};
 use crate::{InstanceData, MaterialData, Renderer};
 use rusty_scene::Scene;
@@ -37,17 +37,13 @@ fn hiz_testable(object: &RenderObject, outline: bool) -> bool {
 
 fn pick_level(
     (id, object, bounds): (u32, &RenderObject, Bounds),
-    (palette, records): (&[Mat4], &SlotTable<MaterialData>),
+    worn: (&[Mat4], &SlotTable<MaterialData>),
     picks: &mut LevelPick,
 ) -> usize {
     let Some(levels) = &object.levels else {
         return 0;
     };
-    // A rig authored in centimetres carries its unit in the pose.
-    let posed = palette.iter().copied().map(max_scale).reduce(f32::max);
-    let scale = max_scale(object.world) * posed.unwrap_or(1.0);
-    let gloss = gloss(object.slots.iter().map(|s| records.get(s.key.record)));
-    picks.of((id, object.slot), levels, (bounds, (scale, gloss)))
+    picks.of((id, object.slot), levels, (bounds, look_of(object, worn)))
 }
 
 /// What `level` draws of `slot`, if anything.

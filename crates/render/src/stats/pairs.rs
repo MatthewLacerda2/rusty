@@ -141,7 +141,7 @@ impl RenderCounters {
         ]
     }
 
-    fn shadow_pairs(&self) -> [(&'static str, u64); 12] {
+    fn shadow_pairs(&self) -> [(&'static str, u64); 13] {
         [
             ("shadow_cull_tested", self.shadow_cull_tested.into()),
             ("shadow_frustum_culled", self.shadow_frustum_culled.into()),
@@ -152,6 +152,7 @@ impl RenderCounters {
             ),
             ("shadow_gather_us", self.shadow_gather_us),
             ("shadow_draws", self.shadow_draws.into()),
+            ("shadow_triangles", self.shadow_triangles),
             ("shadowed_lights", self.shadowed_lights.into()),
             ("shadow_lights_dropped", self.shadow_lights_dropped.into()),
             ("shadow_atlas_tiles", self.shadow_atlas_tiles.into()),

@@ -18,6 +18,7 @@ use crate::gpu::groups;
 use crate::gpu::material_cache::MaterialCache;
 use crate::gpu::pipelines::surface::SurfaceShaders;
 use crate::gpu::pipelines::winding::Facing;
+use crate::lod::mesh_levels::CastLevels;
 use crate::scene::{MaterialRecords, MeshHandle, MeshHandles, RenderScene};
 use crate::{GpuMesh, MeshId, SmallObjectCull};
 pub(super) use buffer::CasterBuffer;
@@ -62,6 +63,12 @@ impl CasterBatch {
     pub(super) fn counts(&self) -> (u32, u32) {
         (self.key.indices.len(), self.instances.len() as u32)
     }
+
+    /// Than the full mesh.
+    pub(super) fn coarser(&self, frame: &CasterFrame) -> bool {
+        let mesh = frame.gpu_mesh(self.key.mesh);
+        mesh.is_some_and(|mesh| self.key.indices.start >= mesh.num_indices)
+    }
 }
 
 pub(super) struct CasterFrame<'a> {
@@ -77,6 +84,7 @@ pub(super) struct CasterFrame<'a> {
     pub statics: super::StaticsKey,
     pub timer: &'a crate::timing::GpuTimer,
     pub small: SmallObjectCull,
+    pub levels: CastLevels<'a>,
     pub grass: &'a [crate::grass::GrassCaster],
     pub clumps: &'a wgpu::Buffer,
     /// Every skinned mesh's rows (`gpu::mesh::skins`).
@@ -228,6 +236,8 @@ impl ShadowRenderer {
 mod cull_tests;
 #[cfg(test)]
 mod layout_tests;
+#[cfg(test)]
+mod levels_gpu_tests;
 #[cfg(test)]
 mod material_tests;
 #[cfg(test)]

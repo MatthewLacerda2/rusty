@@ -46,6 +46,12 @@ impl ViewLevels {
         self.last = std::mem::take(&mut self.now);
     }
 
+    /// Before [`Self::begin`].
+    pub(crate) fn drawn(&self, camera: CameraKey) -> Option<&KeptLevels> {
+        let mut drawn = self.now.iter();
+        drawn.find(|(key, _)| *key == camera).map(|(_, kept)| kept)
+    }
+
     pub(crate) fn take(&mut self, camera: CameraKey) -> KeptLevels {
         let at = self.last.iter().position(|(key, _)| *key == camera);
         at.map_or_else(KeptLevels::default, |at| self.last.swap_remove(at).1)

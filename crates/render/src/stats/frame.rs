@@ -113,7 +113,9 @@ impl Renderer {
         c.shadow_size_culled = culls.size;
         c.shadow_occlusion_culled = culls.occlusion;
         c.shadow_gather_us = culls.gather_us;
+        let before = c.triangles;
         c.add_draws(self.shadow_renderer.drawn.iter().copied());
+        c.shadow_triangles = c.triangles - before;
         c.ui_draws = view.ui.last_batches() as u32;
         c.ui_meshed = view.ui.last_meshed() as u32;
         c.ui_laid_out = view.ui.last_laid_out().into();
