@@ -49,6 +49,8 @@ inspect! {
         ro!("skeleton", MESH),
         op!("max_draw_distance", mesh::set_max_draw_distance),
         op!("min_screen_size", mesh::set_min_screen_size),
+        op!("force_mesh_lod", mesh::set_force_mesh_lod),
+        op!("mesh_lod_bias", mesh::set_mesh_lod_bias),
     ], shown mesh::shown;
     MaterialComponent => material, material_mut, &[
         ro!("materials", "Material.Set points a slot at a library material"),

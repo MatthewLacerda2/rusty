@@ -214,7 +214,7 @@ impl ShadowRenderer {
     }
 
     /// A light bake reads full meshes.
-    fn follow_levels(&mut self, threshold: f32, bakes: bool) {
+    pub(crate) fn follow_levels(&mut self, threshold: f32, bakes: bool) {
         if std::mem::replace(&mut self.mesh_lod_threshold, threshold) != threshold {
             self.invalidate_static_cache();
         }

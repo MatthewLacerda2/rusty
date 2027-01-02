@@ -8,7 +8,7 @@ use crate::draw::map_slots::material_texture_paths;
 use crate::draw::uniforms::{light_stand_in, solid_object};
 use crate::frustum::transform_aabb;
 use crate::gpu::pipelines::Facing;
-use crate::lod::mesh_levels::MeshLevels;
+use crate::lod::mesh_levels::ObjectLevels;
 use crate::passes::shadows::{
     casts_still, depth_only, moves, shadow_runs, slot_clip, CasterClip, ObjectCasting, ShadowRun,
 };
@@ -65,7 +65,7 @@ pub(crate) struct RenderObject {
     pub ray_mesh: Option<RayMesh>,
     pub names_ray_mesh: bool,
     pub plant: Option<Arc<Plant>>,
-    pub levels: Option<Arc<MeshLevels>>,
+    pub levels: Option<ObjectLevels>,
 }
 
 impl SlotDraw {

@@ -243,4 +243,6 @@ mod material_tests;
 #[cfg(test)]
 mod reach_tests;
 #[cfg(test)]
+mod rest_gpu_tests;
+#[cfg(test)]
 mod tests;

@@ -64,6 +64,7 @@ pub(crate) struct LodSelection {
     hidden: Set<u32>,
     fades: BTreeMap<u32, u8>,
     levels: BTreeMap<u32, usize>,
+    tints: bool,
     dithers: bool,
 }
 
@@ -88,6 +89,7 @@ impl LodSelection {
             pick: Arc::new(groups.pick(&eye)),
             stamp: fresh_stamp(),
             levels,
+            tints: mode == ViewMode::LOD_LEVEL,
             dithers: fades,
             ..Self::default()
         }
@@ -123,6 +125,11 @@ impl LodSelection {
     /// The level a renderer shows, `None` for a mesh in no LOD Group or outside `LodLevel`.
     pub(crate) fn level(&self, id: u32) -> Option<usize> {
         self.levels.get(&id).copied()
+    }
+
+    /// Whether the camera shows `LodLevel`.
+    pub(crate) fn tints(&self) -> bool {
+        self.tints
     }
 
     pub(crate) fn levelled(&self) -> impl Iterator<Item = u32> + '_ {

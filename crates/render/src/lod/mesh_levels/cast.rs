@@ -1,7 +1,7 @@
 //! The level a shadow casts: the one the cameras draw its object at. Shadow maps are drawn first,
 //! so it asks what each camera is about to pick.
 
-use super::{Aabb, KeptLevels, LevelEye, Look, MeshLevels};
+use super::{Aabb, KeptLevels, LevelEye, Look, ObjectLevels};
 use crate::{RenderView, ScreenStack, TextureCamera};
 use rusty_scene::SceneId;
 
@@ -14,7 +14,7 @@ pub(crate) struct CastLevels<'a> {
 impl<'a> CastLevels<'a> {
     pub(super) fn new(eyes: impl Iterator<Item = (LevelEye, Option<&'a KeptLevels>)>) -> Self {
         Self {
-            eyes: eyes.filter(|(eye, _)| eye.threshold > 0.0).collect(),
+            eyes: eyes.collect(),
         }
     }
 
@@ -22,15 +22,12 @@ impl<'a> CastLevels<'a> {
     pub(crate) fn of(
         &self,
         (id, slot): (u32, u32),
-        mesh: &MeshLevels,
-        (bounds, look): (Option<Aabb>, Look),
+        mesh: &ObjectLevels,
+        at: (Option<Aabb>, Look),
     ) -> usize {
-        let Some(bounds) = bounds else {
-            return 0;
-        };
         let level = |(eye, kept): &(LevelEye, Option<&KeptLevels>)| {
             let last = kept.map_or(0, |kept| kept.get(id, slot));
-            eye.pick(mesh, (bounds, look), last)
+            eye.level(mesh, at, last)
         };
         self.eyes.iter().map(level).min().unwrap_or(0)
     }

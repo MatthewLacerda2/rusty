@@ -3,7 +3,7 @@
 
 #import forward::view_inputs::{ViewInputs, tint_by_facing}
 
-// sRGB bytes / 255; -1 is a mesh in no LOD group.
+// sRGB bytes / 255; -1 is a mesh in no LOD group, with no generated level.
 fn lod_tint(l: i32) -> vec3<f32> {
     switch l {
         case -1: { return vec3<f32>(128.0, 128.0, 128.0) / 255.0; }

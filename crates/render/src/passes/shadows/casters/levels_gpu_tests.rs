@@ -112,3 +112,34 @@ fn gpu_a_light_bake_reads_full_shadows_whatever_was_drawn_before() {
     assert!(bake(&mut r) == fresh);
     assert!(!r.shadow_renderer.atlas.coarse, "its tiles are drawn again");
 }
+
+/// A texture camera stands in the ball, and a screen shows it or not.
+#[test]
+fn gpu_a_monitors_camera_makes_the_shadow_as_fine_as_it_sees() {
+    use rusty_components::{CameraComponent, MaterialComponent, RenderTarget, ShadowCasting};
+    let Some(mut r) = headless_or_skip(SIDE, SIDE) else {
+        return;
+    };
+    let (mut scene, _) = balls(&[Vec3::ZERO]);
+    let pip = scene.add_entity("Pip".into());
+    let target = Some(RenderTarget::new("pip", 64, 64));
+    let camera = CameraComponent {
+        target_texture: target,
+        ..Default::default()
+    };
+    scene.world.set_camera(pip, Some(camera));
+    let screen = rusty_scene::create::create_entity(&mut scene, "Screen", Some(Primitive::Plane));
+    scene.world.mesh_mut(screen).unwrap().cast_shadows = ShadowCasting::Off;
+    scene.materials.insert("screen".into(), Default::default());
+    let worn = MaterialComponent::new("screen".to_string());
+    scene.world.set_material(screen, Some(worn));
+    for shown in [false, true] {
+        let map = shown.then(|| "rt:pip".into());
+        scene.materials.get_mut("screen").unwrap().base_color_map = map;
+        let mut view = view(&r);
+        let (_, c) = shot(&mut r, &mut view, (&scene, &eye(40.0)), 1.0);
+        assert!(c.mesh_lod_triangles_saved > 0, "far off, it is coarse");
+        assert_eq!(c.render_texture_draws, u32::from(shown));
+        assert_eq!(cast(&r) == [FULL], shown, "{:?}", cast(&r));
+    }
+}

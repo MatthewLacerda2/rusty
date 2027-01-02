@@ -45,6 +45,8 @@ impl MeshComponent {
             skeleton: self.skeleton.clone(),
             max_draw_distance: self.max_draw_distance,
             min_screen_size: self.min_screen_size,
+            force_mesh_lod: self.force_mesh_lod,
+            mesh_lod_bias: self.mesh_lod_bias,
             revision: self.revision,
             own_geometry: None,
             clusters: None,

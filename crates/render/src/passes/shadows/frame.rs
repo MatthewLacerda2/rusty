@@ -24,8 +24,6 @@ impl Renderer {
         (camera, aspect, capture): (&Camera, f32, bool),
         (settings, lod, levels): (&ShadowSettings, &LodSelection, CastLevels),
     ) {
-        let threshold = self.quality.mesh_lod_threshold;
-        (self.shadow_renderer).follow_levels(threshold, self.capture.static_only);
         let quality = self.shadow_quality();
         let ids = self.settle_shadow_maps(commands, scene, (camera, capture));
         let at = (camera, aspect);
@@ -43,7 +41,6 @@ impl Renderer {
 
         let grass = self.nearest_grass(scene, (camera, lod), capture);
         let encoder = commands.encoder();
-        let small = self.small_object_cull(camera);
         let objects = self
             .retained
             .scene(scene.id())
@@ -60,7 +57,7 @@ impl Renderer {
             surfaces: &self.surface_shaders,
             timer: &self.gpu_timer,
             statics: objects.statics_key(scene),
-            small,
+            small: self.small_object_cull(camera),
             levels,
             grass: &grass,
             clumps: self.grass.buffer(),

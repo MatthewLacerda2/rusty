@@ -1,6 +1,6 @@
 use glam::Vec3;
 
-use super::{KeptLevels, LevelEye, LevelPick, MeshLevels, ViewLevels};
+use super::{KeptLevels, LevelEye, LevelPick, MeshLevels, ObjectLevels, ViewLevels};
 use rusty_asset::mesh_lods::{MeshLod, MeshLods};
 use rusty_components::Projection;
 use rusty_scene::{Camera, Scene};
@@ -28,6 +28,13 @@ pub(super) fn mesh() -> MeshLevels {
         [0..900, 900..1200].into_iter(),
         (1200, 0.0),
     )
+}
+
+/// [`mesh`], on an object held to `force` and biased.
+pub(super) fn held(force: i32, bias: f32) -> ObjectLevels {
+    let mut said = rusty_components::MeshComponent::new("Asset", Vec::new(), Vec::new());
+    (said.force_mesh_lod, said.mesh_lod_bias) = (force, bias);
+    ObjectLevels::of(mesh().into(), &said)
 }
 
 /// 100 pixels a metre at 1 m.
@@ -117,7 +124,7 @@ fn a_flat_meshs_level_counts_its_edges() {
 
 #[test]
 fn a_level_is_kept_by_camera_and_object() {
-    let m = mesh();
+    let m = held(-1, 1.0);
     let scene = Scene::new();
     let [main, map] = [(scene.id(), Some(1), 0), (scene.id(), Some(2), 1)];
     let mut view = ViewLevels::default();

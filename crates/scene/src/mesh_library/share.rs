@@ -34,6 +34,8 @@ pub fn put_shared(scene: &mut Scene, id: u32, fresh: MeshComponent) {
             ray_mesh_color: mesh.ray_mesh_color,
             max_draw_distance: mesh.max_draw_distance,
             min_screen_size: mesh.min_screen_size,
+            force_mesh_lod: mesh.force_mesh_lod,
+            mesh_lod_bias: mesh.mesh_lod_bias,
             skeleton: BoneBinding::default(),
             ..fresh
         };

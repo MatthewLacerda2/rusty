@@ -71,6 +71,10 @@ enum Word {
     Cutout {
         slot: u64,
     },
+    /// Followed by its bias.
+    MeshLod {
+        force: i32,
+    },
     Raw(u32),
 }
 
@@ -80,6 +84,7 @@ impl Word {
         match self {
             Word::Face { slot, face } => (id << 18) | (slot << 2) | face,
             Word::Cutout { slot } => (id << 16) | slot,
+            Word::MeshLod { force } => (id << 32) | u64::from(force as u32),
             Word::Raw(w) => u64::from(w),
         }
     }
@@ -113,6 +118,10 @@ impl ObjectCasting {
                 let map = asset.base_color_map.as_ref().map(MapRef::as_str);
                 slots.extend(cutout_words(&cut, map).map(Word::Raw));
             }
+        }
+        let (force, bias) = (mesh.force_mesh_lod, mesh.mesh_lod_bias);
+        if (force, bias) != (MeshComponent::PICKED_LOD, 1.0) {
+            slots.extend([Word::MeshLod { force }, Word::Raw(bias.to_bits())]);
         }
         Self {
             mode: changes.then_some(mode as u64),

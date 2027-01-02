@@ -5,12 +5,14 @@ mod cast;
 mod kept;
 mod look;
 mod mesh;
+mod object;
 
 pub(crate) use cast::CastLevels;
 use kept::CameraKey;
 pub(crate) use kept::{KeptLevels, ViewLevels};
 pub(crate) use look::{gloss, look_of, Look};
 pub(crate) use mesh::MeshLevels;
+pub(crate) use object::ObjectLevels;
 
 use glam::Vec3;
 
@@ -42,6 +44,21 @@ impl LevelEye {
             perspective: matches!(lens, Lens::Perspective { .. }),
             threshold,
         }
+    }
+
+    /// In full with no bounds, unless held.
+    fn level(
+        &self,
+        mesh: &ObjectLevels,
+        (bounds, look): (Option<Aabb>, Look),
+        last: usize,
+    ) -> usize {
+        let eye = Self {
+            threshold: self.threshold * mesh.bias,
+            ..*self
+        };
+        let pick = || bounds.map_or(0, |bounds| eye.pick(mesh, (bounds, look), last));
+        mesh.forced().unwrap_or_else(pick)
     }
 
     /// The full mesh inside `bounds`; a NaN is within nothing, so it draws that too.
@@ -77,7 +94,7 @@ pub(crate) struct Saved {
 impl LevelPick {
     pub(crate) fn new(eye: LevelEye, (camera, kept): (CameraKey, KeptLevels)) -> Self {
         Self {
-            eye: Some(eye).filter(|eye| eye.threshold > 0.0),
+            eye: Some(eye),
             camera: Some(camera),
             kept,
             saved: Saved::default(),
@@ -91,14 +108,13 @@ impl LevelPick {
     pub(crate) fn of(
         &mut self,
         (id, slot): (u32, u32),
-        mesh: &MeshLevels,
-        (bounds, look): (Option<Aabb>, Look),
+        mesh: &ObjectLevels,
+        at: (Option<Aabb>, Look),
     ) -> usize {
         let Some(eye) = self.eye else {
             return 0;
         };
-        let last = self.kept.get(id, slot);
-        let level = bounds.map_or(0, |bounds| eye.pick(mesh, (bounds, look), last));
+        let level = eye.level(mesh, at, self.kept.get(id, slot));
         self.kept.set(id, slot, level);
         level
     }
@@ -119,5 +135,7 @@ pub(crate) mod fixture;
 mod frames_gpu_tests;
 #[cfg(test)]
 mod gpu_tests;
+#[cfg(test)]
+mod held_gpu_tests;
 #[cfg(test)]
 mod tests;

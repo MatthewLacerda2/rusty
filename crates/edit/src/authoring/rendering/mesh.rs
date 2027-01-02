@@ -1,3 +1,4 @@
+use rusty_asset::mesh_lods::MAX_LEVELS;
 use rusty_components::{MeshComponent, ReceiveGi, ShadowCasting};
 use rusty_scene::rules::mesh::ray_color;
 pub use rusty_scene::rules::mesh::{hold_scale_in_lightmap, hold_subdivisions, set_subdivisions};
@@ -32,10 +33,22 @@ pub fn set_min_screen_size(mesh: &mut MeshComponent, height: f32) {
     mesh.min_screen_size = clamped(height, 0.0, 1.0);
 }
 
+/// Unity's *Force Mesh LOD*, 0 the full mesh; `-1` leaves it to each camera.
+pub fn set_force_mesh_lod(mesh: &mut MeshComponent, level: i32) {
+    mesh.force_mesh_lod = level.clamp(MeshComponent::PICKED_LOD, MAX_LEVELS as i32);
+}
+
+/// Over 1 draws simpler levels nearer, `0` the full mesh; one not finite is 1.
+pub fn set_mesh_lod_bias(mesh: &mut MeshComponent, bias: f32) {
+    mesh.mesh_lod_bias = sanitize::finite_or(bias, 1.0).max(0.0);
+}
+
 /// What the file leaves out at its default, so a script reads the default there, never `nil`.
 pub fn shown(m: &MeshComponent, value: &mut serde_json::Value) {
     value["max_draw_distance"] = serde_json::json!(m.max_draw_distance);
     value["min_screen_size"] = serde_json::json!(m.min_screen_size);
+    value["force_mesh_lod"] = serde_json::json!(m.force_mesh_lod);
+    value["mesh_lod_bias"] = serde_json::json!(m.mesh_lod_bias);
     value["ray_mesh_color"] = serde_json::json!(m.ray_mesh_color);
 }
 
@@ -111,6 +124,41 @@ mod tests {
         assert_eq!(saved["max_draw_distance"], 0.0, "but is read as 0");
         set_max_draw_distance(&mut m, 30.0);
         assert_eq!(serde_json::to_value(&m).unwrap()["max_draw_distance"], 30.0);
+    }
+
+    #[test]
+    fn the_mesh_lod_settings_are_held_in_range() {
+        let mut m = primitive_mesh_component(Primitive::Box).unwrap();
+        for (level, held) in [(0, 0), (3, 3), (99, 7), (-1, -1), (i32::MIN, -1)] {
+            set_force_mesh_lod(&mut m, level);
+            assert_eq!(m.force_mesh_lod, held, "{level}");
+        }
+        for (bias, held) in [
+            (2.5, 2.5),
+            (-3.0, 0.0),
+            (f32::NAN, 1.0),
+            (f32::INFINITY, 1.0),
+        ] {
+            set_mesh_lod_bias(&mut m, bias);
+            assert_eq!(m.mesh_lod_bias, held, "{bias}");
+        }
+        let mut saved = serde_json::to_value(&m).unwrap();
+        let both = |v: &serde_json::Value| {
+            [
+                v.get("force_mesh_lod").cloned(),
+                v.get("mesh_lod_bias").cloned(),
+            ]
+        };
+        assert_eq!(both(&saved), [None, None], "a default is not saved");
+        shown(&m, &mut saved);
+        assert_eq!(both(&saved), [Some((-1).into()), Some(1.0.into())]);
+        set_force_mesh_lod(&mut m, 2);
+        set_mesh_lod_bias(&mut m, 0.5);
+        let read: MeshComponent =
+            serde_json::from_value(serde_json::to_value(&m).unwrap()).unwrap();
+        for m in [&read, &m.clone()] {
+            assert_eq!((m.force_mesh_lod, m.mesh_lod_bias), (2, 0.5));
+        }
     }
 
     #[test]

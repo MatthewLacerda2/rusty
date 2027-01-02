@@ -173,12 +173,11 @@ pub(super) fn shadows(r: &mut Renderer, view: &mut RenderView, ctx: &mut FrameCt
     };
     let commands = ctx.commands.as_mut().expect("opened above");
     let at = (base, view.aspect(), ctx.capture);
+    let threshold = r.quality.mesh_lod_threshold;
+    (r.shadow_renderer).follow_levels(threshold, r.capture.static_only);
     let levels = match ctx.capture {
         true => CastLevels::default(),
-        false => {
-            let threshold = r.quality.mesh_lod_threshold;
-            view.cast_levels(ctx.scene.id(), (&ctx.screen, &ctx.textures), threshold)
-        }
+        false => view.cast_levels(ctx.scene.id(), (&ctx.screen, &ctx.textures), threshold),
     };
     r.run_shadow_passes(commands, ctx.scene, at, (&settings, &lod, levels));
     r.bind_shadow_maps();

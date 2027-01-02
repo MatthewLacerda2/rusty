@@ -578,6 +578,7 @@ Each `<entity>` (also what `Debug.SnapshotEntity(id)` returns):
   "mesh":      { "primitive_type": "Box", "asset_ref": "models/crates.glb::Barrel" },
                                 // + "subdivisions" when not 1, "cast_shadows" when not "On",
                                 // "max_draw_distance" / "min_screen_size" when set
+                                //   "force_mesh_lod" when not -1, "mesh_lod_bias" when not 1,
                                 //   "scale_in_lightmap" when not 1,
                                 //   "receive_gi" when not "Lightmaps",
                                 //   "ray_mesh" and "ray_mesh_color" with a ray mesh
