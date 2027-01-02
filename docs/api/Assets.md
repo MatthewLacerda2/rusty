@@ -355,6 +355,10 @@ Shadows, rays and reflection probe captures use the full mesh.
   of an elbow are kept; they are not in that distance.
   So a flat mesh, whose levels all lie at 0, is held to its triangles' size instead: a level counts
   as at least a twentieth of its mean edge away.
+- **A polished surface is held to more**: each level also knows how far it turns the mesh's normals,
+  and on a material with a `roughness` under `0.2` that may move a reflection by no more than the
+  threshold either, at any distance. So a curved mirror or chrome mostly draws in full. A roughness
+  map is not read: the material's own number decides.
 - A mesh whose shader moves its vertices (wind, waves) draws in full, and so does one whose bounds
   a camera stands in.
 - An [`LODGroup`](LODGroup.md) picks which mesh is shown, and this its level.

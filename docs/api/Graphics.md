@@ -1652,7 +1652,7 @@ made while the key was `true` or `false` holds that, which no longer loads: writ
 `mesh_lod_threshold` is Unity's *Mesh LOD Threshold*, in pixels (0 to 64; 1 in every seeded
 preset): an imported mesh is drawn at the simplest of its generated levels
 ([`Assets`](Assets.md#generate-mesh-lods)) that strays from the full mesh by no more than this on
-screen, measured at the height the scene is drawn at (so a lower render scale draws simpler
+screen (and, on a polished material, turns a reflection by no more), measured at the height the scene is drawn at (so a lower render scale draws simpler
 meshes), from the nearest point of the object's bounds. Each camera picks its own, once a frame. An
 object goes back to a finer level only past 1.25 times the threshold, so one at the border does not
 flicker. `0` draws every mesh in full; higher is cheaper, and shows its swaps. `mesh_lod_draws` and
