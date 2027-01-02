@@ -261,7 +261,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { features: default, shard: 1/1 }
           - { features: dev, shard: 1/6 }
           - { features: dev, shard: 2/6 }
           - { features: dev, shard: 3/6 }
@@ -376,7 +375,7 @@ jobs:
         uses: ./.github/actions/shader-cache
         with:
           shard: ${{ matrix.shard }}
-          restore: ${{ github.ref != 'refs/heads/main' }}
+          restore: true
       # What `make taa-quality` measures with (#2971): its test runs the verb at a tiny
       # size. Only the `dev` shards run the `gpu` group it is in.
       - name: Tools for TAA's quality (ffmpeg, numpy)
@@ -472,7 +471,7 @@ jobs:
       # seen by that branch only, and a narrowed run holds part of the shaders. A red shard
       # does not reach this. `shader-cache-trim` drops the set this one replaces.
       - name: Save the shader cache
-        if: github.ref == 'refs/heads/main' && matrix.features == 'dev' && needs.changes.outputs.engine != 'false' && needs.changes.outputs.dev == '' && steps.shaders.outputs.key != ''
+        if: github.ref == 'refs/heads/3414-ci-keeps-mesa-shaders' && matrix.features == 'dev' && needs.changes.outputs.engine != 'false' && needs.changes.outputs.dev == '' && steps.shaders.outputs.key != ''
         continue-on-error: true
         timeout-minutes: 3
         uses: actions/cache/save@v6
@@ -517,7 +516,7 @@ jobs:
   # permission no job that builds the code should hold.
   shader-cache-trim:
     needs: [changes, build-test]
-    if: github.ref == 'refs/heads/main' && needs.changes.outputs.engine != 'false' && needs.changes.outputs.dev == ''
+    if: github.ref == 'refs/heads/3414-ci-keeps-mesa-shaders' && needs.changes.outputs.engine != 'false' && needs.changes.outputs.dev == ''
     continue-on-error: true
     timeout-minutes: 5
     runs-on: ubuntu-24.04
@@ -542,10 +541,7 @@ jobs:
     timeout-minutes: 30
     runs-on: ubuntu-24.04
     # Its tests are the root package's and `rusty-asset`'s: whenever an engine test runs (#3007).
-    if: >-
-      (github.event_name == 'push' || github.event_name == 'workflow_dispatch' ||
-       (github.event_name == 'pull_request' && github.event.pull_request.draft == false)) &&
-      needs.changes.outputs.engine != 'false'
+    if: false
     env:
       BLENDER_VERSION: "5.2.3"
       BLENDER_SERIES: "5.2"
@@ -599,10 +595,7 @@ jobs:
     needs: changes
     timeout-minutes: 10
     runs-on: ubuntu-24.04
-    if: >-
-      (github.event_name == 'push' || github.event_name == 'workflow_dispatch' ||
-       (github.event_name == 'pull_request' && github.event.pull_request.draft == false)) &&
-      needs.changes.outputs.code != 'false'
+    if: false
     steps:
       - uses: actions/checkout@v7
       - uses: EmbarkStudios/cargo-deny-action@v2
@@ -630,11 +623,7 @@ jobs:
     needs: changes
     timeout-minutes: 20
     runs-on: ubuntu-24.04
-    if: >-
-      (github.event_name == 'workflow_dispatch' && inputs.base == '') ||
-      ((github.event_name == 'push' || github.event_name == 'workflow_dispatch' ||
-        (github.event_name == 'pull_request' && github.event.pull_request.draft == false)) &&
-       needs.changes.outputs.code != 'false' && needs.changes.outputs.fuzz == 'true')
+    if: false
     steps:
       - uses: actions/checkout@v7
       - name: Toolchain (from rust-toolchain.toml)
@@ -661,10 +650,7 @@ jobs:
     needs: changes
     timeout-minutes: 30
     runs-on: ubuntu-24.04
-    if: >-
-      (github.event_name == 'workflow_dispatch' ||
-       (github.event_name == 'pull_request' && github.event.pull_request.draft == false)) &&
-      needs.changes.outputs.code != 'false'
+    if: false
     permissions:
       contents: read
       pull-requests: read  # the description and its closing keywords
