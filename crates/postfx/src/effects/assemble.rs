@@ -14,7 +14,7 @@ pub(crate) fn register_modules(effects: &Effects, registry: &mut ShaderRegistry)
     }
 }
 
-/// [`register_modules`] for a tree that may lack one: the first that does not register.
+/// `register_modules` for a tree that may lack one: the first that does not register.
 pub fn try_register_modules(
     effects: &Effects,
     registry: &mut ShaderRegistry,
