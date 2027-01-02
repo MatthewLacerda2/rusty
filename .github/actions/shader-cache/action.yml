@@ -1,0 +1,60 @@
+name: shader-cache
+# The software renderer's compiled shaders, kept between CI runs (#3414). Each GPU test
+# is a process of its own that compiles the renderer's shaders again; Mesa's disk cache
+# (`MESA_SHADER_CACHE_DIR`) hands it the last run's. `docs/testing.md`, *The shader cache*.
+#
+# This sets the folder and restores it. Saving is the caller's own step, after its tests,
+# on a whole run of `main` alone (`ci.yml`, *Save the shader cache*).
+#
+# The key names the CPU because Mesa does not tell enough of it apart: its own key holds
+# the CPU family and AVX-512's older bits, so every AVX-512 Intel server CPU is one to it,
+# while LLVM compiles for the exact one. Code compiled for a Xeon 6 and run on a Xeon 8370C
+# could use an instruction it lacks (AVX512-FP16), and CI's runners are both.
+inputs:
+  shard:
+    description: The matrix's shard (`k/n`), whose own cache is preferred to another shard's; empty for a job with none
+    default: ""
+  restore:
+    description: Whether to restore the newest cache; `false` starts from an empty folder
+    default: "true"
+outputs:
+  dir:
+    description: The folder Mesa keeps its cache in
+    value: ${{ steps.key.outputs.dir }}
+  key:
+    description: The key this run saves the folder under
+    value: ${{ steps.key.outputs.key }}
+runs:
+  using: composite
+  steps:
+    - name: Key
+      id: key
+      shell: bash
+      env:
+        SHARD: ${{ inputs.shard }}
+      run: |
+        set -euo pipefail
+        dir="$RUNNER_TEMP/mesa-shaders"
+        mkdir -p "$dir"
+        mesa=$(dpkg-query -W -f='${Version}' mesa-vulkan-drivers)
+        cpu=$(lscpu | grep -E '^(Model name|Flags):' | sha256sum | cut -c1-12)
+        on_cpu="mesa-shaders-$mesa-$cpu-"
+        mine="$on_cpu${SHARD/\//-of-}-"
+        {
+          echo "dir=$dir"
+          echo "on_cpu=$on_cpu"
+          echo "mine=$mine"
+          echo "key=$mine$GITHUB_RUN_ID"
+        } >> "$GITHUB_OUTPUT"
+        echo "MESA_SHADER_CACHE_DIR=$dir" >> "$GITHUB_ENV"
+    # The same CPU's cache from another shard serves when this shard's has none: the
+    # shards draw with the same renderer, so most of its shaders are the same.
+    - name: Restore
+      if: inputs.restore == 'true'
+      uses: actions/cache/restore@v6
+      with:
+        path: ${{ steps.key.outputs.dir }}
+        key: ${{ steps.key.outputs.key }}
+        restore-keys: |
+          ${{ steps.key.outputs.mine }}
+          ${{ steps.key.outputs.on_cpu }}

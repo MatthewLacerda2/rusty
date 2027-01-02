@@ -261,14 +261,18 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - { features: default, shard: 1/1 }
           - { features: dev, shard: 1/6 }
+          - { features: dev, shard: 2/6 }
           - { features: dev, shard: 3/6 }
+          - { features: dev, shard: 4/6 }
           - { features: dev, shard: 5/6 }
+          - { features: dev, shard: 6/6 }
     # A guard against a hang, not a budget a shard must fit: the slowest shares
     # are the `dev` shards, which run the gpu group; the default entry leaves that
     # group to them. The `dev` count is `make test`'s: its every sixth `dev` part
     # from `dev<k>` makes up shard k (`shards.deal.CI_SHARDS`).
-    timeout-minutes: 100
+    timeout-minutes: 30
     # The one Ubuntu image: every Ubuntu job in `.github/workflows/`, and every
     # cache key that names an image, names this one (`test_runner_image.py` in
     # `.github/scripts/tests/`), so the
@@ -360,6 +364,19 @@ jobs:
         run: |
           dpkg-query -W mesa-vulkan-drivers libvulkan1
           lscpu | grep -E 'Model name|Flags'
+      # The shaders lavapipe compiled for the last whole run of `main` on a CPU like this
+      # one (`docs/testing.md`, *The shader cache*). A missing, stale or broken one is a
+      # slower run, never a red one. `main` starts empty: what it saves is then what the
+      # tests use now, and its full run proves them with every shader compiled.
+      - name: Shader cache (Mesa)
+        if: needs.changes.outputs.engine != 'false' && matrix.features == 'dev'
+        id: shaders
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: ./.github/actions/shader-cache
+        with:
+          shard: ${{ matrix.shard }}
+          restore: ${{ github.ref != 'refs/heads/main' }}
       # What `make taa-quality` measures with (#2971): its test runs the verb at a tiny
       # size. Only the `dev` shards run the `gpu` group it is in.
       - name: Tools for TAA's quality (ffmpeg, numpy)
@@ -423,21 +440,15 @@ jobs:
       - name: Test (engine, dev features)
         if: needs.changes.outputs.engine != 'false' && matrix.features == 'dev'
         run: |
-          cargo nextest run --no-run --features dev --locked
-          lscpu | grep -E 'Model name|^CPU\(s\)'
-          dir="$RUNNER_TEMP/mesa-shaders"
-          leg() {
-            began=$(date +%s); rc=0
+          rc=0
+          cargo nextest run --no-run --features dev --locked || rc=$?
+          if [ "$rc" = 0 ] && [ -n "$TESTS_DEV" ]; then
+            python3 .github/scripts/shard_run.py --partition "count:${{ matrix.shard }}" cargo nextest run --profile ci --features dev --locked --no-tests=pass -E "$TESTS_DEV" || rc=$?
+          elif [ "$rc" = 0 ]; then
             python3 .github/scripts/shard_run.py --partition "count:${{ matrix.shard }}" cargo nextest run --profile ci --features dev --locked || rc=$?
-            echo "MEASURE shard ${{ matrix.shard }} $1: $(( $(date +%s) - began )) s, exit $rc"
-          }
-          MESA_SHADER_CACHE_DISABLE=true leg none
-          mkdir -p "$dir"; export MESA_SHADER_CACHE_DIR="$dir"
-          leg empty
-          echo "MEASURE size: $(du -sm "$dir" | cut -f1) MB on disk, $(du -sm --apparent-size "$dir" | cut -f1) MB apparent, $(find "$dir" -type f | wc -l) files, $(tar -c "$dir" 2>/dev/null | zstd -T0 | wc -c) bytes packed"
-          leg filled
-          echo "MEASURE size: $(find "$dir" -type f | wc -l) files after the filled leg"
+          fi
           cp target/nextest/ci/junit.xml junit-dev.xml || true
+          exit "$rc"
       # A shard of a narrowed run may hold no test, so an empty one passes; the plan
       # as a whole may not (#3007): a filter that matches nothing is red here.
       - name: The plan picks tests
@@ -457,6 +468,17 @@ jobs:
           cargo nextest run --locked ${{ matrix.features == 'dev' && '--features dev' || '' }}
           -E 'test(=test_gpu::tests::gpu_adapter_present_when_required)
           | test(=bake::denoise::tests::oidn_is_present_where_ci_requires_it)'
+      # A whole run of `main` alone writes (`make full-run`): a cache another branch saved is
+      # seen by that branch only, and a narrowed run holds part of the shaders. A red shard
+      # does not reach this. `shader-cache-trim` drops the set this one replaces.
+      - name: Save the shader cache
+        if: github.ref == 'refs/heads/main' && matrix.features == 'dev' && needs.changes.outputs.engine != 'false' && needs.changes.outputs.dev == '' && steps.shaders.outputs.key != ''
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ steps.shaders.outputs.dir }}
+          key: ${{ steps.shaders.outputs.key }}
       # The slowest tests of this shard, in the log where an agent reads them and
       # `shard_times.py` takes the times the `dev` shards are dealt by: the job
       # summary is not served by the REST API a cloud session reads, and nextest's
@@ -489,6 +511,26 @@ jobs:
         if: always() && needs.changes.outputs.engine != 'false'
         run: df -h / && du -sh target 2>/dev/null || true
 
+  # The shader caches this run's shards saved replace the ones before them: an Actions cache
+  # cannot be overwritten, and the repository's quota is full. Housekeeping, so `ci-gate`
+  # does not wait on it and it turns nothing red. Its own job because deleting takes a
+  # permission no job that builds the code should hold.
+  shader-cache-trim:
+    needs: [changes, build-test]
+    if: github.ref == 'refs/heads/main' && needs.changes.outputs.engine != 'false' && needs.changes.outputs.dev == ''
+    continue-on-error: true
+    timeout-minutes: 5
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Delete the replaced shader caches
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/shader_cache.py --run "${{ github.run_id }}" --ref "${{ github.ref }}"
+
   # The `.blend` import through a real Blender (#1072). Its tests are `#[ignore]`d
   # in every other run, since rusty requires Blender but a runner has none; this
   # job installs one and runs exactly those (`--run-ignored only`), so the
@@ -500,7 +542,10 @@ jobs:
     timeout-minutes: 30
     runs-on: ubuntu-24.04
     # Its tests are the root package's and `rusty-asset`'s: whenever an engine test runs (#3007).
-    if: false
+    if: >-
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch' ||
+       (github.event_name == 'pull_request' && github.event.pull_request.draft == false)) &&
+      needs.changes.outputs.engine != 'false'
     env:
       BLENDER_VERSION: "5.2.3"
       BLENDER_SERIES: "5.2"
@@ -554,7 +599,10 @@ jobs:
     needs: changes
     timeout-minutes: 10
     runs-on: ubuntu-24.04
-    if: false
+    if: >-
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch' ||
+       (github.event_name == 'pull_request' && github.event.pull_request.draft == false)) &&
+      needs.changes.outputs.code != 'false'
     steps:
       - uses: actions/checkout@v7
       - uses: EmbarkStudios/cargo-deny-action@v2
@@ -582,7 +630,11 @@ jobs:
     needs: changes
     timeout-minutes: 20
     runs-on: ubuntu-24.04
-    if: false
+    if: >-
+      (github.event_name == 'workflow_dispatch' && inputs.base == '') ||
+      ((github.event_name == 'push' || github.event_name == 'workflow_dispatch' ||
+        (github.event_name == 'pull_request' && github.event.pull_request.draft == false)) &&
+       needs.changes.outputs.code != 'false' && needs.changes.outputs.fuzz == 'true')
     steps:
       - uses: actions/checkout@v7
       - name: Toolchain (from rust-toolchain.toml)
@@ -609,7 +661,10 @@ jobs:
     needs: changes
     timeout-minutes: 30
     runs-on: ubuntu-24.04
-    if: false
+    if: >-
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event_name == 'pull_request' && github.event.pull_request.draft == false)) &&
+      needs.changes.outputs.code != 'false'
     permissions:
       contents: read
       pull-requests: read  # the description and its closing keywords
@@ -666,6 +721,12 @@ jobs:
         uses: ./.github/actions/system-libs
         with:
           packages: mesa-vulkan-drivers libvulkan1
+      # Most of these tests' shaders are ones `main`'s run compiled (see `build-test`).
+      - name: Shader cache (Mesa)
+        if: steps.decide.outputs.prove == 'true'
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: ./.github/actions/shader-cache
       - name: Install cargo-nextest
         if: steps.decide.outputs.prove == 'true'
         uses: ./.github/actions/install-tool

@@ -60,6 +60,7 @@ SETUP: tuple[str, ...] = (
     "Install cargo-nextest",
     "Run actions/checkout@v7",
     "Set up job",
+    "Shader cache (Mesa)",
     "Software Vulkan driver (lavapipe)",
     "System libs for winit/wgpu builds",
     "Toolchain (from rust-toolchain.toml)",
