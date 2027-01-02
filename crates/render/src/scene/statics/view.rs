@@ -8,9 +8,10 @@ use crate::draw::batch::sort::view_depth;
 use crate::draw::batch::BatchKey;
 use crate::gpu::textures::streaming::{NearView, Worn};
 use crate::ibl::reflection_probes::ProbeArray;
-use crate::lod::mesh_levels::LevelPick;
+use crate::lod::mesh_levels::{gloss, LevelPick};
 use crate::motion::MotionHistory;
-use crate::{InstanceData, SmallObjectCull};
+use crate::scene::SlotTable;
+use crate::{InstanceData, MaterialData, SmallObjectCull};
 
 /// The rows one camera keeps, a bit each.
 #[derive(Clone, Default)]
@@ -65,6 +66,7 @@ pub(crate) struct StaticRuns {
     pub runs: Vec<StaticRun>,
 }
 
+type Records = SlotTable<MaterialData>;
 type Tested = Vec<(u32, (Vec3, Vec3))>;
 
 /// Each run, counted, gets its empty place after the last one's; gives the count of them all.
@@ -122,14 +124,16 @@ impl Statics {
         }
     }
 
-    fn pick_draws(&self, at: u32, picks: &mut LevelPick) -> Range<usize> {
+    fn pick_draws(&self, at: u32, records: &Records, picks: &mut LevelPick) -> Range<usize> {
         let row = self.at(at);
         let full = row.draws.start as usize..row.draws.end as usize;
         let Some(levels) = &row.levels else {
             return full;
         };
         let object = (self.id(at), row.slot);
-        let level = picks.of(object, levels, (Some(row.bounds), row.scale));
+        let worn = self.batched(full.clone());
+        let gloss = gloss(worn.map(|(batch, _)| records.get(self.batches[batch as usize].record)));
+        let level = picks.of(object, levels, (Some(row.bounds), (row.scale, gloss)));
         if level == 0 {
             return full;
         }
@@ -163,7 +167,7 @@ impl Statics {
         &mut self,
         seen: &Seen,
         ((eye, forward), near): ((Vec3, Vec3), Option<&NearView>),
-        probes: &ProbeArray,
+        (probes, records): (&ProbeArray, &Records),
         (mut tested, picks): (Option<&mut Tested>, &mut LevelPick),
     ) -> (StaticRuns, u32) {
         self.follow(probes);
@@ -176,7 +180,7 @@ impl Statics {
         let mut runs: Vec<StaticRun> = self.batches.iter().map(run).collect();
         let mut visible = 0;
         for at in seen.rows() {
-            let draws = self.pick_draws(at, picks);
+            let draws = self.pick_draws(at, records, picks);
             let row = &self.rows[at as usize];
             let (min, max) = row.bounds;
             let centre = (min + max) * 0.5;

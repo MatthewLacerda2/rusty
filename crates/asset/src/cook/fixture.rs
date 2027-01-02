@@ -115,6 +115,7 @@ pub fn lods() -> MeshLods {
         indices: vec![0, 1, 2, 0, 2, 3],
         runs: vec![0..3, 3..3, 3..6],
         error: 1.0e-30,
+        turn: 2.0e-30,
     };
     MeshLods {
         levels: vec![level],

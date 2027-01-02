@@ -18,6 +18,8 @@ pub(crate) struct MeshLevels {
 struct Level {
     /// Metres, before the object's scale.
     error: f32,
+    /// Radians, near enough: what the import says its normals turn.
+    turn: f32,
     /// One per `full`'s, or empty.
     runs: Vec<IndexRun>,
 }
@@ -36,6 +38,7 @@ impl MeshLevels {
             let runs = runs.map(|r| (first + r.start..first + r.end).into());
             let level = Level {
                 error: lod.error.max(edge * SHADING),
+                turn: lod.turn,
                 runs: runs.collect(),
             };
             first += count;
@@ -59,8 +62,12 @@ impl MeshLevels {
         run.copied().unwrap_or(full)
     }
 
-    pub(super) fn within(&self, metres: f32, scale: f32) -> usize {
+    pub(super) fn within(
+        &self,
+        (metres, radians): (f32, f32),
+        (scale, gloss): (f32, f32),
+    ) -> usize {
         self.coarser
-            .partition_point(|level| level.error * scale <= metres)
+            .partition_point(|l| l.error * scale <= metres && l.turn * gloss * 2.0 <= radians)
     }
 }

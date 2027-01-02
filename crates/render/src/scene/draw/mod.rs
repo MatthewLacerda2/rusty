@@ -4,16 +4,16 @@ use glam::{Mat4, Vec3};
 
 pub(crate) use still::settle_debris;
 
-use super::{RenderObject, SlotDraw, StaticRuns};
+use super::{RenderObject, SlotDraw, SlotTable, StaticRuns};
 use crate::draw::batch::sort::{view_depth, TransparentOrder};
 use crate::draw::batch::{DrawItem, IndexRun};
 use crate::draw::proxy_volume;
 use crate::draw::visibility::{CameraCulls, ViewCull};
 use crate::gpu::draw_buffers::{push_palette, JointMatrix};
-use crate::lod::mesh_levels::LevelPick;
+use crate::lod::mesh_levels::{gloss, LevelPick};
 use crate::lod::{max_scale, packed_motion, packed_proxy, LodSelection, STILL};
 use crate::motion::{track, MotionHistory};
-use crate::{InstanceData, Renderer};
+use crate::{InstanceData, MaterialData, Renderer};
 use rusty_scene::Scene;
 
 /// A mesh's world bounds, `None` when they cannot be known (never culled).
@@ -37,7 +37,7 @@ fn hiz_testable(object: &RenderObject, outline: bool) -> bool {
 
 fn pick_level(
     (id, object, bounds): (u32, &RenderObject, Bounds),
-    palette: &[Mat4],
+    (palette, records): (&[Mat4], &SlotTable<MaterialData>),
     picks: &mut LevelPick,
 ) -> usize {
     let Some(levels) = &object.levels else {
@@ -46,7 +46,8 @@ fn pick_level(
     // A rig authored in centimetres carries its unit in the pose.
     let posed = palette.iter().copied().map(max_scale).reduce(f32::max);
     let scale = max_scale(object.world) * posed.unwrap_or(1.0);
-    picks.of((id, object.slot), levels, (bounds, scale))
+    let gloss = gloss(object.slots.iter().map(|s| records.get(s.key.record)));
+    picks.of((id, object.slot), levels, (bounds, (scale, gloss)))
 }
 
 /// What `level` draws of `slot`, if anything.
@@ -89,7 +90,7 @@ impl Renderer {
         let (runs, mut visible) = statics.runs(
             &kept.rows,
             (eye, view.near.as_ref()),
-            probes,
+            (probes, self.retained.records.table()),
             (tested, out.picks),
         );
         for run in runs.runs.iter().filter(|_| view.near.is_some()) {
@@ -177,7 +178,8 @@ impl Renderer {
         instance.motion = packed_motion(instance.motion, fade);
         let still = self.keeps_look(scene, (id, object, palette), history.as_deref_mut());
         let depth = view_depth(centre, eye.0, eye.1);
-        let level = pick_level((id, object, bounds), palette, out.picks);
+        let worn = (palette, self.retained.records.table());
+        let level = pick_level((id, object, bounds), worn, out.picks);
         let dusts = self.particle_renderer.gpu.dusts((scene.id(), id));
         for (at, slot) in (0..).zip(&object.slots) {
             let Some(indices) = run_at(object, level, (slot, &mut *out.picks)) else {

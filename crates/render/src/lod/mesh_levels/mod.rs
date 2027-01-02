@@ -2,10 +2,12 @@
 //! its solids are gathered, so every pass over them draws one level.
 
 mod kept;
+mod look;
 mod mesh;
 
 use kept::CameraKey;
 pub(crate) use kept::{KeptLevels, ViewLevels};
+pub(crate) use look::{gloss, Look};
 pub(crate) use mesh::MeshLevels;
 
 use glam::Vec3;
@@ -13,6 +15,8 @@ use glam::Vec3;
 use super::Lens;
 use crate::draw::batch::IndexRun;
 use rusty_scene::Camera;
+
+type Aabb = (Vec3, Vec3);
 
 /// A coarser level is left only past this many times the threshold that took it.
 const SLACK: f32 = 1.25;
@@ -39,14 +43,16 @@ impl LevelEye {
     }
 
     /// The full mesh inside `bounds`; a NaN is within nothing, so it draws that too.
-    fn pick(&self, mesh: &MeshLevels, (min, max): (Vec3, Vec3), scale: f32, last: usize) -> usize {
+    fn pick(&self, mesh: &MeshLevels, of: (Aabb, Look), last: usize) -> usize {
+        let ((min, max), look) = of;
         let away = match self.perspective {
             true => self.at.distance(self.at.clamp(min, max)),
             false => 1.0,
         };
-        let metres = self.threshold * away / self.pixels;
-        let held = mesh.within(metres * SLACK, scale).min(last);
-        mesh.within(metres, scale).max(held)
+        // A reflection moves by twice its mirror's turn, at any distance.
+        let pixel = self.threshold / self.pixels;
+        let within = |slack: f32| mesh.within((pixel * away * slack, pixel * slack), look);
+        within(1.0).max(within(SLACK).min(last))
     }
 }
 
@@ -84,13 +90,13 @@ impl LevelPick {
         &mut self,
         (id, slot): (u32, u32),
         mesh: &MeshLevels,
-        (bounds, scale): (Option<(Vec3, Vec3)>, f32),
+        (bounds, look): (Option<Aabb>, Look),
     ) -> usize {
         let Some(eye) = self.eye else {
             return 0;
         };
         let last = self.kept.get(id, slot);
-        let level = bounds.map_or(0, |bounds| eye.pick(mesh, bounds, scale, last));
+        let level = bounds.map_or(0, |bounds| eye.pick(mesh, (bounds, look), last));
         self.kept.set(id, slot, level);
         level
     }

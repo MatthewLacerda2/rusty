@@ -12,6 +12,7 @@ fn lod(count: u32, runs: &[std::ops::Range<u32>], error: f32) -> MeshLod {
         indices: vec![0; count as usize],
         runs: runs.to_vec(),
         error,
+        turn: error,
     }
 }
 
@@ -57,27 +58,31 @@ fn a_level_is_a_range_past_the_full_mesh() {
 fn the_coarsest_level_within_the_threshold_is_drawn() {
     let m = mesh();
     // From the box's near face: a centimetre is a pixel at 1 m.
-    let at = |metres: f32, threshold| seen(1.0 + metres, threshold).pick(&m, BOX, 1.0, 0);
+    let at = |metres: f32, threshold| seen(1.0 + metres, threshold).pick(&m, (BOX, (1.0, 0.0)), 0);
     assert_eq!(
         [0.9, 1.1, 1.9, 2.1, 3.9, 4.1, 900.0].map(|d| at(d, 1.0)),
         [0, 1, 1, 2, 2, 3, 3]
     );
     assert_eq!([at(1.1, 2.0), at(1.1, 4.0), at(900.0, 0.0)], [2, 3, 0]);
     assert_eq!(
-        seen(0.5, 64.0).pick(&m, BOX, 1.0, 3),
+        seen(0.5, 64.0).pick(&m, (BOX, (1.0, 0.0)), 3),
         0,
         "inside its bounds"
     );
-    assert_eq!(seen(5.1, 1.0).pick(&m, BOX, 2.0, 0), 2, "scaled by two");
+    assert_eq!(
+        seen(5.1, 1.0).pick(&m, (BOX, (2.0, 0.0)), 0),
+        2,
+        "scaled by two"
+    );
 }
 
 #[test]
 fn no_number_draws_the_full_mesh() {
     let m = mesh();
     let odd = (Vec3::NAN, Vec3::NAN);
-    assert_eq!(seen(50.0, 1.0).pick(&m, odd, 1.0, 3), 0);
-    assert_eq!(seen(f32::NAN, 1.0).pick(&m, BOX, 1.0, 3), 0);
-    assert_eq!(seen(50.0, 1.0).pick(&m, BOX, f32::NAN, 3), 0);
+    assert_eq!(seen(50.0, 1.0).pick(&m, (odd, (1.0, 0.0)), 3), 0);
+    assert_eq!(seen(f32::NAN, 1.0).pick(&m, (BOX, (1.0, 0.0)), 3), 0);
+    assert_eq!(seen(50.0, 1.0).pick(&m, (BOX, (f32::NAN, 0.0)), 3), 0);
 }
 
 #[test]
@@ -86,7 +91,7 @@ fn without_perspective_the_cameras_height_decides() {
     let pick = |z: f32, size| {
         let mut cam = Camera::new(Vec3::Z * z, -90.0, 0.0);
         cam.projection = Projection::Orthographic { size };
-        LevelEye::new(&cam, 200, 1.0).pick(&m, BOX, 1.0, 0)
+        LevelEye::new(&cam, 200, 1.0).pick(&m, (BOX, (1.0, 0.0)), 0)
     };
     assert_eq!([pick(3.0, 0.9), pick(3.0, 1.1), pick(3.0, 2.1)], [0, 1, 2]);
     assert_eq!(pick(300.0, 1.1), 1, "at any distance");
@@ -95,7 +100,7 @@ fn without_perspective_the_cameras_height_decides() {
 #[test]
 fn a_coarser_level_is_left_only_past_a_quarter_more() {
     let m = mesh();
-    let pick = |metres: f32, last| seen(1.0 + metres, 1.0).pick(&m, BOX, 1.0, last);
+    let pick = |metres: f32, last| seen(1.0 + metres, 1.0).pick(&m, (BOX, (1.0, 0.0)), last);
     assert_eq!([pick(1.9, 2), pick(1.61, 2), pick(1.59, 2)], [2, 2, 1]);
     assert_eq!(pick(0.3, 3), 0, "a jump leaves every level it must");
     assert_eq!(pick(1.9, 0), 1, "the slack takes none early");
@@ -106,7 +111,7 @@ fn a_flat_meshs_level_counts_its_edges() {
     let levels = vec![lod(300, &vec![0..300; 1], 0.0)];
     let flat = MeshLevels::of(&MeshLods { levels }, std::iter::once(0..900), (900, 10.0));
     // A hundred triangles over 10 m: edges of a metre, 5 cm of error.
-    let at = |metres: f32| seen(1.0 + metres, 1.0).pick(&flat, BOX, 1.0, 0);
+    let at = |metres: f32| seen(1.0 + metres, 1.0).pick(&flat, (BOX, (1.0, 0.0)), 0);
     assert_eq!([at(4.9), at(5.1)], [0, 1]);
 }
 
@@ -118,7 +123,7 @@ fn a_level_is_kept_by_camera_and_object() {
     let mut view = ViewLevels::default();
     let mut frame = |camera, metres: f32, (id, slot)| {
         let mut pick = LevelPick::new(seen(1.0 + metres, 1.0), (camera, view.take(camera)));
-        let level = pick.of((id, slot), &m, (Some(BOX), 1.0));
+        let level = pick.of((id, slot), &m, (Some(BOX), (1.0, 0.0)));
         view.keep(pick);
         view.begin();
         level
@@ -138,4 +143,37 @@ fn a_full_mesh_keeps_nothing() {
     assert!(kept.of.is_empty());
     kept.set(1, 5, 2);
     assert_eq!((kept.get(1, 5), kept.get(1, 4), kept.get(1, 90)), (2, 0, 0));
+}
+
+/// Levels that turn 1, 2 and 4 hundredths.
+#[test]
+fn a_mirror_counts_what_its_normals_turn_at_any_distance() {
+    let m = mesh();
+    let at = |metres: f32, threshold, gloss| {
+        seen(1.0 + metres, threshold).pick(&m, (BOX, (1.0, gloss)), 0)
+    };
+    // A hundredth moves what it shows by two pixels.
+    assert_eq!(
+        [
+            at(900.0, 1.9, 1.0),
+            at(900.0, 2.1, 1.0),
+            at(900.0, 4.1, 1.0)
+        ],
+        [0, 1, 2]
+    );
+    assert_eq!([at(900.0, 1.0, 0.4), at(900.0, 1.0, 0.0)], [1, 3]);
+    assert_eq!(at(2.1, 1.0, 0.1), 2, "near, its shape decides");
+    let worn = |roughness| {
+        let asset = rusty_components::MaterialAsset {
+            roughness,
+            ..Default::default()
+        };
+        crate::scene::Variant::Lit.record(Some(&asset))
+    };
+    let of = |records: &[crate::MaterialData]| super::gloss(records.iter());
+    assert_eq!(
+        [of(&[worn(0.0)]), of(&[worn(0.2)]), of(&[worn(0.9)])],
+        [1.0, 0.0, 0.0]
+    );
+    assert_eq!(of(&[worn(0.9), worn(0.1)]), 0.5, "its smoothest slot");
 }

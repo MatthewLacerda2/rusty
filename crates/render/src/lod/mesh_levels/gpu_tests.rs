@@ -127,3 +127,24 @@ fn gpu_a_shader_that_moves_vertices_has_them_all() {
     scene.materials.get_mut(&key).unwrap().shader = Some(baked.0.clone());
     assert_eq!(fresh(&mut r, (&scene, &eye(30.0)), 1.0).1.mesh_lod_draws, 0);
 }
+
+#[test]
+fn gpu_a_polished_ball_keeps_more_triangles_than_a_rough_one() {
+    let Some(mut r) = headless_or_skip(SIDE, SIDE) else {
+        return;
+    };
+    for fixed in [false, true] {
+        let (mut scene, ids) = balls(&[Vec3::ZERO]);
+        scene.world.set_static(ids[0], fixed);
+        let key = scene.ensure_material_key(ids[0]).unwrap();
+        let mut view = view(&r);
+        // An edit of its values alone, which derives no object again.
+        let saved = [0.9, 0.0, 0.25].map(|roughness| {
+            scene.materials.get_mut(&key).unwrap().roughness = roughness;
+            let c = shot(&mut r, &mut view, (&scene, &eye(30.0)), 1.0).1;
+            c.mesh_lod_triangles_saved
+        });
+        assert!(saved[1] < saved[0] * 2 / 3, "static {fixed}: {saved:?}");
+        assert_eq!(saved[0], saved[2], "static {fixed}");
+    }
+}
