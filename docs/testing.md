@@ -837,7 +837,7 @@ four fifths of the `dev` suite's test time (half of that in `rusty-render`'s own
 most of a typical one's time is the driver compiling the pipelines of each renderer it makes.
 Mesa's disk cache keeps them between processes: 41 GPU tests spread over the group took 140 s
 from an empty cache, 71 s from a filled one, and 188 to 208 s with the cache off (Mesa
-25.2.8). A CI runner starts with none and no job keeps one. Besides that, fewer pipelines per
+25.2.8). What CI keeps of it: *The shader cache*, below. Besides that, fewer pipelines per
 renderer helps, and fewer GPU tests per diff (`docs/linting.md`, *What the gates run*).
 
 - **nextest (the gate):** every test is its own process, so nothing in-process can see
@@ -2715,6 +2715,41 @@ with `Cache misses` and `Non-cacheable calls`); `fill`'s job summary prints the
 same after each push to `main`. A low rate means an input differs between the
 writer and the reader: compare the `rustc` command lines' paths and flags.
 `target/warm.log` says how long the warm-up took.
+
+## The shader cache
+
+Each GPU test is a process of its own that compiles the renderer's shaders again, and on
+lavapipe that is most of its time. Mesa can keep them on disk between processes
+(`MESA_SHADER_CACHE_DIR`), so CI keeps that folder between runs
+(`.github/actions/shader-cache`): `ci.yml`'s `dev` shards and `fix-proof` restore it into
+`$RUNNER_TEMP/mesa-shaders`. On one machine a shard whose own cache is
+full took 62 to 94 s less than from an empty one (498 to 576 s against 560 to 654 s). From one run
+to the next it gives less: in the one pair of runs measured, two shards of six drew a CPU the
+set held, and each found another shard's cache, good for well under a minute.
+
+**Who saves it.** A whole run of `main` alone, so `make full-run`: a cache a branch saves is
+seen by that branch only, and a narrowed run compiles part of the shaders. That run restores
+nothing, so what it saves holds no leftovers and its tests pass with every shader compiled. Its
+job `shader-cache-trim` then deletes the set it replaces (`shader_cache.py`), since an
+Actions cache cannot be overwritten and the repository's quota is full. A whole set is
+46 to 54 MB, 6.5 to 11.4 MB a shard.
+
+**The key** is `mesa-shaders-<Mesa's version>-<CPU>-<shard>-<run>`, where the CPU is a hash of
+its model and instruction flags. Mesa's own key holds only the CPU's family and some of
+its flags, which are the same for every AVX-512 Intel server CPU, while LLVM compiles for the
+exact one: without the CPU in ours, a shader compiled on one runner could use an instruction
+the next lacks. A shard takes its own newest cache on that CPU, else another shard's. A CPU
+`main`'s last run did not draw restores nothing and compiles, as every run did before.
+
+**It never decides a result.** No step of it can fail a job (`continue-on-error`, three
+minutes at most). Mesa names an entry by the shader and the driver, checks its CRC when it
+reads it and compiles on a mismatch, so a changed shader, a stale entry or a truncated file is
+a miss. Two tests share the folder safely: an entry is written to a temporary file under a
+lock and renamed into place.
+
+**Dropping it.** Delete the entries that start with `mesa-shaders-` (the repository's
+*Actions → Caches* page, or `gh cache delete <key>`): the next runs compile, and the next
+`make full-run` saves a new set. `test_shader_cache.py` holds the key and who saves.
 
 ## A cloud session's warm-up
 
