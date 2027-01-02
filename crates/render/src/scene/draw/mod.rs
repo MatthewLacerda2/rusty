@@ -10,7 +10,8 @@ use crate::draw::batch::DrawItem;
 use crate::draw::proxy_volume;
 use crate::draw::visibility::{CameraCulls, ViewCull};
 use crate::gpu::draw_buffers::{push_palette, JointMatrix};
-use crate::lod::{packed_motion, packed_proxy, LodSelection, STILL};
+use crate::lod::mesh_levels::LevelPick;
+use crate::lod::{max_scale, packed_motion, packed_proxy, LodSelection, STILL};
 use crate::motion::{track, MotionHistory};
 use crate::{InstanceData, Renderer};
 use rusty_scene::Scene;
@@ -27,10 +28,25 @@ pub(crate) struct CameraSolids<'a> {
     /// The camera's LOD selection, for `LodLevel`.
     pub lod: &'a LodSelection,
     pub tested: Option<&'a mut Vec<(u32, (Vec3, Vec3))>>,
+    pub picks: &'a mut LevelPick,
 }
 
 fn hiz_testable(object: &RenderObject, outline: bool) -> bool {
     !outline && !object.moving
+}
+
+fn pick_level(
+    (id, object, bounds): (u32, &RenderObject, Bounds),
+    palette: &[Mat4],
+    picks: &mut LevelPick,
+) -> usize {
+    let Some(levels) = &object.levels else {
+        return 0;
+    };
+    // A rig authored in centimetres carries its unit in the pose.
+    let posed = palette.iter().copied().map(max_scale).reduce(f32::max);
+    let scale = max_scale(object.world) * posed.unwrap_or(1.0);
+    picks.of((id, object.slot), levels, (bounds, scale))
 }
 
 impl Renderer {
@@ -57,8 +73,12 @@ impl Renderer {
         self.lap("solids.cull");
         let tested = out.tested.as_deref_mut();
         let probes = &self.reflection_probes;
-        let (runs, mut visible) =
-            statics.runs(&kept.rows, (eye, view.near.as_ref()), probes, tested);
+        let (runs, mut visible) = statics.runs(
+            &kept.rows,
+            (eye, view.near.as_ref()),
+            probes,
+            (tested, out.picks),
+        );
         for run in runs.runs.iter().filter(|_| view.near.is_some()) {
             self.see(&run.key, &run.worn);
         }
@@ -84,6 +104,7 @@ impl Renderer {
             self.settle_shown(scene, (&retained, &kept.items), history, out.transparent);
         }
         retained.statics = statics;
+        culls.levels = out.picks.saved();
         self.keep_scene(scene.id(), retained);
         (culls, visible)
     }
@@ -143,11 +164,20 @@ impl Renderer {
         instance.motion = packed_motion(instance.motion, fade);
         let still = self.keeps_look(scene, (id, object, palette), history.as_deref_mut());
         let depth = view_depth(centre, eye.0, eye.1);
+        let level = pick_level((id, object, bounds), palette, out.picks);
         let dusts = self.particle_renderer.gpu.dusts((scene.id(), id));
         for (at, slot) in (0..).zip(&object.slots) {
+            let full = slot.key.indices;
+            let levels = object.levels.as_ref();
+            let indices = levels.map_or(full, |levels| levels.run(level, full));
+            out.picks.save(full, indices);
+            if indices.len() == 0 {
+                continue;
+            }
             let mut item = DrawItem {
                 key: crate::draw::batch::BatchKey {
                     bone_base,
+                    indices,
                     // A depth-only pipeline has no fragment stage to drop the pixels in.
                     depth_only: slot.key.depth_only && fade == 0,
                     ..slot.key

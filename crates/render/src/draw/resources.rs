@@ -4,6 +4,7 @@ use super::overlays::{BallResource, ColliderScope, OverlayBindings, OverlayDraws
 use super::visibility::{CameraCulls, ViewCull};
 use crate::gpu::draw_buffers::{FrameUpload, JointMatrix};
 use crate::grass::GrassDraws;
+use crate::lod::mesh_levels::LevelPick;
 use crate::lod::LodSelection;
 use crate::motion::MotionHistory;
 use crate::passes::outline::{outlined, OutlineBounds};
@@ -100,7 +101,7 @@ impl Renderer {
         &mut self,
         scene: &Scene,
         cam: &rusty_scene::Camera,
-        (frustum, lod): (&Frustum, &LodSelection),
+        (frustum, lod, picks): (&Frustum, &LodSelection, &mut LevelPick),
         (outline, mut history, order): (bool, Option<&mut MotionHistory>, OpaqueOrder),
     ) -> SolidResources {
         let eye = (cam.position, cam.forward());
@@ -128,6 +129,7 @@ impl Renderer {
             proxies: &mut proxies,
             lod,
             tested: hiz.then_some(&mut tested),
+            picks,
         };
         let (culls, visible) =
             self.camera_solids(scene, (&view, eye, &ringed), out, history.as_deref_mut());

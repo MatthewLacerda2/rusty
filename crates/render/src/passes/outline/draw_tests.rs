@@ -15,7 +15,7 @@ fn forward_draws(r: &mut Renderer, scene: &Scene, centre: Vec3) -> FrameDraws {
     r.precreate_solid_resources(
         scene,
         &cam,
-        (&frustum, &lod),
+        (&frustum, &lod, &mut Default::default()),
         (true, None, Default::default()),
     )
     .draws

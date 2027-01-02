@@ -75,6 +75,7 @@ pub struct GpuMesh {
     pub(crate) clusters: Option<crate::passes::hiz::clusters::GpuClusters>,
     pub(crate) skin: Option<gpu::mesh::skins::SkinLease>,
     pub(crate) uv_spans: Vec<(std::ops::Range<u32>, rusty_asset::mesh_data::UvSpan)>,
+    pub(crate) levels: Option<std::sync::Arc<lod::mesh_levels::MeshLevels>>,
 }
 
 pub struct Renderer {

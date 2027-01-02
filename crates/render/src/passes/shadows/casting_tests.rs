@@ -120,7 +120,8 @@ fn gpu_a_shadows_only_card_is_drawn_by_no_camera() {
         ground_halves(&mut r, &scene);
         let frustum = Frustum::from_view_proj(cam.build_view_projection(1.0));
         let lod = LodSelection::for_camera(&scene, &cam);
-        let (culled, marks) = ((&frustum, &lod), (false, None, Default::default()));
+        let culled = (&frustum, &lod, &mut Default::default());
+        let marks = (false, None, Default::default());
         let solids = r.precreate_solid_resources(&scene, &cam, culled, marks);
         solids.visible
     };

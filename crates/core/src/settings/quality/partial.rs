@@ -3,7 +3,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 
 use super::{
-    seeds, Levels, RealtimeReflectionProbes, RefractionQuality, ShadowQuality, SsaoQuality,
+    seeds, Levels, RealtimeReflectionProbes, RefractionQuality, ShadowQuality, Span, SsaoQuality,
     SsilQuality, SsrQuality, SurfaceCacheQuality, TextureStreaming, VolumetricFogQuality,
 };
 
@@ -121,4 +121,12 @@ pub(super) fn realtime_reflection_probes<'de, D: Deserializer<'de>>(
 ) -> Result<RealtimeReflectionProbes, D::Error> {
     let base = seeds::medium().realtime_reflection_probes;
     over(d, base, "realtime_reflection_probes.")
+}
+
+const MESH_LOD_THRESHOLD: Span = Span::number("mesh_lod_threshold", 0.0, 64.0);
+
+pub(super) fn mesh_lod_threshold<'de, D: Deserializer<'de>>(d: D) -> Result<f32, D::Error> {
+    let pixels = f32::deserialize(d)?;
+    let checked = MESH_LOD_THRESHOLD.check(pixels.into());
+    checked.map(|()| pixels).map_err(D::Error::custom)
 }

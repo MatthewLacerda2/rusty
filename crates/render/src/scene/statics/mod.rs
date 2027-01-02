@@ -16,6 +16,7 @@ use super::RenderObject;
 use crate::draw::batch::nearest_first::NearestFirst;
 use crate::draw::batch::BatchKey;
 use crate::lod::max_scale;
+use crate::lod::mesh_levels::MeshLevels;
 use crate::SmallLimits;
 use rusty_scene::ReflectionProbe;
 
@@ -30,7 +31,9 @@ pub(super) struct Row {
     local: (Vec3, Vec3),
     /// Its longest local side, scaled.
     size: f32,
-    /// Into [`Statics::draws`].
+    scale: f32,
+    levels: Option<Arc<MeshLevels>>,
+    /// Into [`Statics::draws`]; each coarser level's follow.
     draws: Range<u32>,
 }
 
@@ -64,10 +67,9 @@ pub(crate) struct Statics {
     /// By object slot: its row, or `NONE`.
     row_of: Vec<u32>,
     poses: Arc<Poses>,
-    /// Batch and `uv_metres`, by row and slot.
+    /// Batch or `NONE`, and `uv_metres`, by row, level and slot.
     draws: Vec<(u32, [f32; 2])>,
-    /// With how many rows name each.
-    batches: Vec<(BatchKey, u32)>,
+    batches: Vec<BatchKey>,
     /// Changed since the build.
     pending: BTreeSet<u32>,
     probes: Vec<ReflectionProbe>,
@@ -116,16 +118,21 @@ impl Statics {
                 continue;
             };
             let first = self.draws.len() as u32;
-            for slot in &o.slots {
+            let coarser = o.levels.as_ref().map_or(0, |levels| levels.count());
+            for (level, slot) in (0..=coarser).flat_map(|l| o.slots.iter().map(move |s| (l, s))) {
+                let mut key = slot.key;
+                if let Some(levels) = &o.levels {
+                    key.indices = levels.run(level, key.indices);
+                }
                 let batch = match last {
-                    Some((key, batch)) if key == slot.key => batch,
-                    _ => *known.entry(slot.key).or_insert_with(|| {
-                        self.batches.push((slot.key, 0));
+                    _ if key.indices.len() == 0 => NONE,
+                    Some((last, batch)) if last == key => batch,
+                    _ => *known.entry(key).or_insert_with(|| {
+                        self.batches.push(key);
                         self.batches.len() as u32 - 1
                     }),
                 };
-                last = Some((slot.key, batch));
-                self.batches[batch as usize].1 += 1;
+                last = Some((key, batch));
                 self.draws.push((batch, slot.uv_metres));
             }
             let at = o.slot as usize;
@@ -141,7 +148,9 @@ impl Statics {
                 small: o.small,
                 local: o.local_aabb,
                 size: (max - min).max_element() * max_scale(o.world),
-                draws: first..self.draws.len() as u32,
+                scale: max_scale(o.world),
+                levels: o.levels.clone(),
+                draws: first..first + o.slots.len() as u32,
             });
             poses.ids.push(id);
             poses.worlds.push(o.world);

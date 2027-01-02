@@ -33,6 +33,8 @@ impl RenderCounters {
         pairs.extend(self.occlusion_pairs());
         pairs.extend([
             ("lod_hidden_entities", self.lod_hidden_entities.into()),
+            ("mesh_lod_draws", self.mesh_lod_draws.into()),
+            ("mesh_lod_triangles_saved", self.mesh_lod_triangles_saved),
             ("lights", self.lights.into()),
             ("lights_dropped", self.lights_dropped.into()),
             ("cluster_lights_dropped", self.cluster_lights_dropped.into()),

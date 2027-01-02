@@ -12,7 +12,7 @@ fn said(statics: &Statics, slot: u32) -> Option<(Row, Vec<BatchKey>, glam::Mat4)
     let row = statics.row(slot)?;
     let at = statics.rows[row as usize].clone();
     let batches = &statics.draws[at.draws.start as usize..at.draws.end as usize];
-    let keys = batches.iter().map(|&(b, _)| statics.batches[b as usize].0);
+    let keys = batches.iter().map(|&(b, _)| statics.batches[b as usize]);
     let keys = keys.collect();
     let world = statics.poses.world(row as usize);
     Some((Row { draws: 0..0, ..at }, keys, world))
@@ -37,7 +37,7 @@ pub(super) fn solids(r: &mut Renderer, scene: &Scene, cam: &Camera) -> SolidReso
     let frustum = Frustum::from_view_proj(cam.build_view_projection(1.0));
     let lod = LodSelection::for_camera(scene, cam);
     let marks = (false, None, OpaqueOrder::Unranked);
-    r.precreate_solid_resources(scene, cam, (&frustum, &lod), marks)
+    r.precreate_solid_resources(scene, cam, (&frustum, &lod, &mut Default::default()), marks)
 }
 
 type Draws = Vec<(BatchKey, Vec<InstanceData>)>;
