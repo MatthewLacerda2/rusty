@@ -1,8 +1,9 @@
 //! What a warm-up makes of meshes a kept scene holds: copied from its buffers, not built again.
 
 use super::Ready;
-use crate::rays::grow_gpu_tests::step;
-use crate::rays::trace_gpu_tests::{level, on_each_path};
+use crate::rays::fixtures::level;
+use crate::rays::step::on_each_path;
+use crate::rays::step::step;
 use crate::rays::Path;
 use crate::scene::ray_mesh_id;
 use crate::warm::Warming;
@@ -122,6 +123,6 @@ fn gpu_a_mesh_a_warm_up_counts_on_stays_when_all_that_drew_it_left() {
     world.world.set_mesh(id, None);
     r.gpu_meshes.remove(&key.0);
     traced(&mut r, &world);
-    let kept = &r.retained.scene(world.id()).unwrap().rays.meshes;
-    assert_eq!(kept.len(), 2, "let go of once no warm-up does");
+    let kept = r.retained.scene(world.id()).unwrap().rays.mesh_count();
+    assert_eq!(kept, 2, "let go of once no warm-up does");
 }

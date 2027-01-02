@@ -137,7 +137,7 @@ path = "tests/main.rs"
 [features]
 default = ["editor"]
 # The agentic dev layer: harness, scenario runner, console REPL, Debug.* Lua API.
-dev = ["rusty-shell/dev", "rusty-editor?/dev", "dep:rusty-dev", "rusty-dev/dev", "rusty-render/dev", "rusty-app/dev", "rusty-script/dev", "rusty-ai/dev", "rusty-navigation/dev", "rusty-physics/dev", "rusty-lighting/dev", "rusty-edit/dev", "rusty-scene/dev", "rusty-shadergen/dev", "rusty-asset/dev", "rusty-core/dev"]
+dev = ["rusty-shell/dev", "rusty-editor?/dev", "dep:rusty-dev", "rusty-dev/dev", "rusty-rays/dev", "rusty-render/dev", "rusty-app/dev", "rusty-script/dev", "rusty-ai/dev", "rusty-navigation/dev", "rusty-physics/dev", "rusty-lighting/dev", "rusty-edit/dev", "rusty-scene/dev", "rusty-shadergen/dev", "rusty-asset/dev", "rusty-core/dev"]
 # The egui editor (#431): `rusty-editor` (`crates/editor/`) and the shell's editor frontend. Default-on so
 # `cargo run` opens the editor; a shipped player builds with `--no-default-features`.
 editor = ["rusty-shell/editor", "dep:rusty-editor", "rusty-editor/editor", "rusty-render/editor", "rusty-app/editor", "rusty-physics/editor", "rusty-shadergen/editor", "rusty-asset/editor", "rusty-core/editor"]
@@ -189,6 +189,8 @@ rusty-navigation = { path = "crates/navigation" }
 rusty-ai = { path = "crates/ai" }
 rusty-gpu = { path = "crates/gpu" }
 rusty-uidraw = { path = "crates/uidraw" }
+rusty-ibl = { path = "crates/ibl" }
+rusty-rays = { path = "crates/rays" }
 rusty-render = { path = "crates/render" }
 rusty-zimmer = { path = "crates/zimmer" }
 rusty-script = { path = "crates/script" }
@@ -202,7 +204,7 @@ rusty-test-support = { path = "crates/test-support" }
 
 winit = { version = "0.30.13" }
 wgpu = { version = "30.0.1", features = ["naga-ir"] }
-# What video memory the card has and has free (`render::gpu::memory::card`), which wgpu does
+# What video memory the card has and has free (`gpu::card`), which wgpu does
 # not report. The version `wgpu-hal` links: they upgrade as a unit.
 ash = { version = "0.38", default-features = false, features = ["std"] }
 # WGSL only (`shadergen`): its default `glsl` front end would build naga's GLSL parser for nothing.
@@ -326,6 +328,8 @@ rusty-navigation = { workspace = true }
 rusty-physics = { workspace = true }
 rusty-ui = { workspace = true }
 rusty-uidraw = { workspace = true }
+rusty-ibl = { workspace = true }
+rusty-rays = { workspace = true }
 rusty-audio = { workspace = true }
 rusty-lighting = { workspace = true }
 rusty-edit = { workspace = true }

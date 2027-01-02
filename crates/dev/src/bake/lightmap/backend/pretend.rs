@@ -4,7 +4,7 @@ use std::cell::Cell;
 
 use crate::bake::denoise::device::DeviceKind;
 use crate::memory::Machine;
-use rusty_render::rays::bake::backend::{BakeAdapter, GpuFacts, Vram};
+use rusty_rays::bake::backend::{BakeAdapter, GpuFacts, Vram};
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Pretend {

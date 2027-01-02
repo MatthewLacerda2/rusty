@@ -23,7 +23,7 @@ class Outputs(unittest.TestCase):
         read_once(cls)
 
     def test_a_render_change_narrows_both_suites_and_says_what_it_skips(self):
-        got = decided("crates/render/src/ibl/realtime/refresh.rs")
+        got = decided("crates/render/src/ibl/realtime/mod.rs")
         for suite in ("default", "dev"):
             self.assertIn("(package(=rusty-render) & test(/^ibl::realtime(::|$)/))", got[suite])
         self.assertIn("not group(gpu*) | test(=", got["default"])

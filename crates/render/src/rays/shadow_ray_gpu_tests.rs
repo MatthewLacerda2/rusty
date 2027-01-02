@@ -4,10 +4,10 @@
 use glam::{Mat4, Vec3};
 
 use super::build::Leaf;
+use super::fixtures::level_with;
 use super::fixtures::{rays, Fixture};
 use super::probe::{trace, trace_tops};
 use super::top::TOP_LEAF;
-use super::trace_gpu_tests::level_with;
 use super::{walk, Path};
 use rusty_components::ShadowCasting;
 use rusty_scene::create::{create_entity, Primitive};

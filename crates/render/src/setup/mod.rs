@@ -277,6 +277,7 @@ impl Renderer {
             sky_fade: Default::default(),
             sky_blend: global.sky_blend,
             sky_load: None,
+            probe_view: None,
             probe_prefilter: Default::default(),
             capture: Default::default(),
             density_view: false,

@@ -1,7 +1,7 @@
 //! When a stand-in draws, and what holds it.
 
 use super::*;
-use crate::ibl::cubemap_capture::CubemapFace;
+use crate::ibl::faces::CubemapFace;
 use glam::IVec3;
 
 const PAIR: [Block; 2] = [block(AHEAD), block(Vec3::new(2.5, 0.0, -9.0))];

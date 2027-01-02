@@ -14,6 +14,7 @@ rusty-components = { workspace = true }
 rusty-core = { workspace = true }
 rusty-scene = { workspace = true }
 rusty-shadergen = { workspace = true }
+ash = { workspace = true }
 bytemuck = { workspace = true }
 glam = { workspace = true }
 image = { workspace = true }

@@ -1,12 +1,10 @@
 //! What a ray's hit reads to be shaded (`rt/shade.wgsl`, group [`SHADE`]), which SSR's *Mixed*
 //! rays and the surface cache's share.
 
-mod array;
 mod maps;
-mod pass;
 mod probes;
 
-pub(crate) use pass::ShadePasses;
+pub(crate) use rusty_rays::shade::{HitMaps, ShadePasses, SHADE};
 
 use super::Taken;
 use crate::gpu::bind_entry as entry;
@@ -14,9 +12,6 @@ use crate::gpu::kept::Kept;
 use crate::gpu::ops::CountedDevice as _;
 use crate::Renderer;
 use rusty_scene::{Scene, SceneId};
-
-/// `rt::shade`'s bind group index.
-pub(crate) const SHADE: u32 = 2;
 
 type ShadeKey = ([wgpu::Buffer; 5], [wgpu::TextureView; 5]);
 
@@ -27,7 +22,8 @@ type ShadeKey = ([wgpu::Buffer; 5], [wgpu::TextureView; 5]);
 pub(crate) struct RayShade {
     tree: Option<Taken>,
     owner: Option<SceneId>,
-    maps: Option<maps::HitMaps>,
+    maps: Option<HitMaps>,
+    maps_from: Option<maps::MadeFrom>,
     probes: Option<probes::HitProbes>,
     shade: Kept<ShadeKey, wgpu::BindGroup>,
     /// For the tests: map arrays built from nothing, gathers, layers packed, the statics' and the
@@ -182,6 +178,6 @@ impl Renderer {
     }
 
     pub(crate) fn ray_array_layers(&self) -> Option<u32> {
-        self.ray_shade.maps.as_ref().map(|m| m.layers())
+        self.ray_shade.maps.as_ref().map(|m| m.count())
     }
 }

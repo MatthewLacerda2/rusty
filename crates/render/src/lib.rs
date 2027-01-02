@@ -12,7 +12,7 @@ mod draw;
 mod frustum;
 pub mod gpu;
 pub(crate) mod grass;
-pub mod ibl;
+pub(crate) mod ibl;
 pub mod interpolate;
 pub(crate) mod lod;
 pub(crate) mod motion;
@@ -46,9 +46,6 @@ pub use gpu::mesh::MeshId;
 pub use gpu::ops::STAGING_BUDGET;
 pub use gpu::pipelines::cache::PIPELINES_ENV;
 pub use gpu::textures::streaming::StreamCounts;
-pub use ibl::cubemap_capture::{CubemapCapture, CubemapFace};
-pub use ibl::probe::bake::{project_cubemap, project_light_probe};
-pub use ibl::probe::capture::ProbeCapture;
 pub use rusty_gpu::headless::{gpu_required, ADAPTER_ENV, OFFSCREEN_FORMAT, REQUIRE_GPU_ENV};
 pub use rusty_gpu::textures::GpuTexture;
 pub use setup::SurfaceWindow;
@@ -157,6 +154,7 @@ pub struct Renderer {
     sky_fade: sky_cube::SkyFade,
     sky_blend: sky_cube::Blend,
     sky_load: Option<gpu::textures::SkyLoad>,
+    probe_view: Option<RenderView>,
     probe_prefilter: std::sync::OnceLock<ibl::reflection_prefilter::gpu::ProbePrefilter>,
     pub shadow_layout: wgpu::BindGroupLayout,
     pub shadow_uniform_buffer: wgpu::Buffer,

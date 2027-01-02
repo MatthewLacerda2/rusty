@@ -3,7 +3,7 @@
 use super::super::lighting::{start_lighting, LightingBakeParams};
 use super::super::reflection::reflection_dir;
 use super::tests::probed;
-use rusty_render::ibl::reflection_bake::cube_file;
+use rusty_ibl::reflection_bake::cube_file;
 use rusty_scene::{ProbeMode, ReflectionProbe, RefreshMode, Scene};
 
 /// Probe `i` made realtime, holding a cube a bake left at index `at`.

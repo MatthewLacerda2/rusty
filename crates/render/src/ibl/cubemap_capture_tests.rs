@@ -1,6 +1,6 @@
 use glam::{Quat, Vec3};
 
-use crate::CubemapFace;
+use crate::ibl::faces::CubemapFace;
 use rusty_components::MaterialAsset;
 use rusty_scene::{MeshComponent, Scene};
 
@@ -104,7 +104,7 @@ enum Channel {
     Gb,
 }
 
-fn assert_dominant(cap: &crate::CubemapCapture, face: CubemapFace, ch: Channel) {
+fn assert_dominant(cap: &crate::ibl::capture::CubemapCapture, face: CubemapFace, ch: Channel) {
     let (r, g, b) = center_rgb(cap.face(face), cap.resolution);
     match ch {
         Channel::R => assert!(r > g && r > b, "{face:?}: expected red, got {r},{g},{b}"),

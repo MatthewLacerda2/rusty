@@ -19,7 +19,10 @@ fn a_raw_call_in_a_render_module_is_flagged_naming_its_helper() {
     let all = "q.submit(x);\nq.write_buffer(b, 0, d);\nd.create_bind_group(&g);\nd.create_texture(&t);\ne.begin_compute_pass(&c);\n";
     assert_eq!(check_file("crates/render/src/lib.rs", all).len(), 5);
     assert_eq!(check_file("crates/gpu/src/fullscreen.rs", all).len(), 5);
-    assert_eq!(check_file("crates/uidraw/src/draw.rs", all).len(), 5);
+    for crate_ in ["ibl", "rays", "uidraw"] {
+        let file = format!("crates/{crate_}/src/draw.rs");
+        assert_eq!(check_file(&file, all).len(), 5);
+    }
     let texture = check_file(
         "crates/render/src/gpu/lightmaps/upload.rs",
         "q.write_texture(to, d, l, s);\n",

@@ -2,8 +2,8 @@
 
 use glam::{Quat, Vec3};
 
-use super::grow_gpu_tests::step;
 use super::probe::{trace, trace_tops};
+use super::step::step;
 use crate::scene::fixture_frame;
 use crate::Renderer;
 use rusty_components::mesh::MeshData;

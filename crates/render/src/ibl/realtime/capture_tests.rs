@@ -6,10 +6,11 @@ use super::mode_tests::lamp_off;
 use super::room_tests::{lit_room, read_slot, update, update_in_steps, RES};
 use crate::ibl::cubemap::{parse_ktx2_cubemap_mips, CUBE_FORMAT};
 use crate::ibl::cubemap_capture::CaptureLens;
+use crate::ibl::faces::CubemapFace;
 use crate::ibl::reflection_prefilter::source::decode_face;
 use crate::ibl::reflection_prefilter::TEXEL_BYTES;
 use crate::test_gpu::slow::{limit_unless_required, skip_past};
-use crate::{CubemapFace, Renderer};
+use crate::Renderer;
 use rusty_scene::{ReflectionProbe, Scene};
 
 /// `[mip][face]`, decoded from the file or taken before encoding.

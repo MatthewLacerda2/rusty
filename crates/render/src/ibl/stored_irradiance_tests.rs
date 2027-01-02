@@ -3,9 +3,10 @@ use glam::Vec3;
 use std::f32::consts::PI;
 
 use super::reflection_bake_tests::colored_room;
-use crate::ibl::reflection_probes::uniform::{luminance_sh, normalisation};
+use crate::ibl::reflection_probes::uniform::normalisation;
 use crate::Renderer;
 use rusty_core::color::luminance;
+use rusty_gpu::uniforms::luminance_sh;
 use rusty_lighting::lightmap::{bake_probes, BakeProgress, BakeScene};
 use rusty_scene::create::{primitive_mesh_component, Primitive};
 use rusty_scene::lighting::sh::Sh9;
