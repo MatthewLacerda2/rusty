@@ -82,7 +82,7 @@ fn gpu_an_object_changing_level_keeps_its_motion_and_the_history() {
                 step.x > 0.01 && (got - step).length() < 0.005,
                 "{i}: {got}, not {step}"
             );
-            assert!(!view.post_fx.motion.history.cut());
+            assert!(!view.motion.history.cut());
         }
         saved.push(r.frame_counters.mesh_lod_triangles_saved > 0);
     }
