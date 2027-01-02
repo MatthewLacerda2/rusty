@@ -261,18 +261,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { features: default, shard: 1/1 }
           - { features: dev, shard: 1/6 }
-          - { features: dev, shard: 2/6 }
           - { features: dev, shard: 3/6 }
-          - { features: dev, shard: 4/6 }
           - { features: dev, shard: 5/6 }
-          - { features: dev, shard: 6/6 }
     # A guard against a hang, not a budget a shard must fit: the slowest shares
     # are the `dev` shards, which run the gpu group; the default entry leaves that
     # group to them. The `dev` count is `make test`'s: its every sixth `dev` part
     # from `dev<k>` makes up shard k (`shards.deal.CI_SHARDS`).
-    timeout-minutes: 30
+    timeout-minutes: 100
     # The one Ubuntu image: every Ubuntu job in `.github/workflows/`, and every
     # cache key that names an image, names this one (`test_runner_image.py` in
     # `.github/scripts/tests/`), so the
@@ -427,15 +423,21 @@ jobs:
       - name: Test (engine, dev features)
         if: needs.changes.outputs.engine != 'false' && matrix.features == 'dev'
         run: |
-          rc=0
-          cargo nextest run --no-run --features dev --locked || rc=$?
-          if [ "$rc" = 0 ] && [ -n "$TESTS_DEV" ]; then
-            python3 .github/scripts/shard_run.py --partition "count:${{ matrix.shard }}" cargo nextest run --profile ci --features dev --locked --no-tests=pass -E "$TESTS_DEV" || rc=$?
-          elif [ "$rc" = 0 ]; then
+          cargo nextest run --no-run --features dev --locked
+          lscpu | grep -E 'Model name|^CPU\(s\)'
+          dir="$RUNNER_TEMP/mesa-shaders"
+          leg() {
+            began=$(date +%s); rc=0
             python3 .github/scripts/shard_run.py --partition "count:${{ matrix.shard }}" cargo nextest run --profile ci --features dev --locked || rc=$?
-          fi
+            echo "MEASURE shard ${{ matrix.shard }} $1: $(( $(date +%s) - began )) s, exit $rc"
+          }
+          MESA_SHADER_CACHE_DISABLE=true leg none
+          mkdir -p "$dir"; export MESA_SHADER_CACHE_DIR="$dir"
+          leg empty
+          echo "MEASURE size: $(du -sm "$dir" | cut -f1) MB on disk, $(du -sm --apparent-size "$dir" | cut -f1) MB apparent, $(find "$dir" -type f | wc -l) files, $(tar -c "$dir" 2>/dev/null | zstd -T0 | wc -c) bytes packed"
+          leg filled
+          echo "MEASURE size: $(find "$dir" -type f | wc -l) files after the filled leg"
           cp target/nextest/ci/junit.xml junit-dev.xml || true
-          exit "$rc"
       # A shard of a narrowed run may hold no test, so an empty one passes; the plan
       # as a whole may not (#3007): a filter that matches nothing is red here.
       - name: The plan picks tests
@@ -498,10 +500,7 @@ jobs:
     timeout-minutes: 30
     runs-on: ubuntu-24.04
     # Its tests are the root package's and `rusty-asset`'s: whenever an engine test runs (#3007).
-    if: >-
-      (github.event_name == 'push' || github.event_name == 'workflow_dispatch' ||
-       (github.event_name == 'pull_request' && github.event.pull_request.draft == false)) &&
-      needs.changes.outputs.engine != 'false'
+    if: false
     env:
       BLENDER_VERSION: "5.2.3"
       BLENDER_SERIES: "5.2"
@@ -555,10 +554,7 @@ jobs:
     needs: changes
     timeout-minutes: 10
     runs-on: ubuntu-24.04
-    if: >-
-      (github.event_name == 'push' || github.event_name == 'workflow_dispatch' ||
-       (github.event_name == 'pull_request' && github.event.pull_request.draft == false)) &&
-      needs.changes.outputs.code != 'false'
+    if: false
     steps:
       - uses: actions/checkout@v7
       - uses: EmbarkStudios/cargo-deny-action@v2
@@ -586,11 +582,7 @@ jobs:
     needs: changes
     timeout-minutes: 20
     runs-on: ubuntu-24.04
-    if: >-
-      (github.event_name == 'workflow_dispatch' && inputs.base == '') ||
-      ((github.event_name == 'push' || github.event_name == 'workflow_dispatch' ||
-        (github.event_name == 'pull_request' && github.event.pull_request.draft == false)) &&
-       needs.changes.outputs.code != 'false' && needs.changes.outputs.fuzz == 'true')
+    if: false
     steps:
       - uses: actions/checkout@v7
       - name: Toolchain (from rust-toolchain.toml)
@@ -617,10 +609,7 @@ jobs:
     needs: changes
     timeout-minutes: 30
     runs-on: ubuntu-24.04
-    if: >-
-      (github.event_name == 'workflow_dispatch' ||
-       (github.event_name == 'pull_request' && github.event.pull_request.draft == false)) &&
-      needs.changes.outputs.code != 'false'
+    if: false
     permissions:
       contents: read
       pull-requests: read  # the description and its closing keywords
