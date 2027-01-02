@@ -4,9 +4,9 @@ use glam::{Mat4, Vec3};
 
 pub(crate) use still::settle_debris;
 
-use super::{RenderObject, StaticRuns};
+use super::{RenderObject, SlotDraw, StaticRuns};
 use crate::draw::batch::sort::{view_depth, TransparentOrder};
-use crate::draw::batch::DrawItem;
+use crate::draw::batch::{DrawItem, IndexRun};
 use crate::draw::proxy_volume;
 use crate::draw::visibility::{CameraCulls, ViewCull};
 use crate::gpu::draw_buffers::{push_palette, JointMatrix};
@@ -47,6 +47,19 @@ fn pick_level(
     let posed = palette.iter().copied().map(max_scale).reduce(f32::max);
     let scale = max_scale(object.world) * posed.unwrap_or(1.0);
     picks.of((id, object.slot), levels, (bounds, scale))
+}
+
+/// What `level` draws of `slot`, if anything.
+fn run_at(
+    object: &RenderObject,
+    level: usize,
+    (slot, picks): (&SlotDraw, &mut LevelPick),
+) -> Option<IndexRun> {
+    let full = slot.key.indices;
+    let levels = object.levels.as_ref();
+    let run = levels.map_or(full, |levels| levels.run(level, full));
+    picks.note(full, run);
+    (run.len() > 0).then_some(run)
 }
 
 impl Renderer {
@@ -167,13 +180,9 @@ impl Renderer {
         let level = pick_level((id, object, bounds), palette, out.picks);
         let dusts = self.particle_renderer.gpu.dusts((scene.id(), id));
         for (at, slot) in (0..).zip(&object.slots) {
-            let full = slot.key.indices;
-            let levels = object.levels.as_ref();
-            let indices = levels.map_or(full, |levels| levels.run(level, full));
-            out.picks.save(full, indices);
-            if indices.len() == 0 {
+            let Some(indices) = run_at(object, level, (slot, &mut *out.picks)) else {
                 continue;
-            }
+            };
             let mut item = DrawItem {
                 key: crate::draw::batch::BatchKey {
                     bone_base,

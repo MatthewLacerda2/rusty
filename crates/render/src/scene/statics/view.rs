@@ -65,6 +65,17 @@ pub(crate) struct StaticRuns {
     pub runs: Vec<StaticRun>,
 }
 
+type Tested = Vec<(u32, (Vec3, Vec3))>;
+
+/// Each run, counted, gets its empty place after the last one's; gives the count of them all.
+fn place(runs: &mut [StaticRun]) -> usize {
+    runs.iter_mut().fold(0, |first, run| {
+        let end = first + run.instances.len();
+        run.instances = first..first;
+        end
+    })
+}
+
 impl Row {
     pub(in crate::scene) fn small(&self, cull: &SmallObjectCull) -> bool {
         let (min, max) = self.bounds;
@@ -111,7 +122,6 @@ impl Statics {
         }
     }
 
-    /// Row `at`'s draws at the level `picks`' camera draws it.
     fn pick_draws(&self, at: u32, picks: &mut LevelPick) -> Range<usize> {
         let row = self.at(at);
         let full = row.draws.start as usize..row.draws.end as usize;
@@ -130,12 +140,11 @@ impl Statics {
             None => (0..0).into(),
         };
         for (full, drawn) in self.draws[full].iter().zip(&self.draws[drawn.clone()]) {
-            picks.save(indices(full), indices(drawn));
+            picks.note(indices(full), indices(drawn));
         }
         drawn
     }
 
-    /// The batch and `uv_metres` of each of `draws` that draws anything.
     fn batched(&self, draws: Range<usize>) -> impl Iterator<Item = (u32, [f32; 2])> + '_ {
         let draws = self.draws[draws].iter().copied();
         draws.filter(|&(batch, _)| batch != NONE)
@@ -155,7 +164,7 @@ impl Statics {
         seen: &Seen,
         ((eye, forward), near): ((Vec3, Vec3), Option<&NearView>),
         probes: &ProbeArray,
-        (mut tested, picks): (Option<&mut Vec<(u32, (Vec3, Vec3))>>, &mut LevelPick),
+        (mut tested, picks): (Option<&mut Tested>, &mut LevelPick),
     ) -> (StaticRuns, u32) {
         self.follow(probes);
         let run = |&key: &BatchKey| StaticRun {
@@ -192,13 +201,7 @@ impl Statics {
             }
             visible += 1;
         }
-        let mut end = 0;
-        for run in &mut runs {
-            let first = end;
-            end += run.instances.len();
-            run.instances = first..first;
-        }
-        let mut instances = vec![InstanceData::IDENTITY; end];
+        let mut instances = vec![InstanceData::IDENTITY; place(&mut runs)];
         // Front to back inside each batch too, or its far instances are shaded and then covered.
         for &(batch, slot, reflection_probe) in self.ordering.sorted() {
             let run = &mut runs[batch as usize].instances;

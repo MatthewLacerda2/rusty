@@ -103,8 +103,8 @@ fn a_coarser_level_is_left_only_past_a_quarter_more() {
 
 #[test]
 fn a_flat_meshs_level_counts_its_edges() {
-    let levels = vec![lod(300, &[0..300], 0.0)];
-    let flat = MeshLevels::of(&MeshLods { levels }, [0..900].into_iter(), (900, 10.0));
+    let levels = vec![lod(300, &vec![0..300; 1], 0.0)];
+    let flat = MeshLevels::of(&MeshLods { levels }, std::iter::once(0..900), (900, 10.0));
     // A hundred triangles over 10 m: edges of a metre, 5 cm of error.
     let at = |metres: f32| seen(1.0 + metres, 1.0).pick(&flat, BOX, 1.0, 0);
     assert_eq!([at(4.9), at(5.1)], [0, 1]);

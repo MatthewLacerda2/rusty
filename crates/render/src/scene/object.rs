@@ -144,12 +144,7 @@ impl Renderer {
         let model = self.draw_poses.world(scene, id);
         let material = world.material(id);
         let (runs, local_aabb, levels) = match self.gpu_meshes.get_mut(&mesh_id) {
-            Some(g) => (
-                g.measured_runs(&mesh, material.as_deref()),
-                g.local_aabb,
-                // Its shader needs every vertex.
-                g.levels.clone().filter(|_| !moving),
-            ),
+            Some(g) => g.drawn_as(&mesh, material.as_deref(), moving),
             None => Default::default(),
         };
         let palette = mesh.is_skinned() || !mesh.active_palette().is_empty();

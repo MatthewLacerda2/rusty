@@ -95,7 +95,7 @@ impl LevelPick {
         level
     }
 
-    pub(crate) fn save(&mut self, full: IndexRun, drawn: IndexRun) {
+    pub(crate) fn note(&mut self, full: IndexRun, drawn: IndexRun) {
         if full != drawn {
             self.saved.draws += u32::from(drawn.len() > 0);
             self.saved.triangles += u64::from((full.len().saturating_sub(drawn.len())) / 3);

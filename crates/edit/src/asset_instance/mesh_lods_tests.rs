@@ -7,6 +7,44 @@ use rusty_scene::Scene;
 /// Quads a side: past `mesh_lods::MIN_TRIANGLES`.
 const CUTS: u32 = 24;
 
+/// Of `count` vertices.
+fn gltf(count: u32, skinned: bool) -> String {
+    let (rig, skin) = match skinned {
+        true => (r#", "JOINTS_0": 4, "WEIGHTS_0": 2"#, r#", "skin": 0"#),
+        false => ("", ""),
+    };
+    let (mut views, mut at) = (Vec::new(), 0);
+    for len in [
+        12 * count,
+        12 * count,
+        16 * count,
+        128,
+        4 * count,
+        24 * CUTS * CUTS,
+    ] {
+        views.push(format!(
+            r#"{{"buffer":0,"byteOffset":{at},"byteLength":{len}}}"#
+        ));
+        at += len;
+    }
+    format!(
+        r#"{{"asset":{{"version":"2.0"}},"scene":0,"scenes":[{{"nodes":[0,1]}}],
+"nodes":[{{"mesh":0{skin}}},{{"name":"A","children":[2]}},{{"name":"B"}}],
+"meshes":[{{"name":"Sheet","primitives":[{{"indices":5,"attributes":{{"POSITION":0,"NORMAL":1{rig}}}}}]}}],
+"skins":[{{"joints":[1,2],"inverseBindMatrices":3}}],
+"accessors":[
+{{"bufferView":0,"componentType":5126,"count":{count},"type":"VEC3","min":[0,0,0],"max":[{CUTS},{CUTS},0]}},
+{{"bufferView":1,"componentType":5126,"count":{count},"type":"VEC3"}},
+{{"bufferView":2,"componentType":5126,"count":{count},"type":"VEC4"}},
+{{"bufferView":3,"componentType":5126,"count":2,"type":"MAT4"}},
+{{"bufferView":4,"componentType":5121,"count":{count},"type":"VEC4"}},
+{{"bufferView":5,"componentType":5125,"count":{},"type":"SCALAR"}}],
+"bufferViews":[{}],"buffers":[{{"byteLength":{at},"uri":"sheet.bin"}}]}}"#,
+        6 * CUTS * CUTS,
+        views.join(",")
+    )
+}
+
 /// A flat sheet `Sheet`, on two joints when `skinned`.
 fn sheet(name: &str, skinned: bool) -> String {
     let dir = rusty_test_support::temp::dir().join(name);
@@ -27,42 +65,8 @@ fn sheet(name: &str, skinned: bool) -> String {
         bin.extend(quad.iter().flat_map(|i| i.to_le_bytes()));
     }
     std::fs::write(dir.join("sheet.bin"), &bin).unwrap();
-    let (rig, skin) = match skinned {
-        true => (r#", "JOINTS_0": 4, "WEIGHTS_0": 2"#, r#", "skin": 0"#),
-        false => ("", ""),
-    };
-    let (mut views, mut at) = (Vec::new(), 0);
-    for len in [
-        12 * count,
-        12 * count,
-        16 * count,
-        128,
-        4 * count,
-        24 * CUTS * CUTS,
-    ] {
-        views.push(format!(
-            r#"{{"buffer":0,"byteOffset":{at},"byteLength":{len}}}"#
-        ));
-        at += len;
-    }
-    let gltf = format!(
-        r#"{{"asset":{{"version":"2.0"}},"scene":0,"scenes":[{{"nodes":[0,1]}}],
-"nodes":[{{"mesh":0{skin}}},{{"name":"A","children":[2]}},{{"name":"B"}}],
-"meshes":[{{"name":"Sheet","primitives":[{{"indices":5,"attributes":{{"POSITION":0,"NORMAL":1{rig}}}}}]}}],
-"skins":[{{"joints":[1,2],"inverseBindMatrices":3}}],
-"accessors":[
-{{"bufferView":0,"componentType":5126,"count":{count},"type":"VEC3","min":[0,0,0],"max":[{CUTS},{CUTS},0]}},
-{{"bufferView":1,"componentType":5126,"count":{count},"type":"VEC3"}},
-{{"bufferView":2,"componentType":5126,"count":{count},"type":"VEC4"}},
-{{"bufferView":3,"componentType":5126,"count":2,"type":"MAT4"}},
-{{"bufferView":4,"componentType":5121,"count":{count},"type":"VEC4"}},
-{{"bufferView":5,"componentType":5125,"count":{},"type":"SCALAR"}}],
-"bufferViews":[{}],"buffers":[{{"byteLength":{at},"uri":"sheet.bin"}}]}}"#,
-        6 * CUTS * CUTS,
-        views.join(",")
-    );
     let path = dir.join("sheet.gltf");
-    std::fs::write(&path, gltf).unwrap();
+    std::fs::write(&path, gltf(count, skinned)).unwrap();
     path.to_string_lossy().into_owned()
 }
 

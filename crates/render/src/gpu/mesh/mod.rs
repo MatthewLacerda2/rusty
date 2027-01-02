@@ -149,6 +149,13 @@ impl crate::Renderer {
     }
 }
 
+type Aabb = (glam::Vec3, glam::Vec3);
+type DrawnAs = (
+    Vec<((usize, std::ops::Range<u32>), UvSpan)>,
+    Aabb,
+    Option<std::sync::Arc<MeshLevels>>,
+);
+
 impl crate::GpuMesh {
     /// For a pipeline over [`VERTICES`].
     pub(crate) fn bind(&self, pass: &mut wgpu::RenderPass) {
@@ -193,6 +200,17 @@ impl crate::GpuMesh {
         let runs = self.runs(mesh, material).into_iter();
         runs.map(|(slot, run)| ((slot, run.clone()), self.uv_span(mesh, run)))
             .collect()
+    }
+
+    /// No levels where a shader moves the vertices.
+    pub(crate) fn drawn_as(
+        &mut self,
+        mesh: &rusty_scene::MeshComponent,
+        material: Option<&rusty_components::MaterialComponent>,
+        moving: bool,
+    ) -> DrawnAs {
+        let levels = self.levels.clone().filter(|_| !moving);
+        (self.measured_runs(mesh, material), self.local_aabb, levels)
     }
 
     fn uv_span(&mut self, mesh: &rusty_scene::MeshComponent, run: std::ops::Range<u32>) -> UvSpan {

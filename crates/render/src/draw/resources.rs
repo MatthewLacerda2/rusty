@@ -109,10 +109,8 @@ impl Renderer {
         let (mut tested, mut statics) = (Vec::new(), StaticRuns::default());
         let hiz = self.hiz_culls(cam);
         let mut proxies = self.proxy_frame();
-        let ringed = match outline {
-            true => outlined(scene, lod),
-            false => Vec::new(),
-        };
+        let ringed = outline.then(|| outlined(scene, lod));
+        let ringed = ringed.unwrap_or_default();
         let view = ViewCull {
             mask: cam.culling_mask,
             lod,
