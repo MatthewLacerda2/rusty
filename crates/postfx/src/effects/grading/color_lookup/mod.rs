@@ -1,0 +1,37 @@
+mod user;
+
+pub use user::neutral;
+pub use user::{Lookup, UserLuts};
+
+use super::super::{Grade, GradeCx, History, Owner, PostEffect};
+use crate::params::Gate;
+
+pub const EFFECT: PostEffect = PostEffect {
+    name: "color_lookup",
+    owner: Owner::Volume,
+    gate: Gate::NONE,
+    history: History::None("a grade of this frame's colour"),
+    module: Some("postfx/effects/color_lookup.wgsl"),
+    composite: &[],
+    grade: &[Grade {
+        order: 70,
+        function: "grade",
+        slots: 2,
+        pack,
+    }],
+    passes: &[],
+};
+
+fn pack(cx: &GradeCx, slots: &mut [[f32; 4]]) {
+    let Some(([lo, hi], contribution)) = cx.lookup else {
+        slots.copy_from_slice(&[[0.0; 4], [1.0, 1.0, 1.0, 0.0]]);
+        return;
+    };
+    let k = if contribution.is_nan() {
+        0.0
+    } else {
+        contribution.clamp(0.0, 1.0)
+    };
+    slots[0] = [lo[0], lo[1], lo[2], k];
+    slots[1] = [hi[0], hi[1], hi[2], 0.0];
+}

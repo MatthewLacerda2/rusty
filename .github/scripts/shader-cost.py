@@ -28,7 +28,7 @@ from bench import trees
 import shadercost
 
 TREE = "shader-cost-base"
-ASSEMBLERS = "crates/render/src/postfx/effects"
+ASSEMBLERS = ("crates/postfx/src/effects", "crates/render/src/postfx/effects")
 
 
 def measure(shaders: str | None) -> tuple[dict, dict]:
@@ -61,7 +61,7 @@ def heading(ref: str, base: str, head: str, dirty: bool) -> str:
 
 def assembler_moved(base: str) -> bool:
     """Whether the Rust assembling the two code-built shaders differs from `base` (tests left out)."""
-    names = git("diff", "--name-only", base, "--", ASSEMBLERS).splitlines()
+    names = git("diff", "--name-only", base, "--", *ASSEMBLERS).splitlines()
     return any(not is_test(n) for n in names)
 
 

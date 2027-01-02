@@ -2965,6 +2965,7 @@ dependencies = [
  "rusty-logging",
  "rusty-navigation",
  "rusty-physics",
+ "rusty-postfx",
  "rusty-preview",
  "rusty-rays",
  "rusty-render",
@@ -3306,6 +3307,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "rusty-postfx"
+version = "0.1.0"
+dependencies = [
+ "bytemuck",
+ "glam 0.33.12",
+ "image",
+ "log",
+ "naga_oil",
+ "pollster",
+ "rusty-asset",
+ "rusty-components",
+ "rusty-core",
+ "rusty-gpu",
+ "rusty-scene",
+ "rusty-shadergen",
+ "rusty-test-support",
+ "wgpu",
+]
+
+[[package]]
 name = "rusty-preview"
 version = "0.1.0"
 dependencies = [
@@ -3349,7 +3370,6 @@ dependencies = [
  "libc",
  "log",
  "naga",
- "naga_oil",
  "pollster",
  "proptest",
  "rapier3d",
@@ -3361,6 +3381,7 @@ dependencies = [
  "rusty-ibl",
  "rusty-lighting",
  "rusty-physics",
+ "rusty-postfx",
  "rusty-rays",
  "rusty-scene",
  "rusty-shadergen",

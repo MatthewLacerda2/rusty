@@ -23,7 +23,7 @@ layer table **equal** to the manifests (each row's `deps` are its sibling
 `[dependencies]`, its `uses` its external ones, plus the common crates in
 `tools/lint/src/layers/externs/policy.rs`), and adds what cargo cannot know: the
 rows' bottom-up order, the sim mark (a sim crate depends only on sim crates and
-never on a display crate, `rusty-gpu`, `rusty-uidraw`, `rusty-ibl`, `rusty-rays`, `rusty-render`, `rusty-editor` or the `wgpu` and `egui`
+never on a display crate, `rusty-gpu`, `rusty-uidraw`, `rusty-ibl`, `rusty-postfx`, `rusty-rays`, `rusty-render`, `rusty-editor` or the `wgpu` and `egui`
 families (`egui_*`, `wgpu_*`), not even as a dev-dependency), `test-support` on no
 sibling and no display crate, a dev-dependency only on a crate below its row (cargo
 accepts a dev-dependency cycle), and no declared edge that live code no longer

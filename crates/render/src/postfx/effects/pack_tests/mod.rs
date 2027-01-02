@@ -9,7 +9,6 @@ use rusty_core::settings::quality::{EffectQuality, QualityPresets};
 use rusty_core::settings::GraphicsSettings;
 use rusty_scene::Scene;
 
-mod lens;
 mod taa;
 
 fn scene_with_vc(vc: PostProcessingComponent, cam: Option<CameraComponent>) -> (Scene, u32) {
@@ -93,20 +92,6 @@ fn cam() -> CameraComponent {
 
 fn high() -> GraphicsSettings {
     Default::default()
-}
-
-#[test]
-fn the_volumes_knobs_reach_their_effects_slots() {
-    let (scene, id) = scene_with_vc(vc(), None);
-    let medium = Default::default();
-    assert_eq!(
-        packed(&scene, Some(id), medium, "exposure"),
-        [[1.5, 0.0, 0.0, 0.0]]
-    );
-    assert_eq!(
-        packed(&scene, Some(id), medium, "bloom"),
-        [[2.0, 0.0, 0.0, 1.0]]
-    );
 }
 
 #[test]

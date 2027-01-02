@@ -180,6 +180,11 @@ pub const LAYERS: &[Layer] = &[
     )
     .uses(&["bytemuck", "pollster", "wgpu"]),
     platform(
+        "postfx",
+        &["asset", "components", "core", "gpu", "scene", "shadergen"],
+    )
+    .uses(&["bytemuck", "naga_oil", "pollster", "wgpu"]),
+    platform(
         "render",
         &[
             "asset",
@@ -190,6 +195,7 @@ pub const LAYERS: &[Layer] = &[
             "ibl",
             "lighting",
             "physics",
+            "postfx",
             "rays",
             "scene",
             "shadergen",
@@ -197,7 +203,7 @@ pub const LAYERS: &[Layer] = &[
             "uidraw",
         ],
     )
-    .uses(&["bytemuck", "image", "naga", "naga_oil", "pollster", "wgpu"]),
+    .uses(&["bytemuck", "image", "naga", "pollster", "wgpu"]),
     platform(
         "dev",
         &[

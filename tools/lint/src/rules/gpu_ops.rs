@@ -4,9 +4,10 @@ use crate::code::bare_lines;
 use crate::modules::module_path;
 
 pub const RULE: &str = "gpu-ops";
-const SCOPES: [&str; 5] = [
+const SCOPES: [&str; 6] = [
     "src/gpu/",
     "src/ibl/",
+    "src/postfx/",
     "src/rays/",
     "src/render/",
     "src/uidraw/",

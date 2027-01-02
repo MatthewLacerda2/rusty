@@ -6,7 +6,7 @@ pub(crate) mod order;
 mod tags;
 pub(crate) mod written;
 
-pub(crate) use rusty_gpu::graph::{Access, FrameResource};
+pub(crate) use rusty_gpu::frame::graph::{Access, FrameResource};
 
 #[cfg(test)]
 mod chain_tests;

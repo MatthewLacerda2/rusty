@@ -4,7 +4,7 @@ pub(crate) mod still;
 
 use crate::gpu::ops::CountedDevice as _;
 pub(crate) use history::{track, MotionHistory};
-pub(crate) use rusty_gpu::motion::*;
+pub(crate) use rusty_gpu::frame::motion::*;
 
 use crate::postfx::effects::ssr::ssr_accumulates;
 use crate::postfx::effects::{depth_of_field::dof_enabled, motion_blur, taa};

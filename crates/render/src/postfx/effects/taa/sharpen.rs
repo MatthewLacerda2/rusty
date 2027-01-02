@@ -7,7 +7,7 @@ use crate::gpu::pipelines::LazyPipeline;
 use crate::gpu::shaders::ShaderRegistry;
 use crate::postfx::{PfxTarget, PostFx, PostFxContext};
 use crate::timing::{GpuPass, GpuTimer};
-use rusty_gpu::graph::FrameResource::{ChainOutput, Ldr};
+use rusty_gpu::frame::graph::FrameResource::{ChainOutput, Ldr};
 
 /// After the authored effects (10), before FXAA (20), as URP's final pass sharpens.
 pub(super) const PASS: Pass = Pass::Ldr {

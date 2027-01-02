@@ -9,14 +9,17 @@ fn scene_sized(source: &str) -> Vec<String> {
 }
 
 fn sources(name: &str) -> Vec<std::path::PathBuf> {
-    let root = rusty_core::project::checkout().join("crates/render/src/postfx/effects");
-    let families = std::fs::read_dir(&root)
-        .unwrap()
-        .flatten()
-        .map(|e| e.path());
-    let dirs: Vec<_> = std::iter::once(root.clone())
-        .chain(families.filter(|p| p.is_dir()))
-        .collect();
+    let mut dirs = Vec::new();
+    for root in [
+        "crates/postfx/src/effects",
+        "crates/render/src/postfx/effects",
+    ] {
+        let root = rusty_core::project::checkout().join(root);
+        let families = std::fs::read_dir(&root).unwrap().flatten();
+        let families = families.map(|e| e.path()).filter(|p| p.is_dir());
+        dirs.extend(families);
+        dirs.push(root);
+    }
     let mut files = Vec::new();
     for dir in dirs {
         let file = dir.join(format!("{name}.rs"));

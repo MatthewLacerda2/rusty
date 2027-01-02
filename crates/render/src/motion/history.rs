@@ -7,7 +7,7 @@ use crate::gpu::draw_buffers::JointMatrix;
 use crate::scene::{Poses, Seen};
 use crate::InstanceData;
 use rusty_core::collections::Map;
-use rusty_gpu::motion::{shifted_view, HistoryKey};
+use rusty_gpu::frame::motion::{shifted_view, HistoryKey};
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Pose {

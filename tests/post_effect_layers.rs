@@ -3,7 +3,7 @@
 //! registrar and its Inspector section, none listing an effect the renderer lacks. The gate's own
 //! cases are `post_effect_cases`.
 //!
-//! guards: crates/render/src/postfx/, crates/components/src/rendering/
+//! guards: crates/postfx/src/, crates/render/src/postfx/, crates/components/src/rendering/
 //! guards: crates/core/src/settings/graphics_options.rs, crates/edit/src/authoring/
 //! guards: crates/script/src/api/graphics/, crates/editor/src/inspector/components/camera/
 

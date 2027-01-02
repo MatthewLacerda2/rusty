@@ -5,9 +5,10 @@ use crate::modules::module_path;
 
 pub const RULE: &str = "device-thread";
 
-const REACHED: [&str; 5] = [
+const REACHED: [&str; 6] = [
     "src/gpu/",
     "src/ibl/",
+    "src/postfx/",
     "src/rays/",
     "src/render/",
     "src/uidraw/",

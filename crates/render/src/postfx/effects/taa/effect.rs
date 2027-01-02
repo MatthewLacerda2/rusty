@@ -7,7 +7,7 @@ use crate::postfx::PostFx;
 use crate::RenderView;
 use rusty_core::settings::graphics_options::GraphicsOption;
 use rusty_core::settings::GraphicsSettings;
-use rusty_gpu::graph::FrameResource::{Effect, SceneColor, TaaReactive, Velocity};
+use rusty_gpu::frame::graph::FrameResource::{Effect, SceneColor, TaaReactive, Velocity};
 
 pub(super) const ORDER: u16 = 15;
 

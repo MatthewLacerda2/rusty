@@ -1,3 +1,4 @@
+use crate::postfx::effects::motion_blur;
 use glam::Vec3;
 
 use super::gpu_tests::{scaled, upscales};
@@ -25,7 +26,7 @@ fn moved(r: &mut Renderer, cam: &Camera, blur: bool) -> (Vec<u8>, bool, bool) {
     settle(r, &mut v, &scene, cam, 8);
     scene.world.transform_mut(id).unwrap().position = Vec3::new(0.5, 0.0, -5.0);
     let after = frame(r, &mut v, &scene, cam);
-    (after, upscales(&v), v.post_fx.holds_blur())
+    (after, upscales(&v), motion_blur::holds(&v.post_fx))
 }
 
 #[test]

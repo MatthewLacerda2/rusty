@@ -8,7 +8,7 @@ a `.wgsl` there too.** The root `CLAUDE.md` keeps the project-wide rules;
 ## Where render sits
 - **Platform layer, downstream of the sim.** Render depends on the sim crates its row in
   `tools/lint/src/layers/table.rs` lists; no sim crate depends on `rusty-render`,
-  `rusty-uidraw`, `rusty-ibl`, `rusty-rays`, `rusty-gpu`, `wgpu` or `egui`, not even in its tests (`make layers`). What the sim needs from shaders (validating a
+  `rusty-uidraw`, `rusty-ibl`, `rusty-postfx`, `rusty-rays`, `rusty-gpu`, `wgpu` or `egui`, not even in its tests (`make layers`). What the sim needs from shaders (validating a
   bake, say) lives in a sim module render reads, as `shadergen` does, never in a call up into render.
 - The module root opts out of the clock ban because GPU timing is wall-clock; the opt-out stays at the root, never in a file below it.
 
@@ -152,7 +152,7 @@ a `.wgsl` there too.** The root `CLAUDE.md` keeps the project-wide rules;
 - **A mesh's vertex is packed at upload** (`gpu::mesh::pack`: positions, then surfaces) **and decoded in one place**, `forward/vertex.wgsl`'s `unpacked`: change a format in both. A pass that needs only where a vertex is binds `POSITIONS` (`GpuMesh::bind_positions`, `bare` in the shader), any other `VERTICES` (`bind`). Joints are rows of one storage buffer (`gpu/mesh/skins.rs`, read by `vertex_index` in `forward/skin.wgsl`), so a skinned and a static mesh share every pipeline; a group bound at `groups::DRAW` binds it, and is remade when it grows.
 
 ## Reuse `render::gpu` before building a layout or pipeline by hand
-What takes only a device, a queue and its settings lives in **`rusty-gpu`** (`crates/gpu/`), named again here beside the solid path's own; its tests take a `rusty_gpu::test_gpu::device_or_skip`. The in-game UI is drawn by **`rusty-uidraw`** (`crates/uidraw/`), between the two: `ui/` here hands it the textures, targets and settings it reads, and holds the tests that need a whole renderer. So does `ibl/` for **`rusty-ibl`** (`crates/ibl/`), which keeps the reflection probes' cubes, the realtime probes' updates and the sky's: here are rendered the faces it asks for (`RealtimeProbes::next_step`). `layout_entries` has one uniform, texture, sampler, depth or storage entry.
+What takes only a device, a queue and its settings lives in **`rusty-gpu`** (`crates/gpu/`), named again here beside the solid path's own; its tests take a `rusty_gpu::test_gpu::device_or_skip`. The in-game UI is drawn by **`rusty-uidraw`** (`crates/uidraw/`), between the two: `ui/` here hands it the textures, targets and settings it reads, and holds the tests that need a whole renderer. So does `ibl/` for **`rusty-ibl`** (`crates/ibl/`), which keeps the reflection probes' cubes, the realtime probes' updates and the sky's: here are rendered the faces it asks for (`RealtimeProbes::next_step`). And `postfx/` for **`rusty-postfx`** (`crates/postfx/`), the post chain and every effect that reads only the frame (*Adding a post effect*). `layout_entries` has one uniform, texture, sampler, depth or storage entry.
 - `render::gpu::groups`: the solid path's bind-group indices (`rusty_shadergen::groups`,
   by how often each changes, the per-draw group last). A solid-path pipeline layout is
   built through `Groups::layout`, and its `set_bind_group` names `groups::DRAW` and the
@@ -189,7 +189,10 @@ What takes only a device, a queue and its settings lives in **`rusty-gpu`** (`cr
 ## Adding a post effect
 A post effect is a module in every layer: it adds its own files and **one
 row per registry** (each folder's `mod` list counts as one), and edits no shared
-struct, shader body or list position. Group a family (`grading/`, `lens/`) the same way
+struct, shader body or list position. The chain and the simple effects are **`rusty-postfx`**'s
+(`crates/postfx/src/effects/`, which knows no renderer); one that needs the renderer itself (its
+rays, its solids) stays in `render/postfx/effects/` and puts its row in `CORE_EFFECTS`, which joins
+the same list (`postfx::effects::all`). Group a family (`grading/`, `lens/`) the same way
 in every layer. The vignette, the smallest real effect, is the worked example: grep
 `vignette` for every file and row.
 - **Settings** — `components/rendering/post_processing/<effect>.rs` (serde, `Default`, the
@@ -205,39 +208,32 @@ in every layer. The vignette, the smallest real effect, is the worked example: g
 - **Inspector** — `editor/inspector/components/camera/post_processing/<effect>.rs`, a
   `Section` with its display `order` and `group`, and its row in `SECTIONS`
   (`CAMERA_SECTIONS` for a camera effect).
-- **Render** — `render/postfx/effects/<effect>.rs` (or a folder) and its row in
-  `POST_EFFECTS`: composite functions (`Phase::Hdr` before the grade, `Phase::Display` after
-  it), grade functions (the LUT bake) and/or passes (`Pass::Scene` before the composite,
-  `Pass::Ldr` after it; TAA has one of each), **each placed by the order it declares**. Its
-  WGSL is a module at `engine/shaders/postfx/effects/<effect>.wgsl` with
-  `#define_import_path postfx::effects::<effect>`: a function takes the colour, the `Frag`
-  (composite only), one `texture_2d<f32>` per composite texture and one `vec4` per slot it
-  declares, reads the chain's bindings from `postfx::frame`, and leaves the colour as it was
-  when its slots say it is off. Its `pack` writes only its own slots. A pass with pipelines
-  of its own adds them to `effects::Passes` (and lazy ones to its `lazy_pipelines`). Its
-  per-view targets are its own type in `PostFx::targets` (`effects::Targets`: `get_or` while
-  it runs, `remove` when it doesn't; a resize drops every slot), never a `PostFx` field.
+- **Render** — `crates/postfx/src/effects/<effect>.rs` (or a folder) and its row in `POST_EFFECTS` (or the core's folder and `CORE_EFFECTS`, above):
+  composite functions (`Phase::Hdr` before the grade, `Phase::Display` after it), grade functions (the LUT bake) and/or passes (`Pass::Scene` before
+  the composite, `Pass::Ldr` after it; TAA has one of each), **each placed by the order it declares**. Its WGSL is a module at
+  `engine/shaders/postfx/effects/<effect>.wgsl` with `#define_import_path postfx::effects::<effect>`: a function takes the colour, the `Frag`
+  (composite only), one `texture_2d<f32>` per composite texture and one `vec4` per slot it declares, reads the chain's bindings from `postfx::frame`,
+  and leaves the colour as it was when its slots say it is off. Its `pack` writes only its own slots. A scene pass takes the `PostFx` and a `PassCx`,
+  plain values `Renderer::run_post_fx` fills (the velocity view, the clock, the history key): what it lacks is a field there, never a scene or a
+  renderer. One that redraws the scene names its target in `redraws`, which later passes then read. A pass with pipelines of its own adds them to
+  `effects::ChainPasses` (and lazy ones to its `lazy_pipelines`); one in the core with a pass in the chain puts them in `ChainPasses::above`
+  (`Passes::new`). Its per-view targets are its own type in `PostFx::targets` (`effects::Slots`: `get_or` while it runs, `remove` when it doesn't; a
+  resize drops every slot), never a `PostFx` field.
 - **Touches** — each pass's `touches(reads, last, writes)`: its targets as `Effect("<effect>")`,
   `scene_color` as `postfx::reads::SCENE_COLOR`, a history in `last` and `writes`; a composite
   lists its passes' targets in `reads`. The order check walks the chain where `post_fx` runs,
-  whose `CAMERA_PASSES` row is the chain's union (`effects::declared`), never hand-kept.
-- **Size** — a pass after TAA's (a `Pass::Scene` ordered after 15, and every
-  `Pass::Ldr`) sizes its targets by `PostFx::chain_size`, **never** `full_size` or
-  `RenderView::scene_size()`, and refits when it changes: they differ only while TAA
-  upscales (TAAU), when the chain after TAA runs at the output's size, so a scene-sized
-  pass goes wrong only there. One reading velocity or depth (scene-size) from a
-  chain-size image maps its pixel by the ratio (`motion_blur.wgsl`'s `velocity_at`); one
-  before TAA (depth of field, SSR) sizes by `full_size`. `effects::chain_size_tests`
-  fails on a scene size; a line that must read one says so (`chain-size: scene <why>`).
-- **Composite textures** — a composite function that reads a texture of its effect's
-  own (a target its pass drew, a texture it picked) declares it in its `textures`
-  ([`CompositeTexture`](postfx/effects/textures.rs): a name and a `view` fn of the
-  `PostFx`). The registry binds it in the composite's group 1 and passes it to the
-  function (`effects::textures`), so no effect edits `postfx/frame.wgsl`, the
-  io layout or `PostFx::run`. A `view` of `None` binds one shared black texel, so the
-  function must draw nothing when it reads black (bloom's dirt, the lens flare), and
-  an effect that is off skips the fetch on a slot's on flag, as bloom and the flare
-  do (`p.w`), so per pixel it costs a uniform branch, not a texture read. It samples with the chain's own samplers (`s_color`, `s_skybox`).
+  whose `CAMERA_PASSES` row is the chain's union (`Effects::access`), never hand-kept.
+- **Size** — a pass after TAA's (a `Pass::Scene` ordered after 15, and every `Pass::Ldr`) sizes its targets by `PostFx::chain_size`, **never**
+  `full_size` or `RenderView::scene_size()`, and refits when it changes: they differ only while TAA upscales (TAAU), when the chain after TAA runs at
+  the output's size, so a scene-sized pass goes wrong only there. One reading velocity or depth (scene-size) from a chain-size image maps its pixel by
+  the ratio (`motion_blur.wgsl`'s `velocity_at`); one before TAA (depth of field, SSR) sizes by `full_size`. `effects::chain_size_tests` fails on a
+  scene size; a line that must read one says so (`chain-size: scene <why>`).
+- **Composite textures** — a composite function that reads a texture of its effect's own (a target its pass drew, a texture it picked) declares it in
+  its `textures` ([`CompositeTexture`](../../postfx/src/effects/textures.rs): a name and a `view` fn of the `PostFx`). The registry binds it in the
+  composite's group 1 and passes it to the function (`effects::textures`), so no effect edits `postfx/frame.wgsl`, the io layout or `PostFx::run`. A
+  `view` of `None` binds one shared black texel, so the function must draw nothing when it reads black (bloom's dirt, the lens flare), and an effect
+  that is off skips the fetch on a slot's on flag, as bloom and the flare do (`p.w`), so per pixel it costs a uniform branch, not a texture read. It
+  samples with the chain's own samplers (`s_color`, `s_skybox`).
 - **Gate** — its `PostEffect::gate`: the player option, when it is player-facing.
   It asks through `EffectCx::runs(EFFECT.gate, on)`, no shared `match`; no preset gates one.
 - **History** — its `PostEffect::history`: `History::Reads(runs)` when it keeps
@@ -248,7 +244,9 @@ in every layer. The vignette, the smallest real effect, is the worked example: g
 - **Option** — a player-facing effect adds its `GraphicsOption` row, named as the effect.
 - **Docs** — a `<!-- effect: <name> -->` section in `docs/api/Graphics.md` naming each
   tween path, its rows in the sorted function table, and its *Player options* row.
-- **Completeness** — `render::postfx::effects::completeness` fails when any layer lacks the
+- **Tests** — beside the effect, over a device alone (`fixture::Stage`, `grade::gpu::chain`); one that needs a whole renderer goes in
+  `render/postfx/effects/<effect>/`.
+- **Completeness** — `render::postfx::completeness` fails when any layer lacks the
   effect's part, a composite texture it declares isn't bound and passed at its place in
   its own function's call, or a pass's `Touches` is malformed. Pixels of every other
   effect stay byte-identical: no other offset or struct moved. Three layers sit above
