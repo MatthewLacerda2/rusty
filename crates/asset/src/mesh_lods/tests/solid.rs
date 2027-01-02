@@ -10,7 +10,8 @@ fn each_level_has_about_half_the_triangles_of_the_last_and_strays_no_less() {
         (sphere(), &[1152, 576, 288, 144, 72]),
         (cube(), &[1536, 768, 384, 192, 96]),
         (seamed_plane(), &[512, 256, 128, 64]),
-        (row_of_boxes(), &[1920, 960, 480, 240]),
+        // At 12 triangles a box, whole boxes go.
+        (row_of_boxes(), &[1920, 960, 480, 240, 120]),
     ];
     for (sub, wanted) in wanted {
         let sub = levelled(sub);
@@ -112,7 +113,8 @@ fn a_row_of_boxes_never_turns_one_into_a_spike() {
             let seats: Vec<f32> = (0..SEATS)
                 .map(|seat| seat_area(&sub, &level.indices, seat))
                 .collect();
-            assert!(seats.iter().all(|a| *a > 1.0), "of 1.5 m²: {seats:?}");
+            let whole_or_gone = |a: &f32| *a == 0.0 || *a > 1.0;
+            assert!(seats.iter().all(whole_or_gone), "of 1.5 m²: {seats:?}");
         }
     }
 }

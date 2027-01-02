@@ -1,5 +1,6 @@
 use std::ops::Range;
 
+use glam::Vec3;
 use meshopt::{SimplifyOptions, VertexDataAdapter};
 
 use crate::clusters;
@@ -24,6 +25,7 @@ pub(super) struct Source<'a> {
     locked: Vec<bool>,
     traits: Vec<f32>,
     weights: Vec<f32>,
+    skinned: Option<&'a [Vertex]>,
 }
 
 impl<'a> Source<'a> {
@@ -49,12 +51,44 @@ impl<'a> Source<'a> {
             locked,
             traits,
             weights,
+            skinned: sub.skin.as_ref().map(|_| &sub.vertices[..]),
         })
     }
 
-    pub fn normal(&self, vertex: u32) -> glam::Vec3 {
+    pub fn corners(&self, triangle: &[u32]) -> [Vec3; 3] {
+        [0, 1, 2].map(|k| self.positions[triangle[k] as usize].into())
+    }
+
+    pub fn is_skinned(&self) -> bool {
+        self.skinned.is_some()
+    }
+
+    pub fn bone(&self, triangle: &[u32]) -> u32 {
+        let Some(vertices) = self.skinned else {
+            return 0;
+        };
+        let pulls = || {
+            let corners = triangle.iter().map(|&i| &vertices[i as usize]);
+            corners.flat_map(|v| v.joint_indices.iter().zip(&v.joint_weights))
+        };
+        let pull = |of| {
+            let own = pulls().filter(|(joint, _)| **joint == of);
+            own.map(|(_, weight)| weight).sum::<f32>()
+        };
+        let strongest = pulls().fold((0, 0.0), |best, (&joint, _)| {
+            let pull = pull(joint);
+            if pull > best.1 || (pull == best.1 && joint < best.0) {
+                (joint, pull)
+            } else {
+                best
+            }
+        });
+        strongest.0
+    }
+
+    pub fn normal(&self, vertex: u32) -> Vec3 {
         let at = vertex as usize * self.weights.len();
-        glam::Vec3::from_slice(&self.traits[at..]).normalize_or_zero()
+        Vec3::from_slice(&self.traits[at..]).normalize_or_zero()
     }
 
     pub fn run(&self, run: Range<u32>) -> &'a [u32] {

@@ -1,5 +1,4 @@
-//! How far a level strays from the full mesh. `meshopt` reports one error with the normals' and
-//! UVs' in it, so the distance is measured here.
+//! How far a level strays from the full mesh: `meshopt`'s error has the normals' and UVs' in it.
 
 use glam::Vec3;
 
@@ -7,12 +6,12 @@ use super::source::Source;
 
 const LEAF: usize = 4;
 
-/// The farthest any vertex of the full mesh lies from the surface of `level` and the most its
-/// normal turns there, `least` at the least.
-pub(super) fn of(source: &Source, level: &[u32], least: (f32, f32)) -> (f32, f32) {
+/// The farthest any vertex of `full` lies from the surface of `level` and the most its normal
+/// turns there, `least` at the least.
+pub(super) fn of(source: &Source, full: &[u32], level: &[u32], least: (f32, f32)) -> (f32, f32) {
     let at = |i: u32| Vec3::from(source.positions[i as usize]);
     let mut todo = vec![false; source.welded.len()];
-    for &i in source.indices {
+    for &i in full {
         todo[source.welded[i as usize] as usize] = true;
     }
     for &i in level {
@@ -28,7 +27,7 @@ pub(super) fn of(source: &Source, level: &[u32], least: (f32, f32)) -> (f32, f32
     }
     (
         worst.sqrt().max(least.0),
-        super::turn::of(source, &tree, &todo, least.1),
+        super::turn::of(source, &tree, (full, &todo), least.1),
     )
 }
 
@@ -49,7 +48,7 @@ pub(super) struct Tree {
 pub(super) type Triangle = ([Vec3; 3], [u32; 3]);
 
 impl Tree {
-    fn of(mut triangles: Vec<Triangle>) -> Self {
+    pub fn of(mut triangles: Vec<Triangle>) -> Self {
         let mut nodes = vec![leaf(&triangles, 0)];
         let mut next = 0;
         while let Some(&Node {
@@ -101,6 +100,34 @@ impl Tree {
         best
     }
 
+    /// The nearest triangle, if nearer than `under`; both distances squared.
+    pub fn nearest(&self, p: Vec3, under: f32) -> Option<(f32, &[Vec3; 3])> {
+        let (mut best, mut found) = (under, None);
+        let mut open = vec![(0.0, 0)];
+        while let Some((near, at)) = open.pop() {
+            if near >= best {
+                continue;
+            }
+            let node = &self.nodes[at];
+            for (t, _) in &self.triangles[node.first..][..node.count] {
+                let far = distance_squared(p, t);
+                if far < best {
+                    (best, found) = (far, Some(t));
+                }
+            }
+            if node.count == 0 {
+                let mut two = [node.first, node.first + 1].map(|c| (self.nodes[c].distance(p), c));
+                two.sort_by(|a, b| b.0.total_cmp(&a.0));
+                open.extend(two);
+            }
+        }
+        found.map(|t| (best, t))
+    }
+
+    pub fn bounds(&self) -> (Vec3, Vec3) {
+        (self.nodes[0].low, self.nodes[0].high)
+    }
+
     pub fn span(&self) -> f32 {
         self.nodes[0].low.distance(self.nodes[0].high)
     }
@@ -139,7 +166,7 @@ fn leaf(triangles: &[Triangle], first: usize) -> Node {
     }
 }
 
-fn distance_squared(p: Vec3, &[a, b, c]: &[Vec3; 3]) -> f32 {
+pub(super) fn distance_squared(p: Vec3, &[a, b, c]: &[Vec3; 3]) -> f32 {
     let normal = (b - a).cross(c - a);
     let sides = [(a, b), (b, c), (c, a)];
     let inside = |(s, e): (Vec3, Vec3)| (e - s).cross(p - s).dot(normal) >= 0.0;

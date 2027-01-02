@@ -32,7 +32,11 @@ impl Shape {
         self
     }
 
-    pub fn cube(mut self, at: Vec3, size: f32, cuts: u32) -> Self {
+    pub fn cube(self, at: Vec3, size: f32, cuts: u32) -> Self {
+        self.boxed(at, Vec3::splat(size), cuts)
+    }
+
+    pub fn boxed(mut self, at: Vec3, size: Vec3, cuts: u32) -> Self {
         let sides = [Vec3::X, Vec3::Y, Vec3::Z, -Vec3::X, -Vec3::Y, -Vec3::Z];
         for n in sides {
             let u = Vec3::new(n.z, n.x, n.y);

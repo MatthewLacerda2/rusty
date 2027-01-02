@@ -57,7 +57,9 @@ fn odd_values_cost_no_level_and_give_finite_errors() {
     (flat.vertices.edit().iter_mut()).for_each(|v| v.position = [1.0; 3]);
     let mut huge = sphere();
     (huge.vertices.edit().iter_mut()).for_each(|v| v.position[0] *= 1.0e25);
-    for sub in [shading, levelled(flat), levelled(huge)] {
+    let mut far = row_of_boxes();
+    (far.vertices.edit().iter_mut()).for_each(|v| v.position[0] *= 1.0e25);
+    for sub in [shading, levelled(flat), levelled(huge), levelled(far)] {
         assert!(levels(&sub).iter().all(|l| l.error.is_finite()));
     }
 }

@@ -119,3 +119,23 @@ fn a_setting_that_changes_no_level_leaves_a_skinned_mesh() {
     };
     assert_eq!(set_lightmap_uv_settings(&mut scene, &path, on), Ok(0));
 }
+
+/// Its new levels index the new file's vertices.
+#[test]
+fn a_skinned_mesh_exported_anew_is_taken_whole_and_keeps_its_pose() {
+    let path = sheet("rusty_lods_anew", true);
+    let mut scene = Scene::new();
+    let id = instantiate_asset(&mut scene, &format!("{path}::Sheet"), None, Vec3::ZERO).unwrap();
+    let bone = scene.world.mesh(id).unwrap().skeleton.bones[0].unwrap();
+    scene.world.transform_mut(bone).unwrap().position = Vec3::Y;
+    let bin = std::path::Path::new(&path).with_file_name("sheet.bin");
+    let mut bytes = std::fs::read(&bin).unwrap();
+    bytes[8..12].copy_from_slice(&(-3.0f32).to_le_bytes());
+    std::fs::write(&bin, bytes).unwrap();
+    assert_eq!(set_generate_mesh_lods(&mut scene, &path, false), Ok(1));
+    let mesh = scene.world.mesh(id).unwrap();
+    assert_eq!(levels(&mesh), 0);
+    assert!(mesh.vertices.iter().any(|v| v.position[2] == -3.0));
+    assert_eq!(mesh.skeleton.bones[0], Some(bone));
+    assert_eq!(scene.world.transform(bone).unwrap().position, Vec3::Y);
+}

@@ -7,13 +7,11 @@ use super::source::Source;
 /// near.
 const BESIDE: f32 = 1.1;
 
-/// The most the normal of a vertex `gone` from `tree`'s level turns there, `least` at the least.
-pub(super) fn of(source: &Source, tree: &Tree, gone: &[bool], least: f32) -> f32 {
+/// The most the normal of a vertex of `full`, `gone` from `tree`'s level, turns there: `least` or
+/// more.
+pub(super) fn of(source: &Source, tree: &Tree, (full, gone): (&[u32], &[bool]), least: f32) -> f32 {
     let speck = tree.span() * 1e-5;
-    let used = source
-        .indices
-        .iter()
-        .collect::<std::collections::BTreeSet<_>>();
+    let used = full.iter().collect::<std::collections::BTreeSet<_>>();
     let dropped = used
         .into_iter()
         .filter(|&&i| gone[source.welded[i as usize] as usize]);
