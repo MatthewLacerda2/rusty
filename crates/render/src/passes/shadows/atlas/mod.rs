@@ -59,6 +59,8 @@ pub(crate) struct ShadowAtlas {
     static_texture: wgpu::Texture,
     static_view: wgpu::TextureView,
     static_tiles: StaticTiles,
+    /// Whether one may hold a mesh at a coarser level than the full one.
+    pub(super) coarse: bool,
     clean_tiles: StaticTiles,
     fresh: bool,
     pub(crate) slots: ShadowSlots,
@@ -115,6 +117,7 @@ impl ShadowAtlas {
             static_texture,
             static_view,
             static_tiles: StaticTiles::default(),
+            coarse: false,
             clean_tiles: StaticTiles::default(),
             fresh: true,
             slots: ShadowSlots::default(),
@@ -170,6 +173,7 @@ impl ShadowAtlas {
     pub(super) fn invalidate(&mut self) {
         self.static_tiles.clear();
         self.clean_tiles.clear();
+        self.coarse = false;
     }
 }
 
@@ -189,7 +193,7 @@ fn light_space_bytes(tiles: &[Tile]) -> Vec<u8> {
 mod clip_tests;
 #[cfg(test)]
 #[path = "gpu_fixture.rs"]
-mod gpu_fixture;
+pub(super) mod gpu_fixture;
 #[cfg(test)]
 #[path = "gpu_tests.rs"]
 mod gpu_tests;

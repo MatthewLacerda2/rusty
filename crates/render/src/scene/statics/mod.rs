@@ -16,7 +16,7 @@ use super::RenderObject;
 use crate::draw::batch::nearest_first::NearestFirst;
 use crate::draw::batch::BatchKey;
 use crate::lod::max_scale;
-use crate::lod::mesh_levels::MeshLevels;
+use crate::lod::mesh_levels::ObjectLevels;
 use crate::SmallLimits;
 use rusty_scene::ReflectionProbe;
 
@@ -32,7 +32,7 @@ pub(super) struct Row {
     /// Its longest local side, scaled.
     size: f32,
     scale: f32,
-    levels: Option<Arc<MeshLevels>>,
+    levels: Option<ObjectLevels>,
     /// Into [`Statics::draws`]; each coarser level's follow.
     draws: Range<u32>,
 }

@@ -4,6 +4,7 @@ use egui_phosphor::regular as icon;
 use super::card::{component_card, remove_component};
 use super::particles::widgets::combo;
 use crate::widgets::DragRange;
+use rusty_asset::mesh_lods::MAX_LEVELS;
 use rusty_components::mesh::primitives::MAX_PLANE_SUBDIVISIONS;
 use rusty_components::{MeshComponent, ReceiveGi, ShadowCasting};
 use rusty_edit::authoring::rendering::mesh as mesh_ops;
@@ -35,6 +36,7 @@ pub fn draw_mesh(
     let mut subdivide = None;
     let mut casting = None;
     let mut culling = None;
+    let mut mesh_lod = None;
     let mut lightmap_scale = None;
     let mut receive = None;
     let mut rays = None;
@@ -50,6 +52,7 @@ pub fn draw_mesh(
                 casting = Some(mode);
             }
             culling = draw_culling(ui, mesh.max_draw_distance, mesh.min_screen_size);
+            mesh_lod = draw_mesh_lod(ui, &mesh);
             receive = draw_receive_gi(ui, mesh.receive_gi);
             lightmap_scale = draw_scale_in_lightmap(ui, mesh.scale_in_lightmap);
             rays = draw_ray_mesh(ui, &mesh);
@@ -64,6 +67,7 @@ pub fn draw_mesh(
         }
     });
     apply_shape(world, id, subdivide, casting, culling);
+    apply_mesh_lod(world, id, mesh_lod);
     apply_lighting(world, id, receive, lightmap_scale);
     if let Some((name, color)) = rays {
         edit_mesh(world, id, |mesh| {
@@ -83,6 +87,21 @@ fn draw_culling(ui: &mut egui::Ui, distance: f32, size: f32) -> Option<(f32, f32
     let changed = drag_row(ui, "Max Draw Distance", &mut d, 1.0, 0.0..=f32::MAX)
         | drag_row(ui, "Min Screen Size", &mut s, 0.001, 0.0..=1.0);
     changed.then_some((d, s))
+}
+
+fn draw_mesh_lod(ui: &mut egui::Ui, mesh: &MeshComponent) -> Option<(i32, f32)> {
+    let (mut level, mut bias) = (mesh.force_mesh_lod, mesh.mesh_lod_bias);
+    let levels = MeshComponent::PICKED_LOD..=MAX_LEVELS as i32;
+    let forced = ui.horizontal(|ui| {
+        ui.label("Force Mesh LOD").on_hover_text(
+            "The generated level every camera and shadow draws, 0 the full mesh; \
+             -1 lets each camera pick",
+        );
+        let drag = egui::DragValue::new(&mut level).speed(0.05).ranged(levels);
+        ui.add(drag).changed()
+    });
+    let changed = forced.inner | drag_row(ui, "Mesh LOD Bias", &mut bias, 0.01, 0.0..=f32::MAX);
+    changed.then_some((level, bias))
 }
 
 fn drag_row(
@@ -120,6 +139,15 @@ fn apply_shape(
         edit_mesh(world, id, |mesh| {
             mesh_ops::set_max_draw_distance(mesh, distance);
             mesh_ops::set_min_screen_size(mesh, size);
+        });
+    }
+}
+
+fn apply_mesh_lod(world: &mut rusty_ecs::World, id: u32, edit: Option<(i32, f32)>) {
+    if let Some((level, bias)) = edit {
+        edit_mesh(world, id, |mesh| {
+            mesh_ops::set_force_mesh_lod(mesh, level);
+            mesh_ops::set_mesh_lod_bias(mesh, bias);
         });
     }
 }

@@ -9,13 +9,17 @@ class and `MeshFilter.sharedMesh`), and the per-renderer settings of an entity's
 | `Mesh.Create` | `(name, { positions, indices, normals?, uvs? })` | — defines or replaces the scene mesh `name`; a Lua error on bad data |
 | `Mesh.DeleteAsset` | `(name [, { force = true }])` | an array of the entity ids it took the mesh off (empty when none); see *Deleting a scene mesh* below |
 | `Mesh.GetAsset` | `(name)` | the mesh's data, in the table form `Create` takes; `nil` when there is none |
+| `Mesh.GetForceMeshLod` | `(id)` | the generated level it is held to (*Level of detail*, below); `-1` = none |
 | `Mesh.GetMaxDrawDistance` | `(id)` | the distance in metres past which a camera stops drawing it; `0` = unlimited |
+| `Mesh.GetMeshLodBias` | `(id)` | what the preset's `mesh_lod_threshold` is multiplied by for it; `1` until set |
 | `Mesh.GetMinScreenSize` | `(id)` | the screen-relative height (`0..1`) under which a camera stops drawing it; `0` = off |
 | `Mesh.GetRayMesh` | `(id)` | the name you gave of the mesh rays hit in its place (*Ray mesh*, below), or `"None"`; `nil` with none, as for a plant given its shape by the engine, and without a Mesh |
 | `Mesh.GetRayMeshColor` | `(id)` | its base colour, `r, g, b` (linear; `1, 1, 1` until set and without a Mesh) |
 | `Mesh.GetSharedMesh` | `(id)` | what the entity's Mesh draws: a primitive's name (`"Box"`), a scene mesh's name, or a model reference (`path::sub_object`); `nil` without a Mesh |
 | `Mesh.HasAsset` | `(name)` | whether the scene defines a mesh `name` |
+| `Mesh.SetForceMeshLod` | `(id, level)` | — held to `[-1, 7]`; a whole number |
 | `Mesh.SetMaxDrawDistance` | `(id, metres)` | — negative, NaN or infinite is `0` |
+| `Mesh.SetMeshLodBias` | `(id, bias)` | — never below `0`; NaN or infinite is `1` |
 | `Mesh.SetMinScreenSize` | `(id, height)` | — held to `[0, 1]`; NaN or infinite is `0` |
 | `Mesh.SetRayMesh` | `(id, name?)` | — rays hit `name` in its place: a primitive (`"Sphere"`), a scene mesh or a model's `path::sub_object`; `"None"` keeps a plant out of the rays; `nil` or `""` sets nothing, and a plant takes the engine's shape |
 | `Mesh.SetRayMeshColor` | `(id, r, g, b)` | — linear, each channel held to `[0, 1]`; a NaN or infinite one changes nothing |
@@ -81,7 +85,7 @@ shadows ([`Light`](Light.md#cast-shadows)), culled like the rest.
 - **A prefab instance** whose part was pointed at a scene mesh (an override)
   keeps drawing it when the instance is rebuilt from its source.
 - `SetSharedMesh` switches an entity between a primitive and a scene mesh; it keeps
-  the Mesh's own settings (shadows, culling, Scale In Lightmap, the ray mesh). A model's sub-mesh
+  the Mesh's own settings (shadows, culling, level of detail, Scale In Lightmap, the ray mesh). A model's sub-mesh
   is placed with [`Scene.Instantiate`](Scene.md), not here.
 
 ```lua
@@ -181,6 +185,34 @@ print(Mesh.GetRayMesh(tree)) --> Sphere
 - The scene and its prefabs save the name and the colour (`ray_mesh`, `ray_mesh_color` to
   [`Component`](Component.md)). A scene mesh named here is in use: `Mesh.DeleteAsset` refuses it, and a
   prefab cannot hold it.
+
+### Level of detail
+
+An imported mesh has simpler copies of its triangles, its **generated levels**
+([`Assets`](Assets.md#generate-mesh-lods)), and each camera draws the simplest it cannot tell from the
+full mesh, by the preset's `mesh_lod_threshold` ([`Graphics`](Graphics.md#quality-presets)). Two fields of
+Unity's *Mesh Renderer* change that for one object:
+
+- **Force Mesh LOD** (`force_mesh_lod`, Unity's `forceMeshLod`) holds it to one level, in every camera and in its
+  shadow: `0` is the full mesh, `1` the first simpler copy, a number past the last one the last, and `-1`, the
+  default, leaves the pick to each camera. It wins over the threshold, `0` (off) included.
+- **Mesh LOD Bias** (`mesh_lod_bias`, for Unity's `meshLodSelectionBias`) multiplies the threshold for it: `2` lets it
+  stray twice as far on screen, `0.5` half as far, `0` draws it in full. Unity's adds to the level instead.
+
+Neither does anything to a mesh with no generated levels (a primitive, one made in a script, one whose
+shader moves its vertices). Light bakes, reflection probes, rays and physics read the full mesh whatever
+they say. An [`LODGroup`](LODGroup.md) still picks which mesh is shown. Without a Mesh the getters return the
+defaults and the setters do nothing. They are saved with the scene and its prefabs when set, `Component.Set` takes
+them, and the Inspector's Mesh card shows them. `Camera.SetViewMode(id, "LodLevel")` ([`Camera`](Camera.md)) colours each object by its level.
+
+```lua
+local statue = Scene.FindEntityByName("Statue")
+if statue then
+  Mesh.SetMeshLodBias(statue, 0.5)  -- a hero prop: finer than the rest
+  Mesh.SetForceMeshLod(statue, 2)   -- look at its second level
+  Mesh.SetForceMeshLod(statue, -1)  -- and back
+end
+```
 
 ### Small-object cull
 

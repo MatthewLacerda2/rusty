@@ -88,7 +88,8 @@ pub(super) fn cull<'a>(
             culls.size += u32::from(inside && c.small);
             culls.occlusion += u32::from(hidden);
         }
-        if drawn && !hidden {
+        // A level may have nothing left of a run.
+        if drawn && !hidden && c.key.indices.len() > 0 {
             kept.push((&c.key, &c.caster));
         }
     }

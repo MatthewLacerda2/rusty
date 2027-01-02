@@ -26,9 +26,32 @@ pub(crate) fn mesh_value(m: &MeshComponent) -> Value {
     if m.min_screen_size != 0.0 {
         v["min_screen_size"] = json!(m.min_screen_size);
     }
+    if m.force_mesh_lod != MeshComponent::PICKED_LOD {
+        v["force_mesh_lod"] = json!(m.force_mesh_lod);
+    }
+    if m.mesh_lod_bias != 1.0 {
+        v["mesh_lod_bias"] = json!(m.mesh_lod_bias);
+    }
     v
 }
 
 super::fields::snapshot! {
     MeshComponent => mesh_value,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_mesh_lod_fields_show_once_set() {
+        let mut m = MeshComponent::new("Box", Vec::new(), Vec::new());
+        let both = |m: &MeshComponent| {
+            let v = mesh_value(m);
+            ["force_mesh_lod", "mesh_lod_bias"].map(|name| v.get(name).cloned())
+        };
+        assert_eq!(both(&m), [None, None]);
+        (m.force_mesh_lod, m.mesh_lod_bias) = (0, 0.5);
+        assert_eq!(both(&m), [Some(json!(0)), Some(json!(0.5))]);
+    }
 }

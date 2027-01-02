@@ -1,5 +1,6 @@
 //! What each static casts, kept until the index no longer answers for it: a turning sun's sweep
-//! reads only the statics new to it. What the camera decides (LOD, size) is asked each sweep.
+//! reads only the statics new to it. What the camera decides (LOD, size, its mesh's level) is
+//! asked each sweep.
 
 use std::collections::BTreeMap;
 use std::ops::Range;
@@ -7,7 +8,7 @@ use std::ops::Range;
 use glam::Mat4;
 
 use super::cull::Candidate;
-use super::gather::{runs_of, Worn};
+use super::gather::{run_at, runs_of, Worn};
 use super::{CasterFrame, Gather};
 use crate::gpu::ops::{remade, KeptList};
 use crate::lod::LodSelection;
@@ -29,6 +30,7 @@ struct Row {
     entry: u32,
     id: u32,
     casts: Casts,
+    levelled: bool,
     runs: Range<usize>,
 }
 
@@ -134,6 +136,7 @@ impl KeptStatics {
             entry,
             id,
             casts,
+            levelled: object.levels.is_some(),
             runs: first..self.candidates.len(),
         });
         self.rows.len() as u32 - 1
@@ -156,17 +159,27 @@ impl KeptStatics {
         row: u32,
     ) -> bool {
         let Row {
-            id, casts, runs, ..
+            id,
+            casts,
+            levelled,
+            runs,
+            ..
         } = &self.rows[row as usize];
         if gather.level_of(*id, *casts, finest).is_none() {
             return false;
         }
-        if *casts == Casts::ByView {
-            let bounds = self.candidates[runs.start].bounds;
-            let object = frame.objects.object(*id);
-            let small = object.is_some_and(|o| frame.culls_small(o, bounds));
-            let runs = &mut self.candidates[runs.clone()];
-            runs.iter_mut().for_each(|c| c.small = small);
+        let by_view = *casts == Casts::ByView;
+        let asked = by_view || *levelled;
+        let Some(object) = frame.objects.object(*id).filter(|_| asked) else {
+            return true;
+        };
+        let runs = &mut self.candidates[runs.clone()];
+        let bounds = runs[0].bounds;
+        let small = by_view && frame.culls_small(object, bounds);
+        let level = frame.level((*id, object), bounds, &[]);
+        for (c, (full, _)) in runs.iter_mut().zip(&object.shadow_runs) {
+            c.small = small;
+            c.key.indices = run_at(object, level, full);
         }
         true
     }

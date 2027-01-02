@@ -239,6 +239,7 @@ if s.gpu_ms then print(s.gpu_ms.avg) end                                -- times
 | `decals_visible` / `decal_cluster_refs` | decals binned into at least one cluster / the (cluster, decal) pairs shaders may visit (#638), summed over the camera stack; a stacked `DepthOnly` camera (a viewmodel) bins none |
 | `decal_maps_dropped` | decal maps drawn without their texture this frame because more distinct maps were in use than the decal atlas's 32 layers (#638) |
 | `shadow_draws` / `ui_draws` | shadow-caster draw calls (one per caster mesh, instanced, #470; the sun's cascades and the point/spot shadow atlas) / UI batches |
+| `shadow_triangles` | of `triangles`, those of the shadow-caster draws, at the generated levels they cast ([`Assets`](Assets.md#generate-mesh-lods)). A cached map adds none |
 | `shadowed_lights` / `shadow_lights_dropped` | point/spot lights given a shadow in the atlas this frame / ones that cast shadows and are shaded (within the base camera's light budget of 64) but found no room, so they shade unshadowed (the least important go first, #468); one past the quality preset's `lamp_distance` is in neither. A light the budget drops gets no tiles and is counted in `lights_dropped` only, never here (#873) |
 | `shadow_atlas_tiles` / `shadow_atlas_texels` | atlas tiles drawn (one per spotlight, six per point light) / the texels they cover, out of the atlas's: `video_memory`'s `lamp_atlas` `held` ÷ 8 (#468) |
 | `shadow_atlas_cached` / `shadow_atlas_rebaked` | atlas tiles whose static casters came from the cache / were re-drawn this frame (#694). A tile re-bakes when its light moves or turns, when it gets another place or size in the atlas (a size change past the hysteresis, or a repack, #1711), or when the editor changes static geometry; a still scene, or a light blinking off and on, reads all cached |
@@ -577,6 +578,7 @@ Each `<entity>` (also what `Debug.SnapshotEntity(id)` returns):
   "mesh":      { "primitive_type": "Box", "asset_ref": "models/crates.glb::Barrel" },
                                 // + "subdivisions" when not 1, "cast_shadows" when not "On",
                                 // "max_draw_distance" / "min_screen_size" when set
+                                //   "force_mesh_lod" when not -1, "mesh_lod_bias" when not 1,
                                 //   "scale_in_lightmap" when not 1,
                                 //   "receive_gi" when not "Lightmaps",
                                 //   "ray_mesh" and "ray_mesh_color" with a ray mesh

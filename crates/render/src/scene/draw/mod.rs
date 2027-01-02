@@ -10,8 +10,8 @@ use crate::draw::batch::{DrawItem, IndexRun};
 use crate::draw::proxy_volume;
 use crate::draw::visibility::{CameraCulls, ViewCull};
 use crate::gpu::draw_buffers::{push_palette, JointMatrix};
-use crate::lod::mesh_levels::{gloss, LevelPick};
-use crate::lod::{max_scale, packed_motion, packed_proxy, LodSelection, STILL};
+use crate::lod::mesh_levels::{look_of, LevelPick};
+use crate::lod::{packed_motion, packed_proxy, LodSelection, STILL};
 use crate::motion::{track, MotionHistory};
 use crate::{InstanceData, MaterialData, Renderer};
 use rusty_scene::Scene;
@@ -37,17 +37,13 @@ fn hiz_testable(object: &RenderObject, outline: bool) -> bool {
 
 fn pick_level(
     (id, object, bounds): (u32, &RenderObject, Bounds),
-    (palette, records): (&[Mat4], &SlotTable<MaterialData>),
+    worn: (&[Mat4], &SlotTable<MaterialData>),
     picks: &mut LevelPick,
 ) -> usize {
     let Some(levels) = &object.levels else {
         return 0;
     };
-    // A rig authored in centimetres carries its unit in the pose.
-    let posed = palette.iter().copied().map(max_scale).reduce(f32::max);
-    let scale = max_scale(object.world) * posed.unwrap_or(1.0);
-    let gloss = gloss(object.slots.iter().map(|s| records.get(s.key.record)));
-    picks.of((id, object.slot), levels, (bounds, (scale, gloss)))
+    picks.of((id, object.slot), levels, (bounds, look_of(object, worn)))
 }
 
 /// What `level` draws of `slot`, if anything.
@@ -168,7 +164,11 @@ impl Renderer {
             let at = (object.world, object.local_aabb);
             volume = self.proxy_volumes.push(scene, id, at, out.proxies);
         }
-        instance.proxy_volume = packed_proxy(volume, out.lod.level(id));
+        let worn = (palette, self.retained.records.table());
+        let level = pick_level((id, object, bounds), worn, out.picks);
+        let generated = object.levels.as_ref().filter(|_| out.lod.tints());
+        let tint = out.lod.level(id).or(generated.map(|_| level));
+        instance.proxy_volume = packed_proxy(volume, tint);
         let bone_base = push_palette(out.joints, palette);
         if let Some(history) = history.as_deref_mut().filter(|_| object.writes_velocity()) {
             let pose = (object.world, palette);
@@ -178,8 +178,6 @@ impl Renderer {
         instance.motion = packed_motion(instance.motion, fade);
         let still = self.keeps_look(scene, (id, object, palette), history.as_deref_mut());
         let depth = view_depth(centre, eye.0, eye.1);
-        let worn = (palette, self.retained.records.table());
-        let level = pick_level((id, object, bounds), worn, out.picks);
         let dusts = self.particle_renderer.gpu.dusts((scene.id(), id));
         for (at, slot) in (0..).zip(&object.slots) {
             let Some(indices) = run_at(object, level, (slot, &mut *out.picks)) else {

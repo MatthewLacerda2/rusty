@@ -34,6 +34,7 @@ pub struct RenderCounters {
     pub decal_cluster_refs: u64,
     pub decal_maps_dropped: u32,
     pub shadow_draws: u32,
+    pub shadow_triangles: u64,
     pub shadowed_lights: u32,
     pub shadow_lights_dropped: u32,
     pub shadow_atlas_tiles: u32,

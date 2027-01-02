@@ -27,7 +27,8 @@ threshold to `0` to never cull.
   static level but a coarser one that receives light from the probes. `Debug.Stats()` reports how
   many renderers a frame hid as `lod_hidden_entities`.
 - The mesh of the level shown is then drawn at one of its own generated levels, when its model's
-  import made any ([`Assets`](Assets.md#generate-mesh-lods)).
+  import made any ([`Assets`](Assets.md#generate-mesh-lods)), and so is its shadow. [`Mesh`](Mesh.md#level-of-detail)
+  holds a renderer to one of them.
 - A renderer's own small-object cull ([`Mesh`](Mesh.md): max draw distance, min
   screen size, measured the same way) still applies to the level shown, whichever
   culls first. When any renderer of the group sets one, the whole group

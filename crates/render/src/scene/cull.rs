@@ -129,8 +129,12 @@ impl<'a> Cull<'a, '_> {
         let volumes = &self.renderer.proxy_volumes.holders;
         let dusting = self.renderer.particle_renderer.gpu.dusting(self.scene.id());
         let itemised = self.ringed.iter().chain(volumes).chain(&dusting).copied();
+        let tinted = lod.tints().then(|| self.rs.objects());
+        let tinted = tinted.into_iter().flatten();
+        let tinted = tinted.filter(|(_, o)| o.levels.is_some()).map(|(id, _)| id);
         let mut listed = Vec::new();
         for (id, o) in itemised
+            .chain(tinted)
             .chain(lod.levelled())
             .chain(lod.fading())
             .filter_map(|id| self.object(id))

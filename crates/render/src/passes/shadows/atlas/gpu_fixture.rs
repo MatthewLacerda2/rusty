@@ -10,7 +10,13 @@ pub(super) fn dark() -> Scene {
     scene
 }
 
-pub(super) fn lamp(scene: &mut Scene, kind: Primitive, at: Vec3, dir: Vec3, shadows: bool) {
+pub(in crate::passes::shadows) fn lamp(
+    scene: &mut Scene,
+    kind: Primitive,
+    at: Vec3,
+    dir: Vec3,
+    shadows: bool,
+) {
     let id = create_entity(scene, "Lamp", Some(kind));
     let mut t = scene.world.transform_mut(id).unwrap();
     (t.position, t.rotation) = (at, Quat::from_rotation_arc(Vec3::NEG_Z, dir.normalize()));

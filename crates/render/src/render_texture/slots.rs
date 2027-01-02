@@ -26,6 +26,11 @@ pub(crate) struct Slot {
 pub(crate) type Spares = HashMap<String, Slot>;
 
 impl RenderTextures {
+    /// What the camera drawing to `path` draws in.
+    pub(crate) fn view(&self, path: &str) -> Option<&RenderView> {
+        self.slots.get(path).map(|slot| &slot.view)
+    }
+
     /// Each texture camera's sampled copy (`draw::graph::tags`).
     pub(crate) fn fronts(&self) -> impl Iterator<Item = &wgpu::Texture> {
         self.slots.values().map(|slot| &slot.front.texture)

@@ -57,21 +57,28 @@ fn scene_settings_edits_mark_the_scene() {
 }
 
 #[test]
-fn the_box_cards_edits_mark_the_scene_the_mesh_culling_rows_too() {
+fn the_box_cards_edits_mark_the_scene_the_mesh_rows_too() {
     let mesh = |rig: &Rig| {
         let mesh = rig.scene.world.mesh(rig.id);
-        mesh.map(|m| (m.max_draw_distance, m.min_screen_size))
+        mesh.map(|m| {
+            let culling = (m.max_draw_distance, m.min_screen_size);
+            (culling, m.force_mesh_lod, m.mesh_lod_bias)
+        })
     };
     let built = mesh(&Rig::new(Subject::Box)).expect("a box has a Mesh");
-    let (mut distance, mut size) = (false, false);
+    let mut reached = [false; 4];
     let (_, changed) = sweep(Subject::Box, &BTreeSet::new(), |rig| {
         let now = mesh(rig).unwrap_or(built);
-        distance |= now.0 != built.0;
-        size |= now.1 != built.1;
+        let ((distance, size), level, bias) = now;
+        let ((was_distance, was_size), was_level, was_bias) = built;
+        reached[0] |= distance != was_distance;
+        reached[1] |= size != was_size;
+        reached[2] |= level != was_level;
+        reached[3] |= bias != was_bias;
     });
     assert!(
-        changed > 0 && distance && size,
-        "the sweep reached both culling rows"
+        changed > 0 && reached == [true; 4],
+        "the sweep reached both culling rows and both LOD ones: {reached:?}"
     );
 }
 

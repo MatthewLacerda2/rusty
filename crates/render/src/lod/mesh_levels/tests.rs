@@ -1,11 +1,11 @@
 use glam::Vec3;
 
-use super::{KeptLevels, LevelEye, LevelPick, MeshLevels, ViewLevels};
+use super::{KeptLevels, LevelEye, LevelPick, MeshLevels, ObjectLevels, ViewLevels};
 use rusty_asset::mesh_lods::{MeshLod, MeshLods};
 use rusty_components::Projection;
 use rusty_scene::{Camera, Scene};
 
-const BOX: (Vec3, Vec3) = (Vec3::splat(-1.0), Vec3::ONE);
+pub(super) const BOX: (Vec3, Vec3) = (Vec3::splat(-1.0), Vec3::ONE);
 
 fn lod(count: u32, runs: &[std::ops::Range<u32>], error: f32) -> MeshLod {
     MeshLod {
@@ -17,7 +17,7 @@ fn lod(count: u32, runs: &[std::ops::Range<u32>], error: f32) -> MeshLod {
 }
 
 /// Errors of 1, 2 and 4 cm, two runs, the last level with nothing of the second.
-fn mesh() -> MeshLevels {
+pub(super) fn mesh() -> MeshLevels {
     let levels = vec![
         lod(600, &[0..300, 300..600], 0.01),
         lod(300, &[0..150, 150..300], 0.02),
@@ -30,8 +30,15 @@ fn mesh() -> MeshLevels {
     )
 }
 
+/// [`mesh`], on an object held to `force` and biased.
+pub(super) fn held(force: i32, bias: f32) -> ObjectLevels {
+    let mut said = rusty_components::MeshComponent::new("Asset", Vec::new(), Vec::new());
+    (said.force_mesh_lod, said.mesh_lod_bias) = (force, bias);
+    ObjectLevels::of(mesh().into(), &said)
+}
+
 /// 100 pixels a metre at 1 m.
-fn seen(z: f32, threshold: f32) -> LevelEye {
+pub(super) fn seen(z: f32, threshold: f32) -> LevelEye {
     let mut cam = Camera::new(Vec3::Z * z, -90.0, 0.0);
     cam.fov = 90.0;
     LevelEye::new(&cam, 200, threshold)
@@ -117,7 +124,7 @@ fn a_flat_meshs_level_counts_its_edges() {
 
 #[test]
 fn a_level_is_kept_by_camera_and_object() {
-    let m = mesh();
+    let m = held(-1, 1.0);
     let scene = Scene::new();
     let [main, map] = [(scene.id(), Some(1), 0), (scene.id(), Some(2), 1)];
     let mut view = ViewLevels::default();

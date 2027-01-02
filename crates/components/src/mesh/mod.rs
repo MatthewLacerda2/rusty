@@ -72,6 +72,11 @@ pub struct MeshComponent {
     pub max_draw_distance: f32,
     #[serde(default, skip_serializing_if = "is_zero")]
     pub min_screen_size: f32,
+    /// Or [`Self::PICKED_LOD`].
+    #[serde(default = "picked_lod", skip_serializing_if = "is_picked_lod")]
+    pub force_mesh_lod: i32,
+    #[serde(default = "one_f32", skip_serializing_if = "is_one_f32")]
+    pub mesh_lod_bias: f32,
     /// A renderer re-uploads only past it: a whole-buffer write sets a [`MeshRevision::next`].
     #[serde(skip)]
     pub revision: MeshRevision,
@@ -97,6 +102,18 @@ fn one_f32() -> f32 {
     1.0
 }
 
+fn is_one_f32(v: &f32) -> bool {
+    *v == 1.0
+}
+
+fn picked_lod() -> i32 {
+    MeshComponent::PICKED_LOD
+}
+
+fn is_picked_lod(level: &i32) -> bool {
+    *level == picked_lod()
+}
+
 fn white() -> [f32; 3] {
     [1.0; 3]
 }
@@ -114,6 +131,8 @@ fn is_zero(v: &f32) -> bool {
 }
 
 impl MeshComponent {
+    pub const PICKED_LOD: i32 = -1;
+
     /// Unity has no upper bound; past a few, `max_map_edge` caps the map.
     pub const SCALE_IN_LIGHTMAP: std::ops::RangeInclusive<f32> = 0.0..=64.0;
 
@@ -156,6 +175,8 @@ impl MeshComponent {
             skeleton: BoneBinding::default(),
             max_draw_distance: 0.0,
             min_screen_size: 0.0,
+            force_mesh_lod: Self::PICKED_LOD,
+            mesh_lod_bias: 1.0,
             revision: MeshRevision::next(),
             own_geometry: None,
             clusters: None,

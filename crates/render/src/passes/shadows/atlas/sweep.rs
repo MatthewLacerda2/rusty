@@ -89,6 +89,8 @@ impl ShadowRenderer {
             true => Vec::new(),
             false => self.prepare_casters(frame, Gather::new(Sweep::AtlasStatic, lod), &volumes),
         };
+        let mut drawn_batches = batches.iter().flatten();
+        self.atlas.coarse |= drawn_batches.any(|batch| batch.coarser(frame));
         {
             let view = &self.atlas.static_view;
             let mut pass = depth_pass(encoder, frame, "Shadow Atlas Static Pass", view, false);

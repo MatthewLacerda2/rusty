@@ -53,6 +53,8 @@ pub fn soldier() -> MeshComponent {
         skeleton: Default::default(),
         max_draw_distance: 0.0,
         min_screen_size: 0.0,
+        force_mesh_lod: MeshComponent::PICKED_LOD,
+        mesh_lod_bias: 1.0,
         revision: Default::default(),
         own_geometry: None,
         clusters: None,

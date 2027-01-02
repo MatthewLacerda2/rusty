@@ -348,7 +348,11 @@ and its pose left as they are. It is on for every model, stored in the `<file>.m
 **Each camera draws an object at the simplest level it cannot tell from the full mesh**: the last
 one whose distance from the full mesh covers no more than the quality preset's
 `mesh_lod_threshold` in pixels on its screen ([`Graphics`](Graphics.md#quality-presets)).
-Shadows, rays and reflection probe captures use the full mesh.
+**Its shadow is drawn at that level too**, so the two fit: with several cameras (a stacked one, a
+render texture on show), at the finest any of them takes. A map kept between frames, a `Static`
+object's under a still light, keeps the level it was drawn at until something else draws it again.
+Rays and reflection probe captures use the full mesh. [`Mesh`](Mesh.md#level-of-detail) holds one object to a
+level or biases its pick.
 
 - Each level knows how far, in metres, the full mesh strays from it. Normals, UVs and, on a
   skinned mesh, its joints steer which triangles go, so a hard edge, a UV seam and the loops

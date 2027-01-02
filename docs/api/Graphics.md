@@ -1655,7 +1655,9 @@ preset): an imported mesh is drawn at the simplest of its generated levels
 screen (and, on a polished material, turns a reflection by no more), measured at the height the scene is drawn at (so a lower render scale draws simpler
 meshes), from the nearest point of the object's bounds. Each camera picks its own, once a frame. An
 object goes back to a finer level only past 1.25 times the threshold, so one at the border does not
-flicker. `0` draws every mesh in full; higher is cheaper, and shows its swaps. `mesh_lod_draws` and
+flicker. Shadows follow. An object may be held to a level or biased
+([`Mesh`](Mesh.md#level-of-detail)). `0` draws every other mesh in full; higher is
+cheaper, and shows its swaps. `mesh_lod_draws` and
 `mesh_lod_triangles_saved` in [`Debug.Stats`](Debug.md) say what it does:
 
 ```lua

@@ -3,7 +3,7 @@ use rusty_components::mesh::{MeshRevision, Vertex};
 use wgpu::util::DeviceExt as _;
 
 use super::ops::CountedQueue as _;
-use crate::lod::mesh_levels::MeshLevels;
+use crate::lod::mesh_levels::{MeshLevels, ObjectLevels};
 use crate::SkinBounds;
 
 mod pack;
@@ -153,7 +153,7 @@ type Aabb = (glam::Vec3, glam::Vec3);
 type DrawnAs = (
     Vec<((usize, std::ops::Range<u32>), UvSpan)>,
     Aabb,
-    Option<std::sync::Arc<MeshLevels>>,
+    Option<ObjectLevels>,
 );
 
 impl crate::GpuMesh {
@@ -210,6 +210,7 @@ impl crate::GpuMesh {
         moving: bool,
     ) -> DrawnAs {
         let levels = self.levels.clone().filter(|_| !moving);
+        let levels = levels.map(|levels| ObjectLevels::of(levels, mesh));
         (self.measured_runs(mesh, material), self.local_aabb, levels)
     }
 
