@@ -3,6 +3,7 @@ use rusty_components::mesh::{MeshRevision, Vertex};
 use wgpu::util::DeviceExt as _;
 
 use super::ops::CountedQueue as _;
+use crate::lod::mesh_levels::MeshLevels;
 use crate::SkinBounds;
 
 mod pack;
@@ -29,7 +30,7 @@ impl MeshId {
 }
 
 impl crate::Renderer {
-    /// Upload `mesh`'s geometry and clusters under `id` at `revision`: what the
+    /// Upload `mesh`'s geometry, levels and clusters under `id` at `revision`: what the
     /// extract (`upload_meshes_of`) and a load's warm-up (`render::warm`) both do
     /// with each slot [`stale_uploads`](crate::debug_meshes::stale_uploads)
     /// names, so the two can never upload differently.
@@ -39,8 +40,35 @@ impl crate::Renderer {
         revision: rusty_components::MeshRevision,
         mesh: &rusty_scene::MeshComponent,
     ) {
-        self.update_gpu_mesh(id.clone(), revision, &mesh.vertices, &mesh.indices);
+        self.upload_mesh(&id, revision, mesh);
         self.attach_clusters(&id, (mesh.clusters(), &mesh.indices));
+    }
+
+    fn upload_mesh(
+        &mut self,
+        id: &MeshId,
+        revision: MeshRevision,
+        mesh: &rusty_scene::MeshComponent,
+    ) {
+        let (vertices, full) = (&mesh.vertices, &mesh.indices);
+        let most = self.device.limits().max_buffer_size;
+        let lods = mesh.lods().filter(|lods| {
+            let bytes = std::mem::size_of_val(&full[..]) + lods.bytes();
+            bytes as u64 <= most
+        });
+        let Some(lods) = lods else {
+            return self.update_gpu_mesh(id.clone(), revision, vertices, full);
+        };
+        let coarser = lods.levels.iter().flat_map(|level| &level.indices);
+        let all: Vec<u32> = full.iter().chain(coarser).copied().collect();
+        self.update_gpu_mesh(id.clone(), revision, vertices, &all);
+        if let Some(gpu) = self.gpu_meshes.get_mut(id) {
+            let first = full.len() as u32;
+            gpu.num_indices = first;
+            let (min, max) = gpu.local_aabb;
+            let at = (first, min.distance(max));
+            gpu.levels = Some(MeshLevels::of(lods, mesh.index_ranges(), at).into());
+        }
     }
 
     /// Packs the vertices (`pack`) and uploads them with the indices, into the buffers `id` has
@@ -75,6 +103,7 @@ impl crate::Renderer {
             clusters: None,
             skin,
             uv_spans: Vec::new(),
+            levels: None,
         };
         self.gpu_meshes.insert(id, mesh);
     }
@@ -120,6 +149,13 @@ impl crate::Renderer {
     }
 }
 
+type Aabb = (glam::Vec3, glam::Vec3);
+type DrawnAs = (
+    Vec<((usize, std::ops::Range<u32>), UvSpan)>,
+    Aabb,
+    Option<std::sync::Arc<MeshLevels>>,
+);
+
 impl crate::GpuMesh {
     /// For a pipeline over [`VERTICES`].
     pub(crate) fn bind(&self, pass: &mut wgpu::RenderPass) {
@@ -164,6 +200,17 @@ impl crate::GpuMesh {
         let runs = self.runs(mesh, material).into_iter();
         runs.map(|(slot, run)| ((slot, run.clone()), self.uv_span(mesh, run)))
             .collect()
+    }
+
+    /// No levels where a shader moves the vertices.
+    pub(crate) fn drawn_as(
+        &mut self,
+        mesh: &rusty_scene::MeshComponent,
+        material: Option<&rusty_components::MaterialComponent>,
+        moving: bool,
+    ) -> DrawnAs {
+        let levels = self.levels.clone().filter(|_| !moving);
+        (self.measured_runs(mesh, material), self.local_aabb, levels)
     }
 
     fn uv_span(&mut self, mesh: &rusty_scene::MeshComponent, run: std::ops::Range<u32>) -> UvSpan {

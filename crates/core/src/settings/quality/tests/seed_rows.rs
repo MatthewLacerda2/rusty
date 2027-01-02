@@ -23,6 +23,7 @@ fn rows(values: &QualityValues) -> [(&'static str, bool); 8] {
         shadowmask_mode: _,
         gpu_occlusion_culling: _,
         gpu_cluster_culling: _,
+        mesh_lod_threshold: _,
         texture_streaming: _,
         realtime_reflection_probes: _,
         shadows: _,

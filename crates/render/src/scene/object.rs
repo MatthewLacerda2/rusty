@@ -8,6 +8,7 @@ use crate::draw::map_slots::material_texture_paths;
 use crate::draw::uniforms::{light_stand_in, solid_object};
 use crate::frustum::transform_aabb;
 use crate::gpu::pipelines::Facing;
+use crate::lod::mesh_levels::MeshLevels;
 use crate::passes::shadows::{
     casts_still, depth_only, moves, shadow_runs, slot_clip, CasterClip, ObjectCasting, ShadowRun,
 };
@@ -64,6 +65,7 @@ pub(crate) struct RenderObject {
     pub ray_mesh: Option<RayMesh>,
     pub names_ray_mesh: bool,
     pub plant: Option<Arc<Plant>>,
+    pub levels: Option<Arc<MeshLevels>>,
 }
 
 impl SlotDraw {
@@ -83,7 +85,7 @@ impl RenderObject {
         slots.any(|s| s.transparent && s.key.traits.traces_refraction)
     }
 
-    /// Drawn away from where the PVS bake sampled it.
+    /// Drawn off where the PVS sampled it.
     pub(crate) fn outside_pvs(&self) -> bool {
         self.lean != 0.0
     }
@@ -124,7 +126,7 @@ fn library_names(materials: Option<&MaterialComponent>) -> Vec<String> {
 }
 
 impl Renderer {
-    /// Its mesh must be uploaded and its maps loaded first, so the keys it builds bind what is
+    /// After its mesh's upload and its maps' load: the keys it builds bind what is
     /// resident.
     pub(crate) fn extract_object(
         &mut self,
@@ -141,8 +143,8 @@ impl Renderer {
         let (moving, casts_still) = self.moves(scene, id);
         let model = self.draw_poses.world(scene, id);
         let material = world.material(id);
-        let (runs, local_aabb) = match self.gpu_meshes.get_mut(&mesh_id) {
-            Some(g) => (g.measured_runs(&mesh, material.as_deref()), g.local_aabb),
+        let (runs, local_aabb, levels) = match self.gpu_meshes.get_mut(&mesh_id) {
+            Some(g) => g.drawn_as(&mesh, material.as_deref(), moving),
             None => Default::default(),
         };
         let palette = mesh.is_skinned() || !mesh.active_palette().is_empty();
@@ -173,6 +175,7 @@ impl Renderer {
             ray_mesh: self.ray_mesh_of(&mesh),
             names_ray_mesh: mesh.ray_mesh.is_some(),
             plant: self.plant_of(scene, id, &mesh),
+            levels,
         };
         drop(mesh);
         for run in runs {

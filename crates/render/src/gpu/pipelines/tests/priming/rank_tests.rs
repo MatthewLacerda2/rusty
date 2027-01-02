@@ -55,7 +55,12 @@ fn drawn(r: &mut Renderer, scene: &Scene, primed: bool) -> (Vec<BatchKey>, u32) 
     );
     let frustum = Frustum::from_view_proj(cam.build_view_projection(1.0));
     let lod = LodSelection::for_camera(scene, &cam);
-    let solids = r.precreate_solid_resources(scene, &cam, (&frustum, &lod), (false, None, order));
+    let solids = r.precreate_solid_resources(
+        scene,
+        &cam,
+        (&frustum, &lod, &mut Default::default()),
+        (false, None, order),
+    );
     (solids.draws.opaque.iter().map(|b| b.key).collect(), passes)
 }
 

@@ -120,6 +120,9 @@ pub struct QualityValues {
     pub shadowmask_mode: ShadowmaskMode,
     pub gpu_occlusion_culling: GpuOcclusionCulling,
     pub gpu_cluster_culling: bool,
+    /// Pixels; 0 turns levels off.
+    #[serde(deserialize_with = "partial::mesh_lod_threshold")]
+    pub mesh_lod_threshold: f32,
     #[serde(deserialize_with = "partial::texture_streaming")]
     pub texture_streaming: TextureStreaming,
     #[serde(deserialize_with = "partial::realtime_reflection_probes")]

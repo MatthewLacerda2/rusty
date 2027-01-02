@@ -179,6 +179,8 @@ pub mod humanoid_fixture;
 #[cfg(test)]
 mod humanoid_tests;
 #[cfg(test)]
+mod mesh_lods_tests;
+#[cfg(test)]
 mod multi_material_tests;
 #[cfg(test)]
 mod names_tests;

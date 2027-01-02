@@ -47,7 +47,7 @@ fn drawn(r: &mut Renderer, scene: &Scene) -> Vec<f32> {
     let solids = r.precreate_solid_resources(
         scene,
         &cam,
-        (&frustum, &lod),
+        (&frustum, &lod, &mut Default::default()),
         (false, None, Default::default()),
     );
     let table = r.retained.records.table();

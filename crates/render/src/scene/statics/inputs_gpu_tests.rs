@@ -52,8 +52,11 @@ fn gpu_an_lod_and_an_outline_reach_the_kept_rows_of_one_camera() {
     let cam = eye();
     let frustum = Frustum::from_view_proj(cam.build_view_projection(1.0));
     let lod = LodSelection::for_view(&Groups::of(&scene), &cam, ViewMode::LOD_LEVEL, true);
-    let marks = (true, None, Default::default());
-    let drawn = r.precreate_solid_resources(&scene, &cam, (&frustum, &lod), marks);
+    let (culled, marks) = (
+        (&frustum, &lod, &mut Default::default()),
+        (true, None, Default::default()),
+    );
+    let drawn = r.precreate_solid_resources(&scene, &cam, culled, marks);
     let levelled = |i: &&InstanceData| i.proxy_volume >> LEVEL_SHIFT != 0;
     assert_eq!(drawn.draws.instances.iter().filter(levelled).count(), 1);
     assert_eq!(drawn.draws.outline.len(), 1, "the selected prop's ring");

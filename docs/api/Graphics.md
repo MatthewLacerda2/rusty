@@ -1569,7 +1569,7 @@ without one, the middle preset):
     "depth_of_field_resolution_divisor": { … }, "motion_blur_samples": { … },
     "volumetric_fog": { "low": { "resolution": 64, "slices": 32 }, … },
     "ui_blur_divisor": 4, "shadowmask_mode": "Shadowmask", "gpu_occlusion_culling": "Auto",
-    "gpu_cluster_culling": false,
+    "gpu_cluster_culling": false, "mesh_lod_threshold": 1.0,
     "texture_streaming": { "active": true, "budget_mb": 512 },
     "realtime_reflection_probes": { "active": true, "faces_per_frame": 1 },
     "shadows": { "active": true, "sun_resolution": 512, "sun_distance_scale": 0.5,
@@ -1648,6 +1648,19 @@ pays where `gpu_ms` and `renderer_ms` drop; `hiz_culled` and `cluster_culled` sa
 what it removed. The baked PVS reads neither switch. A new project writes its presets in full, so one
 made while the key was `true` or `false` holds that, which no longer loads: write `"Auto"`,
 `"On"` or `"Off"` in its `project.rusty`.
+
+`mesh_lod_threshold` is Unity's *Mesh LOD Threshold*, in pixels (0 to 64; 1 in every seeded
+preset): an imported mesh is drawn at the simplest of its generated levels
+([`Assets`](Assets.md#generate-mesh-lods)) that strays from the full mesh by no more than this on
+screen (and, on a polished material, turns a reflection by no more), measured at the height the scene is drawn at (so a lower render scale draws simpler
+meshes), from the nearest point of the object's bounds. Each camera picks its own, once a frame. An
+object goes back to a finer level only past 1.25 times the threshold, so one at the border does not
+flicker. `0` draws every mesh in full; higher is cheaper, and shows its swaps. `mesh_lod_draws` and
+`mesh_lod_triangles_saved` in [`Debug.Stats`](Debug.md) say what it does:
+
+```lua
+Graphics.SetQualityPreset("Low", { mesh_lod_threshold = 2 })
+```
 
 `texture_streaming` is Unity's `QualitySettings.streamingMipmapsActive` and
 `streamingMipmapsMemoryBudget`: whether a material's textures give up mip levels when

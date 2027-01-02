@@ -6,6 +6,7 @@ mod pieces;
 mod source;
 #[cfg(test)]
 mod tests;
+mod turn;
 
 use std::ops::Range;
 use std::sync::Arc;
@@ -25,11 +26,13 @@ pub struct MeshLod {
     /// The farthest the full mesh's vertices lie from this surface, in the mesh's own metres, in
     /// bind pose. Shading is not in it: a flat mesh's is 0.
     pub error: f32,
+    /// The most any of its normals turns here, as the length between the two unit vectors.
+    pub turn: f32,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct MeshLods {
-    /// Finest first; `error` never falls.
+    /// Finest first; `error` and `turn` never fall.
     pub levels: Vec<MeshLod>,
 }
 
@@ -42,10 +45,14 @@ impl MeshLods {
                 && super::clusters::covers(&l.runs, l.indices.len() as u32)
                 && l.error.is_finite()
                 && l.error >= 0.0
+                && (0.0..=2.0).contains(&l.turn)
         };
         self.levels.len() <= MAX_LEVELS
             && self.levels.iter().all(level)
-            && self.levels.windows(2).all(|w| w[0].error <= w[1].error)
+            && self
+                .levels
+                .windows(2)
+                .all(|w| w[0].error <= w[1].error && w[0].turn <= w[1].turn)
     }
 
     pub fn bytes(&self) -> usize {
@@ -83,13 +90,14 @@ fn build(source: &Source) -> Vec<MeshLod> {
         if triangles < MIN_LEVEL_TRIANGLES || triangles * 5 > last * 4 {
             break;
         }
-        let before = levels.last().map_or(0.0, |l| l.error);
-        let error = deviation::of(source, &next.concat(), before);
+        let before = levels.last().map_or((0.0, 0.0), |l| (l.error, l.turn));
+        let (error, turn) = deviation::of(source, &next.concat(), before);
         let (indices, runs) = source.ordered(&next);
         levels.push(MeshLod {
             indices,
             runs,
             error,
+            turn,
         });
         (finer, last) = (next, triangles);
     }
