@@ -834,11 +834,11 @@ read it.
 
 **Where the time goes.** In a 4-core cloud container on a warm build, GPU tests are about
 four fifths of the `dev` suite's test time (half of that in `rusty-render`'s own), and
-about half of a typical one's CPU is the driver's shader front end, run for
-each pipeline of each renderer a test makes. Mesa's disk cache keeps only the machine code
-after it, so neither a warm cache, nor wgpu's debug flags off, nor a third test at a time
-buys much: fewer pipelines per renderer does, and fewer GPU tests per diff
-(`docs/linting.md`, *What the gates run*).
+most of a typical one's time is the driver compiling the pipelines of each renderer it makes.
+Mesa's disk cache keeps them between processes: 41 GPU tests spread over the group took 140 s
+from an empty cache, 71 s from a filled one, and 188 to 208 s with the cache off (Mesa
+25.2.8). A CI runner starts with none and no job keeps one. Besides that, fewer pipelines per
+renderer helps, and fewer GPU tests per diff (`docs/linting.md`, *What the gates run*).
 
 - **nextest (the gate):** every test is its own process, so nothing in-process can see
   its neighbours. The GPU **test group** in `.config/nextest.toml` bounds how many GPU
