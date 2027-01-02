@@ -364,8 +364,18 @@ Shadows, rays and reflection probe captures use the full mesh.
 - An [`LODGroup`](LODGroup.md) picks which mesh is shown, and this its level.
 - A mesh under 256 triangles gets none. The list ends before a level of fewer than 64
   triangles, or one that saves less than a fifth.
-- **A separate part never goes below its shape**, so a mesh that is a set of plain boxes or
-  cards (a façade's window frames, foliage) has nothing to give up and gets none.
+- **A separate part keeps its shape or goes whole.** Parts are what shares no vertex position, and
+  none is thinned into a spike. Where thinning alone cannot halve the triangles (a row of seats, a
+  façade's window frames, foliage), the level leaves out whole parts, and a part left out stays out
+  of every coarser level. The ones whose loss shows least go first: a stud on a wall long before a
+  post standing free.
+- **What a missing part counts as, in the level's distance:** how far any of its surface lies from
+  what is left, the middle of a pane in its frame too, and never less than half the width it
+  showed, so a poster flat on a wall goes when it is about two thresholds wide on screen. Many
+  small parts close together (leaves) do thin out as they go: turn the box off for a model
+  that must keep its density.
+- On a skinned mesh that is measured in the bind pose, and only to parts moved by the same bone: a
+  part alone on its bone is never left out.
 - A mesh a script or the editor builds gets none.
 - Physics, navigation, sound, rays, light bakes and picking read the full mesh, so the box
   puts no bake out of date.

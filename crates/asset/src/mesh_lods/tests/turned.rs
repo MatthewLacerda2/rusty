@@ -28,13 +28,16 @@ fn a_level_says_the_most_any_normal_turns_on_it() {
     let source = Source::of(&sub).unwrap();
     // The pane as two triangles, whose corners all face straight up.
     let whole = [0, 32, 33 * 33 - 1, 0, 33 * 33 - 1, 33 * 32];
-    let (error, turn) = deviation::of(&source, &whole, (0.0, 0.0));
+    let (error, turn) = deviation::of(&source, source.indices, &whole, (0.0, 0.0));
     let leant = Vec3::new(0.1, 1.0, 0.0).normalize().distance(Vec3::Y);
     assert!(
         error < 1e-5 && (turn - leant).abs() < 1e-4,
         "{turn} of {leant}"
     );
-    assert_eq!(deviation::of(&source, &whole, (0.5, 1.5)), (0.5, 1.5));
+    assert_eq!(
+        deviation::of(&source, source.indices, &whole, (0.5, 1.5)),
+        (0.5, 1.5)
+    );
 }
 
 #[test]

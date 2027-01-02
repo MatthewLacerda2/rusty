@@ -14,7 +14,8 @@ mod shared;
 mod shared_tests;
 
 /// What a skinned mesh does. `Keep`, for a setting that never moves its vertices, takes its levels
-/// of detail alone: re-binding its rig would touch its bones for nothing.
+/// of detail alone: re-binding its rig would touch its bones for nothing. Where the file's vertices
+/// moved since, it is rebuilt all the same.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Rig {
     Keep,
@@ -105,7 +106,12 @@ fn reimport_entity_mesh(
     let was_skinned = scene.world.mesh(id).is_some_and(|m| m.skin.is_some());
     let skinned = was_skinned || sub.skin.is_some();
     if skinned && rig == Rig::Keep {
-        return was_skinned && take_levels(scene, id, (sub, revision));
+        if !was_skinned || !wants_levels(scene, id, sub) {
+            return false;
+        }
+        if take_levels(scene, id, (sub, revision)) {
+            return true;
+        }
     }
     let Some(bounds) = sub.bounds() else {
         return false;
@@ -124,10 +130,16 @@ fn reimport_entity_mesh(
     true
 }
 
-/// Whether they changed. A mesh edited since its import has none to take.
+/// A mesh edited since its import has none to take.
+fn wants_levels(scene: &Scene, id: u32, sub: &SubMesh) -> bool {
+    let wants = |m: &MeshComponent| m.own_geometry.is_none() && m.lods() != sub.lods.as_deref();
+    scene.world.mesh(id).is_some_and(|m| wants(&m))
+}
+
+/// Not where the file was exported anew: levels index the vertices they were made from.
 fn take_levels(scene: &mut Scene, id: u32, (sub, revision): (&SubMesh, MeshRevision)) -> bool {
-    let changes = |m: &MeshComponent| m.own_geometry.is_none() && m.lods() != sub.lods.as_deref();
-    if !scene.world.mesh(id).is_some_and(|m| changes(&m)) {
+    let fits = |m: &MeshComponent| m.vertices == sub.vertices && m.indices == sub.indices;
+    if !scene.world.mesh(id).is_some_and(|m| fits(&m)) {
         return false;
     }
     let Some(mut mesh) = scene.world.mesh_mut(id) else {

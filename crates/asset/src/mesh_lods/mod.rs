@@ -1,7 +1,11 @@
 //! Simpler triangle lists over a sub-mesh's vertices (Unity's *Mesh LOD*), each in the order a GPU
 //! draws fastest. Never in `SubMesh::indices`: bakes hash it.
 
+mod cover;
 mod deviation;
+mod drops;
+mod held;
+mod lost;
 mod pieces;
 mod source;
 #[cfg(test)]
@@ -23,10 +27,10 @@ pub struct MeshLod {
     pub indices: Vec<u32>,
     /// One per run of the sub-mesh.
     pub runs: Vec<Range<u32>>,
-    /// The farthest the full mesh's vertices lie from this surface, in the mesh's own metres, in
-    /// bind pose. Shading is not in it: a flat mesh's is 0.
+    /// The farthest the full mesh's vertices, and all of a dropped piece, lie from this surface:
+    /// the mesh's own metres, in bind pose. A flat mesh's is 0, whatever its shading.
     pub error: f32,
-    /// The most any of its normals turns here, as the length between the two unit vectors.
+    /// The most any normal left turns, as the length between the two unit vectors.
     pub turn: f32,
 }
 
@@ -71,27 +75,42 @@ pub fn apply(sub: &mut SubMesh, generate: bool) {
 fn build(source: &Source) -> Vec<MeshLod> {
     let mut levels: Vec<MeshLod> = Vec::new();
     let pieces = pieces::Pieces::of(source);
+    let mut drops = drops::Drops::of(source, &pieces);
     let mut finer = source.full();
     let mut last = source.indices.len() / 3;
     for step in 1..=MAX_LEVELS {
         let simpler = |(run, finer): (Range<u32>, &Vec<u32>)| {
-            let full = source.run(run);
-            let out = source.simplified(full, (full.len() / 3) >> step);
-            pieces.keep_solid(full, finer, out)
+            let full = drops.left_of(source.run(run.clone()));
+            let out = source.simplified(&full, (run.len() / 3) >> step);
+            pieces.keep_solid(&full, finer, out)
         };
-        let next: Vec<Vec<u32>> = source
+        let mut next: Vec<Vec<u32>> = source
             .runs
             .iter()
             .cloned()
             .zip(&finer)
             .map(simpler)
             .collect();
+        drops.reach(&mut next, (source.indices.len() / 3) >> step);
         let triangles = next.iter().map(Vec::len).sum::<usize>() / 3;
-        if triangles < MIN_LEVEL_TRIANGLES || triangles * 5 > last * 4 {
+        if triangles < MIN_LEVEL_TRIANGLES {
+            break;
+        }
+        if triangles * 5 > last * 4 {
+            // One piece may be two steps' share.
+            if drops.any() {
+                finer = next;
+                continue;
+            }
             break;
         }
         let before = levels.last().map_or((0.0, 0.0), |l| (l.error, l.turn));
-        let (error, turn) = deviation::of(source, &next.concat(), before);
+        let left = drops.left_of(source.indices);
+        let (error, turn) = deviation::of(source, &left, &next.concat(), before);
+        let error = drops.error(&next, error);
+        if !error.is_finite() {
+            break;
+        }
         let (indices, runs) = source.ordered(&next);
         levels.push(MeshLod {
             indices,

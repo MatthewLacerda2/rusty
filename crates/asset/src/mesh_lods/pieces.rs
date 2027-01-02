@@ -14,6 +14,9 @@ pub(super) struct Pieces<'a> {
     /// Per vertex, its connected piece; vertices at one position are one.
     of: Vec<u32>,
     count: usize,
+    boxes: Vec<(Vec3, Vec3)>,
+    /// Half the width each shows along an axis: a poster lies close to its wall, and is seen.
+    shown: Vec<f32>,
 }
 
 impl<'a> Pieces<'a> {
@@ -39,11 +42,37 @@ impl<'a> Pieces<'a> {
             }
             *n
         });
+        let of: Vec<u32> = numbered.collect();
+        let count = count as usize;
+        let (boxes, shown) = extents(source, &of, count);
         Self {
-            of: numbered.collect(),
-            count: count as usize,
+            of,
+            count,
+            boxes,
+            shown,
             positions: &source.positions,
         }
+    }
+
+    pub fn count(&self) -> usize {
+        self.count
+    }
+
+    pub fn piece(&self, triangle: &[u32]) -> u32 {
+        self.of[triangle[0] as usize]
+    }
+
+    pub fn bounds(&self, piece: u32) -> (Vec3, Vec3) {
+        self.boxes[piece as usize]
+    }
+
+    pub fn size(&self, piece: u32) -> f32 {
+        let (low, high) = self.bounds(piece);
+        low.distance(high)
+    }
+
+    pub fn shown(&self) -> &[f32] {
+        &self.shown
     }
 
     /// `coarse`, with each piece it spoilt as `finer` has it; both simplify `full`.
@@ -70,6 +99,35 @@ impl<'a> Pieces<'a> {
         }
         out
     }
+}
+
+fn extents(source: &Source, of: &[u32], count: usize) -> (Vec<(Vec3, Vec3)>, Vec<f32>) {
+    let mut boxes = vec![(Vec3::INFINITY, Vec3::NEG_INFINITY); count];
+    let mut areas = vec![[Vec3::ZERO; 2]; count];
+    for t in source.indices.chunks_exact(3) {
+        let (piece, corners) = (of[t[0] as usize] as usize, source.corners(t));
+        for p in corners {
+            let (low, high) = boxes[piece];
+            boxes[piece] = (low.min(p), high.max(p));
+        }
+        let [a, b, c] = corners;
+        let facing = (b - a).cross(c - a) * 0.5;
+        areas[piece][0] += facing.max(Vec3::ZERO);
+        areas[piece][1] += (-facing).max(Vec3::ZERO);
+    }
+    let shown = (areas.iter().zip(&boxes)).map(|([to, from], (low, high))| {
+        let side = (*high - *low).max(Vec3::ZERO);
+        // Folds hide each other.
+        let whole = Vec3::new(side.y * side.z, side.z * side.x, side.x * side.y);
+        let half = to.max(*from).min(whole).max_element() / side.length() * 0.5;
+        if half.is_finite() {
+            half
+        } else {
+            0.0
+        }
+    });
+    let shown = shown.collect();
+    (boxes, shown)
 }
 
 fn root(parent: &mut [u32], mut v: u32) -> u32 {
