@@ -173,9 +173,9 @@ class Left(unittest.TestCase):
                 self.assertIn(runs, today(path).modules["rusty-render"])
 
     def test_todays_post_chain_runs_the_tests_it_left_in_the_renderer(self):
-        for path, runs in (("depth_of_field/mod.rs", "depth_of_field"), ("motion_blur/effect.rs", "motion_blur"), ("list.rs", "")):
+        for path, runs in (("grade/mod.rs", "postfx::grade_gpu_tests"), ("effects/exposure/effect.rs", "postfx::effects::exposure")):
             with self.subTest(path=path):
-                self.assertTrue([m for m in today(f"crates/postfx/src/effects/{path}").modules["rusty-render"] if m.startswith(f"postfx::effects::{runs}")])
+                self.assertIn(runs, today(f"crates/postfx/src/{path}").modules["rusty-render"])
 
 
 class Reached(unittest.TestCase):
