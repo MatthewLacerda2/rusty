@@ -824,13 +824,21 @@ four was fastest measured on a 4-core, 8-thread desktop (53 tests: 94.6 s at fou
 six, 83.6 s at eight; the whole suite about 22 minutes against 43 at two). CI and lavapipe
 keep the group of 2; `.github/scripts/tests/test_gpu_config.py` holds the two filters equal.
 
+**The desktop run keeps its shaders.** Each test is a process of its own, and the engine's
+pipeline cache is not opened in a test, so a hardware `make test-gpu` gives the NVIDIA driver's
+disk cache a folder of the tests' own, `~/.cache/rusty/gpu-test-shaders` (under
+`$XDG_CACHE_HOME` when set), 4 GB, for that command alone (`bench/shader_cache.py`). It
+outlives the tree and the run. Deleting it costs one slow run; a run that finds it past its
+size empties it. Lavapipe's run sets nothing, and `make bench-scenes` and `bench-ab` never
+read it.
+
 **Where the time goes.** In a 4-core cloud container on a warm build, GPU tests are about
 four fifths of the `dev` suite's test time (half of that in `rusty-render`'s own), and
-about half of a typical one's CPU is the driver's shader front end, run for
-each pipeline of each renderer a test makes. Mesa's disk cache keeps only the machine code
-after it, so neither a warm cache, nor wgpu's debug flags off, nor a third test at a time
-buys much: fewer pipelines per renderer does, and fewer GPU tests per diff
-(`docs/linting.md`, *What the gates run*).
+most of a typical one's time is the driver compiling the pipelines of each renderer it makes.
+Mesa's disk cache keeps them between processes: 41 GPU tests spread over the group took 140 s
+from an empty cache, 71 s from a filled one, and 188 to 208 s with the cache off (Mesa
+25.2.8). A CI runner starts with none and no job keeps one. Besides that, fewer pipelines per
+renderer helps, and fewer GPU tests per diff (`docs/linting.md`, *What the gates run*).
 
 - **nextest (the gate):** every test is its own process, so nothing in-process can see
   its neighbours. The GPU **test group** in `.config/nextest.toml` bounds how many GPU

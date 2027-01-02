@@ -298,8 +298,10 @@ GPU_TESTS := -E 'group(gpu*)'
 # ALL=1 runs the whole group, as a run with no pull request does.
 GPU_PLANNED := $(if $(FILTER)$(filter 1,$(ALL)),,--planned )
 GPU_PROFILE := $(if $(filter llvmpipe lavapipe,$(ADAPTER)),, --profile desktop)
+# A hardware run also gets the tests' own driver shader cache (bench/shader_cache.py).
+GPU_CACHE := $(if $(filter llvmpipe lavapipe,$(ADAPTER)),,python3 .github/scripts/bench/shader_cache.py )
 test-gpu: ## The GPU tests alone (the dev feature set's), on ADAPTER (lavapipe when installed; a hardware one runs 4 at once). PR=<n> on a PR's head merged with main (PRS="a b" several in one run, POST=1 answers), the tests that diff can break; ALL=1 the whole group, FILTER='<nextest filter>'
-	$(if $(PR),$(if $(PRS),$(error give PR= or PRS=, not both)))$(if $(POST),$(if $(PRS),,$(error POST=1 goes with PRS=)))$(if $(PR),python3 .github/scripts/pr-tree.py $(GPU_PLANNED)$(PR) -- )$(if $(PRS),python3 .github/scripts/pr-tree.py --shared $(if $(filter 1,$(POST)),--post )$(GPU_PLANNED)$(PRS) -- )env RUSTY_REQUIRE_GPU=1 WGPU_ADAPTER_NAME='$(ADAPTER)' $(TEST)$(GPU_PROFILE) --features dev $(if $(FILTER),-E '$(FILTER)',$(GPU_TESTS))
+	$(if $(PR),$(if $(PRS),$(error give PR= or PRS=, not both)))$(if $(POST),$(if $(PRS),,$(error POST=1 goes with PRS=)))$(if $(PR),python3 .github/scripts/pr-tree.py $(GPU_PLANNED)$(PR) -- )$(if $(PRS),python3 .github/scripts/pr-tree.py --shared $(if $(filter 1,$(POST)),--post )$(GPU_PLANNED)$(PRS) -- )env RUSTY_REQUIRE_GPU=1 WGPU_ADAPTER_NAME='$(ADAPTER)' $(GPU_CACHE)$(TEST)$(GPU_PROFILE) --features dev $(if $(FILTER),-E '$(FILTER)',$(GPU_TESTS))
 
 # Fresh proptest seeds, as the full run of `main` draws (#1852): a signal, never a gate. A case
 # it finds is written to proptest-regressions/ and committed with its fix
