@@ -4,8 +4,8 @@
 
 use glam::Vec3;
 
-use super::test_world::{perceiver, target, wall, Arena};
-use super::{forget, report_damage, report_noise};
+use super::test_world::{noise, perceiver, target, wall, Arena};
+use super::{forget, report_damage};
 use rusty_components::Sense;
 
 #[test]
@@ -17,17 +17,9 @@ fn a_noise_is_heard_through_a_wall_inside_its_range_only() {
         wall(s, (-5.0, 5.0), (-10.0, -9.5));
     });
     let gun = Vec3::new(0.0, 1.0, -20.0);
-    assert_eq!(
-        report_noise(&mut a.scene, gun, 0.5, Some(player), "gunshot"),
-        0,
-        "15 m"
-    );
+    assert_eq!(noise(&mut a.scene, gun, 0.5, Some(player)), 0, "15 m");
     assert!(a.updates().is_empty());
-    assert_eq!(
-        report_noise(&mut a.scene, gun, 1.0, Some(player), "gunshot"),
-        1,
-        "30 m"
-    );
+    assert_eq!(noise(&mut a.scene, gun, 1.0, Some(player)), 1, "30 m");
     let heard = a.updates();
     assert_eq!(heard.len(), 1);
     assert_eq!(heard[0].1.target, Some(player));

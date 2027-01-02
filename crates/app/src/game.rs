@@ -183,6 +183,7 @@ impl GameWorld {
             audio.stop_all();
             audio.clear_log();
         }
+        super::sound_net::forget(&self.resources);
         if !self.resources.application.borrow().standalone() {
             self.resources.edit_snapshot = Some(SceneSnapshot::capture(&self.world.scene.borrow()));
             self.capture_play_origin();
@@ -219,6 +220,7 @@ impl GameWorld {
         self.drop_physics();
         // Unity stops play-mode audio at exit; mixer changes are discarded as the scene's are.
         self.resources.audio.borrow_mut().exit_play();
+        super::sound_net::forget(&self.resources);
         self.resources.play_hold = None;
         // The free camera isn't snapshotted.
         let shifted = self.world.scene.borrow().loaded.origin.offset_f32();

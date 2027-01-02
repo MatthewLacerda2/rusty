@@ -1,4 +1,4 @@
-use rusty_components::AIPerceptionComponent as Perception;
+use rusty_components::{AIPerceptionComponent as Perception, HearingMode};
 use rusty_scene::rules::sanitize::{at_least, finite_or, saturated};
 
 pub const MAX_SIGHT_ANGLE: f32 = 180.0;
@@ -32,6 +32,10 @@ pub fn set_blocking_mask(p: &mut Perception, mask: u32) {
 
 pub fn set_hearing_range(p: &mut Perception, range: f32) {
     p.hearing_range = at_least(finite_or(range, p.hearing_range), 0.0);
+}
+
+pub fn set_hearing_mode(p: &mut Perception, mode: HearingMode) {
+    p.hearing_mode = mode;
 }
 
 /// `seconds` (already finite) when it is a valid max age, not negative, else

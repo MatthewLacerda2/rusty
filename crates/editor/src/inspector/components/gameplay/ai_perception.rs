@@ -1,7 +1,8 @@
 use crate::inspector::components::card::{component_card, remove_component};
+use crate::inspector::components::particles::widgets::combo;
 use crate::widgets::DragRange;
 use egui_phosphor::regular as icon;
-use rusty_components::AIPerceptionComponent as Perception;
+use rusty_components::{AIPerceptionComponent as Perception, HearingMode};
 use rusty_edit::authoring::ai::perception as ops;
 use rusty_edit::authoring::ComponentKind;
 use std::ops::RangeInclusive;
@@ -25,6 +26,7 @@ pub fn draw_ai_perception(ui: &mut egui::Ui, world: &mut rusty_ecs::World, id: u
     let mut remove = false;
     component_card(ui, icon::EYE, "AI Perception", Some(&mut remove), |ui| {
         draw_distances(ui, world, id, &p);
+        draw_hearing_mode(ui, world, id, &p);
         draw_ages(ui, world, id, &p);
         draw_masks(ui, world, id, &p);
         draw_known(ui, &p);
@@ -71,6 +73,14 @@ fn draw_distances(ui: &mut egui::Ui, world: &mut rusty_ecs::World, id: u32, p: &
         ),
     ];
     drag_rows(ui, world, id, sight);
+}
+
+fn draw_hearing_mode(ui: &mut egui::Ui, world: &mut rusty_ecs::World, id: u32, p: &Perception) {
+    let mut mode = p.hearing_mode;
+    let modes = HearingMode::ALL.map(|m| (m, m.name()));
+    if combo(ui, "Hearing Mode", &mut mode, &modes) {
+        write(world, id, |p| ops::set_hearing_mode(p, mode));
+    }
 }
 
 /// The three max ages.

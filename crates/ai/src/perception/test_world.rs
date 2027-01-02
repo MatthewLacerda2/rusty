@@ -111,6 +111,17 @@ pub fn target(scene: &mut Scene, at: Vec3) -> u32 {
     id
 }
 
+#[cfg(test)]
+pub fn noise(scene: &mut Scene, point: Vec3, loudness: f32, instigator: Option<u32>) -> usize {
+    let noise = super::Noise {
+        point,
+        loudness,
+        instigator,
+        tag: "gunshot".to_string(),
+    };
+    super::report_noise(scene, &mut super::Noises::default(), noise)
+}
+
 /// A 3 m high static wall over `x0..x1` × `z0..z1`.
 pub fn wall(scene: &mut Scene, (x0, x1): (f32, f32), (z0, z1): (f32, f32)) -> u32 {
     add_box(scene, Vec3::new(x0, 0.0, z0), Vec3::new(x1, 3.0, z1))

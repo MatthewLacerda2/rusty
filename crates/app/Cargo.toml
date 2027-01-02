@@ -13,6 +13,7 @@ editor = ["rusty-asset/editor", "rusty-core/editor", "rusty-physics/editor"]
 workspace = true
 
 [dependencies]
+rusty-acoustics = { workspace = true }
 rusty-ai = { workspace = true }
 rusty-asset = { workspace = true }
 rusty-audio = { workspace = true }
@@ -29,6 +30,5 @@ glam = { workspace = true }
 log = { workspace = true }
 
 [dev-dependencies]
-rusty-acoustics = { workspace = true }
 rusty-test-support = { workspace = true }
 serde_json = { workspace = true }

@@ -5,8 +5,8 @@
 
 use glam::Vec3;
 
-use super::test_world::{perceiver, target, Arena};
-use super::{report_damage, report_noise};
+use super::report_damage;
+use super::test_world::{noise, perceiver, target, Arena};
 
 /// A body on the target layer with a perceiver on its `Head` child; returns
 /// (body, head).
@@ -45,7 +45,7 @@ fn its_own_noise_and_hits_are_not_recorded_and_the_dead_are_no_target() {
     });
     let at = Vec3::new(0.0, 1.0, 1.0);
     for own in [head, body, gun] {
-        assert_eq!(report_noise(&mut a.scene, at, 1.0, Some(own), "shot"), 0);
+        assert_eq!(noise(&mut a.scene, at, 1.0, Some(own)), 0);
         let hit = report_damage(&mut a.scene, head, Some(own), at, (5.0, "fall"));
         assert_eq!(hit, None, "{own}");
     }
@@ -55,7 +55,7 @@ fn its_own_noise_and_hits_are_not_recorded_and_the_dead_are_no_target() {
     a.scene.set_playing(false);
     a.scene.destroy_entity(player);
     a.scene.set_playing(true);
-    assert_eq!(report_noise(&mut a.scene, at, 1.0, Some(player), "shot"), 1);
+    assert_eq!(noise(&mut a.scene, at, 1.0, Some(player)), 1);
     let u = a.updates();
     assert_eq!((u.len(), u[0].1.target), (1, None), "a dead instigator");
     assert!(a.memory(head).known.is_empty());
@@ -70,9 +70,9 @@ fn nothing_is_sensed_outside_play_and_play_entry_forgets() {
     });
     a.step(1);
     let at = Vec3::new(0.0, 1.0, 6.0);
-    assert_eq!(report_noise(&mut a.scene, at, 1.0, None, ""), 1);
+    assert_eq!(noise(&mut a.scene, at, 1.0, None), 1);
     a.scene.set_playing(false);
-    assert_eq!(report_noise(&mut a.scene, at, 1.0, Some(player), ""), 0);
+    assert_eq!(noise(&mut a.scene, at, 1.0, Some(player)), 0);
     assert_eq!(report_damage(&mut a.scene, bot, None, at, (1.0, "")), None);
     assert_eq!(
         a.memory(bot).updates.len(),

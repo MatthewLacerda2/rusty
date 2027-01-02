@@ -11,9 +11,16 @@ const SLACK: f32 = 0.5;
 /// Whether `place` is seen from a point at `at`, which is in the open: a ray from inside a wall
 /// would leave it unseen.
 pub fn sees(at: Vec3, place: Vec3, clear: Clear) -> bool {
+    at.distance(place) <= SURFACE_CLEARANCE || clear(at, short_of(at, place))
+}
+
+pub fn short_of(at: Vec3, place: Vec3) -> Vec3 {
     let way = place - at;
     let length = way.length();
-    length <= SURFACE_CLEARANCE || clear(at, place - way * (SURFACE_CLEARANCE / length))
+    if length <= SURFACE_CLEARANCE {
+        return at;
+    }
+    place - way * (SURFACE_CLEARANCE / length)
 }
 
 impl Net {

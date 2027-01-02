@@ -12,6 +12,7 @@ inspect! {
         with!("sight_mask", |p, v: Mask| ops::set_sight_mask(p, v.0)),
         with!("blocking_mask", |p, v: Mask| ops::set_blocking_mask(p, v.0)),
         op!("hearing_range", ops::set_hearing_range),
+        op!("hearing_mode", ops::set_hearing_mode),
         op!("sight_max_age", ops::set_sight_max_age),
         op!("hearing_max_age", ops::set_hearing_max_age),
         op!("damage_max_age", ops::set_damage_max_age),

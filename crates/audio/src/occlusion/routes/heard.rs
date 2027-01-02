@@ -7,9 +7,7 @@ use rusty_components::AudioSourceComponent;
 use crate::backend::VoiceMix;
 use crate::spatial::{self, distance_rolloff, Listener};
 
-/// Decibels a full turn back takes: 6 at a right angle, what a wall's edge leaves of a sound at
-/// the brink of its shadow.
-pub const BEND_LOSS: f32 = 12.0;
+pub use rusty_acoustics::BEND_LOSS;
 /// Octaves it takes off the cutoff: two right angles stay above `OCCLUDED_CUTOFF`.
 pub const BEND_OCTAVES: f32 = 4.0;
 

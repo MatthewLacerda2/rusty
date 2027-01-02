@@ -57,6 +57,11 @@ pub fn of(world: &GameWorld) -> String {
     h.u64(world.play_frame());
     h.u64(world.resources.time.borrow().time.to_bits());
     h.u64(world.script_manager().random_state());
+    world
+        .script_manager()
+        .noises_cell()
+        .borrow()
+        .write_state(&mut h.0);
     format!("{:016x}", rusty_core::hash::content(&h.0))
 }
 

@@ -8,6 +8,7 @@ use std::rc::Rc;
 use mlua::Lua;
 
 use crate::api::bind;
+use rusty_ai::perception::Noises;
 use rusty_ai::query::QueryQueue;
 use rusty_audio::AudioMaestro;
 use rusty_core::application::Application;
@@ -47,6 +48,7 @@ pub struct ApiCells {
     pub(super) timers: Rc<RefCell<TimerScheduler>>,
     pub(super) event_system: Rc<RefCell<EventSystem>>,
     pub(super) queries: Rc<RefCell<QueryQueue>>,
+    pub(super) noises: Rc<RefCell<Noises>>,
 }
 
 impl ApiCells {
@@ -78,6 +80,7 @@ impl ApiCells {
             timers: Rc::default(),
             event_system: Rc::default(),
             queries: Rc::default(),
+            noises: Rc::default(),
         }
     }
 
@@ -96,6 +99,7 @@ impl ApiCells {
         bind(lua, &self.graphics);
         bind(lua, &self.input);
         bind(lua, &self.nav);
+        bind(lua, &self.noises);
         bind(lua, &self.physics);
         bind(lua, &self.queries);
         bind(lua, &self.random);
@@ -125,5 +129,6 @@ impl ScriptManager {
 
     pub fn forget_queries(&self) {
         self.cells.queries.borrow_mut().clear();
+        self.cells.noises.borrow_mut().clear();
     }
 }
