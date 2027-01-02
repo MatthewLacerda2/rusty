@@ -1,3 +1,4 @@
+use crate::postfx::effects::ssil;
 use glam::{Quat, Vec3};
 
 use crate::test_gpu::ssil::{block, draw, eye, on, pixel_at, renderer, scene, view, LAMP, W};
@@ -26,7 +27,7 @@ fn starts_over(from: f32, to: f32) -> bool {
     }
     turn(&mut scene, to);
     draw(&mut r, &mut v, &scene, &cam);
-    let (blurred, result, width) = v.post_fx.ssil_accumulate(&r.device, &r.queue);
+    let (blurred, result, width) = ssil::accumulated(&v.post_fx, &r.device, &r.queue);
     let (x, y) = pixel_at(PANEL, 0.0);
     let scale = W / width;
     let i = (y / scale * width + x / scale) as usize;

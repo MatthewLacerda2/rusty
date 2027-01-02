@@ -2265,7 +2265,7 @@ with its own module list: a module the other tree lacks costs only the shaders t
 and a shader that does not measure there reads `failed (head)` or `failed (base)` (never `gone`
 or `new`), with its reason, counted in the last line; a failure in the head exits non-zero. The two
 assembled shaders are built from the head's Rust for both trees, so when `BASE`'s diff touches
-`crates/render/src/postfx/effects/` (tests aside) their rows read `not compared (assembled by
+`crates/postfx/src/effects/` or `crates/render/src/postfx/effects/` (tests aside) their rows read `not compared (assembled by
 the head's code)`, are counted in the last line, and the PR's author says why they are fine.
 
 It is a signal, never a gate, and never runs in CI: a flagged row says a shader change needs

@@ -81,7 +81,7 @@ impl Renderer {
             skybox: (&sky.view, &sky.sampler),
             output,
             timer: &self.gpu_timer,
-            passes: &self.post_passes,
+            passes: &self.post_passes.chain,
         };
         let io = pfx.io_bind_group(
             &self.device,

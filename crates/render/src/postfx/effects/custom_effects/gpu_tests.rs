@@ -63,10 +63,7 @@ fn gpu_the_chains_targets_are_made_by_a_scenes_first_effect_and_leave_with_the_s
     };
     let _green = bake_green("t3109_green");
     let mut view = RenderView::offscreen(&r.device, OFFSCREEN_FORMAT, RES, RES);
-    let made = |view: &RenderView| {
-        let targets = view.post_fx.custom.targets.as_ref();
-        targets.map(|t| t.history.view.clone())
-    };
+    let made = |view: &RenderView| view.post_fx.custom.history().cloned();
     let (mut scene, volume) = sky(&["t3109_missing"]);
     let plain = pixel(&mut r, &mut view, &scene);
     assert!(plain[0] > 20 && plain[2] > 20, "a sky to tint: {plain:?}");

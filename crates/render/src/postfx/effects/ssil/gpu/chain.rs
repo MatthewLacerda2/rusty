@@ -2,6 +2,7 @@
 //! the floor the wall and the wall the floor: a floor point takes odd bounces alone and a
 //! wall point even ones, each a reach (1.5 × the radius) further along the corner.
 
+use crate::postfx::effects::ssil;
 use glam::Vec3;
 
 use crate::test_gpu::ssil::{block, draw, eye, floor, on, pixel_at, renderer, view, H, W};
@@ -37,7 +38,7 @@ fn at(r: &mut crate::Renderer, scene: &Scene, p: Vec3) -> Vec3 {
     for _ in 0..12 {
         draw(r, &mut v, scene, &eye(0.0));
     }
-    let result = v.post_fx.ssil_result(&r.device, &r.queue);
+    let result = ssil::result_texels(&v.post_fx, &r.device, &r.queue);
     let (x, y) = pixel_at(p, 0.0);
     assert!(
         (1..W - 1).contains(&x) && (1..H - 1).contains(&y),

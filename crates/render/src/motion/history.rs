@@ -7,45 +7,7 @@ use crate::gpu::draw_buffers::JointMatrix;
 use crate::scene::{Poses, Seen};
 use crate::InstanceData;
 use rusty_core::collections::Map;
-use rusty_scene::{Scene, SceneId};
-
-/// No `PartialEq`: a floating-origin shift continues a history, moved
-/// ([`HistoryKey::continues`], [`HistoryKey::moved_since`]).
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct HistoryKey {
-    pub scene: SceneId,
-    pub base: Option<u32>,
-    pub playing: bool,
-    pub cuts: u32,
-    pub origin: Vec3,
-}
-
-impl HistoryKey {
-    pub(crate) fn new(scene: &Scene, base: Option<u32>) -> Self {
-        Self {
-            scene: scene.id(),
-            base,
-            playing: scene.is_playing(),
-            cuts: scene.cameras.cuts.of(base),
-            origin: scene.loaded.origin.offset_f32(),
-        }
-    }
-
-    pub(crate) fn continues(&self, last: &Self) -> bool {
-        let view = |k: &Self| (k.scene, k.base, k.playing, k.cuts);
-        view(self) == view(last)
-    }
-
-    /// What a World position drawn under `last` moved by to be drawn under `self`.
-    pub(crate) fn moved_since(&self, last: &Self) -> Vec3 {
-        last.origin - self.origin
-    }
-}
-
-/// A view-projection kept from before a shift of `by`, for positions drawn after it.
-pub(crate) fn shifted_view(view_proj: Mat4, by: Vec3) -> Mat4 {
-    view_proj * Mat4::from_translation(-by)
-}
+use rusty_gpu::frame::motion::{shifted_view, HistoryKey};
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Pose {

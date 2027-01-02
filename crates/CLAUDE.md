@@ -23,7 +23,7 @@ layer table **equal** to the manifests (each row's `deps` are its sibling
 `[dependencies]`, its `uses` its external ones, plus the common crates in
 `tools/lint/src/layers/externs/policy.rs`), and adds what cargo cannot know: the
 rows' bottom-up order, the sim mark (a sim crate depends only on sim crates and
-never on a display crate, `rusty-gpu`, `rusty-uidraw`, `rusty-ibl`, `rusty-rays`, `rusty-render`, `rusty-editor` or the `wgpu` and `egui`
+never on a display crate, `rusty-gpu`, `rusty-uidraw`, `rusty-ibl`, `rusty-postfx`, `rusty-rays`, `rusty-render`, `rusty-editor` or the `wgpu` and `egui`
 families (`egui_*`, `wgpu_*`), not even as a dev-dependency), `test-support` on no
 sibling and no display crate, a dev-dependency only on a crate below its row (cargo
 accepts a dev-dependency cycle), and no declared edge that live code no longer
@@ -73,7 +73,8 @@ manifest, the row, then the compiler names every path left to fix.
   arguments what it read (`uidraw::UiGpu`, `UiFrame`); the base keeps a thin `impl` that hands
   them over (`render::ui`). What it asks back of the base only sometimes is a closure in that
   struct (`rays::Objects`); where the base must act midway, it hands out steps
-  (`ibl::realtime::RealtimeProbes::next_step`).
+  (`ibl::realtime::RealtimeProbes::next_step`). A list both halves add to is a value of the new
+  crate's, built from its own rows and those handed in (`postfx::effects::Effects::with`).
 - **Inside the new crate**, `crate::<old>::<m>` becomes `crate::<m>`, the old
   crate's own items become `rusty_<old>::…`, and `pub(in crate::<old>)` becomes
   `pub(crate)`. A `use super::*` test reaching a moved item finds it through a

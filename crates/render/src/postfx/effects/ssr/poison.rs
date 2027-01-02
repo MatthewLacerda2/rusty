@@ -5,10 +5,8 @@ use super::pass::SsrTargets;
 use crate::gpu::commands::Commands;
 use crate::postfx::PostFx;
 
-impl PostFx {
-    pub(crate) fn poison_ssr_source(&mut self) {
-        self.targets.get_mut::<SsrTargets>().expect("ran").poisoned = true;
-    }
+pub(crate) fn poison_source(pfx: &mut PostFx) {
+    pfx.targets.get_mut::<SsrTargets>().expect("ran").poisoned = true;
 }
 
 pub(super) fn write(

@@ -116,49 +116,49 @@ impl RayPass {
     }
 }
 
-impl PostFx {
-    /// *Mixed*'s targets at this size and `divisor`; a clone sharing them.
-    pub(in super::super) fn fit_rays(
-        &mut self,
-        device: &wgpu::Device,
-        passes: &SsrPasses,
-        (divisor, light): (u32, Option<HitLight>),
-    ) -> RayTargets {
-        let size = self.full_size;
-        let layouts = (&passes.rays, &passes.traced);
-        let t = (self.targets).get_or(|| RayTargets::new(device, layouts, size, divisor));
-        if !t.fits(size, divisor) {
-            *t = RayTargets::new(device, layouts, size, divisor);
-        }
-        let mut t = t.clone();
-        let own = t.march.each_ref().map(|m| &**m);
-        t.cached = self.cached_group((device, &passes.rays.ray, &own), light, |g| &mut g.opaque);
-        t
+/// *Mixed*'s targets at this size and `divisor`; a clone sharing them.
+pub(in super::super) fn fit_rays(
+    pfx: &mut PostFx,
+    device: &wgpu::Device,
+    passes: &SsrPasses,
+    (divisor, light): (u32, Option<HitLight>),
+) -> RayTargets {
+    let size = pfx.full_size;
+    let layouts = (&passes.rays, &passes.traced);
+    let t = (pfx.targets).get_or(|| RayTargets::new(device, layouts, size, divisor));
+    if !t.fits(size, divisor) {
+        *t = RayTargets::new(device, layouts, size, divisor);
     }
+    let mut t = t.clone();
+    let own = t.march.each_ref().map(|m| &**m);
+    t.cached = cached_group(pfx, (device, &passes.rays.ray, &own), light, |g| {
+        &mut g.opaque
+    });
+    t
+}
 
-    pub(super) fn cached_group(
-        &mut self,
-        own: (&wgpu::Device, &RayPass, &[&wgpu::TextureView]),
-        light: Option<HitLight>,
-        which: CachedOf,
-    ) -> Option<wgpu::BindGroup> {
-        let Some(light) = light else {
-            self.targets.remove::<CachedGroups>();
-            return None;
-        };
-        let groups = self.targets.get_or(CachedGroups::default);
-        Some(which(groups).group(own, light))
-    }
+pub(super) fn cached_group(
+    pfx: &mut PostFx,
+    own: (&wgpu::Device, &RayPass, &[&wgpu::TextureView]),
+    light: Option<HitLight>,
+    which: CachedOf,
+) -> Option<wgpu::BindGroup> {
+    let Some(light) = light else {
+        pfx.targets.remove::<CachedGroups>();
+        return None;
+    };
+    let groups = pfx.targets.get_or(CachedGroups::default);
+    Some(which(groups).group(own, light))
+}
 
-    /// A kept group holds the texture it reads.
-    pub(super) fn remove_transparent_rays(&mut self, which: CachedOf) {
-        if let Some(groups) = self.targets.get_mut::<CachedGroups>() {
-            *which(groups) = CachedGroup::default();
-        }
+/// A kept group holds the texture it reads.
+pub(super) fn remove_transparent_rays(pfx: &mut PostFx, which: CachedOf) {
+    if let Some(groups) = pfx.targets.get_mut::<CachedGroups>() {
+        *which(groups) = CachedGroup::default();
     }
+}
 
-    pub(in super::super) fn remove_rays(&mut self) {
-        self.targets.remove::<RayTargets>();
-        self.targets.remove::<CachedGroups>();
-    }
+pub(in super::super) fn remove_rays(pfx: &mut PostFx) {
+    pfx.targets.remove::<RayTargets>();
+    pfx.targets.remove::<CachedGroups>();
 }

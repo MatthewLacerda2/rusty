@@ -3,37 +3,15 @@ mod history;
 pub(crate) mod still;
 
 use crate::gpu::ops::CountedDevice as _;
-pub(crate) use history::{shifted_view, track, HistoryKey, MotionHistory};
+pub(crate) use history::{track, MotionHistory};
+pub(crate) use rusty_gpu::frame::motion::*;
 
 use crate::postfx::effects::ssr::ssr_accumulates;
-use crate::postfx::effects::{depth_of_field::dof_enabled, motion_blur::motion_blur_enabled, taa};
+use crate::postfx::effects::{depth_of_field::dof_enabled, motion_blur, taa};
 use crate::postfx::params::PostSource;
 use crate::postfx::PfxTarget;
 use crate::PixelSize;
 use rusty_core::settings::GraphicsSettings;
-
-/// rg NDC motion, b linear view depth (world units; not distance, so depth of field focuses on
-/// a plane), a the drawing camera's stack index (0 base).
-pub(crate) const VELOCITY_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
-
-/// A half float's largest value: the sky's depth. `SKY_DISTANCE` in `sky/motion.wgsl` mirrors it.
-pub(crate) const SKY_DISTANCE: f64 = 65504.0;
-
-pub(crate) const CLEAR: wgpu::Color = wgpu::Color {
-    r: 0.0,
-    g: 0.0,
-    b: SKY_DISTANCE,
-    a: 0.0,
-};
-
-pub(crate) fn wanted(
-    post: PostSource,
-    graphics: GraphicsSettings,
-    full: bool,
-    scene_view: bool,
-) -> bool {
-    full && !scene_view && motion_blur_enabled(post, graphics)
-}
 
 pub(crate) fn target_wanted(
     post: PostSource,
@@ -44,7 +22,7 @@ pub(crate) fn target_wanted(
     let dof = full && !scene_view && dof_enabled(post, graphics);
     let taa = taa::wanted(post, graphics, full, scene_view);
     let ssr = ssr_accumulates(post, graphics, full);
-    dof || taa || ssr || wanted(post, graphics, full, scene_view)
+    dof || taa || ssr || motion_blur::wanted(post, graphics, full, scene_view)
 }
 
 #[derive(Default)]

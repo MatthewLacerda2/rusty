@@ -1,4 +1,5 @@
 use crate::gpu::ops::{CountedEncoder as _, CountedQueue as _};
+use crate::postfx::effects::taa;
 use std::rc::Rc;
 
 use glam::Mat4;
@@ -105,7 +106,7 @@ impl Renderer {
     ) {
         let rr = &self.ribbon_renderer;
         {
-            let reactive = view.post_fx.taa_reactive().is_some();
+            let reactive = taa::reactive_view(&view.post_fx).is_some();
             let counting = crate::passes::overdraw::counts(view).is_some();
             let mut pass = effect_pass(encoder, view, self.gpu_timer.writes(GpuPass::Ribbons));
             pass.set_bind_group(GLOBALS, &rr.globals_bind_group, &[]);

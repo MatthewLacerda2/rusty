@@ -1,5 +1,5 @@
 //! Unity URP's *Screen Space Lens Flare*: built from bloom's prefiltered first mip, so it runs only
-//! when bloom runs (`render::postfx::effects::lens_flare`).
+//! when bloom runs (`postfx::effects::lens_flare`).
 
 use serde::{Deserialize, Serialize};
 

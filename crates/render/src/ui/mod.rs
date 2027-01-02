@@ -107,7 +107,8 @@ impl Renderer {
             },
         };
         let gpu = ui_gpu!(self);
-        let (post_fx, depth_view, passes) = (&view.post_fx, &view.depth_view, &self.post_passes);
+        let (post_fx, depth_view, passes) =
+            (&view.post_fx, &view.depth_view, &self.post_passes.chain);
         let composite = |encoder: &mut wgpu::CommandEncoder, output: &wgpu::TextureView| {
             let ctx = PostFxContext {
                 depth_view,

@@ -4,10 +4,10 @@ use crate::gpu::ops::CountedQueue as _;
 use crate::gpu::uniforms::FogUniform;
 use glam::{Mat4, Vec3};
 
-use super::history::{Accumulate, SsrHistory, Turn};
-use super::march::{middle_pixel, Blocks, March};
+use super::history::{ssr_history_turn, Accumulate, SsrHistory, Turn};
+use super::march::{fit_blocks, middle_pixel, Blocks, March};
 use super::pyramid::{HitPyramids, PyramidPass};
-use super::rays::{trace_and_merge, RayGroups, RayPasses, RayTargets};
+use super::rays::{fit_rays, remove_rays, trace_and_merge, RayGroups, RayPasses, RayTargets};
 use super::record::{begin, opaque_target, pipeline_layout};
 use super::surface;
 pub(crate) use super::targets::SsrTargets;
@@ -15,6 +15,7 @@ use crate::gpu::fullscreen::Fullscreen;
 use crate::gpu::layout_entries::{sampler_entry, texture_entry, uniform_entry};
 use crate::gpu::pipelines::LazyPipeline;
 use crate::gpu::shaders::ShaderRegistry;
+use crate::motion::MotionVectors;
 use crate::postfx::effects::surface_cache::HitLight;
 use crate::postfx::{PostFx, HDR_FORMAT};
 use crate::timing::{GpuPass, GpuTimer};
@@ -154,73 +155,72 @@ impl SsrPasses {
     }
 }
 
-impl PostFx {
-    fn fit_ssr(&mut self, device: &wgpu::Device, passes: &SsrPasses) {
-        let size = self.full_size;
-        let fitted = (self.targets).get_or(|| SsrTargets::new(device, passes, size));
-        if fitted.size != size {
-            *fitted = SsrTargets::new(device, passes, size);
-        }
+fn fit_ssr(pfx: &mut PostFx, device: &wgpu::Device, passes: &SsrPasses) {
+    let size = pfx.full_size;
+    let fitted = (pfx.targets).get_or(|| SsrTargets::new(device, passes, size));
+    if fitted.size != size {
+        *fitted = SsrTargets::new(device, passes, size);
     }
+}
 
-    pub(crate) fn run_ssr(
-        &mut self,
-        (device, queue): (&wgpu::Device, &wgpu::Queue),
-        commands: &mut Commands,
-        passes: &SsrPasses,
-        (params, rays): (Option<SsrParams>, Option<Rays>),
-        timer: &GpuTimer,
-    ) -> u64 {
-        let inputs = self.motion.target_view().is_some() && surface::target(self).is_some();
-        let Some(mut params) = params.filter(|_| inputs) else {
-            self.targets.remove::<SsrTargets>();
-            self.remove_rays();
-            self.targets.remove::<Blocks>();
-            self.targets.remove::<SsrHistory>();
-            return 0;
-        };
-        let cut = self.ssr_history_turn(device, passes, &mut params);
-        let ray_targets = rays.as_ref().map(|r| {
-            params.rays = r.params;
-            self.fit_rays(device, passes, (r.params[2] as u32, r.light.clone()))
-        });
-        if rays.is_none() {
-            self.remove_rays();
-        }
-        let texels = ray_targets.as_ref().map_or(0, RayTargets::texels);
-        self.fit_ssr(device, passes);
-        self.fit_blocks(device, &passes.traced, params.divisor());
-        let velocity = self.motion.target_view().expect("checked above").clone();
-        let [weight, applied] = surface::views(self).expect("checked above");
-        let inputs = [velocity, weight.clone(), applied.clone()];
-        let eye = params.eye();
-        let t = self.targets.get_mut::<SsrTargets>().expect("fitted above");
-        queue.counted_write_buffer(&t.params, 0, bytemuck::bytes_of(&params));
-        #[cfg(test)]
-        super::poison::write(t.poisoned, (queue, commands), &self.scene_hdr.texture);
-        let group = t.group(device, passes, inputs).clone();
-        let t = self.targets.get::<SsrTargets>().expect("fitted above");
-        let history = self.targets.get::<SsrHistory>().map(|h| h.turn(cut));
-        let blocks = self.targets.get::<Blocks>();
-
-        let encoder = commands.encoder();
-        let extent = self.scene_hdr.texture.size();
-        let (from, to) = (&self.scene_hdr.texture, &t.colour);
-        encoder.counted_copy_texture_to_texture(from.as_image_copy(), to.as_image_copy(), extent);
-        let rays = rays.as_ref().zip(ray_targets.as_ref());
-        trace_and_resolve(
-            encoder,
-            passes,
-            (&group, blocks, rays),
-            (&t.traced, &t.resolve),
-            (&self.scene_hdr.view, history),
-            timer,
-        );
-        if let Some(h) = self.targets.get_mut::<SsrHistory>() {
-            h.wrote(eye);
-        }
-        texels
+pub(crate) fn run_ssr(
+    pfx: &mut PostFx,
+    (device, queue): (&wgpu::Device, &wgpu::Queue),
+    commands: &mut Commands,
+    (passes, motion): (&SsrPasses, &MotionVectors),
+    (params, rays): (Option<SsrParams>, Option<Rays>),
+    timer: &GpuTimer,
+) -> u64 {
+    let inputs = motion.target_view().is_some() && surface::target(pfx).is_some();
+    let Some(mut params) = params.filter(|_| inputs) else {
+        pfx.targets.remove::<SsrTargets>();
+        remove_rays(pfx);
+        pfx.targets.remove::<Blocks>();
+        pfx.targets.remove::<SsrHistory>();
+        return 0;
+    };
+    let cut = motion.history.cut();
+    ssr_history_turn(pfx, (device, passes), cut, &mut params);
+    let ray_targets = rays.as_ref().map(|r| {
+        params.rays = r.params;
+        fit_rays(pfx, device, passes, (r.params[2] as u32, r.light.clone()))
+    });
+    if rays.is_none() {
+        remove_rays(pfx);
     }
+    let texels = ray_targets.as_ref().map_or(0, RayTargets::texels);
+    fit_ssr(pfx, device, passes);
+    fit_blocks(pfx, device, &passes.traced, params.divisor());
+    let velocity = motion.target_view().expect("checked above").clone();
+    let [weight, applied] = surface::views(pfx).expect("checked above");
+    let inputs = [velocity, weight.clone(), applied.clone()];
+    let eye = params.eye();
+    let t = pfx.targets.get_mut::<SsrTargets>().expect("fitted above");
+    queue.counted_write_buffer(&t.params, 0, bytemuck::bytes_of(&params));
+    #[cfg(test)]
+    super::poison::write(t.poisoned, (queue, commands), &pfx.scene_hdr.texture);
+    let group = t.group(device, passes, inputs).clone();
+    let t = pfx.targets.get::<SsrTargets>().expect("fitted above");
+    let history = pfx.targets.get::<SsrHistory>().map(|h| h.turn(cut));
+    let blocks = pfx.targets.get::<Blocks>();
+
+    let encoder = commands.encoder();
+    let extent = pfx.scene_hdr.texture.size();
+    let (from, to) = (&pfx.scene_hdr.texture, &t.colour);
+    encoder.counted_copy_texture_to_texture(from.as_image_copy(), to.as_image_copy(), extent);
+    let rays = rays.as_ref().zip(ray_targets.as_ref());
+    trace_and_resolve(
+        encoder,
+        passes,
+        (&group, blocks, rays),
+        (&t.traced, &t.resolve),
+        (&pfx.scene_hdr.view, history),
+        timer,
+    );
+    if let Some(h) = pfx.targets.get_mut::<SsrHistory>() {
+        h.wrote(eye);
+    }
+    texels
 }
 
 /// A frame's rays: the tree, the shading group and `SsrParams::rays`.
@@ -278,17 +278,17 @@ fn trace_and_resolve(
 }
 
 #[cfg(test)]
-impl PostFx {
-    pub(crate) fn holds_ssr(&self) -> bool {
-        self.targets.get::<SsrTargets>().is_some()
-    }
+pub(crate) fn holds(pfx: &PostFx) -> bool {
+    pfx.targets.get::<SsrTargets>().is_some()
+}
 
-    pub(crate) fn ssr_history(&self) -> Option<(u32, u32)> {
-        self.targets.get::<SsrHistory>().map(|h| h.size)
-    }
+#[cfg(test)]
+pub(crate) fn history_size(pfx: &PostFx) -> Option<(u32, u32)> {
+    pfx.targets.get::<SsrHistory>().map(|h| h.size)
+}
 
-    pub(crate) fn ssr_pyramid(&self) -> Option<((u32, u32), u32, u32)> {
-        let t = self.targets.get::<SsrTargets>()?;
-        Some((t.size, t.colour.mip_level_count(), t.traced.levels()))
-    }
+#[cfg(test)]
+pub(crate) fn pyramid_sizes(pfx: &PostFx) -> Option<((u32, u32), u32, u32)> {
+    let t = pfx.targets.get::<SsrTargets>()?;
+    Some((t.size, t.colour.mip_level_count(), t.traced.levels()))
 }

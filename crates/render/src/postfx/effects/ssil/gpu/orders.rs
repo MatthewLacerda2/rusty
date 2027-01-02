@@ -1,3 +1,4 @@
+use crate::postfx::effects::ssil;
 use glam::Vec3;
 
 use crate::test_gpu::ssil::{
@@ -7,7 +8,7 @@ use crate::{RenderView, Renderer};
 use rusty_components::Ssil;
 
 fn total(r: &Renderer, v: &RenderView) -> f32 {
-    let result = v.post_fx.ssil_result(&r.device, &r.queue);
+    let result = ssil::result_texels(&v.post_fx, &r.device, &r.queue);
     result.iter().map(|c| c.element_sum()).sum()
 }
 
@@ -46,7 +47,7 @@ fn gpu_more_bounces_never_dim_and_one_holds_no_orders() {
         let (lit, _) = scene(Ssil { bounces, ..on(1.0) }, LAMP);
         let mut v = view(&r);
         let light = after(&mut r, &mut v, &lit, 8);
-        (light, v.post_fx.ssil_orders())
+        (light, ssil::kept_orders(&v.post_fx))
     };
     let seen = [1, 2, 3, 5].map(&mut at);
     eprintln!("[ssil] light and orders kept at 1, 2, 3, 5 bounces: {seen:?}");
@@ -120,7 +121,7 @@ fn gpu_a_white_box_at_every_bounce_and_full_intensity_stays_bounded() {
         set_bounces(&mut room, bounces);
         let mut v = view(&r);
         let light = after(&mut r, &mut v, &room, 40);
-        let result = v.post_fx.ssil_result(&r.device, &r.queue);
+        let result = ssil::result_texels(&v.post_fx, &r.device, &r.queue);
         assert!(result.iter().all(|c| c.is_finite()), "{bounces} bounces");
         light
     };

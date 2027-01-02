@@ -1,3 +1,4 @@
+use crate::postfx::effects::taa;
 use glam::{Quat, Vec3};
 
 use super::super::fixture::{eye, frame, project, taa_scene};
@@ -87,11 +88,11 @@ pub(super) fn view_at(r: &Renderer, scale: f32) -> RenderView {
 
 /// Draw a frame under `rules` and read TAA's image, in light.
 pub(super) fn step(r: &mut Renderer, v: &mut RenderView, s: &Scene, rules: Rules) -> Vec<f32> {
-    if v.post_fx.taa_latest().is_some() {
+    if taa::latest(&v.post_fx).is_some() {
         keep(v, rules);
     }
     frame(r, v, s, &eye(0.0));
-    let texture = v.post_fx.taa_latest().expect("TAA ran");
+    let texture = taa::latest(&v.post_fx).expect("TAA ran");
     light(r, texture, (W, H))
 }
 

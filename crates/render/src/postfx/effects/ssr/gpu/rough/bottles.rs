@@ -1,3 +1,4 @@
+use crate::postfx::effects::taa;
 use glam::Vec3;
 
 use crate::postfx::effects::taa::gpu::flicker::measure::{luma, swing, tiles_of};
@@ -114,7 +115,7 @@ pub(super) fn steps(r: &mut Renderer, scene: &Scene) -> (f32, f32) {
         r.render(&mut v, scene, &eye(), &target, false);
         if f >= WARM {
             hdr.push(tiles_of(r, &v.post_fx.scene_hdr.texture, luma));
-            taa.push(tiles_of(r, v.post_fx.taa_latest().expect("TAA ran"), luma));
+            taa.push(tiles_of(r, taa::latest(&v.post_fx).expect("TAA ran"), luma));
         }
     }
     (swing(&hdr), swing(&taa))

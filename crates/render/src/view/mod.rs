@@ -1,6 +1,6 @@
 use crate::gpu::memory::TargetTexture;
 use crate::gpu::shaders::ShaderRegistry;
-use crate::postfx::PostFx;
+use crate::postfx::{effects, PostFx};
 use rusty_core::settings::render_scale::RenderScale;
 
 mod output;
@@ -19,6 +19,7 @@ pub struct RenderView {
     pub(crate) depth_texture: TargetTexture,
     pub(crate) depth_view: wgpu::TextureView,
     pub(crate) post_fx: PostFx,
+    pub(crate) motion: crate::motion::MotionVectors,
     pub(crate) scene_depth_bind_group: Option<wgpu::BindGroup>,
     pub(crate) particle_depth: Option<crate::passes::particles::gpu::depth::KeptDepth>,
     pub(crate) ssao: Option<crate::passes::ssao::SsaoTargets>,
@@ -87,7 +88,13 @@ impl RenderView {
     ) -> Self {
         let (width, height) = (width.max(1), height.max(1));
         let mut registry = ShaderRegistry::new(rusty_shadergen::engine_shader_dir());
-        let post_fx = PostFx::new(device, width, height, format, &mut registry);
+        let post_fx = PostFx::new(
+            device,
+            width,
+            height,
+            format,
+            (&mut registry, effects::all()),
+        );
         let (depth_texture, depth_view) = create_depth(device, width, height);
         let target = owns_target.then(|| create_color_target(device, format, width, height));
         let (color_target, ui_format) = target.unzip();
@@ -100,6 +107,7 @@ impl RenderView {
             depth_texture,
             depth_view,
             post_fx,
+            motion: Default::default(),
             scene_depth_bind_group: None,
             particle_depth: None,
             ssao: None,
@@ -140,12 +148,23 @@ impl RenderView {
         self.ssao = None;
         let (w, h) = (scene.width, scene.height);
         self.post_fx.resize(device, w, h);
+        self.motion.reset();
         self.upscale_source = None;
         if output_changed && self.color_target.is_some() {
             let (w, h) = (size.width, size.height);
             let (target, ui_format) = create_color_target(device, self.format, w, h);
             (self.color_target, self.ui_format) = (Some(target), Some(ui_format));
         }
+    }
+
+    pub fn exposure_readout(&self) -> Option<f32> {
+        self.post_fx.exposure.readout()
+    }
+
+    /// Blocks on `device.poll`: for a capture or a test, never the frame's path.
+    pub fn settled_exposure(&mut self, device: &wgpu::Device) -> Option<f32> {
+        self.post_fx.exposure.settle(device);
+        self.exposure_readout()
     }
 
     pub fn set_pixel_scale(&mut self, scale: f32) {

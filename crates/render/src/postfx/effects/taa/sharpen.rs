@@ -1,5 +1,4 @@
 use super::super::{touches, EffectCx, Gpu, LdrRun, Pass};
-use crate::draw::graph::FrameResource::{ChainOutput, Ldr};
 use crate::gpu::bind_entry as entry;
 use crate::gpu::fullscreen::Fullscreen;
 use crate::gpu::layout_entries::{texture_entry, uniform_entry};
@@ -8,6 +7,7 @@ use crate::gpu::pipelines::LazyPipeline;
 use crate::gpu::shaders::ShaderRegistry;
 use crate::postfx::{PfxTarget, PostFx, PostFxContext};
 use crate::timing::{GpuPass, GpuTimer};
+use rusty_gpu::frame::graph::FrameResource::{ChainOutput, Ldr};
 
 /// After the authored effects (10), before FXAA (20), as URP's final pass sharpens.
 pub(super) const PASS: Pass = Pass::Ldr {
@@ -31,7 +31,7 @@ fn strength(cx: &EffectCx) -> f32 {
 }
 
 fn prepare(pfx: &mut PostFx, device: &wgpu::Device, cx: &EffectCx) -> bool {
-    if !cx.full || strength(cx) <= 0.0 || !pfx.taa_ran() {
+    if !cx.full || strength(cx) <= 0.0 || !super::ran(pfx) {
         pfx.targets.remove::<SharpenTargets>();
         return false;
     }
@@ -47,7 +47,10 @@ pub(super) fn run(
     cx: &EffectCx,
     last: bool,
 ) -> bool {
-    let (sharpen, format) = (&ctx.passes.taa.sharpen, pfx.output_format);
+    let (sharpen, format) = (
+        &super::TaaPasses::of(ctx.passes).sharpen,
+        pfx.output_format(),
+    );
     if sharpen.pipeline(format).is_none() {
         return false;
     }

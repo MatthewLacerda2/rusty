@@ -5,7 +5,7 @@ use crate::gpu::shaders::{register_walk, ShaderRegistry};
 use rusty_shadergen::compose;
 use std::path::Path;
 
-/// Every non-test `*.rs` of the renderer's crates, outside the shader registry itself.
+/// Every non-test `*.rs` under `dir`, outside the shader registry itself.
 fn sources(dir: &Path, out: &mut Vec<String>) {
     for entry in std::fs::read_dir(dir).unwrap() {
         let path = entry.unwrap().path();
@@ -20,11 +20,14 @@ fn sources(dir: &Path, out: &mut Vec<String>) {
     }
 }
 
+/// Of every crate, so one the renderer is split into is held without a line here.
 fn renderer_sources() -> Vec<String> {
     let mut files = Vec::new();
-    for member in ["gpu", "render"] {
-        let src = rusty_core::project::checkout().join("crates").join(member);
-        sources(&src.join("src"), &mut files);
+    for member in std::fs::read_dir(rusty_core::project::checkout().join("crates")).unwrap() {
+        let src = member.unwrap().path().join("src");
+        if src.is_dir() {
+            sources(&src, &mut files);
+        }
     }
     files
 }

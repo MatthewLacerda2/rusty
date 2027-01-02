@@ -1,4 +1,5 @@
 use super::bottles::{eye, shelf, steps, H, W};
+use crate::postfx::effects::ssr;
 use crate::{RenderView, Renderer, OFFSCREEN_FORMAT};
 use rusty_components::SsrAlgorithm::{Approximation, PbrAccumulation};
 use rusty_scene::Scene;
@@ -38,7 +39,7 @@ fn gpu_a_view_keeps_ssr_history_only_while_it_accumulates() {
     let mut held = |r: &mut Renderer, s: Scene| {
         let target = v.color_target_view().unwrap();
         r.render(&mut v, &s, &eye(), &target, false);
-        v.post_fx.ssr_history()
+        ssr::history_size(&v.post_fx)
     };
     assert_eq!(
         held(&mut r, shelf(true, Approximation)),

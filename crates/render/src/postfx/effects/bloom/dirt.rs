@@ -9,7 +9,7 @@ use rusty_scene::Scene;
 
 impl Renderer {
     pub(crate) fn load_lens_dirt(&mut self, scene: &Scene) {
-        let mut cache: DirtCache = std::mem::take(&mut self.post_passes.bloom.dirt);
+        let mut cache: DirtCache = std::mem::take(&mut self.post_passes.chain.bloom.dirt);
         cache.refresh();
         let world = &scene.world;
         for id in world.ids_with_post_processing() {
@@ -20,7 +20,7 @@ impl Renderer {
                 cache.request(setting, |file| self.upload_map(file, TextureKind::Colour));
             }
         }
-        self.post_passes.bloom.dirt = cache;
+        self.post_passes.chain.bloom.dirt = cache;
     }
 
     pub(crate) fn lens_dirt(&self, vc: &PostProcessingComponent) -> Option<Rc<GpuTexture>> {
@@ -28,7 +28,7 @@ impl Renderer {
         if is_render_texture(setting) {
             return self.gpu_textures.get(setting).cloned();
         }
-        self.post_passes.bloom.dirt.get(setting)
+        self.post_passes.chain.bloom.dirt.get(setting)
     }
 }
 

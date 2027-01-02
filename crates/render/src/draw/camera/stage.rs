@@ -21,7 +21,7 @@ impl CameraStage {
     pub(crate) fn access(&self) -> Access {
         match self.declared {
             Declared::Row(access) => access,
-            Declared::Chain => crate::postfx::effects::declared::access(),
+            Declared::Chain => crate::postfx::effects::all().access(),
         }
     }
 }

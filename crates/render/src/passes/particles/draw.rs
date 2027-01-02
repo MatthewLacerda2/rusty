@@ -5,6 +5,7 @@
 
 use crate::gpu::groups;
 use crate::gpu::ops::{CountedDevice as _, CountedEncoder as _, CountedQueue as _};
+use crate::postfx::effects::taa;
 use std::rc::Rc;
 
 use glam::{Mat4, Vec3};
@@ -200,7 +201,7 @@ impl Renderer {
             .scene_depth_bind_group
             .as_ref()
             .expect("scene depth bind group built");
-        let reactive = view.post_fx.taa_reactive().is_some();
+        let reactive = taa::reactive_view(&view.post_fx).is_some();
         let counting = crate::passes::overdraw::counts(view).is_some();
         {
             let mut pass = encoder.counted_render_pass(&wgpu::RenderPassDescriptor {

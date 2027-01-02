@@ -82,7 +82,7 @@ fn last(r: &mut Renderer, look: &MaterialAsset, edit: &Edit, mask: Mask) -> Vec<
     for i in 0..FRAMES {
         edit(&mut p, i);
         last = frame(r, &mut v, &p.scene, &p.cam);
-        v.post_fx.motion.history.still.never = mask == Mask::Moving;
+        v.motion.history.still.never = mask == Mask::Moving;
     }
     last
 }

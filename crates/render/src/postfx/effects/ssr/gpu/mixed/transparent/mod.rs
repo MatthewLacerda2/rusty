@@ -4,6 +4,7 @@ mod refraction;
 
 use super::super::fixture::{paint, place, MIRROR};
 use super::{red_share, room, shot, shot_in, H, W};
+use crate::postfx::effects::ssr;
 use crate::{RenderView, Renderer, OFFSCREEN_FORMAT};
 use glam::Vec3;
 use rusty_components::{PostProcessingComponent, RenderMode, SsrTracing};
@@ -68,17 +69,17 @@ fn gpu_the_pool_rays_targets_live_only_while_a_translucent_traces() {
     };
     let mut view = RenderView::offscreen(&r.device, OFFSCREEN_FORMAT, W, H);
     shot_in(&mut r, &mut view, &pool(true, |_| {}));
-    assert!(view.post_fx.holds_transparent_rays(), "tracing: held");
+    assert!(ssr::holds_transparent_rays(&view.post_fx), "tracing: held");
     shot_in(&mut r, &mut view, &pool(false, |_| {}));
     assert!(
-        !view.post_fx.holds_transparent_rays(),
+        !ssr::holds_transparent_rays(&view.post_fx),
         "dropped with receive_ssr off"
     );
     let marched = |v: &mut PostProcessingComponent| v.ssr.tracing = SsrTracing::RayMarching;
     shot_in(&mut r, &mut view, &pool(true, |_| {}));
     shot_in(&mut r, &mut view, &pool(true, marched));
     assert!(
-        !view.post_fx.holds_transparent_rays(),
+        !ssr::holds_transparent_rays(&view.post_fx),
         "dropped under RayMarching"
     );
 }

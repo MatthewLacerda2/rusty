@@ -111,7 +111,7 @@ fn texture_cameras_splice_only_when_asked_and_each_ends_a_recording() {
     let without = steps(("FRAME_PASSES", FRAME_PASSES), false, EarlyFlushes::None);
     let with = steps(("FRAME_PASSES", FRAME_PASSES), true, EarlyFlushes::None);
     // `post_fx` stands as the chain's steps.
-    let chain = crate::postfx::effects::declared::chain().len();
+    let chain = crate::postfx::effects::all().chain().len();
     let cameras = crate::draw::camera::CAMERA_PASSES.len() - 1 + chain;
     assert_eq!(with.len(), without.len() + cameras);
     let last = with

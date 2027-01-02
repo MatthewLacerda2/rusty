@@ -23,7 +23,7 @@ impl Renderer {
         if items.is_empty() {
             return;
         }
-        let reactive = view.post_fx.taa_reactive();
+        let reactive = taa::reactive_view(&view.post_fx);
         let targets = taa::reactive::hdr_attachments(view);
         {
             let mut pass = encoder.counted_render_pass(&wgpu::RenderPassDescriptor {

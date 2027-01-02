@@ -1,3 +1,4 @@
+use crate::postfx::effects::ssr;
 use glam::Vec3;
 
 use super::fixture::{draw, eye, paint, place, renderer, rgb, tuned, Surface, H, MIRROR, RED, W};
@@ -106,14 +107,14 @@ fn gpu_a_mirror_marches_every_pixel_at_any_divisor() {
     let Some(mut r) = renderer() else { return };
     let (full, v) = frames(&mut r, &at(MIRROR, Some(1)), 1);
     assert_eq!(
-        v.post_fx.ssr_blocks(),
+        ssr::blocks_size(&v.post_fx),
         None,
         "full needs no smaller targets"
     );
     for d in [2, 3, 4] {
         let (shot, v) = frames(&mut r, &at(MIRROR, Some(d)), 1);
         let blocks = (W.div_ceil(d), H.div_ceil(d));
-        assert_eq!(v.post_fx.ssr_blocks(), Some(blocks));
+        assert_eq!(ssr::blocks_size(&v.post_fx), Some(blocks));
         assert!(shot == full, "divisor {d} changed a mirror");
     }
 }

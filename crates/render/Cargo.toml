@@ -21,6 +21,7 @@ rusty-gpu = { workspace = true }
 rusty-ibl = { workspace = true }
 rusty-lighting = { workspace = true }
 rusty-physics = { workspace = true }
+rusty-postfx = { workspace = true }
 rusty-rays = { workspace = true }
 rusty-scene = { workspace = true }
 rusty-shadergen = { workspace = true }
@@ -31,7 +32,6 @@ glam = { workspace = true }
 image = { workspace = true }
 log = { workspace = true }
 naga = { workspace = true, features = ["spv-out"] }
-naga_oil = { workspace = true }
 pollster = { workspace = true }
 wgpu = { workspace = true }
 

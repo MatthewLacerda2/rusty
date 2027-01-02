@@ -1,3 +1,4 @@
+use crate::postfx::effects::ssil;
 use glam::Vec3;
 
 use crate::test_gpu::ssil::{block, floor, lamp, on, patch, renderer, scene, settled, LAMP};
@@ -48,7 +49,7 @@ fn gpu_a_white_floor_alone_bounces_nothing_onto_itself() {
     for _ in 0..6 {
         crate::test_gpu::ssil::draw(&mut r, &mut v, &scene, &crate::test_gpu::ssil::eye(0.0));
     }
-    let result = v.post_fx.ssil_result(&r.device, &r.queue);
+    let result = ssil::result_texels(&v.post_fx, &r.device, &r.queue);
     let most = result.iter().map(|c| c.max_element()).fold(0.0, f32::max);
     eprintln!("[ssil] a lit floor alone: its brightest bounce {most}");
     assert!(most <= 1e-3, "the floor lit itself: {most}");
@@ -61,7 +62,7 @@ fn result(r: &mut crate::Renderer, scene: &Scene) -> Vec<Vec3> {
     for _ in 0..6 {
         crate::test_gpu::ssil::draw(r, &mut v, scene, &crate::test_gpu::ssil::eye(0.0));
     }
-    v.post_fx.ssil_result(&r.device, &r.queue)
+    ssil::result_texels(&v.post_fx, &r.device, &r.queue)
 }
 
 #[test]

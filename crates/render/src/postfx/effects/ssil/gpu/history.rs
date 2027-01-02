@@ -1,3 +1,4 @@
+use crate::postfx::effects::ssil;
 use crate::test_gpu::ssil::{draw, eye, on, patch, patch_at, renderer, scene, view, FLOOR, LAMP};
 use rusty_components::Ssil;
 
@@ -82,9 +83,9 @@ fn gpu_a_nan_in_last_frames_light_never_spreads() {
     for _ in 0..3 {
         draw(&mut r, &mut v, &lit, &cam);
     }
-    v.post_fx.poison_ssil_source(&r.queue);
+    ssil::poison_source(&v.post_fx, &r.queue);
     draw(&mut r, &mut v, &lit, &cam);
-    let result = v.post_fx.ssil_result(&r.device, &r.queue);
+    let result = ssil::result_texels(&v.post_fx, &r.device, &r.queue);
     assert!(
         result.iter().all(|c| c.is_finite()),
         "the result stays finite"

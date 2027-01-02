@@ -10,7 +10,7 @@ pub(crate) use targets::TransparentRays;
 
 use super::super::record::{begin, opaque_target, pipeline_layout};
 use super::super::targets::SsrTargets;
-use super::cached::{CachedOf, RayPass};
+use super::cached::{cached_group, remove_transparent_rays, CachedOf, RayPass};
 use super::targets::{ray_size, RayTargets};
 use crate::draw::batch::DrawBatch;
 use crate::draw::camera::CameraCtx;
@@ -143,10 +143,10 @@ impl Renderer {
         let reflected = self.transparent_ray_inputs(view, translucents, asked.reflected);
         let bent = self.bent_ray_inputs(ctx, asked.bent);
         if bent.is_none() {
-            view.post_fx.remove_transparent_rays(|g| &mut g.bent);
+            remove_transparent_rays(&mut view.post_fx, |g| &mut g.bent);
         }
         if reflected.is_none() {
-            view.post_fx.remove_transparent_rays(|g| &mut g.transparent);
+            remove_transparent_rays(&mut view.post_fx, |g| &mut g.transparent);
         }
         if reflected.is_none() && bent.is_none() {
             view.post_fx.targets.remove::<TransparentRays>();
@@ -192,7 +192,7 @@ impl Renderer {
         let light = hit_light(view);
         let [surface, ray, bounded] = t.of(lane);
         let own = [surface];
-        let cached = (view.post_fx).cached_group((&self.device, rays, &own), light, which);
+        let cached = cached_group(&mut view.post_fx, (&self.device, rays, &own), light, which);
         let clear = wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT);
         let [surface, traced_ray] = t.groups(lane);
         {

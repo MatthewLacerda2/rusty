@@ -85,7 +85,7 @@ TABLE: dict[str, tuple[str, ...]] = {
         ".github/actions/",  # the workflows' shared steps (#1973)
     ),
     # what every frame draws, the GPU side of every scene (#2824)
-    "renderer": ("engine/shaders/", "crates/gpu/src/", "crates/ibl/src/", "crates/rays/src/", "crates/render/src/", "crates/uidraw/src/"),
+    "renderer": ("engine/shaders/", "crates/gpu/src/", "crates/ibl/src/", "crates/postfx/src/", "crates/rays/src/", "crates/render/src/", "crates/uidraw/src/"),
     # the solver and the character controller every shooter's movement rests on (#2824)
     "physics": ("crates/physics/src/",),
     # the navmesh's build and rebuild: a per-change hot path where path quality and frame time trade

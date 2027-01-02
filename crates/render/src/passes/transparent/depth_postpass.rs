@@ -44,7 +44,7 @@ impl Renderer {
         view: &RenderView,
         translucents: &[DrawBatch],
     ) {
-        let velocity = view.post_fx.motion.target_view();
+        let velocity = view.motion.target_view();
         let depth: Vec<DrawBatch> = writers(translucents).cloned().collect();
         let motion: Vec<DrawBatch> = match velocity {
             Some(_) => movers(translucents).cloned().collect(),

@@ -5,6 +5,7 @@ mod near;
 mod quiet;
 mod skinned;
 
+use crate::postfx::effects::ssr;
 use glam::Vec3;
 
 use super::super::custom_gpu_tests::slab;
@@ -187,6 +188,9 @@ fn gpu_a_rays_hit_is_lit_by_the_surface_cache_where_it_runs() {
     for _ in 0..2 {
         shown.draw(&mut r, &scene, &camera());
     }
-    assert!(shown.view.post_fx.holds_cached_rays(), "the cache's shader");
+    assert!(
+        ssr::holds_cached_rays(&shown.view.post_fx),
+        "the cache's shader"
+    );
     assert!(shown.reds().iter().all(|&n| n > 8), "{:?}", shown.reds());
 }

@@ -88,38 +88,33 @@ impl SsrParams {
     }
 }
 
-impl PostFx {
-    /// Returns whether this frame is a cut.
-    pub(super) fn ssr_history_turn(
-        &mut self,
-        device: &wgpu::Device,
-        passes: &SsrPasses,
-        params: &mut SsrParams,
-    ) -> bool {
-        self.fit_ssr_history(device, passes, params.accumulates());
-        let cut = self.motion.history.cut();
-        if let Some(h) = self.targets.get_mut::<SsrHistory>() {
-            if cut {
-                h.frames_kept = 0;
-            }
-            params.marching(h.frames_kept);
-            if let Some(eye) = h.turn(cut).eye {
-                params.holding(eye);
-            }
+pub(super) fn ssr_history_turn(
+    pfx: &mut PostFx,
+    (device, passes): (&wgpu::Device, &SsrPasses),
+    cut: bool,
+    params: &mut SsrParams,
+) {
+    fit_ssr_history(pfx, device, passes, params.accumulates());
+    if let Some(h) = pfx.targets.get_mut::<SsrHistory>() {
+        if cut {
+            h.frames_kept = 0;
         }
-        cut
+        params.marching(h.frames_kept);
+        if let Some(eye) = h.turn(cut).eye {
+            params.holding(eye);
+        }
     }
+}
 
-    fn fit_ssr_history(&mut self, device: &wgpu::Device, passes: &SsrPasses, on: bool) {
-        if !on {
-            self.targets.remove::<SsrHistory>();
-            return;
-        }
-        let (size, layout) = (self.full_size, &passes.accumulate.layout);
-        let h = (self.targets).get_or(|| SsrHistory::new(device, layout, size));
-        if h.size != size {
-            *h = SsrHistory::new(device, layout, size);
-        }
+fn fit_ssr_history(pfx: &mut PostFx, device: &wgpu::Device, passes: &SsrPasses, on: bool) {
+    if !on {
+        pfx.targets.remove::<SsrHistory>();
+        return;
+    }
+    let (size, layout) = (pfx.full_size, &passes.accumulate.layout);
+    let h = (pfx.targets).get_or(|| SsrHistory::new(device, layout, size));
+    if h.size != size {
+        *h = SsrHistory::new(device, layout, size);
     }
 }
 

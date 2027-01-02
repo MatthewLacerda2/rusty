@@ -73,8 +73,11 @@ class AssemblerMoved(Commits):
         return self.fork
 
     def test_a_change_to_the_assembling_rust_moves_them(self):
-        self.commit_file("assemble.rs")
-        self.assertTrue(cmd.assembler_moved(self.fork))
+        for self.DIR in cmd.ASSEMBLERS:
+            with self.subTest(folder=self.DIR):
+                git("reset", "-q", "--hard", self.fork, cwd=self.repo)
+                self.commit_file("assemble.rs")
+                self.assertTrue(cmd.assembler_moved(self.fork))
 
     def test_a_change_to_its_tests_alone_does_not(self):
         self.commit_file("assemble_tests.rs")

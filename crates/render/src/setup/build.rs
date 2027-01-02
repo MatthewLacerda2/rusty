@@ -14,7 +14,8 @@ use crate::passes::outline::OutlinePasses;
 use crate::passes::transparent::OpaqueCopyPass;
 use crate::postfx::effects::ssr::surface;
 use crate::postfx::effects::volumetric_fog::SharedVolume;
-use crate::postfx::{effects::Passes, grade::GradeBake, HDR_FORMAT};
+use crate::postfx::effects::{all, Passes};
+use crate::postfx::{grade::GradeBake, HDR_FORMAT};
 use crate::setup::shadow_system::{create_shadow_system, ShadowSystem};
 use crate::setup::textures::{create_textures, Textures};
 use crate::{ibl::skybox, passes::ssao};
@@ -129,7 +130,7 @@ impl GpuResources {
             billboards,
             ui,
             ssao,
-            grade_bake: GradeBake::new(device, &mut registry),
+            grade_bake: GradeBake::new(device, &mut registry, all()),
             post_passes: Passes::new(device, &mut registry, &[output_format, OFFSCREEN_FORMAT]),
             quality: QualityValues::default(),
         }

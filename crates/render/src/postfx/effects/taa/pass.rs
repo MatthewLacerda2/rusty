@@ -5,6 +5,7 @@ use crate::gpu::layout_entries::{sampler_entry, texture_entry, uniform_entry};
 use crate::gpu::ops::CountedDevice as _;
 use crate::gpu::pipelines::LazyPipeline;
 use crate::gpu::shaders::ShaderRegistry;
+use crate::postfx::effects::ChainPasses;
 use crate::postfx::HDR_FORMAT;
 
 pub(crate) struct TaaPasses {
@@ -57,6 +58,11 @@ fn layout(device: &wgpu::Device, held: bool) -> wgpu::BindGroupLayout {
 }
 
 impl TaaPasses {
+    /// Put there as the renderer is built (`effects::Passes::new`).
+    pub(crate) fn of(passes: &ChainPasses) -> &Self {
+        passes.above.get().expect("registered with the chain's")
+    }
+
     pub(crate) fn new(
         device: &wgpu::Device,
         registry: &mut ShaderRegistry,

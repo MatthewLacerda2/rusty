@@ -1,3 +1,4 @@
+use crate::postfx::effects::ssil;
 use crate::test_gpu::ssil::{energy, on, patch, renderer, scene, settled, FLOOR, LAMP};
 use rusty_components::Ssil;
 
@@ -42,9 +43,9 @@ fn gpu_off_holds_nothing_and_draws_as_never_on() {
     for _ in 0..3 {
         draw(&mut r, &mut v, &lit, &cam);
     }
-    assert!(v.post_fx.holds_ssil());
+    assert!(ssil::holds(&v.post_fx));
     let after = draw(&mut r, &mut v, &dark, &cam);
-    assert!(!v.post_fx.holds_ssil(), "off frees its targets");
+    assert!(!ssil::holds(&v.post_fx), "off frees its targets");
     assert!(before == after, "off draws byte for byte as before it ran");
 }
 

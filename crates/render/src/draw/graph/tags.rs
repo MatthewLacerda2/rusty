@@ -35,8 +35,8 @@ impl Renderer {
             texture(t, ParticleDepth);
         }
         let views = [
-            (pfx.motion.target_view(), Velocity),
-            (pfx.taa_reactive(), TaaReactive),
+            (view.motion.target_view(), Velocity),
+            (crate::postfx::effects::taa::reactive_view(pfx), TaaReactive),
             (crate::postfx::effects::ssil::source_view(pfx), SsilSource),
             (crate::postfx::effects::ssil::response_view(pfx), SsilSource),
             (
