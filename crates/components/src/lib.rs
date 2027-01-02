@@ -20,7 +20,7 @@ pub mod transform;
 pub mod ui;
 
 pub use ai::memory::{Known, Memory, Sense, Update as PerceptionUpdate};
-pub use ai::perception::AIPerceptionComponent;
+pub use ai::perception::{AIPerceptionComponent, HearingMode};
 pub use animator::{
     follow_clamped, root_chain, stored_leaf, wrap_delta, ActiveMontage, AnimatorComponent,
     AnimatorParameter, AnimatorParameters, Bounds, IkChain, IkConstraint, IkRotation, IkTarget,

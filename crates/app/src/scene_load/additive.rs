@@ -48,6 +48,7 @@ pub(super) fn activate(
     }
     drop(console);
     let ids: BTreeSet<u32> = joined.ids.into_iter().collect();
+    super::super::sound_net::follow(world, res);
     timed(probe, "sources", || {
         super::super::audio::start_sources(world, res, |id| ids.contains(&id));
     });

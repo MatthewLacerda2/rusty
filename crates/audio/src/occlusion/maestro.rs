@@ -194,7 +194,7 @@ impl AudioMaestro {
                 muffled(source, entity, at, listener, v.value.scaled(strength)),
             ))
         });
-        let muffled = match occlusion.routes.is_idle() {
+        let muffled = match occlusion.routes.is_idle(mode == Propagation::Paths) {
             true => BTreeMap::new(),
             false => muffled.collect(),
         };

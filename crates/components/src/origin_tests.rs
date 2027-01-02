@@ -43,9 +43,12 @@ fn a_line_moves_only_its_world_space_points() {
 #[test]
 fn memory_moves_what_it_knows_and_what_it_will_report() {
     let mut m = crate::Memory::default();
-    m.known.insert(7, Known::now(Sense::Sight, Vec3::ONE));
+    let mut known = Known::now(Sense::Hearing, Vec3::ONE);
+    known.via = Some(Vec3::ZERO);
+    m.known.insert(7, known);
     m.shift_origin(BY);
     assert_eq!(m.known[&7].position, Vec3::ONE + BY);
+    assert_eq!(m.known[&7].via, Some(BY));
 }
 
 fn emitter(space: SimulationSpace, simulation: ParticleSimulation) -> ParticleEmitterComponent {

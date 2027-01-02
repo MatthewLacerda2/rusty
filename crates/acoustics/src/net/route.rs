@@ -1,6 +1,7 @@
 use glam::Vec3;
 
 use super::{Net, Node};
+use crate::BEND_LOSS;
 
 /// Metres under which a stretch is too short to say which way it goes, so that walking over a
 /// point never snaps its bend.
@@ -62,6 +63,13 @@ impl Route {
             length: from.distance(p[0]) + self.length + p[last].distance(to),
             turn: self.turn + turn,
         }
+    }
+}
+
+impl Travelled {
+    pub fn heard_as(&self) -> f32 {
+        let lost = BEND_LOSS * self.turn / std::f32::consts::PI;
+        self.length * 10.0_f32.powf(lost / 20.0)
     }
 }
 

@@ -26,7 +26,7 @@ fn every_api_handle_reaches_its_own_attached_cell() {
     every_cell_is_its_own!(&m.cells, &lua;
         scene, input, nav, camera, time, physics, console, storage, graphics, video,
         scene_path, audio, random, screen, application, stats, timers, event_system,
-        queries);
+        queries, noises);
 }
 
 /// A registrar that read a cell would capture that `Rc`, missing a cell handed over later.

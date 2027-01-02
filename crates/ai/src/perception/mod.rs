@@ -1,3 +1,4 @@
+pub mod hearing;
 mod sight;
 pub mod stimulus;
 
@@ -26,6 +27,7 @@ use std::collections::BTreeMap;
 
 use glam::Vec3;
 
+pub use hearing::{Air, Noise, Noises};
 pub use stimulus::{forget, perceiver_of, report_damage, report_noise};
 
 use rusty_components::{AIPerceptionComponent, Known, PerceptionUpdate as Update, Sense};
@@ -98,6 +100,7 @@ fn settle(c: &mut AIPerceptionComponent, visible: &BTreeMap<u32, Vec3>, dt: f32)
             m.updates.push(update(target, &entry, false));
         }
         m.known.insert(target, entry);
+        m.outdate(target);
     }
     let lost: Vec<u32> = m
         .in_sight

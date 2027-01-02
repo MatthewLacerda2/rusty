@@ -62,6 +62,7 @@ pub(crate) fn ai_perception_value(p: &AIPerceptionComponent) -> Value {
         "sight_mask": p.sight_mask,
         "blocking_mask": p.blocking_mask,
         "hearing_range": p.hearing_range,
+        "hearing_mode": p.hearing_mode.name(),
         "sight_max_age": p.sight_max_age,
         "hearing_max_age": p.hearing_max_age,
         "damage_max_age": p.damage_max_age,

@@ -58,10 +58,10 @@ impl LineComponent {
 impl Memory {
     pub fn shift_origin(&mut self, by: Vec3) {
         for known in self.known.values_mut() {
-            known.position += by;
+            known.shift_origin(by);
         }
         for update in &mut self.updates {
-            update.info.position += by;
+            update.info.shift_origin(by);
         }
     }
 }

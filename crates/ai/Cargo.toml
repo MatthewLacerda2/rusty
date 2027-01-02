@@ -17,12 +17,14 @@ dev = [
 workspace = true
 
 [dependencies]
+rusty-acoustics = { workspace = true }
 rusty-components = { workspace = true }
 rusty-core = { workspace = true }
 rusty-navigation = { workspace = true }
 rusty-physics = { workspace = true }
 rusty-scene = { workspace = true }
 glam = { workspace = true }
+log = { workspace = true }
 
 [dev-dependencies]
 rusty-ecs = { workspace = true }

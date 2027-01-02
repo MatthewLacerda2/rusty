@@ -111,6 +111,7 @@ impl ScriptManager {
         self.lua = Some(lua);
         self.cells.timers.borrow_mut().clear();
         *self.cells.queries.borrow_mut() = Default::default();
+        *self.cells.noises.borrow_mut() = Default::default();
 
         Ok(())
     }
@@ -134,6 +135,7 @@ impl ScriptManager {
         self.forget_loads();
         self.cells.timers.borrow_mut().clear();
         *self.cells.queries.borrow_mut() = Default::default();
+        *self.cells.noises.borrow_mut() = Default::default();
         self.lua = None;
     }
 
