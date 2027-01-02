@@ -447,7 +447,9 @@ scene.entities[].material: option
 scene.entities[].mesh.asset_ref: option
 scene.entities[].mesh.asset_ref: string
 scene.entities[].mesh.cast_shadows: enum On|Off|TwoSided|ShadowsOnly
+scene.entities[].mesh.force_mesh_lod: i32
 scene.entities[].mesh.max_draw_distance: f32
+scene.entities[].mesh.mesh_lod_bias: f32
 scene.entities[].mesh.min_screen_size: f32
 scene.entities[].mesh.offset_scale: f32
 scene.entities[].mesh.offset_scale: option
