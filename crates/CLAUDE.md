@@ -73,7 +73,8 @@ manifest, the row, then the compiler names every path left to fix.
   arguments what it read (`uidraw::UiGpu`, `UiFrame`); the base keeps a thin `impl` that hands
   them over (`render::ui`). What it asks back of the base only sometimes is a closure in that
   struct (`rays::Objects`); where the base must act midway, it hands out steps
-  (`ibl::realtime::RealtimeProbes::next_step`).
+  (`ibl::realtime::RealtimeProbes::next_step`). A list both halves add to is a value of the new
+  crate's, built from its own rows and those handed in (`postfx::effects::Effects::with`).
 - **Inside the new crate**, `crate::<old>::<m>` becomes `crate::<m>`, the old
   crate's own items become `rusty_<old>::…`, and `pub(in crate::<old>)` becomes
   `pub(crate)`. A `use super::*` test reaching a moved item finds it through a

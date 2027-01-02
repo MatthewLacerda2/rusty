@@ -171,7 +171,7 @@ What takes only a device, a queue and its settings lives in **`rusty-gpu`** (`cr
   `[reads, writes, uploads]`: new per-frame work is a row, never a line in `render`; a list kept across frames is a `gpu::ops::KeptList` row (`docs/testing.md`, *A still scene's budget*). One
   check walks the frame rows with the camera rows spliced in where they run
   (`draw::graph::order`; a read before its writer is only last frame's), and debug builds
-  panic on an undeclared counted write (a shared resource's objects go in `draw::graph::tags`).
+  panic on an undeclared counted write (a shared resource is a `rusty_gpu::frame::graph::FrameResource`, its objects in `draw::graph::tags`).
   A read-back maps through `after_send`; an upload after a read is a recorded copy or a `flush`.
 - `render::gpu::kept::Kept`: a bind group or draw kept across frames, rebuilt only
   when a resource its key names was replaced (the Hi-Z cull's, SSR's targets).
