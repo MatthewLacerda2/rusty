@@ -1,7 +1,6 @@
 -- A deathmatch bot that fights everyone, knowing only what its AIPerception
--- saw, heard or was hit by (engine/scripts/bot.lua chases the Player alone).
--- The EnvironmentQuery is time-sliced (Request / Poll): the bot keeps walking
--- to its last spot until it answers.
+-- saw, heard or was hit by. While an EnvironmentQuery is pending it keeps
+-- walking to its last spot.
 
 local Combat = require("combat")
 
@@ -10,8 +9,8 @@ local Snowman = {}
 local REQUERY = 1.0 -- seconds between environment queries while fighting
 
 -- Where to fight from: reachable, in sight of the target (smoke blocks it),
--- near the bot, away from the others' spots. Built in Start: the inspector
--- reads this file's `fields` without running `require`.
+-- near the bot, away from the others. Built in Start: the inspector reads
+-- this file without running `require`.
 local function spot_query()
     return {
         generator = { donut = { context = "target", inner = 4, outer = 10, rings = 2, per_ring = 12 } },
@@ -32,6 +31,7 @@ function Snowman.Start(id)
     Snowman.smokes = 1
     Snowman.planned_at = -math.huge
     Snowman.spot = spot_query()
+    Snowman.passed = {}
     NavMeshAgent.SetUpdateRotation(id, false)
 end
 
@@ -61,6 +61,22 @@ local function roam(id)
     NavMeshAgent.SetTarget(id, x, y, z)
 end
 
+-- The opening first, then on to the noise.
+local function search(id, known)
+    local via = known.via
+    if via and not Snowman.passed[known.id] then
+        local x, _, z = Transform.GetPosition(id)
+        Snowman.passed[known.id] = (via.x - x) ^ 2 + (via.z - z) ^ 2 < 1
+    end
+    local to = via and not Snowman.passed[known.id] and via or known
+    NavMeshAgent.SetTarget(id, to.x, to.y, to.z)
+end
+
+-- A newer noise comes by an opening of its own.
+function Snowman.OnPerceptionUpdated(_, target)
+    if target ~= nil then Snowman.passed[target] = nil end
+end
+
 local function drop_query()
     if Snowman.query ~= nil then
         EnvironmentQuery.Cancel(Snowman.query)
@@ -79,7 +95,7 @@ end
 local function fight(id, known, now)
     local x, y, z = Transform.GetPosition(id)
     local tx, ty, tz = Transform.GetPosition(known.id)
-    -- Aims 1.2 m over the target's feet, at its body.
+    -- At the target's body, not its feet.
     local dx, dy, dz = tx - x, (ty + 1.2) - (y + Combat.EYE), tz - z
     face(id, dx, dz)
     local len = math.sqrt(dx * dx + dy * dy + dz * dz)
@@ -110,7 +126,7 @@ function Snowman.Update(id, dt)
     if sees then
         fight(id, known, Time.time())
     elseif known ~= nil then
-        NavMeshAgent.SetTarget(id, known.x, known.y, known.z)
+        search(id, known)
     else
         roam(id)
     end

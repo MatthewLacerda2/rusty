@@ -2,7 +2,9 @@ mod ear;
 mod heard;
 mod voice;
 
+use std::cell::{RefCell, RefMut};
 use std::collections::BTreeMap;
+use std::rc::Rc;
 
 use glam::Vec3;
 use rusty_acoustics::net::{Net, Node};
@@ -20,12 +22,11 @@ pub type Walls = Box<dyn Fn(Vec3, Vec3, Option<u32>) -> bool>;
 const STEP: f32 = 1.0;
 /// Voices whose route is chosen again in a tick.
 const CHOICES: usize = 3;
-/// Rays a tick spent on joining loaded scenes.
-const JOIN_RAYS: usize = 8;
 
 #[derive(Default)]
 pub struct Routes {
-    net: Net,
+    /// The sim's: only read.
+    net: Rc<RefCell<Net>>,
     walls: Option<Walls>,
     /// What an authored place is ahead of the World's.
     offset: Vec3,
@@ -48,17 +49,21 @@ pub(crate) struct Muffled<'a> {
 struct Sees(BTreeMap<Node, bool>);
 
 impl Routes {
-    pub fn net_mut(&mut self) -> &mut Net {
-        &mut self.net
+    pub fn net_mut(&mut self) -> RefMut<'_, Net> {
+        self.net.borrow_mut()
     }
 
-    pub fn is_empty(&self) -> bool {
-        self.net.is_empty()
+    pub fn set_net(&mut self, net: Rc<RefCell<Net>>) {
+        self.net = net;
     }
 
-    /// No paths, and no route still fading.
-    pub(crate) fn is_idle(&self) -> bool {
-        self.net.is_empty() && self.voices.is_empty()
+    fn is_empty(&self) -> bool {
+        self.net.borrow().is_empty()
+    }
+
+    /// No paths to hear by, and no route still fading.
+    pub(crate) fn is_idle(&self, paths: bool) -> bool {
+        (!paths || self.is_empty()) && self.voices.is_empty()
     }
 
     pub(crate) fn set_walls(&mut self, walls: Walls) {
@@ -76,6 +81,7 @@ impl Routes {
     /// A new Play hears as the first did.
     pub(crate) fn reset(&mut self) {
         *self = Self {
+            net: Rc::clone(&self.net),
             walls: self.walls.take(),
             offset: self.offset,
             ..Self::default()
@@ -89,7 +95,7 @@ impl Routes {
     }
 
     pub(crate) fn start(&mut self, listener: Vec3, voice: &Muffled) -> Option<VoiceRoute> {
-        if self.net.is_empty() || voice.occlusion <= 0.0 {
+        if self.is_empty() || voice.occlusion <= 0.0 {
             return None;
         }
         self.listen_now(listener, voice.source.final_distance);
@@ -111,7 +117,6 @@ impl Routes {
         if !paths {
             self.forget(listener, muffled);
         }
-        self.join();
         let reach = muffled.values().map(|m| m.source.final_distance);
         let Some(reach) = reach.max_by(f32::total_cmp) else {
             return;
@@ -124,7 +129,7 @@ impl Routes {
             route.step(dt);
             self.lean(route, &muffled[id], listener, dt);
         }
-        if self.net.is_empty() {
+        if !paths || self.is_empty() {
             voices.retain(|_, route| !route.is_over());
         }
         self.voices = voices;
@@ -146,19 +151,19 @@ impl Routes {
             let voice = &muffled[id];
             route.fade_out(from, voice.at + self.offset, voice.source);
         }
-        (self.net, self.ear, self.cursor) = (Net::default(), Ear::default(), None);
+        (self.ear, self.cursor) = (Ear::default(), None);
     }
 
     fn due(&self, muffled: &BTreeMap<VoiceId, Muffled>) -> Vec<VoiceId> {
-        let stamp = self.stamp();
-        let behind = !self.ear.search().holds(&self.net);
+        let (net, stamp) = (&*self.net.borrow(), self.stamp());
+        let behind = !self.ear.search().holds(net);
         let due = |(id, m): &(&VoiceId, &Muffled)| {
             let route = self.voices.get(id);
             // One whose door shut is heard by it until the search knows another way.
             let waits = route.and_then(VoiceRoute::route);
-            let waits = behind && waits.is_some_and(|r| !r.is_open(&self.net));
+            let waits = behind && waits.is_some_and(|r| !r.is_open(net));
             let stale = |r: &VoiceRoute| r.is_stale(stamp, m.at + self.offset);
-            !waits && route.map_or(!self.net.is_empty(), stale)
+            !waits && route.map_or(!net.is_empty(), stale)
         };
         let mut due: Vec<VoiceId> = muffled.iter().filter(due).map(|(&id, _)| id).collect();
         let next = due.partition_point(|id| Some(*id) <= self.cursor);
@@ -192,14 +197,6 @@ impl Routes {
             Some(way)
         });
         routes.collect()
-    }
-
-    fn join(&mut self) {
-        let offset = self.offset;
-        if let Some(walls) = &self.walls {
-            let clear = |a: Vec3, b: Vec3| !walls(a - offset, b - offset, None);
-            self.net.join(&clear, JOIN_RAYS);
-        }
     }
 }
 

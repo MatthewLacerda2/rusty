@@ -134,7 +134,7 @@ impl Level {
     pub fn door(&mut self, id: u32, open: bool, z: f32) {
         let size = Vec3::new(0.4, 2.0, 1.2);
         let place = || Mat4::from_translation(Vec3::new(10.0, 1.0, z));
-        let net = self.maestro.routes_mut().net_mut();
+        let mut net = self.maestro.routes_mut().net_mut();
         net.set_door(id, open, Vec3::ZERO, size, place);
     }
 

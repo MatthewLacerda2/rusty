@@ -61,6 +61,7 @@ pub(super) fn install(scene: &mut Scene, changed: &BTreeSet<String>) {
                 mesh.revision = entry.revision;
                 mesh.own_geometry = None;
                 mesh.clusters = None;
+                mesh.lods = None;
             }
             refit(scene, id);
         }

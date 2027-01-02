@@ -160,6 +160,7 @@ fn sub_mesh_from_gltf(mesh: &gltf::Mesh, file: &File, skin: Option<SkinData>) ->
         clips,
         node_name: None,
         clusters: None,
+        lods: None,
     }
 }
 

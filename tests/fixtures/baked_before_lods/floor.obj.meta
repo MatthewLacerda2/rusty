@@ -1,0 +1,5 @@
+{
+  "sub_objects": ["Floor"],
+  "colliders": { "Floor": { "kind": "TriMesh" } },
+  "lightmap_uvs": { "generate": true }
+}

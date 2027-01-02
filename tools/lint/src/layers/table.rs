@@ -86,7 +86,14 @@ pub const LAYERS: &[Layer] = &[
     ),
     sim(
         "ai",
-        &["components", "core", "navigation", "physics", "scene"],
+        &[
+            "acoustics",
+            "components",
+            "core",
+            "navigation",
+            "physics",
+            "scene",
+        ],
     ),
     sim("zimmer", &["core"]),
     // `scripting` and `api` name each other, so they are one module.
@@ -115,6 +122,7 @@ pub const LAYERS: &[Layer] = &[
     sim(
         "app",
         &[
+            "acoustics",
             "ai",
             "asset",
             "audio",

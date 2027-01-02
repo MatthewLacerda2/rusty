@@ -101,7 +101,7 @@ fn register_bodies(lua: &Lua, ctx: &ApiCtx) -> Reg {
 
 fn register_navigation(lua: &Lua, ctx: &ApiCtx) -> Reg {
     // sorted: each registrar makes its own global table
-    ai_perception::register(lua, ctx.scene)?;
+    ai_perception::register(lua, ctx.scene, ctx.noises)?;
     nav::register(lua, ctx.scene, ctx.nav)?;
     nav_mesh_modifier::register(lua, ctx.scene)?;
     nav_modifier::register(lua, ctx.scene)?;

@@ -65,6 +65,7 @@ pub(super) fn register(app: &mut App) {
         .add_system(Stage::FixedUpdate, super::systems::animate::animate)
         .add_system(Stage::FixedUpdate, physics::pose_ragdolls)
         .add_system(Stage::FixedUpdate, dispatch_animation_events)
+        .add_system(Stage::FixedUpdate, crate::sound_net::follow_sound_net)
         .add_system(Stage::FixedUpdate, perception::perceive)
         .add_system(Stage::FixedUpdate, perception::dispatch_perception_updates)
         .add_system(
@@ -92,6 +93,7 @@ pub(super) fn register(app: &mut App) {
         .add_system(Stage::FixedUpdate, advance_frame)
         .add_system(Stage::Render, build_skin_palettes)
         .add_system(Stage::Startup, perception::reset_sight_rays)
+        .add_system(Stage::Startup, crate::sound_net::start_sound_net)
         .add_system(Stage::Startup, say_stale_sound_paths);
 }
 

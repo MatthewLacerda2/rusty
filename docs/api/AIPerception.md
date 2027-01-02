@@ -32,9 +32,9 @@ hears nothing and returns `0`, and a hit is not sensed.
   order, from where the last tick stopped. A pair not traced this tick keeps its last
   answer, so 30 bots on a Dust2-sized map cost a bounded amount, and each pair is traced
   at least every `ceil(pairs / 64)` ticks. Out of range or out of the cone costs no ray.
-- **Hearing**: `ReportNoise(x, y, z, loudness, opts)`. Every active perceiver within
-  `hearing_range × loudness` of the point hears it. **Walls do not block hearing**, as in
-  Unreal. The engine never reports a noise itself: playing a sound is not a noise,
+- **Hearing**: `ReportNoise(x, y, z, loudness, opts)`. Every active perceiver in reach,
+  `hearing_range × loudness`, hears it: by distance alone or along the level's sound paths,
+  as its `hearing_mode` says (*Hearing: Radius or Paths*, below). The engine never reports a noise itself: playing a sound is not a noise,
   because the game decides what an enemy reacts to. A gun script calls `ReportNoise`
   beside its `Audio.PlayAt` call. The instigator's own hierarchy (the bot that fired, its body,
   its gun) does not hear its noise. Its last-known position is the noise's point (a
@@ -50,16 +50,71 @@ hears nothing and returns `0`, and a hit is not sensed.
   bot of five hitboxes hears one blast, not five). A hit whose instigator is the
   perceiver's own hierarchy (its own grenade) is not sensed.
 
+### Hearing: `Radius` or `Paths`
+
+Each perceiver chooses, with `SetHearingMode`:
+
+- **`"Radius"`** (the default): within reach of the entity's origin, it hears. **Walls do not
+  block it**, as in Unreal. It hears in the `ReportNoise` call.
+- **`"Paths"`**: walls and doors count, along the [sound paths](Audio.md#sound-paths)
+  `Audio.BakePaths()` saved with the level. Its ear is at `eye_height`, and it hears a noise by
+  the first of these that is within reach:
+  1. a **clear straight line**, by its length;
+  2. the **shortest way round**, by its length, stretched at each bend by what the bend takes
+     of a sound: twice as long for each right angle;
+  3. **through the wall**, by the straight length over the part of the sound its material and
+     thickness let through, as the [muffle](Audio.md#occlusion) has it: 9.12 dB times the
+     highest [`sound_blocking`](Physics.md) on the line, and 12 dB times `sound_blocking` for
+     each metre of solid. 10 m sound as 13 through thin glass (`0.25`), as 29 through a thin
+     sheet of concrete (`1`), as 114 through a metre of it.
+
+  Walls are the **static** colliders, whatever their layer, as for the bake; what moves muffles
+  nothing. A shut [`AudioPortal`](AudioPortal.md) shuts its doorway to enemies too, and straight
+  through it counts as a thin sheet of `1`, whatever the door is made of. A perceiver
+  or a noise outside every baked zone has no way round: the line or the wall.
+
+Either way the noise is placed at its point. A perceiver that heard it by a way round also gets
+**`info.via`** `= { x, y, z }`, the last opening on that way (a doorway, or where two loaded
+scenes meet), about head-high in the opening: watch it, or go there first. `via` is `nil` for a
+noise heard straight, through a wall, or round a corner of one zone.
+
+**It reads the bake and the colliders, never the audio setting**: with sound off, on `Simple` or
+headless, enemies hear the same. The 12 dB a metre is fixed for them: the `loss_per_metre` of
+`Audio.SetOcclusionSettings` changes what the player hears alone. In a level with no bake a
+`"Paths"` perceiver hears by `"Radius"`, and one console line says so.
+
+**When.** `"Paths"` perceivers are asked at the tick's perception step, so `ReportNoise` does
+not count them, and `OnPerceptionUpdated` still fires that tick. The work is bounded: one search
+a noise, shared by its perceivers, about 512 rays and a fixed amount of searching a tick. What
+is left goes on next tick, in the order reported, with the point, loudness and instigator it was
+made with. A noise answered later than something newer about its target (a hit, a sighting, a
+`Forget`) still fires its update but does not replace what is known. A door that swings
+meanwhile counts for the perceivers still to be asked. Past 64 waiting noises the newest are
+dropped, and one console line says so. A noise no `"Paths"` perceiver is in reach of costs no
+ray. A `"Single"` load and Stop drop what waits.
+
+```lua with=bot
+AIPerception.SetHearingMode(bot, "Paths")
+local Guard = {}
+function Guard.OnPerceptionUpdated(id, target, info)
+  if info.sense == "hearing" then
+    local to = info.via or info -- the door it heard the noise through
+    NavMeshAgent.SetTarget(id, to.x, to.y, to.z)
+  end
+end
+```
+
 ### What it knows
 
 One **known target** per entity, as a table: `{ id, sense, x, y, z, age, sensed, tag,
-amount }`. `sense` is `"sight"`, `"hearing"` or `"damage"`, the sense that placed it;
+amount, via }`. `sense` is `"sight"`, `"hearing"` or `"damage"`, the sense that placed it;
 `x, y, z` is the **last-known position**: where the target **stood** when seen, or
 where the instigator stood at the hit (its feet: a `NavMeshAgent`'s, else the bottom of
 its `CharacterController` capsule or collider, the same point an
 [`EnvironmentQuery`](EnvironmentQuery.md) context reads), or the noise's point; `age` is seconds since it was
 last sensed; `sensed` is true while it is sensed this tick (in view now, or heard or hit
-this tick); `tag` is the noise's tag or the damage type; `amount` the damage of a hit.
+this tick); `tag` is the noise's tag or the damage type; `amount` the damage of a hit;
+`via` the opening a noise came by (*Hearing*, above), else `nil`.
 While a target is in view, sight keeps its entry: a noise it makes is still reported
 (the update fires) but does not move its last-known position.
 
@@ -94,7 +149,7 @@ end
 | `AIPerception.GetKnown` | `(id)` | an array of known-target tables, nearest the perceiver first, ties by id (empty without the component) |
 | `AIPerception.Get` | `(id, target)` | that target's known-target table, or `nil` when it isn't known |
 | `AIPerception.CanSee` | `(id, target)` | `true` when the target is seen at the last sight step |
-| `AIPerception.ReportNoise` | `(x, y, z, loudness [, opts])` | the number of perceivers that heard it. `opts.instigator` is who made it, `opts.tag` a free string (`"gunshot"`, `"footstep"`). A non-finite point or loudness, or a negative loudness, is an error |
+| `AIPerception.ReportNoise` | `(x, y, z, loudness [, opts])` | the number of perceivers that heard it in the call, those that hear by `"Paths"` not counted. `opts.instigator` is who made it, `opts.tag` a free string (`"gunshot"`, `"footstep"`). A non-finite point or loudness, or a negative loudness, is an error |
 | `AIPerception.Forget` | `(id [, target])` | — drops one known target, or all; no update fires, and a target still in view is seen again on the next step |
 | `AIPerception.GetSightRange` / `SetSightRange` | `(id)` / `(id, metres)` | where sight starts (default 20); the lose-sight range is raised to it |
 | `AIPerception.GetLoseSightRange` / `SetLoseSightRange` | `(id)` / `(id, metres)` | how far a seen target is kept (default 25), never below the sight range |
@@ -103,11 +158,12 @@ end
 | `AIPerception.GetSightMask` / `SetSightMask` | `(id)` / `(id, mask)` | the layers a target may be on (default all) |
 | `AIPerception.GetBlockingMask` / `SetBlockingMask` | `(id)` / `(id, mask)` | the layers that block sight (default `1`, the `Default` layer) |
 | `AIPerception.GetHearingRange` / `SetHearingRange` | `(id)` / `(id, metres)` | how far a noise of loudness 1 carries (default 30) |
+| `AIPerception.GetHearingMode` / `SetHearingMode` | `(id)` / `(id, mode)` | `"Radius"` (default) or `"Paths"`, in any case; another name is an error |
 | `AIPerception.GetSightMaxAge` / `SetSightMaxAge` | `(id)` / `(id, seconds)` | how long a target is remembered out of sight (default 5; 0 = forever) |
 | `AIPerception.GetHearingMaxAge` / `SetHearingMaxAge` | `(id)` / `(id, seconds)` | how long a noise is remembered (default 3; 0 = forever) |
 | `AIPerception.GetDamageMaxAge` / `SetDamageMaxAge` | `(id)` / `(id, seconds)` | how long a hit is remembered (default 5; 0 = forever) |
 
 A setter refuses a value the setting would not keep with an error: a negative or
 non-finite distance or age (a max age of `0` means forever, so a negative one is never
-read as it), a non-finite eye height, a NaN angle. Getters return `0` without the component (or for a `nil` or dead id);
+read as it), a non-finite eye height, a NaN angle. Getters return `0` (`"Radius"` for the mode) without the component (or for a `nil` or dead id);
 setters are then no-ops, and a setter (or `Forget`) given a `nil` id is an error.

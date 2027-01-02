@@ -64,6 +64,7 @@ impl std::ops::Deref for Imported {
 struct Geometry {
     scale: u32,
     lightmap_uvs: LightmapUvSettings,
+    generate_mesh_lods: bool,
     humanoid: HumanoidSettings,
 }
 
@@ -72,6 +73,7 @@ impl Geometry {
         Self {
             scale: settings.scale.to_bits(),
             lightmap_uvs: settings.lightmap_uvs,
+            generate_mesh_lods: settings.generate_mesh_lods,
             humanoid: settings.humanoid.clone(),
         }
     }

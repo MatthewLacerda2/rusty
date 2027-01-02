@@ -6,19 +6,20 @@ use mlua::{Lua, Table};
 use super::{put, Reg};
 use crate::api::entity_arg::EntityArg;
 use crate::api::ApiCell;
-use rusty_ai::perception;
-use rusty_components::{AIPerceptionComponent as Perception, Known};
+use rusty_ai::perception::{self, Noise, Noises};
+use rusty_components::{AIPerceptionComponent as Perception, HearingMode, Known};
 use rusty_edit::authoring::ai::perception as ops;
 use rusty_scene::Scene;
 
 const NS: &str = "AIPerception";
 
-pub fn register(lua: &Lua, scene: ApiCell<Scene>) -> Reg {
+pub fn register(lua: &Lua, scene: ApiCell<Scene>, noises: ApiCell<Noises>) -> Reg {
     let t = lua.create_table().map_err(|e| e.to_string())?;
     register_knowledge(lua, &t, scene)?;
-    register_noise(lua, &t, scene)?;
+    register_noise(lua, &t, scene, noises)?;
     register_distances(lua, &t, scene)?;
     register_masks(lua, &t, scene)?;
+    register_hearing_mode(lua, &t, scene)?;
     lua.globals().set(NS, t).map_err(|e| e.to_string())
 }
 
@@ -38,6 +39,13 @@ pub fn known_table(
     t.set("sensed", k.sensed)?;
     t.set("tag", k.tag.as_str())?;
     t.set("amount", k.amount)?;
+    if let Some(via) = k.via {
+        let at = lua.create_table()?;
+        at.set("x", via.x)?;
+        at.set("y", via.y)?;
+        at.set("z", via.z)?;
+        t.set("via", at)?;
+    }
     if forgotten {
         t.set("forgotten", true)?;
     }
@@ -99,7 +107,7 @@ fn register_knowledge(lua: &Lua, t: &Table, scene: ApiCell<Scene>) -> Reg {
     put(t, "Forget", f)
 }
 
-fn register_noise(lua: &Lua, t: &Table, scene: ApiCell<Scene>) -> Reg {
+fn register_noise(lua: &Lua, t: &Table, scene: ApiCell<Scene>, noises: ApiCell<Noises>) -> Reg {
     type Args = (f32, f32, f32, f32, Option<Table>);
     let f = lua.create_function(move |lua, (x, y, z, loudness, opts): Args| {
         let point = Vec3::new(x, y, z);
@@ -117,11 +125,15 @@ fn register_noise(lua: &Lua, t: &Table, scene: ApiCell<Scene>) -> Reg {
             ),
             None => (None, String::new()),
         };
-        let scene = scene.get(lua)?;
-        let mut s = scene.borrow_mut();
-        Ok(perception::report_noise(
-            &mut s, point, loudness, instigator, &tag,
-        ))
+        let noise = Noise {
+            point,
+            loudness,
+            instigator,
+            tag,
+        };
+        let (scene, noises) = (scene.get(lua)?, noises.get(lua)?);
+        let (mut scene, mut noises) = (scene.borrow_mut(), noises.borrow_mut());
+        Ok(perception::report_noise(&mut scene, &mut noises, noise))
     });
     put(t, "ReportNoise", f)
 }
@@ -249,4 +261,24 @@ fn register_masks(lua: &Lua, t: &Table, scene: ApiCell<Scene>) -> Reg {
         put(t, &format!("Set{name}"), f)?;
     }
     Ok(())
+}
+
+fn register_hearing_mode(lua: &Lua, t: &Table, scene: ApiCell<Scene>) -> Reg {
+    let f = lua.create_function(move |lua, id: EntityArg| {
+        let mode = get(&*scene.get(lua)?, id.read(), |p| p.hearing_mode);
+        Ok(mode.unwrap_or_default().name())
+    });
+    put(t, "GetHearingMode", f)?;
+    let f = lua.create_function(move |lua, (id, name): (EntityArg, String)| {
+        let id = id.live(NS, "SetHearingMode")?;
+        let mode = HearingMode::parse(&name).ok_or_else(|| {
+            mlua::Error::RuntimeError(format!(
+                "{NS}.SetHearingMode: no mode \"{name}\": {}",
+                HearingMode::names()
+            ))
+        })?;
+        write(&*scene.get(lua)?, id, |p| ops::set_hearing_mode(p, mode));
+        Ok(())
+    });
+    put(t, "SetHearingMode", f)
 }

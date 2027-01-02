@@ -10,6 +10,7 @@ mod registry;
 mod resources;
 mod scene_load;
 mod schedule;
+mod sound_net;
 mod stage;
 mod systems;
 mod tap;

@@ -206,6 +206,7 @@ for i = 1, p.bots do
     AIPerception.SetSightAngle(bot, 75)
     AIPerception.SetSightRange(bot, 40)
     AIPerception.SetLoseSightRange(bot, 45)
+    AIPerception.SetHearingMode(bot, "Paths")
     Scene.AddScript(bot, "assets/scripts/snowman.lua")
 end
 

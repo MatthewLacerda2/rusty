@@ -197,6 +197,17 @@ pub fn set_lightmap_uv_settings(
     Ok(reimports::reimport_model(scene, path, Rig::Keep))
 }
 
+/// Unchanged, it writes and re-imports nothing.
+pub fn set_generate_mesh_lods(scene: &mut Scene, path: &str, on: bool) -> Result<usize, String> {
+    let source = std::path::Path::new(path);
+    let stored = rusty_asset::sidecar::load(source).map_err(|e| e.to_string())?;
+    if stored.generate_mesh_lods == on {
+        return Ok(0);
+    }
+    rusty_asset::sidecar::set_generate_mesh_lods(source, on).map_err(|e| e.to_string())?;
+    Ok(reimports::reimport_model(scene, path, Rig::Keep))
+}
+
 /// A NaN or unchanged factor changes nothing: no write, no re-import.
 pub fn set_model_scale_factor(scene: &mut Scene, path: &str, scale: f32) -> Result<usize, String> {
     let source = std::path::Path::new(path);

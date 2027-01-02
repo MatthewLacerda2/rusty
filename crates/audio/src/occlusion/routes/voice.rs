@@ -99,14 +99,14 @@ impl VoiceRoute {
 
 impl Routes {
     pub(super) fn stamp(&self) -> Stamp {
-        (self.ear.searches(), self.net.clock())
+        (self.ear.searches(), self.net.borrow().clock())
     }
 
     /// The loudest open route, the one it has unless another is clearly louder.
     pub(super) fn choose(&mut self, v: &mut VoiceRoute, voice: &Muffled, listener: Vec3) {
         let (from, to) = (listener + self.offset, voice.at + self.offset);
-        if !v.is_near(to) || v.loads != self.net.loads() {
-            (v.at, v.loads) = (Some(to), self.net.loads());
+        if !v.is_near(to) || v.loads != self.net.borrow().loads() {
+            (v.at, v.loads) = (Some(to), self.net.borrow().loads());
             v.look(self.seen_from(to, ENDS, voice.entity), false);
         }
         if !v.wide && v.seen.iter().any(|&end| self.is_shut(to, end)) {
@@ -114,7 +114,7 @@ impl Routes {
         }
         v.chosen = Some(self.stamp());
         let heard = |r: &Route| Heard::by(r, from, to, voice.source);
-        let kept = v.route.as_ref().filter(|r| r.is_open(&self.net));
+        let kept = v.route.as_ref().filter(|r| r.is_open(&self.net.borrow()));
         let kept = kept.map(|r| r.nodes().to_vec());
         let kept = kept
             .filter(|n| self.ear_sees(n[0]) && self.voice_sees(v, n[n.len() - 1], voice.entity));
@@ -128,7 +128,7 @@ impl Routes {
             // By way of another of them, it is that one's.
             let way = way.filter(|w| !w[..w.len() - 1].iter().any(|n| ends.contains(n)));
             let route = way.and_then(|w| self.tightened(v, w, voice.entity));
-            let Some(route) = route.filter(|r| r.is_open(&self.net)) else {
+            let Some(route) = route.filter(|r| r.is_open(&self.net.borrow())) else {
                 continue;
             };
             let gain = heard(&route).gain;
@@ -151,7 +151,7 @@ impl Routes {
     ) -> Option<Route> {
         cut_start(&mut nodes, |n| self.ear_sees(n));
         cut_end(&mut nodes, |n| self.voice_sees(v, n, of));
-        Route::new(&self.net, nodes)
+        Route::new(&self.net.borrow(), nodes)
     }
 
     fn voice_sees(&self, v: &mut VoiceRoute, node: Node, of: Option<u32>) -> bool {

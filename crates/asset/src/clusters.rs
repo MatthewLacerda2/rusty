@@ -50,10 +50,7 @@ pub fn build(
     indices: &mut [u32],
     runs: &[MaterialRange],
 ) -> Option<Clusters> {
-    let runs: Vec<Range<u32>> = match runs.is_empty() {
-        true => std::iter::once(0..indices.len() as u32).collect(),
-        false => runs.iter().map(|r| r.indices.clone()).collect(),
-    };
+    let runs = runs_of(runs, indices.len());
     let fits = indices.len() / 3 >= MIN_TRIANGLES
         && indices.len().is_multiple_of(3)
         && covers(&runs, indices.len() as u32)
@@ -82,7 +79,14 @@ pub fn build(
     Some(Clusters { list })
 }
 
-fn covers(runs: &[Range<u32>], count: u32) -> bool {
+pub fn runs_of(ranges: &[MaterialRange], indices: usize) -> Vec<Range<u32>> {
+    match ranges.is_empty() {
+        true => std::iter::once(0..indices as u32).collect(),
+        false => ranges.iter().map(|r| r.indices.clone()).collect(),
+    }
+}
+
+pub(crate) fn covers(runs: &[Range<u32>], count: u32) -> bool {
     let mut at = 0;
     for run in runs {
         if run.start != at || run.end < run.start || !(run.end - run.start).is_multiple_of(3) {

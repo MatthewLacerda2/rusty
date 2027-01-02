@@ -45,7 +45,7 @@ impl Routes {
     pub(super) fn listen(&mut self, listener: Vec3, reach: f32) {
         let here = listener + self.offset;
         self.look(here);
-        if self.ear.making.is_none() || self.ear.next.is_cut(&self.net) {
+        if self.ear.making.is_none() || self.ear.next.is_cut(&self.net.borrow()) {
             self.ear.making = None;
             self.begin(here, reach);
         }
@@ -59,7 +59,7 @@ impl Routes {
         let ear = &self.ear;
         let near = ear.searches > 0 && ear.from.distance(here) < BEHIND;
         let near = near && !ear.search.began_nowhere();
-        if !near || ear.search.reach() < reach || !ear.search.holds(&self.net) {
+        if !near || ear.search.reach() < reach || !ear.search.holds(&self.net.borrow()) {
             self.begin(here, reach);
             self.go_on(usize::MAX);
         }
@@ -67,10 +67,11 @@ impl Routes {
 
     fn look(&mut self, here: Vec3) {
         let stays = self.ear.at.is_some_and(|at| at.distance(here) < STEP);
-        if !stays || self.ear.loads != self.net.loads() {
+        let loads = self.net.borrow().loads();
+        if !stays || self.ear.loads != loads {
             let seen = self.seen_from(here, STARTS, None);
             let ear = &mut self.ear;
-            (ear.at, ear.loads, ear.moved) = (Some(here), self.net.loads(), true);
+            (ear.at, ear.loads, ear.moved) = (Some(here), loads, true);
             ear.sees = Sees::already(&seen);
             ear.seen = seen;
         }
@@ -80,14 +81,13 @@ impl Routes {
         let from = self.ear.at.unwrap_or(here);
         let starts = self.ear.seen.iter().copied();
         let starts: Vec<Node> = starts.filter(|&n| !self.is_shut(from, n)).collect();
-        let ear = &mut self.ear;
+        let (ear, net) = (&mut self.ear, &*self.net.borrow());
         let held = ear.search.reach();
         let kept = !ear.moved && starts == ear.starts && reach <= held;
-        if kept && ear.search.holds(&self.net) {
+        if kept && ear.search.holds(net) {
             return;
         }
-        ear.next
-            .begin(&self.net, here, &starts, reach.max(held * FORGET));
+        ear.next.begin(net, here, &starts, reach.max(held * FORGET));
         (ear.starts, ear.moved, ear.making) = (starts, false, Some(here));
     }
 
@@ -96,7 +96,7 @@ impl Routes {
         let Some(from) = ear.making else {
             return;
         };
-        if ear.next.go_on(&self.net, work) {
+        if ear.next.go_on(&self.net.borrow(), work) {
             std::mem::swap(&mut ear.search, &mut ear.next);
             (ear.from, ear.making) = (from, None);
             ear.searches += 1;
@@ -118,11 +118,11 @@ impl Routes {
             return Vec::new();
         };
         let clear = |a: Vec3, b: Vec3| !walls(a - self.offset, b - self.offset, of);
-        self.net.seen_from(place, most, &clear)
+        self.net.borrow().seen_from(place, most, &clear)
     }
 
     pub(super) fn is_clear(&self, place: Vec3, node: Node, of: Option<u32>) -> bool {
-        let at = self.net.at(node).zip(self.walls.as_ref());
+        let at = self.net.borrow().at(node).zip(self.walls.as_ref());
         at.is_some_and(|(at, walls)| {
             let clear = |a: Vec3, b: Vec3| !walls(a - self.offset, b - self.offset, of);
             net::sees(at, place, &clear)
@@ -130,7 +130,8 @@ impl Routes {
     }
 
     pub(super) fn is_shut(&self, place: Vec3, node: Node) -> bool {
-        let at = self.net.at(node);
-        at.is_none_or(|at| self.net.is_shut_between(place, at))
+        let net = self.net.borrow();
+        let at = net.at(node);
+        at.is_none_or(|at| net.is_shut_between(place, at))
     }
 }

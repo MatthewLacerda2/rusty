@@ -171,6 +171,7 @@ fn install(mesh: &mut crate::MeshComponent, rebuilt: RehydratedMesh) {
     mesh.revision = rebuilt.revision.unwrap_or_else(MeshRevision::next);
     mesh.own_geometry = None;
     mesh.clusters = rebuilt.clusters.map(|c| (mesh.revision, c));
+    mesh.lods = rebuilt.lods.map(|l| (mesh.revision, l));
 }
 
 pub fn asset_mesh_component(reference: &str) -> crate::MeshComponent {
