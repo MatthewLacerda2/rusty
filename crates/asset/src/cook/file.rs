@@ -1,5 +1,6 @@
 //! A cooked model as a binary glTF (`.glb`): one mesh per sub-mesh, in document order,
-//! one primitive each; `extras` holds the stamp, parse digest, source map and clusters.
+//! one primitive each; `extras` holds the stamp, parse digest, source map, clusters and
+//! levels of detail.
 //! Floats are stored as their bits, so a read gives back exactly what the cook made. A
 //! file with another stamp or a misfit accessor is refused whole and the model cooked
 //! again. Empty sub-meshes write count-0 accessors, the one place the file leaves
@@ -14,6 +15,7 @@ use super::stamp::COOKER_VERSION;
 use super::sub::Cooked;
 use crate::clusters::{Cluster, Clusters};
 use crate::convert::glb::{container, Bin};
+use crate::mesh_lods::{MeshLod, MeshLods};
 
 const MAGIC: u32 = 0x4654_6C67; // "glTF"
 const CHUNK_JSON: u32 = 0x4E4F_534A;
@@ -68,7 +70,23 @@ fn mesh(sub: &Cooked, bin: &mut Bin) -> Value {
             "bounds": bin.data(&bounds, "SCALAR"),
         });
     }
+    if let Some(lods) = &sub.lods {
+        primitive["extras"]["lods"] = lods_of(lods, bin);
+    }
     json!({"name": sub.id, "primitives": [primitive]})
+}
+
+fn lods_of(lods: &MeshLods, bin: &mut Bin) -> Value {
+    let level = |l: &MeshLod| {
+        let ends: Vec<u32> = l.runs.iter().map(|r| r.end).collect();
+        json!({
+            "indices": bin.uints(&l.indices),
+            "ends": bin.uints(&ends),
+            "error": l.error.to_bits(),
+        })
+    };
+    let levels: Vec<Value> = lods.levels.iter().map(level).collect();
+    Value::Array(levels)
 }
 
 fn bounds_of(c: &Cluster) -> [f32; BOUNDS] {
@@ -155,6 +173,10 @@ impl File<'_> {
             Some(c) => Some(Arc::new(self.clusters(c)?)),
             None => None,
         };
+        let lods = match p["extras"].get("lods") {
+            Some(l) => Some(Arc::new(self.lods(l)?)),
+            None => None,
+        };
         Ok(Cooked {
             id: id.to_string(),
             parse: parse.ok_or("a mesh with no parse digest")?,
@@ -164,6 +186,26 @@ impl File<'_> {
             lightmap_uvs: self.floats(&a["TEXCOORD_1"], "VEC2")?,
             indices: self.uints(&p["indices"])?,
             clusters,
+            lods,
+        })
+    }
+
+    fn lods(&self, l: &Value) -> Result<MeshLods, String> {
+        let level = |l: &Value| {
+            let bits = l["error"].as_u64().and_then(|e| u32::try_from(e).ok());
+            let mut start = 0;
+            let ends = self.uints(&l["ends"])?.into_iter();
+            Ok(MeshLod {
+                indices: self.uints(&l["indices"])?,
+                runs: ends
+                    .map(|end| std::mem::replace(&mut start, end)..end)
+                    .collect(),
+                error: f32::from_bits(bits.ok_or("a level with no error")?),
+            })
+        };
+        let levels = l.as_array().ok_or("no list of levels")?;
+        Ok(MeshLods {
+            levels: levels.iter().map(level).collect::<Result<_, String>>()?,
         })
     }
 

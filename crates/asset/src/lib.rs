@@ -24,6 +24,7 @@ pub mod lut;
 pub mod manifest;
 pub mod material_range;
 pub mod mesh_data;
+pub mod mesh_lods;
 pub mod model_node;
 pub mod obj_import;
 pub mod part_size;

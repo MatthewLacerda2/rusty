@@ -1,0 +1,1011 @@
+{
+  "entities": [
+    {
+      "id": 1,
+      "name": "Ground",
+      "active": true,
+      "is_static": true,
+      "layer": 0,
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "scripts": [],
+      "ai_perception": null,
+      "animator": null,
+      "audio": null,
+      "audio_portal": null,
+      "backdrop_filter": null,
+      "breakable": null,
+      "camera": null,
+      "canvas": null,
+      "canvas_group": null,
+      "character_controller": null,
+      "collider": {
+        "active": true,
+        "shape": {
+          "Mesh": {
+            "convex": false,
+            "local_min": [
+              -8.0,
+              -0.295,
+              -8.0
+            ],
+            "local_max": [
+              8.0,
+              0.296,
+              8.0
+            ]
+          }
+        },
+        "is_trigger": false,
+        "material": {
+          "friction": 0.5,
+          "bounciness": 0.0,
+          "friction_combine": "Average",
+          "bounce_combine": "Average",
+          "sound_absorption": 0.25
+        }
+      },
+      "grass_renderer": null,
+      "image": null,
+      "joint": null,
+      "layout_element": null,
+      "layout_group": null,
+      "light": null,
+      "light_probe_proxy_volume": null,
+      "line": null,
+      "lod_group": null,
+      "mask": null,
+      "material": {
+        "materials": [
+          "entity_1_material"
+        ]
+      },
+      "mesh": {
+        "primitive_type": "Asset",
+        "asset_ref": "tests/fixtures/baked_before_lods/floor.obj::Floor",
+        "cast_shadows": "On",
+        "scale_in_lightmap": 1.0,
+        "receive_gi": "Lightmaps"
+      },
+      "nav_agent": null,
+      "nav_mesh_modifier": null,
+      "nav_modifier": null,
+      "nav_obstacle": null,
+      "offmesh_link": null,
+      "particles": null,
+      "post_processing": null,
+      "rect_mask": null,
+      "rect_transform": null,
+      "reverb_zone": null,
+      "rigidbody": null,
+      "selectable": null,
+      "shape": null,
+      "sound_zone": null,
+      "text": null,
+      "trail": null,
+      "prefab_link": null,
+      "parent_id": null,
+      "children": []
+    },
+    {
+      "id": 2,
+      "name": "Wall",
+      "active": true,
+      "is_static": true,
+      "layer": 0,
+      "transform": {
+        "position": [
+          -8.0,
+          1.5,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          0.5,
+          4.0,
+          16.0
+        ]
+      },
+      "scripts": [],
+      "ai_perception": null,
+      "animator": null,
+      "audio": null,
+      "audio_portal": null,
+      "backdrop_filter": null,
+      "breakable": null,
+      "camera": null,
+      "canvas": null,
+      "canvas_group": null,
+      "character_controller": null,
+      "collider": {
+        "active": true,
+        "shape": {
+          "Box": {
+            "size": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          }
+        },
+        "is_trigger": false,
+        "material": {
+          "friction": 0.5,
+          "bounciness": 0.0,
+          "friction_combine": "Average",
+          "bounce_combine": "Average",
+          "sound_absorption": 0.25
+        }
+      },
+      "grass_renderer": null,
+      "image": null,
+      "joint": null,
+      "layout_element": null,
+      "layout_group": null,
+      "light": null,
+      "light_probe_proxy_volume": null,
+      "line": null,
+      "lod_group": null,
+      "mask": null,
+      "material": null,
+      "mesh": {
+        "primitive_type": "Box",
+        "cast_shadows": "On",
+        "scale_in_lightmap": 1.0,
+        "receive_gi": "Lightmaps"
+      },
+      "nav_agent": null,
+      "nav_mesh_modifier": null,
+      "nav_modifier": null,
+      "nav_obstacle": null,
+      "offmesh_link": null,
+      "particles": null,
+      "post_processing": null,
+      "rect_mask": null,
+      "rect_transform": null,
+      "reverb_zone": null,
+      "rigidbody": null,
+      "selectable": null,
+      "shape": null,
+      "sound_zone": null,
+      "text": null,
+      "trail": null,
+      "prefab_link": null,
+      "parent_id": null,
+      "children": []
+    },
+    {
+      "id": 3,
+      "name": "Wall",
+      "active": true,
+      "is_static": true,
+      "layer": 0,
+      "transform": {
+        "position": [
+          8.0,
+          1.5,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          0.5,
+          4.0,
+          16.0
+        ]
+      },
+      "scripts": [],
+      "ai_perception": null,
+      "animator": null,
+      "audio": null,
+      "audio_portal": null,
+      "backdrop_filter": null,
+      "breakable": null,
+      "camera": null,
+      "canvas": null,
+      "canvas_group": null,
+      "character_controller": null,
+      "collider": {
+        "active": true,
+        "shape": {
+          "Box": {
+            "size": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          }
+        },
+        "is_trigger": false,
+        "material": {
+          "friction": 0.5,
+          "bounciness": 0.0,
+          "friction_combine": "Average",
+          "bounce_combine": "Average",
+          "sound_absorption": 0.25
+        }
+      },
+      "grass_renderer": null,
+      "image": null,
+      "joint": null,
+      "layout_element": null,
+      "layout_group": null,
+      "light": null,
+      "light_probe_proxy_volume": null,
+      "line": null,
+      "lod_group": null,
+      "mask": null,
+      "material": null,
+      "mesh": {
+        "primitive_type": "Box",
+        "cast_shadows": "On",
+        "scale_in_lightmap": 1.0,
+        "receive_gi": "Lightmaps"
+      },
+      "nav_agent": null,
+      "nav_mesh_modifier": null,
+      "nav_modifier": null,
+      "nav_obstacle": null,
+      "offmesh_link": null,
+      "particles": null,
+      "post_processing": null,
+      "rect_mask": null,
+      "rect_transform": null,
+      "reverb_zone": null,
+      "rigidbody": null,
+      "selectable": null,
+      "shape": null,
+      "sound_zone": null,
+      "text": null,
+      "trail": null,
+      "prefab_link": null,
+      "parent_id": null,
+      "children": []
+    },
+    {
+      "id": 4,
+      "name": "Wall",
+      "active": true,
+      "is_static": true,
+      "layer": 0,
+      "transform": {
+        "position": [
+          0.0,
+          1.5,
+          -8.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          16.0,
+          4.0,
+          0.5
+        ]
+      },
+      "scripts": [],
+      "ai_perception": null,
+      "animator": null,
+      "audio": null,
+      "audio_portal": null,
+      "backdrop_filter": null,
+      "breakable": null,
+      "camera": null,
+      "canvas": null,
+      "canvas_group": null,
+      "character_controller": null,
+      "collider": {
+        "active": true,
+        "shape": {
+          "Box": {
+            "size": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          }
+        },
+        "is_trigger": false,
+        "material": {
+          "friction": 0.5,
+          "bounciness": 0.0,
+          "friction_combine": "Average",
+          "bounce_combine": "Average",
+          "sound_absorption": 0.25
+        }
+      },
+      "grass_renderer": null,
+      "image": null,
+      "joint": null,
+      "layout_element": null,
+      "layout_group": null,
+      "light": null,
+      "light_probe_proxy_volume": null,
+      "line": null,
+      "lod_group": null,
+      "mask": null,
+      "material": null,
+      "mesh": {
+        "primitive_type": "Box",
+        "cast_shadows": "On",
+        "scale_in_lightmap": 1.0,
+        "receive_gi": "Lightmaps"
+      },
+      "nav_agent": null,
+      "nav_mesh_modifier": null,
+      "nav_modifier": null,
+      "nav_obstacle": null,
+      "offmesh_link": null,
+      "particles": null,
+      "post_processing": null,
+      "rect_mask": null,
+      "rect_transform": null,
+      "reverb_zone": null,
+      "rigidbody": null,
+      "selectable": null,
+      "shape": null,
+      "sound_zone": null,
+      "text": null,
+      "trail": null,
+      "prefab_link": null,
+      "parent_id": null,
+      "children": []
+    },
+    {
+      "id": 5,
+      "name": "Wall",
+      "active": true,
+      "is_static": true,
+      "layer": 0,
+      "transform": {
+        "position": [
+          0.0,
+          1.5,
+          8.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          16.0,
+          4.0,
+          0.5
+        ]
+      },
+      "scripts": [],
+      "ai_perception": null,
+      "animator": null,
+      "audio": null,
+      "audio_portal": null,
+      "backdrop_filter": null,
+      "breakable": null,
+      "camera": null,
+      "canvas": null,
+      "canvas_group": null,
+      "character_controller": null,
+      "collider": {
+        "active": true,
+        "shape": {
+          "Box": {
+            "size": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          }
+        },
+        "is_trigger": false,
+        "material": {
+          "friction": 0.5,
+          "bounciness": 0.0,
+          "friction_combine": "Average",
+          "bounce_combine": "Average",
+          "sound_absorption": 0.25
+        }
+      },
+      "grass_renderer": null,
+      "image": null,
+      "joint": null,
+      "layout_element": null,
+      "layout_group": null,
+      "light": null,
+      "light_probe_proxy_volume": null,
+      "line": null,
+      "lod_group": null,
+      "mask": null,
+      "material": null,
+      "mesh": {
+        "primitive_type": "Box",
+        "cast_shadows": "On",
+        "scale_in_lightmap": 1.0,
+        "receive_gi": "Lightmaps"
+      },
+      "nav_agent": null,
+      "nav_mesh_modifier": null,
+      "nav_modifier": null,
+      "nav_obstacle": null,
+      "offmesh_link": null,
+      "particles": null,
+      "post_processing": null,
+      "rect_mask": null,
+      "rect_transform": null,
+      "reverb_zone": null,
+      "rigidbody": null,
+      "selectable": null,
+      "shape": null,
+      "sound_zone": null,
+      "text": null,
+      "trail": null,
+      "prefab_link": null,
+      "parent_id": null,
+      "children": []
+    },
+    {
+      "id": 6,
+      "name": "Wall",
+      "active": true,
+      "is_static": true,
+      "layer": 0,
+      "transform": {
+        "position": [
+          0.0,
+          3.0,
+          2.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          16.0,
+          4.0,
+          0.5
+        ]
+      },
+      "scripts": [],
+      "ai_perception": null,
+      "animator": null,
+      "audio": null,
+      "audio_portal": null,
+      "backdrop_filter": null,
+      "breakable": null,
+      "camera": null,
+      "canvas": null,
+      "canvas_group": null,
+      "character_controller": null,
+      "collider": {
+        "active": true,
+        "shape": {
+          "Box": {
+            "size": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          }
+        },
+        "is_trigger": false,
+        "material": {
+          "friction": 0.5,
+          "bounciness": 0.0,
+          "friction_combine": "Average",
+          "bounce_combine": "Average",
+          "sound_absorption": 0.25
+        }
+      },
+      "grass_renderer": null,
+      "image": null,
+      "joint": null,
+      "layout_element": null,
+      "layout_group": null,
+      "light": null,
+      "light_probe_proxy_volume": null,
+      "line": null,
+      "lod_group": null,
+      "mask": null,
+      "material": null,
+      "mesh": {
+        "primitive_type": "Box",
+        "cast_shadows": "On",
+        "scale_in_lightmap": 1.0,
+        "receive_gi": "Lightmaps"
+      },
+      "nav_agent": null,
+      "nav_mesh_modifier": null,
+      "nav_modifier": null,
+      "nav_obstacle": null,
+      "offmesh_link": null,
+      "particles": null,
+      "post_processing": null,
+      "rect_mask": null,
+      "rect_transform": null,
+      "reverb_zone": null,
+      "rigidbody": null,
+      "selectable": null,
+      "shape": null,
+      "sound_zone": null,
+      "text": null,
+      "trail": null,
+      "prefab_link": null,
+      "parent_id": null,
+      "children": []
+    },
+    {
+      "id": 7,
+      "name": "Lamp",
+      "active": true,
+      "is_static": false,
+      "layer": 0,
+      "transform": {
+        "position": [
+          2.0,
+          3.0,
+          -3.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "scripts": [],
+      "ai_perception": null,
+      "animator": null,
+      "audio": null,
+      "audio_portal": null,
+      "backdrop_filter": null,
+      "breakable": null,
+      "camera": null,
+      "canvas": null,
+      "canvas_group": null,
+      "character_controller": null,
+      "collider": null,
+      "grass_renderer": null,
+      "image": null,
+      "joint": null,
+      "layout_element": null,
+      "layout_group": null,
+      "light": {
+        "light_type": "Point",
+        "color": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "intensity": 1.5,
+        "range": 10.0,
+        "inner_cone": 30.0,
+        "outer_cone": 45.0,
+        "cast_shadows": true,
+        "mode": "Baked",
+        "area_size": [
+          1.0,
+          1.0
+        ],
+        "shadow_fade_distance": 0.0
+      },
+      "light_probe_proxy_volume": null,
+      "line": null,
+      "lod_group": null,
+      "mask": null,
+      "material": null,
+      "mesh": null,
+      "nav_agent": null,
+      "nav_mesh_modifier": null,
+      "nav_modifier": null,
+      "nav_obstacle": null,
+      "offmesh_link": null,
+      "particles": null,
+      "post_processing": null,
+      "rect_mask": null,
+      "rect_transform": null,
+      "reverb_zone": null,
+      "rigidbody": null,
+      "selectable": null,
+      "shape": null,
+      "sound_zone": null,
+      "text": null,
+      "trail": null,
+      "prefab_link": null,
+      "parent_id": null,
+      "children": []
+    }
+  ],
+  "next_entity_id": 8,
+  "selected_entity_id": null,
+  "skybox_path": "",
+  "ambient_color": [
+    0.45,
+    0.55,
+    0.7
+  ],
+  "ambient_intensity": 0.42,
+  "nav_settings": {
+    "agent_radius": 0.5,
+    "agent_height": 2.0,
+    "max_slope": 1.0,
+    "max_step": 0.3,
+    "grid_spacing": 0.25,
+    "tile_size": 32.0,
+    "bounds": null,
+    "drop_height": 0.0,
+    "jump_distance": 0.0,
+    "jump_height": 0.0,
+    "link_spacing": 2.0,
+    "areas": [
+      {
+        "name": "Walkable",
+        "cost": 1.0
+      },
+      {
+        "name": "NotWalkable",
+        "cost": 1.0
+      }
+    ]
+  },
+  "fog": {
+    "mode": "Off",
+    "color": [
+      0.6,
+      0.65,
+      0.7
+    ],
+    "density": 0.02,
+    "start": 10.0,
+    "end": 100.0,
+    "height_falloff": 0.0,
+    "base_height": 0.0
+  },
+  "layers": {
+    "names": [
+      "Default",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+    ]
+  },
+  "collision_matrix": {
+    "rows": [
+      4294967295,
+      4294967295,
+      4294967295,
+      4294967295,
+      4294967295,
+      4294967295,
+      4294967295,
+      4294967295,
+      4294967295,
+      4294967295,
+      4294967295,
+      4294967295,
+      4294967295,
+      4294967295,
+      4294967295,
+      4294967295,
+      4294967295,
+      4294967295,
+      4294967295,
+      4294967295,
+      4294967295,
+      4294967295,
+      4294967295,
+      4294967295,
+      4294967295,
+      4294967295,
+      4294967295,
+      4294967295,
+      4294967295,
+      4294967295,
+      4294967295,
+      4294967295
+    ]
+  },
+  "materials": {
+    "entity_1_material": {
+      "base_color": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "base_color_map": null,
+      "vertex_colors": false,
+      "metallic": 0.0,
+      "metallic_map": null,
+      "roughness": 0.5,
+      "roughness_map": null,
+      "normal_map": null,
+      "normal_scale": 1.0,
+      "emissive": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "emissive_map": null,
+      "occlusion_map": null,
+      "occlusion_strength": 1.0,
+      "specular_map": null,
+      "height_map": null,
+      "height_scale": 0.02,
+      "height_min_steps": 5,
+      "height_max_steps": 15,
+      "tiling": [
+        1.0,
+        1.0
+      ],
+      "offset": [
+        0.0,
+        0.0
+      ],
+      "uv_mapping": "UV0",
+      "world_size": 1.0,
+      "blend_sharpness": 4.0,
+      "render_mode": "Opaque",
+      "render_face": "Front",
+      "alpha": 1.0,
+      "alpha_cutoff": 0.5,
+      "blend_mode": "Alpha",
+      "preserve_specular": true,
+      "receive_shadows": true,
+      "refraction_model": "None",
+      "sorting_priority": 0,
+      "ior": 1.5,
+      "specular": 1.0,
+      "specular_color": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "specular_color_map": null,
+      "thickness": 1.0,
+      "transmittance_color": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "absorption_distance": 1.0,
+      "depth_postpass": false,
+      "writes_motion": false,
+      "reactive": "Auto",
+      "transmission_color": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "transmission": 0.0,
+      "shader": null
+    }
+  },
+  "probes": {
+    "probes": [],
+    "grid": null
+  },
+  "reflection_probes": {
+    "probes": []
+  },
+  "lightmaps": {
+    "pages": [
+      "tests/fixtures/baked_before_lods/level.scene.lightmaps/lightmap_0_15856502.ktx2",
+      "tests/fixtures/baked_before_lods/level.scene.lightmaps/lightmap_1_433c95e7.ktx2"
+    ],
+    "entries": [
+      {
+        "entity": 1,
+        "page": 0,
+        "scale_offset": [
+          0.28125,
+          0.28125,
+          0.0625,
+          0.0625
+        ]
+      },
+      {
+        "entity": 2,
+        "page": 0,
+        "scale_offset": [
+          0.21875,
+          0.21875,
+          0.5625,
+          0.0625
+        ]
+      },
+      {
+        "entity": 3,
+        "page": 0,
+        "scale_offset": [
+          0.21875,
+          0.21875,
+          0.0625,
+          0.5625
+        ]
+      },
+      {
+        "entity": 4,
+        "page": 0,
+        "scale_offset": [
+          0.21875,
+          0.21875,
+          0.5625,
+          0.5625
+        ]
+      },
+      {
+        "entity": 5,
+        "page": 1,
+        "scale_offset": [
+          0.21875,
+          0.21875,
+          0.0625,
+          0.0625
+        ]
+      },
+      {
+        "entity": 6,
+        "page": 1,
+        "scale_offset": [
+          0.21875,
+          0.21875,
+          0.5625,
+          0.0625
+        ]
+      }
+    ],
+    "lights": [
+      7
+    ],
+    "baked_as": {
+      "7": "Baked"
+    },
+    "inputs": {
+      "scene": {
+        "settings": {
+          "lightmapper": "Cpu",
+          "texels_per_unit": 1.0,
+          "samples": 1,
+          "direct_samples": 0,
+          "light_probe_sample_multiplier": 8,
+          "bounces": 1,
+          "seed": 0,
+          "max_lightmap_size": 64,
+          "denoiser": "Oidn",
+          "filter_radius": 3,
+          "directional": false,
+          "backface_tolerance": 0.9,
+          "samples_per_pass": 8,
+          "prioritize_view": true
+        },
+        "diffuse_model": "Lambert",
+        "mixed_lighting_mode": "BakedIndirect",
+        "environment": 5459827885882003715
+      },
+      "meshes": [
+        [
+          1,
+          17118616991722011790,
+          6272828796986093049
+        ],
+        [
+          2,
+          13921736850163848163,
+          12917789479704829898
+        ],
+        [
+          3,
+          5943691390187107914,
+          12917789479704829898
+        ],
+        [
+          4,
+          16443160157691864412,
+          12917789479704829898
+        ],
+        [
+          5,
+          15956393863777652675,
+          12917789479704829898
+        ],
+        [
+          6,
+          10420542360405756454,
+          12917789479704829898
+        ]
+      ],
+      "lights": [
+        [
+          7,
+          3190205939480074902,
+          6110956941092225487
+        ]
+      ]
+    }
+  },
+  "lighting_settings": {
+    "lightmaps": {
+      "lightmapper": "Cpu",
+      "texels_per_unit": 1.0,
+      "samples": 1,
+      "direct_samples": 0,
+      "light_probe_sample_multiplier": 8,
+      "bounces": 1,
+      "seed": 0,
+      "max_lightmap_size": 64,
+      "denoiser": "Oidn",
+      "filter_radius": 3,
+      "directional": false,
+      "backface_tolerance": 0.9,
+      "samples_per_pass": 8,
+      "prioritize_view": true
+    },
+    "reflections": {
+      "resolution": 128,
+      "budget_mb": 256,
+      "max_probes": 512
+    }
+  }
+}

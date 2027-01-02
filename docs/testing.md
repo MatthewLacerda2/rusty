@@ -1694,8 +1694,8 @@ every binary's open makes them.
     conversion was cached or not), `models_converted` (the sources converted,
     summed over the run's loads: the first converts what is stale, so this is
     what tells a cold import from a cached one, as after a `Converter::version`
-    bump), `models_cooked` (the models whose tangents, lightmap UVs and
-    clusters the load computed, `asset::cook`: zero when every model's cooked
+    bump), `models_cooked` (the models whose tangents, lightmap UVs,
+    clusters and levels of detail the load computed, `asset::cook`: zero when every model's cooked
     file is current; the bench writes none, so a project an authoring build
     never imported, by `make import` or the editor, cooks every model on every
     load, and the scene's report notes it), `textures_compressed` and `textures_decoded` (the textures resident

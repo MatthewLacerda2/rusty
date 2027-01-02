@@ -116,6 +116,7 @@ fn volume_is_the_enclosed_space_wherever_the_mesh_sits() {
         clips: Vec::new(),
         node_name: None,
         clusters: None,
+        lods: None,
     };
     assert!((volume(&sub) - 4.0).abs() < 1e-4, "{}", volume(&sub));
 }

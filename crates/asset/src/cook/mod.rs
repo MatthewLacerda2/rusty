@@ -1,5 +1,5 @@
-//! What an import derives from a parsed model, computed once and kept on disk: unwrap,
-//! clusters (last: they reorder indices) and tangents, pure functions of the parsed
+//! What an import derives from a model, computed once and kept on disk: unwrap,
+//! clusters (they reorder indices), levels and tangents, pure functions of the parsed
 //! files and settings. Sub-meshes run on threads ([`par`]) and join in document order,
 //! bit-identical to one thread. A missing, stale or malformed file is a miss; only
 //! authoring builds write ([`WRITES`]), never Play or a standalone game.
@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 
 use super::mesh_data::ImportedAsset;
 use super::tangents::Missing;
-use super::{clusters, convert, lightmap_uv, scale_factor, ImportError, ImportSettings};
+use super::{clusters, convert, lightmap_uv, mesh_lods, scale_factor, ImportError, ImportSettings};
 use sub::Cooked;
 
 pub const SUFFIX: &str = ".cooked.glb";
@@ -133,6 +133,7 @@ pub(crate) fn derive(
                 false => None,
             };
             clusters::apply(sub);
+            mesh_lods::apply(sub, settings.generate_mesh_lods);
             source
         },
     )

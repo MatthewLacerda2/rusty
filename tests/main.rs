@@ -15,6 +15,7 @@ mod animator;
 mod api_doc_layout;
 mod asset_scene_reference;
 mod audio_api;
+mod bakes_before_lods;
 mod breakable;
 mod callback_doc_drift;
 mod camera;

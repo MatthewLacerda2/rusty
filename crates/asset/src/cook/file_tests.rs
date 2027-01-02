@@ -32,6 +32,7 @@ fn subs() -> Vec<Cooked> {
         clusters: Some(Arc::new(Clusters {
             list: vec![cluster],
         })),
+        lods: Some(Arc::new(super::fixture::lods())),
     };
     let plain = Cooked {
         id: "Plain".into(),
@@ -42,6 +43,7 @@ fn subs() -> Vec<Cooked> {
         lightmap_uvs: vec![[0.0; 2]; 3],
         indices: vec![2, 1, 0],
         clusters: None,
+        lods: None,
     };
     let empty = Cooked {
         id: "Empty".into(),
@@ -52,6 +54,7 @@ fn subs() -> Vec<Cooked> {
         lightmap_uvs: Vec::new(),
         indices: Vec::new(),
         clusters: None,
+        lods: None,
     };
     vec![split, plain, empty]
 }
